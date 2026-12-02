@@ -1,57 +1,69 @@
 import type { WorldState } from '../core/types';
+import { formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
+import { icon, type IconName } from './icons';
+import { selectHudResources } from './selectors/hudResources';
+import { selectNewsTicker } from './selectors/newsTicker';
 import { APP_SECTIONS, getSectionFromHash } from './router';
 
-function formatGameClock(gameMinute: number): string {
-  const minuteOfDay = gameMinute % 1440;
-  return `${String(Math.floor(minuteOfDay / 60)).padStart(2, '0')}:${String(minuteOfDay % 60).padStart(2, '0')}`;
-}
+const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
+  dvir: 'house',
+  polya: 'sprout',
+  tvaryny: 'paw',
+  tekhnika: 'tractor',
+  komora: 'warehouse',
+  bazar: 'store',
+  budivli: 'hammer',
+  rada: 'landmark',
+  meriia: 'shield',
+  dovidka: 'info',
+};
 
-function formatGameDate(calendarDate: string): string {
-  return new Intl.DateTimeFormat('uk-UA', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${calendarDate}T12:00:00Z`));
-}
-
-export function renderAppShell(state: WorldState, gameScreen: string): string {
+export function renderAppShell(state: WorldState, gameScreen: string, overlays = ''): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const section = APP_SECTIONS.find((item) => item.id === activeSection);
+  const resources = selectHudResources(state);
+  const latestNews = selectNewsTicker(state, 1)[0];
   const gameContent = activeSection === 'dvir'
     ? gameScreen
     : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
-  const date = formatGameDate(state.calendarDate);
-  const money = new Intl.NumberFormat('uk-UA', {
-    style: 'currency',
-    currency: 'UAH',
-    maximumFractionDigits: 0,
-  }).format(state.balance.UAH);
+  const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+  const speedOptions = [1, 2, 5, 10, 24] as const;
 
   return `
+    <a class="skip-link" href="#main-content">Перейти до змісту</a>
     <div class="app-shell">
-      <header class="app-hud">
-        <a class="app-brand" href="#/dvir" aria-label="САДИБА — Двір">САДИБА</a>
-        <div class="app-hud-stats">
-          <div class="app-hud-stat">
-            <span>ДАТА ГРИ</span>
-            <strong>${date} · <time data-hud-clock>${formatGameClock(state.gameMinute)}</time></strong>
+      <header class="app-hud" aria-label="Ігровий HUD">
+        <div class="hud-topline">
+          <a class="app-brand" href="#/dvir" aria-label="САДИБА — Двір">${icon('house', 28)}<span>САДИБА</span></a>
+          <div class="hud-date-time">
+            ${icon('clock', 20)}
+            <time data-hud-datetime>${dateTime}</time>
           </div>
-          <div class="app-hud-stat">
-            <span>ГРОШІ</span>
-            <strong data-hud-money>${money}</strong>
-          </div>
+          <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span></button>
+        </div>
+        <div class="hud-resource-row" aria-label="Ресурси господарства">
+          <div class="hud-chip cash-chip" aria-label="Каса: ${formatMoney(resources.cashUah)}">${icon('coin', 20)}<span><strong data-hud-money>${formatMoney(resources.cashUah)}</strong><small>КАСА</small><small class="cash-delta" data-cash-delta aria-hidden="true"></small></span></div>
+          <div class="hud-chip hud-fuel" aria-label="Пальне: ${formatLiters(resources.fuel.liters)} з ${formatLiters(resources.fuel.capacityLiters)}">${icon('fuel', 20)}<span><strong>${formatLiters(resources.fuel.liters)} / ${formatLiters(resources.fuel.capacityLiters)}</strong><small>ПАЛЬНЕ</small><i role="progressbar" aria-label="Запас пального" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i></span></div>
+          <div class="hud-chip" aria-label="Зерно: ${formatTons(resources.grainTons)}">${icon('wheat', 20)}<span><strong>${formatTons(resources.grainTons)}</strong><small>ЗЕРНО</small></span></div>
+          <div class="hud-chip" aria-label="Погода: ${resources.weather.label}">${icon(resources.weather.kind === 'RAIN' ? 'rain' : 'sun', 20)}<span><strong>${resources.weather.label} · —</strong><small>ПОГОДА</small></span></div>
+          <div class="hud-speed" role="group" aria-label="Швидкість симуляції">${speedOptions.map((speed) => `<button type="button" data-time-scale="${speed}" aria-pressed="${resources.timeScale === speed}" ${resources.isPaused ? 'disabled' : ''}>${speed}×</button>`).join('')}</div>
         </div>
       </header>
-      <div class="app-content">${gameContent}</div>
+      <div class="app-content" id="main-content" tabindex="-1">${gameContent}</div>
+      <div class="news-ticker" role="group" aria-label="Остання подія">
+        ${icon('news', 19)}
+        <button type="button" class="ticker-message" data-action="open-journal" aria-label="Відкрити журнал подій">${latestNews ? `<time>${latestNews.date} ${latestNews.time}</time> · ${latestNews.text}` : 'Господарство створено. Подій поки немає.'}</button>
+        <button type="button" class="ticker-journal" data-action="open-journal">${icon('checks', 18)}<span>Журнал</span></button>
+      </div>
       <nav class="bottom-nav" aria-label="Розділи гри">
         <div class="bottom-nav-track">
           ${APP_SECTIONS.map(({ id, label }) => `
             <button type="button" class="nav-button${id === activeSection ? ' active' : ''}"
-              data-route="${id}"${id === activeSection ? ' aria-current="page"' : ''}>${label}</button>
+              data-route="${id}" data-focus-key="route-${id}" aria-label="${label}"${id === activeSection ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span></button>
           `).join('')}
         </div>
       </nav>
+      ${overlays}
     </div>
   `;
 }

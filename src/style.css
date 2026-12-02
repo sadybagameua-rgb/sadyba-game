@@ -1,7 +1,7 @@
 :root {
-  font-family: 'Segoe UI', sans-serif;
-  color: #233127;
-  background: #f5f6f1;
+  font-family: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color: var(--text, #F3EBD3);
+  background: var(--bg-0, #0b1d14);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

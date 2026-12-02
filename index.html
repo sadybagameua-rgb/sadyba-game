@@ -8,6 +8,27 @@
     <title>САДИБА</title>
   </head>
   <body>
+    <div id="scene-layer" aria-hidden="true">
+      <div id="scene-poster">
+        <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="presentation" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="evening" x2="0" y2="1"><stop stop-color="#213b34"/><stop offset=".54" stop-color="#9b7955"/><stop offset=".7" stop-color="#c59b5c"/><stop offset="1" stop-color="#273b27"/></linearGradient>
+            <radialGradient id="glow"><stop stop-color="#f4cf87" stop-opacity=".85"/><stop offset="1" stop-color="#e6ae55" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#evening)"/>
+          <circle cx="1160" cy="290" r="290" fill="url(#glow)"/>
+          <path d="M0 540 240 460 430 520 690 430 900 520 1110 440 1360 510 1600 420v480H0Z" fill="#435139"/>
+          <path d="M0 650 230 590 430 640 720 565 950 650 1230 570 1600 640v260H0Z" fill="#263d2b"/>
+          <path d="M690 900c140-110 195-218 300-300 85-65 182-90 310-95-80 68-124 145-153 229-23 67-28 116-30 166Z" fill="#a98652" opacity=".8"/>
+          <g fill="#1b3024"><path d="m160 590 70-68 70 68v70H160zm390-35 56-55 56 55v61H550zm785 5 80-77 80 77v72h-160z"/><path d="m176 585 54-45 54 45h-108zm389-30 41-36 42 36h-83zm785 5 60-55 60 55h-120z"/></g>
+          <g fill="#e2b85c" opacity=".75"><rect x="208" y="607" width="14" height="22"/><rect x="246" y="607" width="14" height="22"/><rect x="578" y="580" width="13" height="18"/><rect x="1480" y="598" width="15" height="24"/></g>
+          <g fill="#15291e"><path d="M75 686h38l-19-74zm100 17h42l-21-84zm1190-17h40l-20-80zm97 16h48l-24-96z"/></g>
+          <g fill="#15291e" opacity=".8"><circle cx="90" cy="690" r="34"/><circle cx="176" cy="705" r="42"/><circle cx="1390" cy="690" r="38"/><circle cx="1512" cy="704" r="48"/></g>
+        </svg>
+      </div>
+      <canvas id="scene-canvas" tabindex="-1" aria-label="Декоративна 3D-сцена садиби. Перетягніть, щоб оглянути."></canvas>
+      <div id="scene-unavailable" hidden>3D-вигляд недоступний у цьому браузері</div>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
