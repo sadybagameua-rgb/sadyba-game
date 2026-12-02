@@ -142,6 +142,8 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .control-indicator { margin-right: 8px; }
 .control-indicator.paused { background: #d0a455; }
 .control-actions { display: flex; gap: 8px; }
+.time-scale-label { display: flex; align-items: center; gap: 6px; }
+.time-scale-select { background: #fff; color: #426342; border: 1px solid #dfe7dc; border-radius: 7px; padding: 7px 9px; font-size: 9px; font-weight: 700; }
 .toast-region { position: fixed; bottom: 10px; right: 10px; pointer-events: none; }
 
 @media (max-width: 760px) {

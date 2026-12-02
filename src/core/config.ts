@@ -34,6 +34,9 @@ export const assumptions = {
   // ASSUMPTION: compact beginner-store capacities, separate from the poultry house.
   feedStoreCapacityKg: 2000,
   waterStoreCapacityCubicMeters: 100,
+  // ASSUMPTION: compact farm diesel tank capacity and standard purchase lot.
+  fuelStoreCapacityLiters: 2000,
+  fuelPurchaseLotLiters: 100,
   // Source A-07: feed/eggs rates; health loss during shortages is unspecified.
   animalHealthLossPctPerStressDay: 2,
   // ASSUMPTION: adequate daily rations support gradual recovery from stress.

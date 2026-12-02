@@ -3,10 +3,11 @@ import { assumptions } from './config';
 import {
   animalIds, getInfrastructure, getMachine, getProcessingRecipe, getRoute, machineIds, specialtyIds,
 } from '../data/catalog';
-import type { WorldState } from './types';
+import { enqueueEvent } from './eventQueue';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
 
 const stateSchema = z.object({
-  schemaVersion: z.literal(31),
+  schemaVersion: z.literal(36),
   regionId: z.literal('R-01'),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])),
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
@@ -14,11 +15,17 @@ const stateSchema = z.object({
   gameMinute: z.number().nonnegative(),
   calendarDate: z.string(),
   isPaused: z.boolean(),
+  timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
   lastRealTimestamp: z.number(),
   balance: z.object({ UAH: z.number(), EUR: z.number(), USD: z.number() }),
   ledger: z.array(z.object({
     key: z.string(), minute: z.number(), kind: z.enum(['INCOME', 'EXPENSE']),
     currency: z.enum(['UAH', 'EUR', 'USD']), amount: z.number().nonnegative(), description: z.string(),
+  })),
+  fuelStockLiters: z.number().nonnegative(),
+  fuelMovements: z.array(z.object({
+    movementId: z.string().min(1), minute: z.number().int().nonnegative(),
+    direction: z.enum(['IN', 'OUT']), liters: z.number().positive(), reason: z.string().min(1),
   })),
   processedCommandKeys: z.array(z.string()),
   field: z.object({
@@ -65,20 +72,51 @@ const stateSchema = z.object({
   processingDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   payrollArrearsUah: z.number().nonnegative(),
   seasonComplete: z.boolean(),
+  scheduledEvents: z.array(z.discriminatedUnion('kind', [
+    z.object({
+      eventId: z.string().min(1), dueGameMinute: z.number().int().nonnegative(),
+      priority: z.literal(0), sequence: z.number().int().nonnegative(), kind: z.literal('DAILY_WORLD_UPDATE'),
+    }),
+    z.object({
+      eventId: z.string().min(1), dueGameMinute: z.number().int().nonnegative(),
+      priority: z.literal(1), sequence: z.number().int().nonnegative(),
+      kind: z.literal('TASK_COMPLETION'), taskId: z.string().min(1),
+    }),
+  ])),
+  nextScheduledEventSequence: z.number().int().nonnegative(),
   activeTask: z.null().or(z.union([z.object({
     taskId: z.string(), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST']),
-    targetFieldId: z.literal('FIELD-01'), remainingMinutes: z.number().nonnegative(),
+    targetFieldId: z.literal('FIELD-01'), durationMinutes: z.number().int().positive(),
+    remainingMinutes: z.number().int().positive(),
     machineUnitId: z.string().optional(), operationHours: z.number().nonnegative().optional(),
   }), z.object({
-    taskId: z.string(), kind: z.literal('DELIVERY'), remainingMinutes: z.number().nonnegative(),
+    taskId: z.string(), kind: z.literal('DELIVERY'),
+    durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),
     batchId: z.string(), quantityTons: z.number().positive(), routeId: z.literal('RT-01'),
     salePriceUahPerTon: z.number().positive(), truckUnitId: z.string(), operationHours: z.number().positive(),
   })])),
   seasonYear: z.number(), weather: z.enum(['CLEAR', 'RAIN']),
   unlockedUiTabs: z.array(z.string()), eventLog: z.array(z.string()), seed: z.number(),
 });
+const legacyActiveTaskSchema = z.null().or(z.union([z.object({
+  taskId: z.string(), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST']),
+  targetFieldId: z.literal('FIELD-01'), remainingMinutes: z.number().int().positive(),
+  machineUnitId: z.string().optional(), operationHours: z.number().nonnegative().optional(),
+}), z.object({
+  taskId: z.string(), kind: z.literal('DELIVERY'), remainingMinutes: z.number().int().positive(),
+  batchId: z.string(), quantityTons: z.number().positive(), routeId: z.literal('RT-01'),
+  salePriceUahPerTon: z.number().positive(), truckUnitId: z.string(), operationHours: z.number().positive(),
+})]));
 const legacyStateSchema = stateSchema.extend({
-  schemaVersion: z.union([z.literal(27), z.literal(28), z.literal(29), z.literal(30)]),
+  schemaVersion: z.union([
+    z.literal(27), z.literal(28), z.literal(29), z.literal(30), z.literal(31), z.literal(32), z.literal(33), z.literal(34), z.literal(35),
+  ]),
+  fuelStockLiters: stateSchema.shape.fuelStockLiters.optional(),
+  fuelMovements: stateSchema.shape.fuelMovements.optional(),
+  activeTask: legacyActiveTaskSchema,
+  timeScale: stateSchema.shape.timeScale.optional(),
+  scheduledEvents: z.unknown().optional(),
+  nextScheduledEventSequence: stateSchema.shape.nextScheduledEventSequence.optional(),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])).optional(),
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   deliveredTonsTotal: z.number().nonnegative().optional(),
@@ -130,6 +168,31 @@ export function validateState(value: unknown): value is WorldState {
   if (!parsed.success) return false;
   if (Object.values(parsed.data.balance).some((amount) => amount < 0)) return false;
   if (new Set(parsed.data.processedCommandKeys).size !== parsed.data.processedCommandKeys.length) return false;
+  if (parsed.data.fuelStockLiters > assumptions.fuelStoreCapacityLiters
+    || new Set(parsed.data.fuelMovements.map((movement) => movement.movementId)).size !== parsed.data.fuelMovements.length
+    || parsed.data.fuelMovements.some((movement) =>
+      movement.minute > parsed.data.gameMinute
+      || movement.liters <= 0
+      || !parsed.data.processedCommandKeys.includes(movement.movementId))) return false;
+  let expectedFuelStock = 0;
+  let previousFuelMovementMinute = 0;
+  for (const movement of parsed.data.fuelMovements) {
+    if (movement.minute < previousFuelMovementMinute) return false;
+    previousFuelMovementMinute = movement.minute;
+    expectedFuelStock += movement.direction === 'IN' ? movement.liters : -movement.liters;
+    if (expectedFuelStock < -0.001) return false;
+  }
+  if (Math.abs(parsed.data.fuelStockLiters - expectedFuelStock) > 0.001) return false;
+  if (new Set(parsed.data.scheduledEvents.map((event) => event.eventId)).size !== parsed.data.scheduledEvents.length
+    || new Set(parsed.data.scheduledEvents.map((event) => event.sequence)).size !== parsed.data.scheduledEvents.length
+    || parsed.data.scheduledEvents.some((event) =>
+      event.dueGameMinute <= parsed.data.gameMinute || event.sequence >= parsed.data.nextScheduledEventSequence)
+    || parsed.data.scheduledEvents.some((event, index, queue) => index > 0
+      && (queue[index - 1]!.dueGameMinute > event.dueGameMinute
+        || (queue[index - 1]!.dueGameMinute === event.dueGameMinute
+          && (queue[index - 1]!.priority > event.priority
+            || (queue[index - 1]!.priority === event.priority
+              && queue[index - 1]!.sequence > event.sequence)))))) return false;
   if (new Set(parsed.data.batches.map((batch) => batch.batchId)).size !== parsed.data.batches.length) return false;
   if (parsed.data.batches.some((b) => b.reservedTons > b.quantityTons)) return false;
   if (new Set(parsed.data.animals.map((herd) => herd.batchId)).size !== parsed.data.animals.length) return false;
@@ -148,6 +211,15 @@ export function validateState(value: unknown): value is WorldState {
     || !parsed.data.unlockedRegions.includes('R-01')
     || (parsed.data.developmentStage >= 2 && !parsed.data.unlockedRegions.includes('R-02'))) return false;
   const activeTask = parsed.data.activeTask;
+  const dailyEvents = parsed.data.scheduledEvents.filter((event) => event.kind === 'DAILY_WORLD_UPDATE');
+  const taskEvents = parsed.data.scheduledEvents.filter((event) => event.kind === 'TASK_COMPLETION');
+  const nextMidnight = (Math.floor(parsed.data.gameMinute / (24 * 60)) + 1) * 24 * 60;
+  if (dailyEvents.length !== 1 || dailyEvents[0]?.dueGameMinute !== nextMidnight
+    || (activeTask === null && taskEvents.length !== 0)
+    || (activeTask !== null && (taskEvents.length !== 1
+      || taskEvents[0]?.taskId !== activeTask.taskId
+      || taskEvents[0]?.dueGameMinute !== parsed.data.gameMinute + activeTask.remainingMinutes
+      || activeTask.remainingMinutes > activeTask.durationMinutes))) return false;
   if (activeTask?.kind === 'DELIVERY') {
     const cargo = parsed.data.batches.find((batch) => batch.batchId === activeTask.batchId);
     const route = getRoute(activeTask.routeId);
@@ -195,13 +267,49 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   }
   const legacy = legacyStateSchema.safeParse(envelope.state);
   if (!legacy.success) throw new Error('SAVE_VALIDATION_FAILED');
+  const nextMidnight = (Math.floor(legacy.data.gameMinute / (24 * 60)) + 1) * 24 * 60;
+  const dailyEvent: ScheduledDailyWorldUpdateEvent = {
+    eventId: `EVENT-0-DAILY-${nextMidnight}`,
+    dueGameMinute: nextMidnight,
+    priority: 0,
+    sequence: 0,
+    kind: 'DAILY_WORLD_UPDATE',
+  };
+  let migratedEvents = enqueueEvent([], dailyEvent);
+  if (legacy.data.activeTask) {
+    const taskEvent: ScheduledTaskCompletionEvent = {
+      eventId: `EVENT-1-${legacy.data.activeTask.taskId}`,
+      dueGameMinute: legacy.data.gameMinute + legacy.data.activeTask.remainingMinutes,
+      priority: 1,
+      sequence: 1,
+      kind: 'TASK_COMPLETION',
+      taskId: legacy.data.activeTask.taskId,
+    };
+    migratedEvents = enqueueEvent(migratedEvents, taskEvent);
+  }
+  const legacyTask = legacy.data.activeTask;
+  const taskDurationMinutes = legacyTask === null ? null : legacyTask.kind === 'DELIVERY'
+    ? Math.ceil(legacyTask.operationHours * 60)
+    : legacyTask.kind === 'SOIL_ANALYSIS'
+      ? assumptions.soilSamplingDurationGameMinutes
+      : legacyTask.kind === 'SOWING'
+        ? assumptions.sowingDurationGameMinutes
+        : legacyTask.operationHours === undefined
+          ? assumptions.harvestDurationGameMinutes
+          : Math.ceil(legacyTask.operationHours * 60);
   const migrated: WorldState = {
     ...legacy.data,
-    schemaVersion: 31,
+    schemaVersion: 36,
+    timeScale: legacy.data.timeScale ?? 1,
+    fuelStockLiters: legacy.data.fuelStockLiters ?? 0,
+    fuelMovements: legacy.data.fuelMovements ?? [],
     unlockedRegions: legacy.data.unlockedRegions ?? ['R-01'],
     developmentStage: legacy.data.developmentStage ?? 1,
     deliveredTonsTotal: legacy.data.deliveredTonsTotal ?? 0,
     field: { ...legacy.data.field, growthRemainingMinutes: legacy.data.field.growthRemainingMinutes ?? 0 },
+    activeTask: legacyTask && taskDurationMinutes !== null
+      ? { ...legacyTask, durationMinutes: taskDurationMinutes }
+      : null,
     machines: (legacy.data.machines ?? []).map((machine) => ({
       ...machine,
       hoursSinceTo250: 'hoursSinceTo250' in machine && typeof machine.hoursSinceTo250 === 'number'
@@ -220,6 +328,8 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     processingDay: legacy.data.processingDay ?? null,
     payrollArrearsUah: legacy.data.payrollArrearsUah ?? 0,
     seasonComplete: legacy.data.seasonComplete ?? false,
+    scheduledEvents: migratedEvents,
+    nextScheduledEventSequence: legacy.data.activeTask ? 2 : 1,
   };
   if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
   return migrated;

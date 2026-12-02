@@ -3,16 +3,52 @@ import {
   getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
-import type { Batch, Command, CommandResult, LedgerEntry, WorldState } from './types';
+import { enqueueEvent, takeDueEvents } from './eventQueue';
+import { TIME_SCALES } from './types';
+import type {
+  ActiveTask, Batch, Command, CommandResult, LedgerEntry, ScheduledDailyWorldUpdateEvent,
+  ScheduledTaskCompletionEvent, WorldState,
+} from './types';
 
 function cloneState(state: WorldState): WorldState {
   return structuredClone(state);
+}
+
+function recordWorldEvent(state: WorldState, message: string): void {
+  const minuteOfDay = state.gameMinute % (24 * 60);
+  const hours = String(Math.floor(minuteOfDay / 60)).padStart(2, '0');
+  const minutes = String(minuteOfDay % 60).padStart(2, '0');
+  state.eventLog.push(`${state.calendarDate} ${hours}:${minutes} — ${message}`);
 }
 
 function addLedger(state: WorldState, commandKey: string, kind: 'INCOME' | 'EXPENSE', amount: number, description: string): void {
   const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description };
   state.ledger.push(entry);
   state.balance.UAH += kind === 'INCOME' ? amount : -amount;
+}
+
+function recordFuelMovement(
+  state: WorldState,
+  movementId: string,
+  direction: 'IN' | 'OUT',
+  liters: number,
+  reason: string,
+): void {
+  const quantity = Number(liters.toFixed(3));
+  if (!Number.isFinite(quantity) || quantity <= 0
+    || (direction === 'OUT' && quantity > state.fuelStockLiters + 1e-9)) {
+    throw new Error('INVALID_FUEL_MOVEMENT');
+  }
+  state.fuelStockLiters = Number((
+    state.fuelStockLiters + (direction === 'IN' ? quantity : -quantity)
+  ).toFixed(3));
+  state.fuelMovements.push({
+    movementId,
+    minute: state.gameMinute,
+    direction,
+    liters: quantity,
+    reason,
+  });
 }
 
 function settlePayrollArrears(state: WorldState, commandKey: string): string | null {
@@ -81,11 +117,11 @@ function completeActiveTask(state: WorldState): void {
     truck.hoursSinceTo250 = Number((truck.hoursSinceTo250 + task.operationHours).toFixed(2));
     truck.conditionPct = Math.max(10, Number((truck.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
     const payrollEvent = settlePayrollArrears(state, incomeKey);
-    state.eventLog.push(`Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
-    if (payrollEvent) state.eventLog.push(payrollEvent);
+    recordWorldEvent(state, `Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
+    if (payrollEvent) recordWorldEvent(state, payrollEvent);
     const seasonEvents: string[] = [];
     completeSeasonIfCropsCleared(state, seasonEvents);
-    state.eventLog.push(...seasonEvents);
+    seasonEvents.forEach((event) => recordWorldEvent(state, event));
   } else if (task.kind === 'SOIL_ANALYSIS') {
     state.field.soilAnalyzed = true;
     state.field.stage = 'FALLOW';
@@ -125,7 +161,66 @@ function completeActiveTask(state: WorldState): void {
     state.field.progressPct = 0;
   }
   state.activeTask = null;
-  state.eventLog.push(`Завдання завершено: ${task.kind}.`);
+  recordWorldEvent(state, `Завдання завершено: ${task.kind}.`);
+}
+
+function scheduleActiveTask(state: WorldState, task: ActiveTask): void {
+  const sequence = state.nextScheduledEventSequence;
+  const event: ScheduledTaskCompletionEvent = {
+    eventId: `EVENT-${sequence}-${task.taskId}`,
+    dueGameMinute: state.gameMinute + task.remainingMinutes,
+    priority: 1,
+    sequence,
+    kind: 'TASK_COMPLETION',
+    taskId: task.taskId,
+  };
+  state.activeTask = task;
+  state.scheduledEvents = enqueueEvent(state.scheduledEvents, event);
+  state.nextScheduledEventSequence += 1;
+}
+
+function scheduleDailyWorldUpdate(state: WorldState): void {
+  const sequence = state.nextScheduledEventSequence;
+  const dueGameMinute = (Math.floor(state.gameMinute / (24 * 60)) + 1) * 24 * 60;
+  const event: ScheduledDailyWorldUpdateEvent = {
+    eventId: `EVENT-${sequence}-DAILY-${dueGameMinute}`,
+    dueGameMinute,
+    priority: 0,
+    sequence,
+    kind: 'DAILY_WORLD_UPDATE',
+  };
+  state.scheduledEvents = enqueueEvent(state.scheduledEvents, event);
+  state.nextScheduledEventSequence += 1;
+}
+
+function dispatchDueEvents(state: WorldState, events: string[]): void {
+  const { due, remaining } = takeDueEvents(state.scheduledEvents, state.gameMinute);
+  state.scheduledEvents = remaining;
+  for (const event of due) {
+    if (event.kind === 'DAILY_WORLD_UPDATE') {
+      const previousDate = dateForMinute(state.gameMinute - 1);
+      updateWeatherAndSoil(state, previousDate);
+      const dailySummary = `Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`;
+      events.push(dailySummary);
+      recordWorldEvent(state, dailySummary);
+      for (const animalEvent of processAnimalDay(state)) {
+        events.push(animalEvent);
+        recordWorldEvent(state, animalEvent);
+      }
+      const payrollEvent = processPayroll(state, previousDate);
+      if (payrollEvent) {
+        events.push(payrollEvent);
+        recordWorldEvent(state, payrollEvent);
+      }
+      scheduleDailyWorldUpdate(state);
+    } else {
+      if (state.activeTask?.taskId !== event.taskId) {
+        throw new Error(`SCHEDULED_EVENT_STATE_MISMATCH:${event.eventId}`);
+      }
+      state.activeTask.remainingMinutes = 0;
+      completeActiveTask(state);
+    }
+  }
 }
 
 function dateForMinute(gameMinute: number): string {
@@ -201,7 +296,8 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, stateDiff: {}, events: [] };
   }
-  if (command.commandType !== 'TOGGLE_PAUSE' && command.commandType !== 'SAVE_STATE' && current.isPaused) {
+  if (command.commandType !== 'TOGGLE_PAUSE' && command.commandType !== 'SET_TIME_SCALE'
+    && command.commandType !== 'SAVE_STATE' && current.isPaused) {
     return reject(current, 'GAME_PAUSED');
   }
 
@@ -215,13 +311,16 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     let remaining = command.payload.minutes;
     while (remaining > 0) {
       if (state.isPaused) break;
-      const step = Math.min(15, remaining);
-      const previousDate = state.calendarDate;
+      dispatchDueEvents(state, events);
+      const nextTickMinute = (Math.floor(state.gameMinute / 15) + 1) * 15;
+      const nextEventMinute = state.scheduledEvents[0]?.dueGameMinute ?? Number.POSITIVE_INFINITY;
+      const nextTaskEventMinute = state.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute;
+      const step = Math.min(remaining, nextTickMinute - state.gameMinute, nextEventMinute - state.gameMinute);
       state.gameMinute += step;
       remaining -= step;
       if (state.activeTask) {
-        state.activeTask.remainingMinutes -= step;
-        if (state.activeTask.remainingMinutes <= 0) completeActiveTask(state);
+        if (nextTaskEventMinute === undefined) throw new Error('ACTIVE_TASK_COMPLETION_EVENT_MISSING');
+        state.activeTask.remainingMinutes = Math.max(0, nextTaskEventMinute - state.gameMinute);
       }
       if (state.field.stage === 'GROWING') {
         state.field.growthRemainingMinutes = Math.max(0, state.field.growthRemainingMinutes - step);
@@ -232,17 +331,19 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
         if (state.field.growthRemainingMinutes === 0) state.field.stage = 'READY';
       }
       state.calendarDate = dateForMinute(state.gameMinute);
-      updateWeatherAndSoil(state, previousDate);
-      events.push(...expireEggs(state));
-      if (state.calendarDate !== previousDate) events.push(...processAnimalDay(state));
-      const payrollEvent = processPayroll(state, previousDate);
-      if (payrollEvent) events.push(payrollEvent);
+      for (const event of expireEggs(state)) {
+        events.push(event);
+        recordWorldEvent(state, event);
+      }
+      dispatchDueEvents(state, events);
     }
-    state.lastRealTimestamp = Date.now();
   } else if (command.commandType === 'TOGGLE_PAUSE') {
     state.isPaused = command.payload.isPaused;
-    state.lastRealTimestamp = Date.now();
     events = [state.isPaused ? 'Гру поставлено на чесну паузу.' : 'Гру відновлено.'];
+  } else if (command.commandType === 'SET_TIME_SCALE') {
+    if (!TIME_SCALES.includes(command.payload.timeScale)) return reject(current, 'INVALID_TIME_SCALE');
+    state.timeScale = command.payload.timeScale;
+    events = [`Швидкість симуляції: ${state.timeScale}x.`];
   } else if (command.commandType === 'RENT_FIELD') {
     if (state.field.leased) return reject(current, 'FIELD_ALREADY_RENTED');
     const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerSeasonUah;
@@ -257,12 +358,13 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     if (state.balance.UAH < assumptions.soilAnalysisCostUah) return reject(current, 'INSUFFICIENT_FUNDS');
     addLedger(state, command.commandKey, 'EXPENSE', assumptions.soilAnalysisCostUah, 'Аналіз ґрунту');
     state.field.stage = 'SOIL_ANALYSIS';
-    state.activeTask = {
+    scheduleActiveTask(state, {
       taskId: `TASK-${state.gameMinute}-SOIL`,
       kind: 'SOIL_ANALYSIS',
       targetFieldId: 'FIELD-01',
+      durationMinutes: assumptions.soilSamplingDurationGameMinutes,
       remainingMinutes: assumptions.soilSamplingDurationGameMinutes,
-    };
+    });
     events = ['Аналіз ґрунту запущено.'];
   } else if (command.commandType === 'SOW_CROP') {
     if (!state.field.soilAnalyzed) return reject(current, 'SOIL_NOT_ANALYZED');
@@ -277,12 +379,13 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     state.field.cropId = command.payload.cropId;
     state.field.stage = 'SOWN';
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Посів ${command.payload.cropId}`);
-    state.activeTask = {
+    scheduleActiveTask(state, {
       taskId: `TASK-${state.gameMinute}-SOW`,
       kind: 'SOWING',
       targetFieldId: 'FIELD-01',
+      durationMinutes: assumptions.sowingDurationGameMinutes,
       remainingMinutes: assumptions.sowingDurationGameMinutes,
-    };
+    });
     events = ['Підрядник розпочав посівну операцію.'];
   } else if (command.commandType === 'HARVEST_FIELD') {
     if (!state.field.cropId) return reject(current, 'NO_CROP');
@@ -304,25 +407,26 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       operationHours = state.field.areaHa / workRateHaPerHour;
       fuelLiters = operationHours * fuelLitersPerHour;
     }
-    const fuelCost = Math.ceil(fuelLiters * getResource('SKU-55').priceUah);
+    const requiredFuelLiters = Number(fuelLiters.toFixed(3));
+    if (combineDefinition && state.fuelStockLiters + 1e-9 < requiredFuelLiters) {
+      return reject(current, 'INSUFFICIENT_FUEL_STOCK');
+    }
     const contractorCost = assumptions.contractorCostPerHaUah * state.field.areaHa;
-    const cost = combineDefinition ? fuelCost : contractorCost;
+    const cost = combineDefinition ? 0 : contractorCost;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
-    addLedger(
-      state,
-      command.commandKey,
-      'EXPENSE',
-      cost,
-      combineDefinition ? 'Власне комбайнування: дизельне паливо' : 'Підрядник на жнива',
-    );
+    if (!combineDefinition) addLedger(state, command.commandKey, 'EXPENSE', cost, 'Підрядник на жнива');
+    else recordFuelMovement(state, command.commandKey, 'OUT', requiredFuelLiters, 'Комбайнування M-06');
     state.field.stage = 'HARVESTING';
-    state.activeTask = {
+    scheduleActiveTask(state, {
       taskId: `TASK-${state.gameMinute}-HARVEST`,
       kind: 'HARVEST',
       targetFieldId: 'FIELD-01',
+      durationMinutes: combineDefinition
+        ? Math.ceil(operationHours * 60)
+        : assumptions.harvestDurationGameMinutes,
       remainingMinutes: combineDefinition ? Math.ceil(operationHours * 60) : assumptions.harvestDurationGameMinutes,
       ...(combine ? { machineUnitId: combine.unitId, operationHours } : {}),
-    };
+    });
     events = [combine
       ? `Комбайнування власним М-06 розпочато. Пальне: ${fuelLiters.toFixed(1)} л.`
       : 'Комбайнування підрядником розпочато.'];
@@ -346,6 +450,20 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     state.field.moisturePct = assumptions.initialMoisturePct;
     state.activeTask = null;
     events = [`Почато сезон ${currentYear}: договір оренди продовжено.`];
+  } else if (command.commandType === 'BUY_FUEL') {
+    if (!Number.isFinite(command.payload.liters)) return reject(current, 'INVALID_QUANTITY');
+    const liters = Number(command.payload.liters.toFixed(3));
+    if (liters <= 0 || Math.abs(liters * 1000 - Math.round(liters * 1000)) > 1e-8) {
+      return reject(current, 'INVALID_QUANTITY');
+    }
+    if (state.fuelStockLiters + liters > assumptions.fuelStoreCapacityLiters + 1e-9) {
+      return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
+    }
+    const cost = Math.ceil(liters * getResource('SKU-55').priceUah);
+    if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
+    addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
+    recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
+    events = [`Закуплено дизель: ${liters.toFixed(1)} л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
     const machine = state.machines.find((item) => item.unitId === command.payload.unitId);
     if (!machine) return reject(current, 'MACHINE_NOT_FOUND');
@@ -394,15 +512,15 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     if (command.payload.quantityTons > truckDefinition.payloadTons) return reject(current, 'TRUCK_PAYLOAD_EXCEEDED');
     const crop = batch.skuCode === 'SKU-21' ? getCrop('C-03') : getCrop('C-08');
     const operationHours = (route.distanceKmOneWay * 2) / route.averageSpeedKph;
-    const fuelLiters = route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100;
-    const fuelCost = Math.ceil(fuelLiters * getResource('SKU-55').priceUah);
-    if (state.balance.UAH < fuelCost) return reject(current, 'INSUFFICIENT_FUNDS');
+    const fuelLiters = Number((route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100).toFixed(3));
+    if (state.fuelStockLiters + 1e-9 < fuelLiters) return reject(current, 'INSUFFICIENT_FUEL_STOCK');
     batch.reservedTons = Number((batch.reservedTons + command.payload.quantityTons).toFixed(3));
-    addLedger(state, command.commandKey, 'EXPENSE', fuelCost, `Пальне на рейс M-22 · ${fuelLiters.toFixed(1)} л`);
+    recordFuelMovement(state, command.commandKey, 'OUT', fuelLiters, `Рейс M-22 · ${fuelLiters.toFixed(1)} л`);
     const salePriceUahPerTon = Number((crop.basePriceUahPerTon * route.marketPriceMultiplier).toFixed(2));
-    state.activeTask = {
+    scheduleActiveTask(state, {
       taskId: `DELIVERY-${command.commandKey}`,
       kind: 'DELIVERY',
+      durationMinutes: Math.ceil(operationHours * 60),
       remainingMinutes: Math.ceil(operationHours * 60),
       batchId: batch.batchId,
       quantityTons: command.payload.quantityTons,
@@ -410,7 +528,7 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       salePriceUahPerTon,
       truckUnitId: truck.unitId,
       operationHours,
-    };
+    });
     events = [`Рейс M-22 до ${getRegion(route.destinationRegionId).name} вирушив із ${command.payload.quantityTons} т.`];
   } else if (command.commandType === 'SELL_BATCH') {
     const batch = state.batches.find((b) => b.batchId === command.payload.batchId);
@@ -566,7 +684,9 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     events = ['SaveState запитано UI-збереженням.'];
   }
 
-  state.eventLog.push(...events);
+  if (command.commandType !== 'ADVANCE_TIME') {
+    events.forEach((event) => recordWorldEvent(state, event));
+  }
   return accept(current, state, 'OK', events);
 }
 
@@ -576,6 +696,6 @@ export function calculateOfflineMinutes(state: WorldState, now: number): number 
     (now - state.lastRealTimestamp) / 1000,
     assumptions.offlineSafeWindowRealSeconds,
   );
-  const wholeTicks = Math.floor((elapsedSeconds * assumptions.gameMinutesPerRealSecond) / 15);
+  const wholeTicks = Math.floor((elapsedSeconds * assumptions.gameMinutesPerRealSecond * state.timeScale) / 15);
   return wholeTicks * 15;
 }

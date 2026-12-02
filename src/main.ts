@@ -3,6 +3,7 @@ import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
+import { TIME_SCALES } from './core/types';
 import {
   getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe,
   getRegion, getResource, getRoute, machineryCatalog, getSpecialty, staffCatalog,
@@ -10,16 +11,10 @@ import {
 import type { FarmSceneHandle } from './scene/FarmScene';
 import './style.css';
 
-const SAVE_KEY = 'sadyba.save.v31';
-const BACKUP_KEY = 'sadyba.save.v31.backup';
-const LEGACY_SAVE_KEY = 'sadyba.save.v30';
-const LEGACY_BACKUP_KEY = 'sadyba.save.v30.backup';
-const OLDER_SAVE_KEY = 'sadyba.save.v29';
-const OLDER_BACKUP_KEY = 'sadyba.save.v29.backup';
-const OLDER_2_SAVE_KEY = 'sadyba.save.v28';
-const OLDER_2_BACKUP_KEY = 'sadyba.save.v28.backup';
-const OLDEST_SAVE_KEY = 'sadyba.save.v27';
-const OLDEST_BACKUP_KEY = 'sadyba.save.v27.backup';
+const SAVE_KEY = 'sadyba.save.v36';
+const BACKUP_KEY = 'sadyba.save.v36.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
 
@@ -37,14 +32,14 @@ let sceneRenderGeneration = 0;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
 
 async function loadGame(): Promise<void> {
-  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)
-    ?? localStorage.getItem(OLDER_SAVE_KEY) ?? localStorage.getItem(OLDER_2_SAVE_KEY) ?? localStorage.getItem(OLDEST_SAVE_KEY);
+  const saved = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
+    .map((key) => localStorage.getItem(key)).find((value) => value !== null);
   if (!saved) return;
   try {
     state = await deserializeSave(saved);
   } catch {
-    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY)
-      ?? localStorage.getItem(OLDER_BACKUP_KEY) ?? localStorage.getItem(OLDER_2_BACKUP_KEY) ?? localStorage.getItem(OLDEST_BACKUP_KEY);
+    const backup = localStorage.getItem(BACKUP_KEY) ?? LEGACY_BACKUP_KEYS
+      .map((key) => localStorage.getItem(key)).find((value) => value !== null);
     if (!backup) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
@@ -64,8 +59,8 @@ async function loadGame(): Promise<void> {
 async function persist(): Promise<void> {
   if (saveDisabled) return;
   try {
-    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)
-      ?? localStorage.getItem(OLDER_SAVE_KEY) ?? localStorage.getItem(OLDER_2_SAVE_KEY) ?? localStorage.getItem(OLDEST_SAVE_KEY);
+    const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
+      .map((key) => localStorage.getItem(key)).find((value) => value !== null);
     if (current) localStorage.setItem(BACKUP_KEY, current);
     localStorage.setItem(SAVE_KEY, await serializeSave(state));
     saveError = '';
@@ -78,6 +73,10 @@ function issue(command: Command, refresh = true): void {
   const result = executeCommand(state, command);
   if (result.ok) {
     state = result.state;
+    if (command.commandType === 'ADVANCE_TIME' || command.commandType === 'TOGGLE_PAUSE'
+      || command.commandType === 'SET_TIME_SCALE') {
+      state.lastRealTimestamp = Date.now();
+    }
     notice = result.events.at(-1) ?? notice;
     void persist();
   } else {
@@ -227,6 +226,22 @@ function nextTask(): { title: string; description: string; action: string; disab
     };
   }
   if (state.field.stage === 'READY' && !state.activeTask) {
+    const combine = state.machines.find((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10
+      && state.workers.some((worker) => worker.specialtyId === 'S-02'));
+    if (combine) {
+      const definition = getMachine('M-06');
+      if (definition.workRateHaPerHour === undefined || definition.fuelLitersPerHour === undefined) {
+        throw new Error('M06_HARVEST_PARAMETERS_MISSING');
+      }
+      const requiredFuel = Number((state.field.areaHa / definition.workRateHaPerHour * definition.fuelLitersPerHour).toFixed(3));
+      return {
+        title: 'Зберіть урожай власною технікою',
+        description: `Комбайн M-06 потребує ${requiredFuel.toFixed(1)} л дизеля; на складі ${state.fuelStockLiters.toFixed(1)} л.`,
+        action: 'Почати комбайнування',
+        disabled: state.weather === 'RAIN' || state.fuelStockLiters < requiredFuel,
+        command: { commandKey: `harvest-${state.seasonYear}-${state.field.previousCropId ?? state.field.cropId}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
+      };
+    }
     const cost = assumptions.contractorCostPerHaUah * state.field.areaHa;
     return {
       title: 'Замовте комбайнування',
@@ -256,17 +271,27 @@ function render(): void {
     throw new Error('M22_ROUTE_PARAMETERS_MISSING');
   }
   const truckPayloadTons = truckDefinition.payloadTons;
+  const routeFuelLiters = Number((route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100).toFixed(3));
   const routeFuelCost = Math.ceil(
-    route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100 * getResource('SKU-55').priceUah,
+    routeFuelLiters * getResource('SKU-55').priceUah,
   );
+  const fuelPurchaseLiters = Number(Math.min(
+    assumptions.fuelPurchaseLotLiters,
+    assumptions.fuelStoreCapacityLiters - state.fuelStockLiters,
+  ).toFixed(3));
+  const fuelPurchaseCost = Math.ceil(fuelPurchaseLiters * getResource('SKU-55').priceUah);
   const driverHired = state.workers.some((worker) => worker.specialtyId === 'S-04');
   const freightTruck = state.machines.find((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
   const nextStageNumber: 2 | 3 | null = state.developmentStage === 1 ? 2 : state.developmentStage === 2 ? 3 : null;
   const nextStage = nextStageNumber === null ? null : getDevelopmentStage(nextStageNumber);
   const stageName = state.developmentStage === 1 ? 'Початкове господарство' : getDevelopmentStage(state.developmentStage).name;
   const fieldCrop = state.field.cropId ? getCrop(state.field.cropId).name : 'Не засіяно';
+  const activeTaskProgressPct = state.activeTask
+    ? Math.max(0, Math.min(100,
+      ((state.activeTask.durationMinutes - state.activeTask.remainingMinutes) / state.activeTask.durationMinutes) * 100))
+    : 0;
   const activeTaskText = state.activeTask
-    ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : state.activeTask.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
+    ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : state.activeTask.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${activeTaskProgressPct.toFixed(1)}% · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
     : state.field.stage === 'GROWING' ? `Ріст · ${state.field.progressPct.toFixed(1)}%` : 'Немає активних робіт';
 
   appRoot.innerHTML = `
@@ -289,7 +314,7 @@ function render(): void {
         <section class="panel goal-panel">
           <div class="panel-heading"><div><p class="eyebrow">ВАША ГОЛОВНА ЗАДАЧА</p><h2>${goal.title}</h2></div><span class="step-badge">${state.field.leased ? state.field.soilAnalyzed ? state.field.cropId ? '03' : '02' : '02' : '01'} / 04</span></div>
           <p class="panel-copy">${goal.description}</p>
-          ${state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Сезонний цикл</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
+          ${state.activeTask ? `<div class="progress-track"><span style="width:${activeTaskProgressPct}%"></span></div><div class="progress-meta"><span>Поточна операція</span><span>${activeTaskProgressPct.toFixed(1)}%</span></div>` : state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Сезонний цикл</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
           ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
           ${goal.command ? `<button class="primary-button" data-action="goal" ${goal.disabled ? 'disabled' : ''}>${goal.action}<span aria-hidden="true">→</span></button>` : `<button class="primary-button" disabled>${goal.action}</button>`}
           <div class="goal-hint"><span class="hint-icon">i</span><span>${state.field.leased ? 'Можна спостерігати за господарством: час рухається в реальному масштабі, як у специфікації.' : 'Почніть із невеликого орендованого поля. Земля, техніка та інші системи відкриються поступово.'}</span></div>
@@ -366,16 +391,17 @@ function render(): void {
           ${nextStage ? `<div class="animal-action"><div><strong>Наступний рівень · ${nextStage.name}</strong><small>Потрібно доставити ${nextStage.requiredDeliveredTons} т · вартість ${currency(nextStage.upgradeCostUah)}</small></div><button class="sell-button" data-upgrade-stage="${nextStage.stage}" ${!state.seasonComplete || state.deliveredTonsTotal < nextStage.requiredDeliveredTons || state.balance.UAH < nextStage.upgradeCostUah ? 'disabled' : ''}>Розвинути</button></div>` : '<p class="panel-copy">Досягнуто найвищого рівня розвитку.</p>'}
           ${state.developmentStage < route.requiredDevelopmentStage
             ? `<p class="empty-state">Маршрут до ${routeDestination.name} відкриється на рівні ${route.requiredDevelopmentStage}.</p>`
-            : `<div class="route-card"><div><strong>Маршрут до ${routeDestination.name}</strong><small>${route.distanceKmOneWay} км в один бік · пальне на рейс ${currency(routeFuelCost)}</small></div>${state.activeTask?.kind === 'DELIVERY' ? `<span class="inventory-count">У дорозі · ${state.activeTask.quantityTons.toFixed(3)} т</span>` : !freightTruck ? '<span class="panel-copy">Потрібна справна вантажівка M-22.</span>' : !driverHired ? '<span class="panel-copy">Потрібен водій S-04.</span>' : '<span class="panel-copy">Готовий до відправлення.</span>'}</div>
+            : `<div class="route-card"><div><strong>Маршрут до ${routeDestination.name}</strong><small>${route.distanceKmOneWay} км в один бік · ${routeFuelLiters.toFixed(1)} л дизеля (${currency(routeFuelCost)} за каталогом) · запас ${state.fuelStockLiters.toFixed(1)} л</small></div>${state.activeTask?.kind === 'DELIVERY' ? `<span class="inventory-count">У дорозі · ${state.activeTask.quantityTons.toFixed(3)} т</span>` : !freightTruck ? '<span class="panel-copy">Потрібна справна вантажівка M-22.</span>' : !driverHired ? '<span class="panel-copy">Потрібен водій S-04.</span>' : '<span class="panel-copy">Готовий до відправлення.</span>'}</div>
             ${state.batches.filter((batch) => batch.quantityTons > batch.reservedTons).map((batch) => {
               const availableTons = Number((batch.quantityTons - batch.reservedTons).toFixed(3));
               const quantity = Math.min(availableTons, truckPayloadTons);
               const crop = getCrop(batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08');
-              return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${availableTons.toFixed(3)} т вільно · до ${truckPayloadTons} т за рейс</small></div><strong>${currency(crop.basePriceUahPerTon * route.marketPriceMultiplier)}/т у пункті призначення</strong><button class="sell-button" data-deliver="${batch.batchId}" data-deliver-quantity="${quantity}" ${!freightTruck || !driverHired || state.activeTask || state.balance.UAH < routeFuelCost ? 'disabled' : ''}>Відправити ${quantity.toFixed(3)} т</button></div>`;
+              return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${availableTons.toFixed(3)} т вільно · до ${truckPayloadTons} т за рейс</small></div><strong>${currency(crop.basePriceUahPerTon * route.marketPriceMultiplier)}/т у пункті призначення</strong><button class="sell-button" data-deliver="${batch.batchId}" data-deliver-quantity="${quantity}" ${!freightTruck || !driverHired || state.activeTask || state.fuelStockLiters < routeFuelLiters ? 'disabled' : ''}>Відправити ${quantity.toFixed(3)} т</button></div>`;
             }).join('') || '<p class="empty-state">Немає вільного зерна для доставки.</p>'}`}
         </section>` : ''}
       <section class="bottom-grid">
         <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.filter((batch) => batch.quantityTons > 0).length} партій</span></div>
+          <div class="asset-row"><div><strong>Дизельне пальне · SKU-55</strong><small>${state.fuelStockLiters.toFixed(1)} / ${assumptions.fuelStoreCapacityLiters} л · ${currency(getResource('SKU-55').priceUah)}/л</small></div><button class="sell-button" data-buy-fuel="${fuelPurchaseLiters}" ${fuelPurchaseLiters <= 0 || state.balance.UAH < fuelPurchaseCost ? 'disabled' : ''}>${fuelPurchaseLiters > 0 ? `Закупити ${fuelPurchaseLiters.toFixed(3)} л · ${currency(fuelPurchaseCost)}` : 'Бак заповнений'}</button></div>
           ${state.batches.some((batch) => batch.quantityTons > 0) ? state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => {
             const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
             const crop = getCrop(cropId);
@@ -385,7 +411,7 @@ function render(): void {
         </section>
         <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div>${notice ? `<p class="notice" role="status">${notice}</p>` : ''}${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}</section>
       </section>
-      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : 'Симуляція активна'}</span></div><div class="control-actions"><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
+      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : `Симуляція · ${state.timeScale}x`}</span></div><div class="control-actions"><label class="time-scale-label">Швидкість<select class="time-scale-select" data-action="time-scale" aria-label="Швидкість симуляції">${TIME_SCALES.map((scale) => `<option value="${scale}" ${scale === state.timeScale ? 'selected' : ''}>${scale}x</option>`).join('')}</select></label><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
     </main>
     <div class="toast-region" aria-live="polite">${notice}</div>
   `;
@@ -402,6 +428,17 @@ function render(): void {
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="pause"]')?.addEventListener('click', () => {
     issue({ commandKey: `pause-${state.gameMinute}-${!state.isPaused}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+  });
+  appRoot.querySelector<HTMLSelectElement>('[data-action="time-scale"]')?.addEventListener('change', (event) => {
+    const timeScale = Number((event.currentTarget as HTMLSelectElement).value);
+    const selectedScale = TIME_SCALES.find((scale) => scale === timeScale);
+    if (selectedScale === undefined) return;
+    issue({
+      commandKey: `time-scale-${state.gameMinute}-${timeScale}`,
+      commandType: 'SET_TIME_SCALE',
+      payload: { timeScale: selectedScale },
+      issuedAtGameMinute: state.gameMinute,
+    });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="save"]')?.addEventListener('click', () => {
     issue({
@@ -467,6 +504,16 @@ function render(): void {
       commandKey: `buy-water-${state.gameMinute}-${state.waterStockCubicMeters}`,
       commandType: 'BUY_ANIMAL_RESOURCE',
       payload: { skuCode: 'SKU-59', quantity },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-buy-fuel]')?.addEventListener('click', (event) => {
+    const liters = Number((event.currentTarget as HTMLButtonElement).dataset.buyFuel);
+    if (!Number.isFinite(liters) || liters <= 0) return;
+    issue({
+      commandKey: `buy-fuel-${state.gameMinute}-${state.fuelMovements.length}-${liters}`,
+      commandType: 'BUY_FUEL',
+      payload: { liters },
       issuedAtGameMinute: state.gameMinute,
     });
   });
@@ -616,6 +663,7 @@ if (offlineMinutes > 0) {
   });
   if (result.ok) {
     state = result.state;
+    state.lastRealTimestamp = Date.now();
     notice = `Світ оновлено за час відсутності: ${(offlineMinutes / 60).toFixed(1)} ігрових год.`;
   } else {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${result.code}`;
@@ -629,11 +677,11 @@ window.setInterval(() => {
   const previousDate = state.calendarDate;
   const previousStage = state.field.stage;
   const previousTaskId = state.activeTask?.taskId ?? null;
-  const previousTaskHours = state.activeTask ? Math.ceil(state.activeTask.remainingMinutes / 60) : null;
+  const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
   issue({
     commandKey: `tick-${state.gameMinute}`,
     commandType: 'ADVANCE_TIME',
-    payload: { minutes: 15 },
+    payload: { minutes: 15 * state.timeScale },
     issuedAtGameMinute: state.gameMinute,
   }, false);
   const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
@@ -641,6 +689,6 @@ window.setInterval(() => {
     clock.textContent = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
   }
   const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
-    || (state.activeTask ? Math.ceil(state.activeTask.remainingMinutes / 60) : null) !== previousTaskHours;
+    || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
   if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
 }, 12_500);

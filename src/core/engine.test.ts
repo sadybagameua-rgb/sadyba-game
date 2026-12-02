@@ -3,6 +3,7 @@ import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
 import { createInitialState } from './initialState';
 import { deserializeSave, serializeSave, validateState } from './save';
+import { enqueueEvent, takeDueEvents } from './eventQueue';
 import {
   animalCatalog, cropCatalog, machineIds, machineryCatalog, processedProductCatalog,
   processingRecipeCatalog, resourceCatalog, specialtyIds, staffCatalog,
@@ -23,9 +24,63 @@ function advance(state: ReturnType<typeof createInitialState>, minutes: number) 
   });
 }
 
+function purchaseFuel(state: ReturnType<typeof createInitialState>, liters = 100) {
+  return run(state, {
+    commandKey: `FUEL-PURCHASE-${state.gameMinute}-${state.fuelMovements.length}-${liters}`,
+    commandType: 'BUY_FUEL',
+    payload: { liters },
+    issuedAtGameMinute: state.gameMinute,
+  });
+}
+
+async function checksumForEnvelope(envelope: { checksumSha256: string }) {
+  envelope.checksumSha256 = '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(envelope)));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 describe('ядро SADYBA', () => {
+  it('обробляє чергу подій у детермінованому порядку та відхиляє дублікати', () => {
+    const later = { eventId: 'EVENT-B', dueGameMinute: 60, priority: 1 as const, sequence: 2, kind: 'TASK_COMPLETION' as const, taskId: 'TASK-B' };
+    const task = { eventId: 'EVENT-C', dueGameMinute: 30, priority: 1 as const, sequence: 3, kind: 'TASK_COMPLETION' as const, taskId: 'TASK-C' };
+    const daily = { eventId: 'EVENT-A', dueGameMinute: 30, priority: 0 as const, sequence: 4, kind: 'DAILY_WORLD_UPDATE' as const };
+    const queue = enqueueEvent(enqueueEvent(enqueueEvent([], later), task), daily);
+
+    expect(queue.map((event) => event.eventId)).toEqual(['EVENT-A', 'EVENT-C', 'EVENT-B']);
+    expect(takeDueEvents(queue, 30)).toEqual({ due: [daily, task], remaining: [later] });
+    expect(() => enqueueEvent(queue, { ...later, eventId: 'EVENT-D' })).toThrow('INVALID_SCHEDULED_EVENT');
+  });
+
+  it('обліковує закупівлю дизеля, перевіряє місткість і зберігає рухи пального', async () => {
+    let state = createInitialState();
+    state = purchaseFuel(state, 100);
+
+    expect(state.fuelStockLiters).toBe(100);
+    expect(state.fuelMovements).toEqual([{
+      movementId: state.processedCommandKeys.at(-1),
+      minute: state.gameMinute,
+      direction: 'IN',
+      liters: 100,
+      reason: 'Закупівля дизельного пального SKU-55',
+    }]);
+    expect(state.ledger.at(-1)?.amount).toBe(5600);
+
+    const restored = await deserializeSave(await serializeSave(state));
+    expect(restored.fuelStockLiters).toBe(100);
+    expect(restored.fuelMovements).toEqual(state.fuelMovements);
+    expect(validateState({ ...restored, fuelStockLiters: 99 })).toBe(false);
+    expect(executeCommand(state, {
+      commandKey: 'OVERFILL-FUEL-TANK',
+      commandType: 'BUY_FUEL',
+      payload: { liters: assumptions.fuelStoreCapacityLiters },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('STORAGE_CAPACITY_EXCEEDED');
+  });
+
   it('створює однаковий початковий світ для однакового seed і валідовує каталог', () => {
-    expect(createInitialState(42)).toEqual(createInitialState(42));
+    const initial = createInitialState(42);
+    expect(initial).toEqual(createInitialState(42));
+    expect(initial.scheduledEvents[0]?.kind).toBe('DAILY_WORLD_UPDATE');
     expect(cropCatalog.map((crop) => crop.id)).toEqual(['C-03', 'C-08']);
     expect(machineryCatalog.map((machine) => machine.id)).toEqual(machineIds);
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
@@ -40,8 +95,46 @@ describe('ядро SADYBA', () => {
     state.lastRealTimestamp = 1_000;
     expect(calculateOfflineMinutes(state, 13_500)).toBe(15);
     expect(calculateOfflineMinutes(state, 13_600)).toBe(15);
+    state.timeScale = 2;
+    expect(calculateOfflineMinutes(state, 13_500)).toBe(30);
+    state.timeScale = 24;
+    expect(calculateOfflineMinutes(state, 13_500)).toBe(360);
     state.isPaused = true;
     expect(calculateOfflineMinutes(state, 100_000)).toBe(0);
+  });
+
+  it('змінює швидкість симуляції навіть на паузі та зберігає масштаб часу', async () => {
+    let state = createInitialState();
+    state = run(state, {
+      commandKey: 'PAUSE-SCALE',
+      commandType: 'TOGGLE_PAUSE',
+      payload: { isPaused: true },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    state = run(state, {
+      commandKey: 'SET-SCALE-5',
+      commandType: 'SET_TIME_SCALE',
+      payload: { timeScale: 5 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.timeScale).toBe(5);
+    expect(state.eventLog.at(-1)).toBe('2026-03-01 07:00 — Швидкість симуляції: 5x.');
+    expect(executeCommand(state, {
+      commandKey: 'PAUSED-ADVANCE',
+      commandType: 'ADVANCE_TIME',
+      payload: { minutes: 75 },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('GAME_PAUSED');
+
+    state = run(state, {
+      commandKey: 'RESUME-SCALE',
+      commandType: 'TOGGLE_PAUSE',
+      payload: { isPaused: false },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    const restored = await deserializeSave(await serializeSave(state));
+    expect(advance(restored, 75).gameMinute).toBe(state.gameMinute + 75);
+    expect(restored.timeScale).toBe(5);
   });
 
   it('ставить на чесну паузу і не змінює час', () => {
@@ -54,6 +147,93 @@ describe('ядро SADYBA', () => {
       commandKey: 'TIME', commandType: 'ADVANCE_TIME',
       payload: { minutes: 15 }, issuedAtGameMinute: paused.gameMinute,
     }).code).toBe('GAME_PAUSED');
+  });
+
+  it('відтворює однакову послідовність команд без системного годинника в рушії', () => {
+    const initial = createInitialState(42);
+    initial.lastRealTimestamp = 1_000;
+    const advanceCommand = {
+      commandKey: 'REPLAY-TICK',
+      commandType: 'ADVANCE_TIME' as const,
+      payload: { minutes: 24 * 60 },
+      issuedAtGameMinute: initial.gameMinute,
+    };
+    const pauseCommand = {
+      commandKey: 'REPLAY-PAUSE',
+      commandType: 'TOGGLE_PAUSE' as const,
+      payload: { isPaused: true },
+      issuedAtGameMinute: initial.gameMinute + 24 * 60,
+    };
+
+    const first = run(run(initial, advanceCommand), pauseCommand);
+    const second = run(run(initial, advanceCommand), pauseCommand);
+
+    expect(first).toEqual(second);
+    expect(first.lastRealTimestamp).toBe(1_000);
+  });
+
+  it('показує прогрес задачі, відновлює його зі збереження та завершує вчасно', async () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state.developmentStage = 2;
+    state.unlockedRegions.push('R-02');
+    state.machines.push({ unitId: 'M-22-01', modelId: 'M-22', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
+    state.workers.push({ workerId: 'W-S04', specialtyId: 'S-04', grade: 1, monthlySalaryUah: 0 });
+    state.batches.push({
+      batchId: 'QUEUED-CARGO', skuCode: 'SKU-21', quantityTons: 1, reservedTons: 0,
+      moisturePct: 14, qualityPct: 95, harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    state = purchaseFuel(state);
+    const startMinute = state.gameMinute;
+    state = run(state, {
+      commandKey: 'QUEUED-DELIVERY', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'QUEUED-CARGO', quantityTons: 1, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+
+    expect(state.scheduledEvents).toHaveLength(2);
+    const restored = await deserializeSave(await serializeSave(state));
+    const partial = advance(restored, 75);
+    expect(partial.activeTask?.durationMinutes).toBe(288);
+    expect(partial.activeTask?.remainingMinutes).toBe(213);
+    const resumed = await deserializeSave(await serializeSave(partial));
+    expect(resumed.activeTask).toEqual(partial.activeTask);
+    expect((resumed.activeTask!.durationMinutes - resumed.activeTask!.remainingMinutes)
+      / resumed.activeTask!.durationMinutes * 100).toBeCloseTo(26.04, 1);
+    const completed = advance(restored, 5 * 60);
+    expect(completed.gameMinute).toBe(startMinute + 5 * 60);
+    expect(completed.activeTask).toBeNull();
+    expect(completed.scheduledEvents).toHaveLength(1);
+    expect(completed.scheduledEvents[0]?.kind).toBe('DAILY_WORLD_UPDATE');
+    expect(completed.ledger.find((entry) => entry.key.startsWith('SALE-DELIVERY-'))?.minute)
+      .toBe(startMinute + 288);
+  });
+
+  it('виконує та переплановує добовий світовий цикл опівночі', () => {
+    let state = createInitialState();
+    state.poultryHouseOwned = true;
+    state.animals.push({ batchId: 'MIDNIGHT-HENS', animalId: 'A-07', heads: 50, healthPct: 100, ageDays: 140 });
+    state.feedStockKg = 1000;
+    state.waterStockCubicMeters = 10;
+
+    state = advance(state, 17 * 60);
+
+    expect(state.gameMinute).toBe(1440);
+    expect(state.calendarDate).toBe('2026-03-02');
+    expect(state.feedStockKg).toBe(994);
+    expect(state.waterStockCubicMeters).toBe(9.9875);
+    expect(state.eggBatches).toHaveLength(1);
+    expect(state.eventLog).toContain(
+      `2026-03-02 00:00 — Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`,
+    );
+    expect(state.scheduledEvents).toEqual([{
+      eventId: 'EVENT-1-DAILY-2880',
+      dueGameMinute: 2880,
+      priority: 0,
+      sequence: 1,
+      kind: 'DAILY_WORLD_UPDATE',
+    }]);
   });
 
   it('дозволяє зберігати світ на паузі', () => {
@@ -112,7 +292,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v31 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v36 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -136,9 +316,11 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(31);
+    expect(restored.schemaVersion).toBe(36);
     expect(restored.machines).toEqual([]);
     expect(restored.workers).toEqual([]);
+    expect(restored.fuelStockLiters).toBe(0);
+    expect(restored.fuelMovements).toEqual([]);
     expect(restored.field.growthRemainingMinutes).toBe(0);
     expect(restored.balance.UAH).toBe(state.balance.UAH);
     expect(restored.poultryHouseOwned).toBe(false);
@@ -147,7 +329,7 @@ describe('ядро SADYBA', () => {
     expect(restored.processedBatches).toEqual([]);
   });
 
-  it('мігрує збереження v28 до v31 із порожнім пташиним господарством', async () => {
+  it('мігрує збереження v28 до v36 із порожнім пташиним господарством', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 28;
@@ -166,12 +348,12 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(31);
+    expect(restored.schemaVersion).toBe(36);
     expect(restored.animals).toEqual([]);
     expect(restored.feedStockKg).toBe(0);
   });
 
-  it('мігрує збереження v29 до v31 без втрати тваринницького стану', async () => {
+  it('мігрує збереження v29 до v36 без втрати тваринницького стану', async () => {
     const state = createInitialState();
     state.poultryHouseOwned = true;
     state.animals.push({ batchId: 'HEN-V29', animalId: 'A-07', heads: 50, healthPct: 96, ageDays: 150 });
@@ -192,13 +374,13 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(31);
+    expect(restored.schemaVersion).toBe(36);
     expect(restored.animals).toEqual(state.animals);
     expect(restored.eggBatches).toEqual(state.eggBatches);
     expect(restored.processingPlantOwned).toBe(false);
   });
 
-  it('мігрує v30 до v31 і зберігає активну доставку з резервом вантажу', async () => {
+  it('мігрує v30 до v36 і зберігає активну доставку з резервом вантажу та подією', async () => {
     const original = createInitialState();
     const legacyEnvelope = JSON.parse(await serializeSave(original));
     legacyEnvelope.state.schemaVersion = 30;
@@ -210,7 +392,7 @@ describe('ядро SADYBA', () => {
     const legacyDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(legacyPayload));
     legacyEnvelope.checksumSha256 = [...new Uint8Array(legacyDigest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
     const migrated = await deserializeSave(JSON.stringify(legacyEnvelope));
-    expect(migrated.schemaVersion).toBe(31);
+    expect(migrated.schemaVersion).toBe(36);
     expect(migrated.unlockedRegions).toEqual(['R-01']);
     expect(migrated.developmentStage).toBe(1);
     expect(migrated.deliveredTonsTotal).toBe(0);
@@ -226,6 +408,7 @@ describe('ядро SADYBA', () => {
       moisturePct: 12, qualityPct: 90, harvestedAtMinute: state.gameMinute,
       expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
     });
+    state = purchaseFuel(state);
     state = run(state, {
       commandKey: 'SAVE-DISPATCH', commandType: 'DELIVER_BATCH',
       payload: { batchId: 'SAVE-CARGO', quantityTons: 7, routeId: 'RT-01' },
@@ -237,7 +420,93 @@ describe('ядро SADYBA', () => {
     expect(validateState({ ...restored, batches: [{ ...restored.batches[0]!, reservedTons: 0 }] })).toBe(false);
   });
 
-  it('мігрує v30 до v31 із початковими регіоном і стадією розвитку', async () => {
+  it('мігрує v31 з активною задачею й відновлює її тривалість', async () => {
+    let active = createInitialState();
+    active.field.leased = true;
+    active.field.soilAnalyzed = false;
+    active = run(active, {
+      commandKey: 'LEGACY-ACTIVE-SOIL',
+      commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' },
+      issuedAtGameMinute: active.gameMinute,
+    });
+    const envelope = JSON.parse(await serializeSave(active));
+    envelope.state.schemaVersion = 31;
+    delete envelope.state.activeTask.durationMinutes;
+    delete envelope.state.scheduledEvents;
+    delete envelope.state.nextScheduledEventSequence;
+    delete envelope.state.timeScale;
+    envelope.checksumSha256 = '';
+    const payload = JSON.stringify(envelope);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+    envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(36);
+    expect(restored.timeScale).toBe(1);
+    expect(restored.scheduledEvents).toHaveLength(2);
+    expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
+    expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)
+      .toBe(active.gameMinute + active.activeTask!.remainingMinutes);
+    expect(restored.activeTask?.durationMinutes).toBe(active.activeTask?.remainingMinutes);
+  });
+
+  it('мігрує v33 із legacy-подією без priority та відновлює тривалість задачі', async () => {
+    let state = createInitialState();
+    state.field.leased = true;
+    state = run(state, {
+      commandKey: 'LEGACY-V33-SOIL',
+      commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    const envelope = JSON.parse(await serializeSave(state));
+    envelope.state.schemaVersion = 33;
+    envelope.state.timeScale = 5;
+    delete envelope.state.activeTask.durationMinutes;
+    envelope.state.scheduledEvents = envelope.state.scheduledEvents
+      .filter((event: { kind: string }) => event.kind === 'TASK_COMPLETION')
+      .map((event: Record<string, unknown>) => {
+        const legacyEvent = { ...event };
+        delete legacyEvent.priority;
+        return legacyEvent;
+      });
+    delete envelope.state.nextScheduledEventSequence;
+    envelope.checksumSha256 = await checksumForEnvelope(envelope);
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(36);
+    expect(restored.timeScale).toBe(5);
+    expect(restored.scheduledEvents).toHaveLength(2);
+    expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
+    expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)
+      .toBe(state.gameMinute + state.activeTask!.remainingMinutes);
+    expect(restored.activeTask?.durationMinutes).toBe(state.activeTask?.remainingMinutes);
+  });
+
+  it('мігрує v35 до порожнього паливного складу без втрати активної задачі', async () => {
+    let state = createInitialState();
+    state.field.leased = true;
+    state = run(state, {
+      commandKey: 'LEGACY-V35-SOIL',
+      commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    const envelope = JSON.parse(await serializeSave(state));
+    envelope.state.schemaVersion = 35;
+    delete envelope.state.fuelStockLiters;
+    delete envelope.state.fuelMovements;
+    envelope.checksumSha256 = await checksumForEnvelope(envelope);
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(36);
+    expect(restored.fuelStockLiters).toBe(0);
+    expect(restored.fuelMovements).toEqual([]);
+    expect(restored.activeTask).toEqual(state.activeTask);
+  });
+
+  it('мігрує v30 до v36 із початковими регіоном і стадією розвитку', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 30;
@@ -250,7 +519,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(31);
+    expect(restored.schemaVersion).toBe(36);
     expect(restored.unlockedRegions).toEqual(['R-01']);
     expect(restored.developmentStage).toBe(1);
     expect(restored.deliveredTonsTotal).toBe(0);
@@ -497,6 +766,11 @@ describe('ядро SADYBA', () => {
     state.field.cropId = 'C-03';
     state.field.stage = 'READY';
 
+    expect(executeCommand(state, {
+      commandKey: 'OWN-HARVEST-NO-FUEL', commandType: 'HARVEST_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('INSUFFICIENT_FUEL_STOCK');
+    state = purchaseFuel(state, 200);
     state = run(state, {
       commandKey: 'OWN-HARVEST', commandType: 'HARVEST_FIELD',
       payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: state.gameMinute,
@@ -504,7 +778,9 @@ describe('ядро SADYBA', () => {
     expect(state.activeTask?.kind).toBe('HARVEST');
     if (state.activeTask?.kind !== 'HARVEST') throw new Error('HARVEST_TASK_MISSING');
     expect(state.activeTask.machineUnitId).toBe('M-06-01');
-    expect(state.ledger.at(-1)?.description).toBe('Власне комбайнування: дизельне паливо');
+    expect(state.fuelMovements.at(-1)?.direction).toBe('OUT');
+    expect(state.fuelMovements.at(-1)?.liters).toBe(114.706);
+    expect(state.fuelStockLiters).toBe(85.294);
     state = advance(state, 6 * 60);
     expect(state.machines[0]?.engineHours).toBeGreaterThan(5.8);
     expect(state.machines[0]?.hoursSinceTo250).toBeGreaterThan(5.8);
@@ -558,6 +834,7 @@ describe('ядро SADYBA', () => {
       moisturePct: 14, qualityPct: 95, harvestedAtMinute: state.gameMinute,
       expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
     });
+    state = purchaseFuel(state);
     const balanceBefore = state.balance.UAH;
 
     state = run(state, {
@@ -567,7 +844,9 @@ describe('ядро SADYBA', () => {
     });
     expect(state.batches[0]?.reservedTons).toBe(6);
     expect(state.activeTask?.kind).toBe('DELIVERY');
-    expect(state.ledger.at(-1)?.description).toContain('Пальне на рейс');
+    expect(state.fuelMovements.at(-1)?.direction).toBe('OUT');
+    expect(state.fuelMovements.at(-1)?.liters).toBe(57.6);
+    expect(state.fuelStockLiters).toBe(42.4);
 
     state = run(state, {
       commandKey: 'SELL-UNRESERVED', commandType: 'SELL_BATCH',
@@ -616,10 +895,15 @@ describe('ядро SADYBA', () => {
       payload: { batchId: 'CAPACITY-CARGO', quantityTons: 21, routeId: 'RT-01' },
       issuedAtGameMinute: state.gameMinute,
     }).code).toBe('TRUCK_PAYLOAD_EXCEEDED');
+    expect(executeCommand(state, {
+      commandKey: 'NO-FUEL', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'CAPACITY-CARGO', quantityTons: 20, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('INSUFFICIENT_FUEL_STOCK');
     state.balance.UAH = 1_000;
     expect(executeCommand(state, {
-      commandKey: 'FUEL-UNAFFORDABLE', commandType: 'DELIVER_BATCH',
-      payload: { batchId: 'CAPACITY-CARGO', quantityTons: 20, routeId: 'RT-01' },
+      commandKey: 'FUEL-UNAFFORDABLE', commandType: 'BUY_FUEL',
+      payload: { liters: 100 },
       issuedAtGameMinute: state.gameMinute,
     }).code).toBe('INSUFFICIENT_FUNDS');
   });

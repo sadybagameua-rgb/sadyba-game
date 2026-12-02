@@ -14,10 +14,13 @@ export type AnimalId =
 export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type RegionId = 'R-01' | 'R-02';
+export const TIME_SCALES = [1, 2, 5, 10, 24] as const;
+export type TimeScale = (typeof TIME_SCALES)[number];
 
 export interface DeliveryTask {
   taskId: string;
   kind: 'DELIVERY';
+  durationMinutes: number;
   remainingMinutes: number;
   batchId: string;
   quantityTons: number;
@@ -31,10 +34,32 @@ export interface FieldTask {
   taskId: string;
   kind: 'SOIL_ANALYSIS' | 'SOWING' | 'HARVEST';
   targetFieldId: 'FIELD-01';
+  durationMinutes: number;
   remainingMinutes: number;
   machineUnitId?: string;
   operationHours?: number;
 }
+
+export interface ScheduledTaskCompletionEvent {
+  eventId: string;
+  dueGameMinute: number;
+  priority: 1;
+  sequence: number;
+  kind: 'TASK_COMPLETION';
+  taskId: string;
+}
+
+export interface ScheduledDailyWorldUpdateEvent {
+  eventId: string;
+  dueGameMinute: number;
+  priority: 0;
+  sequence: number;
+  kind: 'DAILY_WORLD_UPDATE';
+}
+
+export type ScheduledSimulationEvent = ScheduledDailyWorldUpdateEvent | ScheduledTaskCompletionEvent;
+
+export type ActiveTask = FieldTask | DeliveryTask;
 
 export interface LedgerEntry {
   key: string;
@@ -43,6 +68,14 @@ export interface LedgerEntry {
   currency: Currency;
   amount: number;
   description: string;
+}
+
+export interface FuelMovement {
+  movementId: string;
+  minute: number;
+  direction: 'IN' | 'OUT';
+  liters: number;
+  reason: string;
 }
 
 export interface Batch {
@@ -110,7 +143,7 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 31;
+  schemaVersion: 36;
   regionId: 'R-01';
   unlockedRegions: RegionId[];
   developmentStage: 1 | 2 | 3;
@@ -118,9 +151,12 @@ export interface WorldState {
   gameMinute: number;
   calendarDate: string;
   isPaused: boolean;
+  timeScale: TimeScale;
   lastRealTimestamp: number;
   balance: Record<Currency, number>;
   ledger: LedgerEntry[];
+  fuelStockLiters: number;
+  fuelMovements: FuelMovement[];
   processedCommandKeys: string[];
   field: Field;
   batches: Batch[];
@@ -137,7 +173,9 @@ export interface WorldState {
   processingDay: string | null;
   payrollArrearsUah: number;
   seasonComplete: boolean;
-  activeTask: null | FieldTask | DeliveryTask;
+  activeTask: ActiveTask | null;
+  scheduledEvents: ScheduledSimulationEvent[];
+  nextScheduledEventSequence: number;
   seasonYear: number;
   weather: 'CLEAR' | 'RAIN';
   unlockedUiTabs: string[];
@@ -148,6 +186,7 @@ export interface WorldState {
 export type Command =
   | { commandKey: string; commandType: 'ADVANCE_TIME'; payload: { minutes: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TOGGLE_PAUSE'; payload: { isPaused: boolean }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SET_TIME_SCALE'; payload: { timeScale: TimeScale }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ANALYZE_SOIL'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: 'FIELD-01'; cropId: 'C-03' | 'C-08' }; issuedAtGameMinute: number }
@@ -155,6 +194,7 @@ export type Command =
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'START_NEXT_SEASON'; payload: { year: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SERVICE_MACHINE'; payload: { unitId: string; serviceType: 'TO250' | 'REPAIR' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUY_FUEL'; payload: { liters: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUILD_POULTRY_HOUSE'; payload: { infrastructureId: 'INF-11' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_LAYERS'; payload: { heads: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_ANIMAL_RESOURCE'; payload: { skuCode: 'SKU-59' | 'SKU-60'; quantity: number }; issuedAtGameMinute: number }

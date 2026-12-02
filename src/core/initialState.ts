@@ -8,7 +8,7 @@ export function createInitialState(seed = 20260301): WorldState {
   const deterministicWeather = (value ^ (value >>> 16)) & 1;
 
   return {
-    schemaVersion: 31,
+    schemaVersion: 36,
     regionId: 'R-01',
     unlockedRegions: ['R-01'],
     developmentStage: 1,
@@ -16,9 +16,12 @@ export function createInitialState(seed = 20260301): WorldState {
     gameMinute: 7 * 60,
     calendarDate: '2026-03-01',
     isPaused: false,
+    timeScale: 1,
     lastRealTimestamp: 0,
     balance: { UAH: assumptions.startBalanceUah, EUR: 0, USD: 0 },
     ledger: [],
+    fuelStockLiters: 0,
+    fuelMovements: [],
     processedCommandKeys: [],
     field: {
       fieldId: 'FIELD-01',
@@ -49,6 +52,14 @@ export function createInitialState(seed = 20260301): WorldState {
     payrollArrearsUah: 0,
     seasonComplete: false,
     activeTask: null,
+    scheduledEvents: [{
+      eventId: 'EVENT-0-DAILY-1440',
+      dueGameMinute: 1440,
+      priority: 0,
+      sequence: 0,
+      kind: 'DAILY_WORLD_UPDATE',
+    }],
+    nextScheduledEventSequence: 1,
     seasonYear: 2026,
     weather: deterministicWeather === 0 ? 'CLEAR' : 'RAIN',
     unlockedUiTabs: ['UI-01', 'UI-02', 'UI-03', 'UI-09', 'UI-12'],
