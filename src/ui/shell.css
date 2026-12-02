@@ -112,6 +112,7 @@
 .section-placeholder .eyebrow {
   margin: 0;
   color: var(--gold);
+  font-size: 12px;
 }
 
 .section-placeholder h1 {

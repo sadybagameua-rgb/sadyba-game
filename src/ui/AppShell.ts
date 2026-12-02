@@ -52,8 +52,8 @@ export function renderAppShell(state: WorldState, gameScreen: string, overlays =
       <div class="app-content" id="main-content" tabindex="-1">${gameContent}</div>
       <div class="news-ticker" role="group" aria-label="Остання подія">
         ${icon('news', 19)}
-        <button type="button" class="ticker-message" data-action="open-journal" aria-label="Відкрити журнал подій">${latestNews ? `<time>${latestNews.date} ${latestNews.time}</time> · ${latestNews.text}` : 'Господарство створено. Подій поки немає.'}</button>
-        <button type="button" class="ticker-journal" data-action="open-journal">${icon('checks', 18)}<span>Журнал</span></button>
+        <button type="button" class="ticker-message" data-action="open-journal" data-focus-key="ticker-message" aria-label="Відкрити журнал подій">${latestNews ? `<time>${latestNews.date} ${latestNews.time}</time> · ${latestNews.text}` : 'Господарство створено. Подій поки немає.'}</button>
+        <button type="button" class="ticker-journal" data-action="open-journal" data-focus-key="ticker-journal">${icon('checks', 18)}<span>Журнал</span></button>
       </div>
       <nav class="bottom-nav" aria-label="Розділи гри">
         <div class="bottom-nav-track">

@@ -3,7 +3,7 @@ import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
-import { SceneLayer } from './scene/SceneLayer';
+import type { SceneLayer } from './scene/SceneLayer';
 import { TIME_SCALES } from './core/types';
 import {
   getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe,
@@ -13,7 +13,7 @@ import { renderAppShell } from './ui/AppShell';
 import { advanceToNextDay } from './ui/commands/advanceToNextDay';
 import { formatGameDateTime, formatMoney } from './ui/format';
 import { icon } from './ui/icons';
-import { APP_SECTIONS, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import { selectNextGoal } from './ui/selectors/nextGoal';
@@ -52,7 +52,47 @@ let tickerPaused = false;
 let lastRenderedCash = state.balance.UAH;
 let advanceBusy = false;
 let focusAfterRenderKey: string | null = null;
-const sceneLayer = new SceneLayer();
+let sceneLayer: SceneLayer | null = null;
+let sceneLoading: Promise<void> | null = null;
+let sceneFailed = false;
+
+function updateScene(): void {
+  const isYard = getSectionFromHash(window.location.hash) === 'dvir';
+  const layerElement = document.querySelector<HTMLElement>('#scene-layer');
+  if (!layerElement) throw new Error('SCENE_LAYER_MISSING');
+  layerElement.hidden = !isYard;
+  if (!isYard) {
+    sceneLayer?.pause();
+    return;
+  }
+  if (sceneLayer) {
+    sceneLayer.update({ field: state.field, weather: state.weather });
+    sceneLayer.resume();
+    return;
+  }
+  if (sceneLoading || sceneFailed) return;
+  const canvas = document.querySelector<HTMLCanvasElement>('#scene-canvas');
+  const unavailable = document.querySelector<HTMLElement>('#scene-unavailable');
+  if (!canvas || !unavailable) throw new Error('SCENE_ELEMENTS_MISSING');
+  sceneLoading = import('./scene/SceneLayer').then(({ SceneLayer: Layer }) => {
+    const layer = new Layer();
+    layer.setQuality(window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop');
+    layer.update({ field: state.field, weather: state.weather });
+    if (!layer.mountOnce(canvas)) {
+      layer.dispose();
+      sceneFailed = true;
+      unavailable.hidden = false;
+      return;
+    }
+    sceneLayer = layer;
+    layerElement.classList.add('scene-ready');
+    if (getSectionFromHash(window.location.hash) !== 'dvir') layer.pause();
+  }).catch((error: unknown) => {
+    sceneFailed = true;
+    unavailable.hidden = false;
+    console.error('Не вдалося завантажити 3D-сцену:', error);
+  }).finally(() => { sceneLoading = null; });
+}
 
 async function loadGame(): Promise<void> {
   const saved = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
@@ -169,6 +209,8 @@ function render(): void {
   const appRoot = getRoot();
   const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
   const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
+  const drawerScrollTop = appRoot.querySelector<HTMLElement>('.estate-content')?.scrollTop ?? 0;
+  const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
   const goal = selectNextGoal(state, selectedCropId);
@@ -353,24 +395,17 @@ function render(): void {
             <div class="farm-stat-line"><dt>Досвід</dt><dd><strong title="Система досвіду ще не реалізована">—</strong></dd></div>
           </dl>
         </aside>
-        <section class="premium-center" aria-label="Головна панель двору">
-          <header class="premium-heading">
-            <p class="yard-kicker">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p>
-            <h1>Ваша садиба починається тут.</h1>
-            <p>Крок за кроком пройдіть перший сезон — від оренди землі до продажу врожаю.</p>
-          </header>
-          <article class="yard-glass goal-card" aria-labelledby="goal-title">
-            <div class="yard-panel-title"><div><p class="yard-kicker">ВАШ НАСТУПНИЙ КРОК</p><h2 id="goal-title">${goal.title}</h2></div></div>
-            <p>${goal.description}</p>
-            ${activeTask?.kind === 'task' ? `<div class="quest-card"><strong>${activeTask.title}</strong>${progressBar('Прогрес задачі', activeTask.progressPct)}<span>${activeTask.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %${activeTask.unitId ? ` · ${activeTask.unitId}` : ''}</span><time>${activeTask.etaDateTime}</time></div>` : ''}
-            ${growthQuest?.kind === 'growth' ? `<div class="quest-card"><strong>${growthQuest.cropName} · ріст</strong>${progressBar('Ріст культури', growthQuest.progressPct)}<span>${growthQuest.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %</span></div>` : ''}
-            <button type="button" class="primary-button goal-action" data-action="goal" data-focus-key="goal-action" ${goal.disabled || !goal.command ? 'disabled aria-disabled="true"' : ''}>${goal.action}<span aria-hidden="true">→</span></button>
-            ${emptyQuest?.kind === 'empty' ? `<p class="empty-state">${emptyQuest.title}. Виконайте наступний крок, щоб розпочати роботу.</p>` : ''}
-          </article>
-        </section>
+        <div class="premium-center" aria-hidden="true"></div>
         <aside class="yard-glass yard-side-right" aria-labelledby="active-quests-title">
           <div class="yard-panel-title"><div><p class="yard-kicker">СИМУЛЯЦІЯ</p><h2 id="active-quests-title">Активні завдання</h2></div>${state.isPaused ? '<span class="pause-badge">ПАУЗА</span>' : ''}</div>
           ${activeTask?.kind === 'task' ? `<div class="quest-card"><strong>${activeTask.title}</strong>${progressBar('Прогрес задачі', activeTask.progressPct)}<span>${activeTask.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %${activeTask.unitId ? ` · ${activeTask.unitId}` : ''}</span><time>${activeTask.etaDateTime}</time></div>` : growthQuest?.kind === 'growth' ? `<div class="quest-card"><strong>${growthQuest.cropName} · ріст</strong>${progressBar('Ріст культури', growthQuest.progressPct)}<span>${growthQuest.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %</span></div>` : `<p class="empty-state">${emptyQuest?.kind === 'empty' ? emptyQuest.title : 'Немає активних робіт'}</p>`}
+          <article class="goal-card" aria-labelledby="goal-title">
+            <p class="yard-kicker">ВАШ НАСТУПНИЙ КРОК</p><h3 id="goal-title">${goal.title}</h3>
+            <p>${goal.description}</p>
+            ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="premium-crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя</option></select></label>` : ''}
+            <button type="button" class="primary-button goal-action" data-action="goal" data-focus-key="goal-action" ${goal.disabled || !goal.command ? 'disabled aria-disabled="true"' : ''}>${goal.action}<span aria-hidden="true">→</span></button>
+            ${goal.disabled ? '<p class="goal-unavailable">Дія зараз недоступна: перевірте умови, кошти, погоду та поточні роботи.</p>' : ''}
+          </article>
           <div class="yard-panel-title event-heading"><div><p class="yard-kicker">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div><button type="button" class="icon-button" data-action="open-journal" data-focus-key="journal-open" aria-label="Відкрити журнал подій">${icon('news', 19)}</button></div>
           <div class="premium-events">${tickerItems.map((event) => `<p><time>${event.date} ${event.time}</time> · ${event.text}</p>`).join('') || `<p>${state.eventLog.at(-1) ?? 'Подій поки немає.'}</p>`}</div>
           ${notice ? `<p class="notice" role="status">${notice}</p>` : ''}
@@ -417,6 +452,10 @@ function render(): void {
   if (nextFocus) nextFocus.focus({ preventScroll: true });
   const content = appRoot.querySelector<HTMLElement>('.app-content');
   if (content) content.scrollTop = contentScrollTop;
+  const drawerContent = appRoot.querySelector<HTMLElement>('.estate-content');
+  if (drawerContent) drawerContent.scrollTop = drawerScrollTop;
+  const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
+  if (journalContent) journalContent.scrollTop = journalScrollTop;
   const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
   const cashDelta = appRoot.querySelector<HTMLElement>('[data-cash-delta]');
   if (cashValue && state.balance.UAH !== lastRenderedCash) {
@@ -486,12 +525,14 @@ function render(): void {
     if (goal.command) issue(goal.command);
     });
   });
-  appRoot.querySelector<HTMLSelectElement>('[data-crop-choice]')?.addEventListener('change', (event) => {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (value === 'C-03' || value === 'C-08') {
-      selectedCropId = value;
-      render();
-    }
+  appRoot.querySelectorAll<HTMLSelectElement>('[data-crop-choice]').forEach((select) => {
+    select.addEventListener('change', (event) => {
+      const value = (event.currentTarget as HTMLSelectElement).value;
+      if (value === 'C-03' || value === 'C-08') {
+        selectedCropId = value;
+        render();
+      }
+    });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -504,8 +545,8 @@ function render(): void {
       advanceBusy = true;
       render();
       window.requestAnimationFrame(() => {
-        advanceToNextDay(() => state, (command) => issue(command, false, false));
-        notice = `Настав ${formatGameDateTime(state.calendarDate, state.gameMinute % 1440)}.`;
+        const advanced = advanceToNextDay(() => state, (command) => issue(command, false, false));
+        if (advanced) notice = `Настав ${formatGameDateTime(state.calendarDate, state.gameMinute % 1440)}.`;
         advanceBusy = false;
         void persist();
         render();
@@ -768,7 +809,7 @@ function render(): void {
     });
   });
 
-  sceneLayer.update({ field: state.field, weather: state.weather });
+  updateScene();
 }
 
 document.addEventListener('keydown', (event) => {
@@ -807,14 +848,9 @@ document.addEventListener('keydown', (event) => {
 });
 
 await loadGame();
-const sceneCanvas = document.querySelector<HTMLCanvasElement>('#scene-canvas');
-if (!sceneCanvas) throw new Error('SCENE_CANVAS_MISSING');
 const mobileQuality = window.matchMedia('(max-width: 760px)');
-sceneLayer.setQuality(mobileQuality.matches ? 'mobile' : 'desktop');
-sceneLayer.update({ field: state.field, weather: state.weather });
-void sceneLayer.mountOnce(sceneCanvas);
 mobileQuality.addEventListener('change', (event) => {
-  sceneLayer.setQuality(event.matches ? 'mobile' : 'desktop');
+  sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
 });
 window.addEventListener('hashchange', render);
 normalizeInitialRoute();

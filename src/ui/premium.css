@@ -7,6 +7,8 @@
   pointer-events: none;
 }
 
+#scene-layer[hidden] { display: none; }
+
 #scene-poster,
 #scene-canvas {
   position: absolute;
@@ -84,6 +86,7 @@
 .app-hud {
   z-index: var(--z-hud);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px 24px;
   background: var(--glass-strong);
@@ -102,6 +105,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  min-height: 44px;
   color: var(--text);
   font-family: Georgia, "Times New Roman", serif;
   font-size: 22px;
@@ -134,7 +138,7 @@
 .hud-pause,
 .hud-speed button,
 .ticker-journal {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--glass-border);
   border-radius: 9px;
   background: rgba(10, 26, 17, .92);
@@ -177,7 +181,7 @@
 .hud-fuel i b { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
 
 .hud-speed { display: flex; gap: 4px; }
-.hud-speed button { min-width: 38px; min-height: 40px; padding: 0 7px; }
+.hud-speed button { min-width: 44px; min-height: 44px; padding: 0 7px; }
 .hud-speed button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); box-shadow: var(--gold-glow); }
 .hud-speed button:disabled { opacity: .58; cursor: not-allowed; }
 
@@ -196,7 +200,7 @@
 }
 
 .news-ticker > svg { flex: 0 0 auto; color: var(--gold); }
-.ticker-message { flex: 1 1 auto; overflow: hidden; border: 0; background: transparent; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.ticker-message { flex: 1 1 auto; min-height: 44px; overflow: hidden; border: 0; background: transparent; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .ticker-message time { color: var(--gold-strong); font-variant-numeric: tabular-nums; }
 .ticker-journal { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; }
 .ticker-journal svg { color: var(--gold); }
@@ -243,6 +247,10 @@
   backdrop-filter: blur(14px) saturate(1.15);
   pointer-events: auto;
 }
+.app-content { pointer-events: none; }
+.app-content > .premium-yard { pointer-events: none; }
+.premium-layout { pointer-events: none; }
+.premium-heading, .yard-glass, .yard-actions { pointer-events: auto; }
 
 .yard-glass h2,
 .yard-glass h3 { margin: 0; color: var(--text); }
@@ -261,10 +269,16 @@
 .premium-heading h1 { margin: 0 0 7px; color: var(--text); font: 700 clamp(24px, 2.4vw, 34px)/1.15 Georgia, "Times New Roman", serif; letter-spacing: -.02em; text-shadow: 0 2px 12px #06120b; }
 .premium-heading p:last-child { margin: 0; color: #eef0e4; font-size: 14px; line-height: 1.5; }
 
-.goal-card { padding: 18px; }
-.goal-card h2 { font-size: 20px; }
+.goal-card { margin-top: 12px; padding: 14px 0 0; border-top: 1px solid rgba(232,181,74,.2); }
+.goal-card h3 { font-size: 16px; }
 .goal-card p { margin: 9px 0 12px; color: #e0e4d8; font-size: 14px; line-height: 1.5; }
 .goal-card .goal-action { min-height: 48px; }
+.goal-card .goal-action { width: 100%; min-width: 0; border: 1px solid var(--gold); background: var(--gold-grad); color: var(--bg-0); font-size: 14px; }
+.goal-card .goal-action:disabled { border-color: var(--glass-border); background: var(--bg-1); color: var(--text-disabled); }
+.premium-crop-picker { display: grid; gap: 6px; margin-bottom: 12px; color: var(--text); font-size: 12px; }
+.premium-crop-picker select { min-height: 44px; border: 1px solid var(--gold); border-radius: 8px; background: var(--bg-0); color: var(--text); font: inherit; }
+.goal-card .goal-unavailable { font-size: 12px; }
+.premium-yard .empty-state, .premium-yard .notice, .premium-yard .error { color: var(--text); font-size: 12px; }
 .quest-card { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid rgba(232,181,74,.2); }
 .quest-card strong { color: var(--text); font-size: 14px; }
 .quest-card span { color: #d8ddcf; font-size: 12px; }
@@ -337,6 +351,7 @@
 .app-shell button:disabled { cursor: not-allowed; }
 
 @media (max-width: 900px) {
+  .app-content { pointer-events: auto; }
   .app-hud { padding: 8px 12px; }
   .hud-resource-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .hud-speed { grid-column: 1 / -1; justify-content: center; }
@@ -347,14 +362,14 @@
   .app-brand svg { width: 24px; height: 24px; }
   .hud-date-time { min-height: 38px; max-width: 52vw; padding: 0 8px; font-size: 12px; }
   .hud-date-time svg { width: 17px; height: 17px; }
-  .hud-pause { min-height: 38px; padding: 0 9px; }
+  .hud-pause { min-width: 44px; min-height: 44px; padding: 0 9px; }
   .hud-pause span { display: none; }
   .hud-chip { min-height: 42px; padding: 4px 8px; }
   .hud-chip strong { font-size: 12px; }
   .hud-chip small { font-size: 12px; }
-  .hud-speed button { min-width: 44px; min-height: 36px; }
+  .hud-speed button { min-width: 44px; min-height: 44px; }
   .news-ticker { gap: 7px; padding: 0 10px; }
-  .ticker-journal { min-height: 34px; padding: 0 8px; }
+  .ticker-journal { min-width: 44px; min-height: 44px; padding: 0 8px; }
   .ticker-journal span { display: none; }
   .ticker-message { font-size: 12px; }
   .bottom-nav { padding: 3px 8px calc(3px + env(safe-area-inset-bottom)); }
@@ -366,9 +381,9 @@
   .premium-heading { margin: auto 0 0; padding: 12px; }
   .premium-heading h1 { font-size: 24px; }
   .yard-glass { padding: 14px; }
-  .yard-side-left { order: 2; }
+  .yard-side-left { order: 3; }
   .premium-center { order: 1; }
-  .yard-side-right { order: 3; }
+  .yard-side-right { order: 2; }
   .yard-actions { position: sticky; bottom: 0; justify-content: stretch; gap: 8px; margin-top: 4px; padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(8,24,16,.95) 24%); }
   .yard-actions button { min-height: 48px; }
   .yard-actions .next-day { flex: 2; }
