@@ -1,0 +1,4 @@
+[
+  { "id": "R-01", "name": "Лісостеп", "assumption": "SOURCE" },
+  { "id": "R-02", "name": "Південний ринок", "assumption": "ASSUMPTION" }
+]

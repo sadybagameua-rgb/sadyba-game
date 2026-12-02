@@ -7,7 +7,10 @@ import animalData from './animals.json';
 import infrastructureData from './infrastructure.json';
 import processingData from './processing.json';
 import processedProductData from './processed-products.json';
-import type { AnimalId, MachineId, ProcessedSku, ResourceId, SpecialtyId } from '../core/types';
+import regionData from './regions.json';
+import routeData from './routes.json';
+import developmentStageData from './development-stages.json';
+import type { AnimalId, MachineId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
 
 const cropSchema = z.object({
   id: z.enum(['C-03', 'C-08']),
@@ -107,6 +110,32 @@ const processingRecipeSchema = z.object({
   assumption: z.literal('ASSUMPTION'),
 });
 
+const regionSchema = z.object({
+  id: z.enum(['R-01', 'R-02']),
+  name: z.string().min(1),
+  assumption: z.enum(['SOURCE', 'ASSUMPTION']),
+});
+
+const routeSchema = z.object({
+  id: z.literal('RT-01'),
+  originRegionId: z.literal('R-01'),
+  destinationRegionId: z.literal('R-02'),
+  distanceKmOneWay: z.number().positive(),
+  averageSpeedKph: z.number().positive(),
+  marketPriceMultiplier: z.number().positive(),
+  requiredDevelopmentStage: z.union([z.literal(2), z.literal(3)]),
+  assumption: z.literal('ASSUMPTION'),
+});
+
+const developmentStageSchema = z.object({
+  stage: z.union([z.literal(2), z.literal(3)]),
+  name: z.string().min(1),
+  upgradeCostUah: z.number().positive(),
+  requiredDeliveredTons: z.number().nonnegative(),
+  unlocksRegions: z.array(z.enum(['R-01', 'R-02'])),
+  assumption: z.literal('ASSUMPTION'),
+});
+
 export const machineryCatalog = z.array(machineSchema).parse(machineryData);
 export const staffCatalog = z.array(staffSchema).parse(staffData);
 export const resourceCatalog = z.array(resourceSchema).parse(resourceData);
@@ -114,6 +143,9 @@ export const animalCatalog = z.array(animalSchema).parse(animalData);
 export const infrastructureCatalog = z.array(infrastructureSchema).parse(infrastructureData);
 export const processedProductCatalog = z.array(processedProductSchema).parse(processedProductData);
 export const processingRecipeCatalog = z.array(processingRecipeSchema).parse(processingData);
+export const regionCatalog = z.array(regionSchema).parse(regionData);
+export const routeCatalog = z.array(routeSchema).parse(routeData);
+export const developmentStageCatalog = z.array(developmentStageSchema).parse(developmentStageData);
 
 function assertCatalogIntegrity(): void {
   const machineCatalogIds = machineryCatalog.map((item) => item.id);
@@ -162,6 +194,15 @@ function assertCatalogIntegrity(): void {
     recipe.outputs.reduce((sum, output) => sum + output.tonsPerInputTon, 0) > 1)) {
     throw new Error('PROCESSING_OUTPUTS_EXCEED_INPUT_MASS');
   }
+  const regionIds = regionCatalog.map((region) => region.id);
+  if (new Set(regionIds).size !== regionIds.length || !regionIds.includes('R-01') || !regionIds.includes('R-02')
+    || routeCatalog.some((route) => !regionIds.includes(route.destinationRegionId))) {
+    throw new Error('REGION_CATALOG_REFERENCE_INVALID');
+  }
+  const stageNumbers = developmentStageCatalog.map((stage) => stage.stage);
+  if (new Set(stageNumbers).size !== stageNumbers.length || !stageNumbers.includes(2) || !stageNumbers.includes(3)) {
+    throw new Error('DEVELOPMENT_STAGE_CATALOG_INCOMPLETE');
+  }
 }
 
 assertCatalogIntegrity();
@@ -206,4 +247,22 @@ export function getProcessingRecipe(id: 'PR-01') {
   const recipe = processingRecipeCatalog.find((item) => item.id === id);
   if (!recipe) throw new Error(`UNKNOWN_PROCESSING_RECIPE:${id}`);
   return recipe;
+}
+
+export function getRegion(id: RegionId) {
+  const region = regionCatalog.find((item) => item.id === id);
+  if (!region) throw new Error(`UNKNOWN_REGION:${id}`);
+  return region;
+}
+
+export function getRoute(id: 'RT-01') {
+  const route = routeCatalog.find((item) => item.id === id);
+  if (!route) throw new Error(`UNKNOWN_ROUTE:${id}`);
+  return route;
+}
+
+export function getDevelopmentStage(stage: 2 | 3) {
+  const definition = developmentStageCatalog.find((item) => item.stage === stage);
+  if (!definition) throw new Error(`UNKNOWN_DEVELOPMENT_STAGE:${stage}`);
+  return definition;
 }

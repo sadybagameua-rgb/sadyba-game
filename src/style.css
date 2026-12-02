@@ -116,6 +116,11 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .egg-list { margin-top: 20px; }
 .egg-list h3 { color: #788276; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 8px; }
 .processing-panel { margin-bottom: 16px; }
+.development-panel { margin-bottom: 16px; }
+.route-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 12px; border: 1px solid #eef0ea; border-radius: 8px; background: #fbfcf8; }
+.route-card strong { display: block; color: #435144; font-size: 10px; }
+.route-card small { display: block; margin-top: 5px; color: #929a8f; font-size: 9px; }
+.route-card .panel-copy { margin: 0; text-align: right; }
 .processing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .processing-grid h3 { color: #788276; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 8px; }
 .assets-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; margin-top: 20px; }
@@ -162,4 +167,6 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
   .plan-step, .plan-step:nth-child(3) { border-left: 0; padding-left: 0; }
   .batch-row { gap: 8px; }
   .batch-row > strong { font-size: 10px; }
+ .route-card { align-items: flex-start; flex-direction: column; }
+ .route-card .panel-copy { text-align: left; }
 }

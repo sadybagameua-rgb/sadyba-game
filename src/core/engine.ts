@@ -1,6 +1,7 @@
 import { assumptions } from './config';
 import {
-  getAnimal, getCrop, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe, getResource, getSpecialty,
+  getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct,
+  getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import type { Batch, Command, CommandResult, LedgerEntry, WorldState } from './types';
 
@@ -62,17 +63,38 @@ function accept(previous: WorldState, state: WorldState, code: string, events: s
 function completeActiveTask(state: WorldState): void {
   const task = state.activeTask;
   if (!task) return;
-  if (task.kind === 'SOIL_ANALYSIS') {
+  if (task.kind === 'DELIVERY') {
+    const batch = state.batches.find((item) => item.batchId === task.batchId);
+    if (!batch || batch.reservedTons < task.quantityTons || batch.quantityTons < task.quantityTons) {
+      throw new Error('DELIVERY_CARGO_RESERVATION_INVALID');
+    }
+    batch.reservedTons = Number((batch.reservedTons - task.quantityTons).toFixed(3));
+    batch.quantityTons = Number((batch.quantityTons - task.quantityTons).toFixed(3));
+    const incomeKey = `SALE-${task.taskId}`;
+    const revenue = Number((task.quantityTons * task.salePriceUahPerTon).toFixed(2));
+    state.processedCommandKeys.push(incomeKey);
+    addLedger(state, incomeKey, 'INCOME', revenue, `Доставка до ${getRegion(getRoute(task.routeId).destinationRegionId).name}`);
+    state.deliveredTonsTotal = Number((state.deliveredTonsTotal + task.quantityTons).toFixed(3));
+    const truck = state.machines.find((machine) => machine.unitId === task.truckUnitId);
+    if (!truck) throw new Error('DELIVERY_TRUCK_MISSING');
+    truck.engineHours = Number((truck.engineHours + task.operationHours).toFixed(2));
+    truck.hoursSinceTo250 = Number((truck.hoursSinceTo250 + task.operationHours).toFixed(2));
+    truck.conditionPct = Math.max(10, Number((truck.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+    const payrollEvent = settlePayrollArrears(state, incomeKey);
+    state.eventLog.push(`Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
+    if (payrollEvent) state.eventLog.push(payrollEvent);
+    const seasonEvents: string[] = [];
+    completeSeasonIfCropsCleared(state, seasonEvents);
+    state.eventLog.push(...seasonEvents);
+  } else if (task.kind === 'SOIL_ANALYSIS') {
     state.field.soilAnalyzed = true;
     state.field.stage = 'FALLOW';
-  }
-  if (task.kind === 'SOWING') {
+  } else if (task.kind === 'SOWING') {
     state.field.stage = 'GROWING';
     state.field.growthRemainingMinutes = state.field.cropId === 'C-03'
       ? assumptions.barleyGrowthDurationGameMinutes
       : assumptions.soybeanGrowthDurationGameMinutes;
-  }
-  if (task.kind === 'HARVEST') {
+  } else if (task.kind === 'HARVEST') {
     const cropId = state.field.cropId;
     if (!cropId) return;
     const yieldPerHa = cropId === 'C-03' ? assumptions.barleyYieldPerHaTons : assumptions.soybeanYieldPerHaTons;
@@ -320,6 +342,7 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     state.field.stage = 'FALLOW';
     state.field.progressPct = 0;
     state.field.growthRemainingMinutes = 0;
+    state.field.previousCropId = null;
     state.field.moisturePct = assumptions.initialMoisturePct;
     state.activeTask = null;
     events = [`Почато сезон ${currentYear}: договір оренди продовжено.`];
@@ -340,11 +363,59 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
       events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
     }
+  } else if (command.commandType === 'UPGRADE_DEVELOPMENT_STAGE') {
+    if (!state.seasonComplete) return reject(current, 'SEASON_NOT_COMPLETE');
+    if (command.payload.stage !== state.developmentStage + 1) return reject(current, 'INVALID_DEVELOPMENT_STAGE');
+    const stage = getDevelopmentStage(command.payload.stage);
+    if (state.deliveredTonsTotal < stage.requiredDeliveredTons) return reject(current, 'DELIVERY_MILESTONE_REQUIRED');
+    if (state.balance.UAH < stage.upgradeCostUah) return reject(current, 'INSUFFICIENT_FUNDS');
+    addLedger(state, command.commandKey, 'EXPENSE', stage.upgradeCostUah, `Перехід на рівень: ${stage.name}`);
+    state.developmentStage = stage.stage;
+    state.unlockedRegions = [...new Set([...state.unlockedRegions, ...stage.unlocksRegions])];
+    events = [`Господарство перейшло на рівень ${stage.stage}: ${stage.name}.`];
+  } else if (command.commandType === 'DELIVER_BATCH') {
+    if (state.activeTask) return reject(current, 'ACTIVE_TASK_EXISTS');
+    const route = getRoute(command.payload.routeId);
+    if (state.developmentStage < route.requiredDevelopmentStage
+      || !state.unlockedRegions.includes(route.destinationRegionId)) return reject(current, 'ROUTE_LOCKED');
+    const truck = state.machines.find((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
+    if (!truck) return reject(current, 'FREIGHT_TRUCK_REQUIRED');
+    if (!state.workers.some((worker) => worker.specialtyId === 'S-04')) return reject(current, 'DRIVER_REQUIRED');
+    const truckDefinition = getMachine('M-22');
+    if (truckDefinition.payloadTons === undefined || truckDefinition.fuelLitersPer100Km === undefined) {
+      throw new Error('M22_ROUTE_PARAMETERS_MISSING');
+    }
+    const batch = state.batches.find((item) => item.batchId === command.payload.batchId);
+    if (!batch) return reject(current, 'BATCH_NOT_FOUND');
+    if (batch.reservedTons > 0) return reject(current, 'BATCH_RESERVED');
+    if (!Number.isFinite(command.payload.quantityTons) || command.payload.quantityTons <= 0
+      || !Number.isInteger(command.payload.quantityTons * 1000)
+      || command.payload.quantityTons > batch.quantityTons) return reject(current, 'INVALID_QUANTITY');
+    if (command.payload.quantityTons > truckDefinition.payloadTons) return reject(current, 'TRUCK_PAYLOAD_EXCEEDED');
+    const crop = batch.skuCode === 'SKU-21' ? getCrop('C-03') : getCrop('C-08');
+    const operationHours = (route.distanceKmOneWay * 2) / route.averageSpeedKph;
+    const fuelLiters = route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100;
+    const fuelCost = Math.ceil(fuelLiters * getResource('SKU-55').priceUah);
+    if (state.balance.UAH < fuelCost) return reject(current, 'INSUFFICIENT_FUNDS');
+    batch.reservedTons = Number((batch.reservedTons + command.payload.quantityTons).toFixed(3));
+    addLedger(state, command.commandKey, 'EXPENSE', fuelCost, `Пальне на рейс M-22 · ${fuelLiters.toFixed(1)} л`);
+    const salePriceUahPerTon = Number((crop.basePriceUahPerTon * route.marketPriceMultiplier).toFixed(2));
+    state.activeTask = {
+      taskId: `DELIVERY-${command.commandKey}`,
+      kind: 'DELIVERY',
+      remainingMinutes: Math.ceil(operationHours * 60),
+      batchId: batch.batchId,
+      quantityTons: command.payload.quantityTons,
+      routeId: route.id,
+      salePriceUahPerTon,
+      truckUnitId: truck.unitId,
+      operationHours,
+    };
+    events = [`Рейс M-22 до ${getRegion(route.destinationRegionId).name} вирушив із ${command.payload.quantityTons} т.`];
   } else if (command.commandType === 'SELL_BATCH') {
     const batch = state.batches.find((b) => b.batchId === command.payload.batchId);
     if (!batch) return reject(current, 'BATCH_NOT_FOUND');
-    if (batch.reservedTons > 0) return reject(current, 'BATCH_RESERVED');
-    const available = batch.quantityTons;
+    const available = Number((batch.quantityTons - batch.reservedTons).toFixed(3));
     if (command.payload.quantityTons <= 0 || command.payload.quantityTons > available) {
       return reject(current, 'INVALID_QUANTITY');
     }

@@ -8,8 +8,11 @@ export function createInitialState(seed = 20260301): WorldState {
   const deterministicWeather = (value ^ (value >>> 16)) & 1;
 
   return {
-    schemaVersion: 30,
+    schemaVersion: 31,
     regionId: 'R-01',
+    unlockedRegions: ['R-01'],
+    developmentStage: 1,
+    deliveredTonsTotal: 0,
     gameMinute: 7 * 60,
     calendarDate: '2026-03-01',
     isPaused: false,

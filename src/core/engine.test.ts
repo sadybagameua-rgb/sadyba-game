@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
 import { createInitialState } from './initialState';
-import { deserializeSave, serializeSave } from './save';
+import { deserializeSave, serializeSave, validateState } from './save';
 import {
   animalCatalog, cropCatalog, machineIds, machineryCatalog, processedProductCatalog,
   processingRecipeCatalog, resourceCatalog, specialtyIds, staffCatalog,
@@ -112,7 +112,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v30 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v31 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -136,7 +136,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(30);
+    expect(restored.schemaVersion).toBe(31);
     expect(restored.machines).toEqual([]);
     expect(restored.workers).toEqual([]);
     expect(restored.field.growthRemainingMinutes).toBe(0);
@@ -147,7 +147,7 @@ describe('ядро SADYBA', () => {
     expect(restored.processedBatches).toEqual([]);
   });
 
-  it('мігрує збереження v28 до v30 із порожнім пташиним господарством', async () => {
+  it('мігрує збереження v28 до v31 із порожнім пташиним господарством', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 28;
@@ -166,12 +166,12 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(30);
+    expect(restored.schemaVersion).toBe(31);
     expect(restored.animals).toEqual([]);
     expect(restored.feedStockKg).toBe(0);
   });
 
-  it('мігрує збереження v29 до v30 без втрати тваринницького стану', async () => {
+  it('мігрує збереження v29 до v31 без втрати тваринницького стану', async () => {
     const state = createInitialState();
     state.poultryHouseOwned = true;
     state.animals.push({ batchId: 'HEN-V29', animalId: 'A-07', heads: 50, healthPct: 96, ageDays: 150 });
@@ -192,10 +192,68 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(30);
+    expect(restored.schemaVersion).toBe(31);
     expect(restored.animals).toEqual(state.animals);
     expect(restored.eggBatches).toEqual(state.eggBatches);
     expect(restored.processingPlantOwned).toBe(false);
+  });
+
+  it('мігрує v30 до v31 і зберігає активну доставку з резервом вантажу', async () => {
+    const original = createInitialState();
+    const legacyEnvelope = JSON.parse(await serializeSave(original));
+    legacyEnvelope.state.schemaVersion = 30;
+    delete legacyEnvelope.state.unlockedRegions;
+    delete legacyEnvelope.state.developmentStage;
+    delete legacyEnvelope.state.deliveredTonsTotal;
+    legacyEnvelope.checksumSha256 = '';
+    const legacyPayload = JSON.stringify(legacyEnvelope);
+    const legacyDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(legacyPayload));
+    legacyEnvelope.checksumSha256 = [...new Uint8Array(legacyDigest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const migrated = await deserializeSave(JSON.stringify(legacyEnvelope));
+    expect(migrated.schemaVersion).toBe(31);
+    expect(migrated.unlockedRegions).toEqual(['R-01']);
+    expect(migrated.developmentStage).toBe(1);
+    expect(migrated.deliveredTonsTotal).toBe(0);
+
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state.developmentStage = 2;
+    state.unlockedRegions.push('R-02');
+    state.machines.push({ unitId: 'M-22-01', modelId: 'M-22', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
+    state.workers.push({ workerId: 'W-S04', specialtyId: 'S-04', grade: 1, monthlySalaryUah: 0 });
+    state.batches.push({
+      batchId: 'SAVE-CARGO', skuCode: 'SKU-26', quantityTons: 7, reservedTons: 0,
+      moisturePct: 12, qualityPct: 90, harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    state = run(state, {
+      commandKey: 'SAVE-DISPATCH', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'SAVE-CARGO', quantityTons: 7, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    const restored = await deserializeSave(await serializeSave(state));
+    expect(restored.activeTask).toEqual(state.activeTask);
+    expect(restored.batches[0]?.reservedTons).toBe(7);
+    expect(validateState({ ...restored, batches: [{ ...restored.batches[0]!, reservedTons: 0 }] })).toBe(false);
+  });
+
+  it('мігрує v30 до v31 із початковими регіоном і стадією розвитку', async () => {
+    const state = createInitialState();
+    const envelope = JSON.parse(await serializeSave(state));
+    envelope.state.schemaVersion = 30;
+    delete envelope.state.unlockedRegions;
+    delete envelope.state.developmentStage;
+    delete envelope.state.deliveredTonsTotal;
+    envelope.checksumSha256 = '';
+    const payload = JSON.stringify(envelope);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+    envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(31);
+    expect(restored.unlockedRegions).toEqual(['R-01']);
+    expect(restored.developmentStage).toBe(1);
+    expect(restored.deliveredTonsTotal).toBe(0);
   });
 
   it('відкриває курник, споживає денний корм і воду та дає змогу продати яйця', () => {
@@ -443,13 +501,127 @@ describe('ядро SADYBA', () => {
       commandKey: 'OWN-HARVEST', commandType: 'HARVEST_FIELD',
       payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: state.gameMinute,
     });
-    expect(state.activeTask?.machineUnitId).toBe('M-06-01');
+    expect(state.activeTask?.kind).toBe('HARVEST');
+    if (state.activeTask?.kind !== 'HARVEST') throw new Error('HARVEST_TASK_MISSING');
+    expect(state.activeTask.machineUnitId).toBe('M-06-01');
     expect(state.ledger.at(-1)?.description).toBe('Власне комбайнування: дизельне паливо');
     state = advance(state, 6 * 60);
     expect(state.machines[0]?.engineHours).toBeGreaterThan(5.8);
     expect(state.machines[0]?.hoursSinceTo250).toBeGreaterThan(5.8);
     expect(state.machines[0]?.conditionPct).toBeLessThan(100);
     expect(state.batches).toHaveLength(1);
+  });
+
+  it('підвищує рівень лише після сезону та виконує поріг доставки для рівня 3', () => {
+    let state = createInitialState();
+    expect(executeCommand(state, {
+      commandKey: 'STAGE-BEFORE-SEASON', commandType: 'UPGRADE_DEVELOPMENT_STAGE',
+      payload: { stage: 2 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('SEASON_NOT_COMPLETE');
+    state.seasonComplete = true;
+    const poorState = structuredClone(state);
+    poorState.balance.UAH = 0;
+    expect(executeCommand(poorState, {
+      commandKey: 'STAGE-2-POOR', commandType: 'UPGRADE_DEVELOPMENT_STAGE',
+      payload: { stage: 2 }, issuedAtGameMinute: poorState.gameMinute,
+    }).code).toBe('INSUFFICIENT_FUNDS');
+    state = run(state, {
+      commandKey: 'STAGE-2', commandType: 'UPGRADE_DEVELOPMENT_STAGE',
+      payload: { stage: 2 }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.developmentStage).toBe(2);
+    expect(state.unlockedRegions).toContain('R-02');
+    state.deliveredTonsTotal = 19.999;
+    expect(executeCommand(state, {
+      commandKey: 'STAGE-3-TOO-EARLY', commandType: 'UPGRADE_DEVELOPMENT_STAGE',
+      payload: { stage: 3 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('DELIVERY_MILESTONE_REQUIRED');
+    state.deliveredTonsTotal = 20;
+    state = run(state, {
+      commandKey: 'STAGE-3', commandType: 'UPGRADE_DEVELOPMENT_STAGE',
+      payload: { stage: 3 }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.developmentStage).toBe(3);
+    expect(state.ledger.slice(-2).map((entry) => entry.amount)).toEqual([500_000, 800_000]);
+  });
+
+  it('резервує вантаж, списує пальне й завершує рейс із виручкою та мотогодинами', () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state.developmentStage = 2;
+    state.unlockedRegions.push('R-02');
+    state.machines.push({ unitId: 'M-22-01', modelId: 'M-22', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
+    state.workers.push({ workerId: 'W-S04', specialtyId: 'S-04', grade: 1, monthlySalaryUah: 0 });
+    state.field.previousCropId = 'C-03';
+    state.batches.push({
+      batchId: 'FREIGHT-1', skuCode: 'SKU-21', quantityTons: 10, reservedTons: 0,
+      moisturePct: 14, qualityPct: 95, harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    const balanceBefore = state.balance.UAH;
+
+    state = run(state, {
+      commandKey: 'FREIGHT-DISPATCH', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'FREIGHT-1', quantityTons: 6, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.batches[0]?.reservedTons).toBe(6);
+    expect(state.activeTask?.kind).toBe('DELIVERY');
+    expect(state.ledger.at(-1)?.description).toContain('Пальне на рейс');
+
+    state = run(state, {
+      commandKey: 'SELL-UNRESERVED', commandType: 'SELL_BATCH',
+      payload: { batchId: 'FREIGHT-1', quantityTons: 4 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    state = advance(state, 6 * 60);
+    expect(state.activeTask).toBeNull();
+    expect(state.batches[0]?.quantityTons).toBe(0);
+    expect(state.batches[0]?.reservedTons).toBe(0);
+    expect(state.deliveredTonsTotal).toBe(6);
+    expect(state.seasonComplete).toBe(true);
+    expect(state.machines[0]?.engineHours).toBeCloseTo(4.8);
+    expect(state.ledger.some((entry) => entry.kind === 'INCOME' && entry.key.startsWith('SALE-DELIVERY-'))).toBe(true);
+    expect(state.balance.UAH).toBeGreaterThan(balanceBefore);
+  });
+
+  it('не дозволяє відправити рейс без розблокованого маршруту, вантажівки чи водія', () => {
+    const state = createInitialState();
+    expect(executeCommand(state, {
+      commandKey: 'LOCKED-ROUTE', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'MISSING', quantityTons: 1, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('ROUTE_LOCKED');
+    state.developmentStage = 2;
+    state.unlockedRegions.push('R-02');
+    expect(executeCommand(state, {
+      commandKey: 'NO-TRUCK', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'MISSING', quantityTons: 1, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('FREIGHT_TRUCK_REQUIRED');
+    state.machines.push({ unitId: 'M-22-01', modelId: 'M-22', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
+    expect(executeCommand(state, {
+      commandKey: 'NO-DRIVER', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'MISSING', quantityTons: 1, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('DRIVER_REQUIRED');
+    state.workers.push({ workerId: 'W-S04', specialtyId: 'S-04', grade: 1, monthlySalaryUah: 0 });
+    state.batches.push({
+      batchId: 'CAPACITY-CARGO', skuCode: 'SKU-21', quantityTons: 25, reservedTons: 0,
+      moisturePct: 14, qualityPct: 95, harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    expect(executeCommand(state, {
+      commandKey: 'OVER-TRUCK-CAPACITY', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'CAPACITY-CARGO', quantityTons: 21, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('TRUCK_PAYLOAD_EXCEEDED');
+    state.balance.UAH = 1_000;
+    expect(executeCommand(state, {
+      commandKey: 'FUEL-UNAFFORDABLE', commandType: 'DELIVER_BATCH',
+      payload: { batchId: 'CAPACITY-CARGO', quantityTons: 20, routeId: 'RT-01' },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('INSUFFICIENT_FUNDS');
   });
 
   it('обслуговує техніку лише коли ТО-250 належить і ремонтує знос окремою командою', () => {

@@ -13,6 +13,28 @@ export type AnimalId =
   | 'A-07' | 'A-08' | 'A-09' | 'A-10' | 'A-11' | 'A-12';
 export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
+export type RegionId = 'R-01' | 'R-02';
+
+export interface DeliveryTask {
+  taskId: string;
+  kind: 'DELIVERY';
+  remainingMinutes: number;
+  batchId: string;
+  quantityTons: number;
+  routeId: 'RT-01';
+  salePriceUahPerTon: number;
+  truckUnitId: string;
+  operationHours: number;
+}
+
+export interface FieldTask {
+  taskId: string;
+  kind: 'SOIL_ANALYSIS' | 'SOWING' | 'HARVEST';
+  targetFieldId: 'FIELD-01';
+  remainingMinutes: number;
+  machineUnitId?: string;
+  operationHours?: number;
+}
 
 export interface LedgerEntry {
   key: string;
@@ -88,8 +110,11 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 30;
+  schemaVersion: 31;
   regionId: 'R-01';
+  unlockedRegions: RegionId[];
+  developmentStage: 1 | 2 | 3;
+  deliveredTonsTotal: number;
   gameMinute: number;
   calendarDate: string;
   isPaused: boolean;
@@ -112,14 +137,7 @@ export interface WorldState {
   processingDay: string | null;
   payrollArrearsUah: number;
   seasonComplete: boolean;
-  activeTask: null | {
-    taskId: string;
-    kind: 'SOIL_ANALYSIS' | 'SOWING' | 'HARVEST';
-    targetFieldId: 'FIELD-01';
-    remainingMinutes: number;
-    machineUnitId?: string;
-    operationHours?: number;
-  };
+  activeTask: null | FieldTask | DeliveryTask;
   seasonYear: number;
   weather: 'CLEAR' | 'RAIN';
   unlockedUiTabs: string[];
@@ -144,6 +162,8 @@ export type Command =
   | { commandKey: string; commandType: 'BUILD_PROCESSING_PLANT'; payload: { recipeId: 'PR-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'PROCESS_SOYBEANS'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_PROCESSED_PRODUCT'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'DELIVER_BATCH'; payload: { batchId: string; quantityTons: number; routeId: 'RT-01' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'UPGRADE_DEVELOPMENT_STAGE'; payload: { stage: 2 | 3 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_MACHINE'; payload: { machineId: MachineId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HIRE_WORKER'; payload: { specialtyId: SpecialtyId; grade: 1 | 2 | 3 | 4 | 5 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SAVE_STATE'; payload: { slotId: 'main' }; issuedAtGameMinute: number };

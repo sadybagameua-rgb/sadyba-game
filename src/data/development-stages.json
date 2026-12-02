@@ -1,0 +1,18 @@
+[
+  {
+    "stage": 2,
+    "name": "Ринкове господарство",
+    "upgradeCostUah": 500000,
+    "requiredDeliveredTons": 0,
+    "unlocksRegions": ["R-02"],
+    "assumption": "ASSUMPTION"
+  },
+  {
+    "stage": 3,
+    "name": "Агропідприємство",
+    "upgradeCostUah": 800000,
+    "requiredDeliveredTons": 20,
+    "unlocksRegions": [],
+    "assumption": "ASSUMPTION"
+  }
+]
