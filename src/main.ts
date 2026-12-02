@@ -10,10 +10,13 @@ import {
 } from './data/catalog';
 import type { FarmSceneHandle } from './scene/FarmScene';
 import { renderAppShell } from './ui/AppShell';
+import { advanceToNextDay } from './ui/commands/advanceToNextDay';
 import { APP_SECTIONS, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
+import './ui/yard.css';
 
 const SAVE_KEY = 'sadyba.save.v36';
 const BACKUP_KEY = 'sadyba.save.v36.backup';
@@ -73,7 +76,7 @@ async function persist(): Promise<void> {
   }
 }
 
-function issue(command: Command, refresh = true): void {
+function issue(command: Command, refresh = true, save = true): boolean {
   const result = executeCommand(state, command);
   if (result.ok) {
     state = result.state;
@@ -82,11 +85,12 @@ function issue(command: Command, refresh = true): void {
       state.lastRealTimestamp = Date.now();
     }
     notice = result.events.at(-1) ?? notice;
-    void persist();
+    if (save) void persist();
   } else {
     notice = messageForCode(result.code);
   }
   if (refresh) render();
+  return result.ok;
 }
 
 function messageForCode(code: string): string {
@@ -298,12 +302,25 @@ function render(): void {
   const activeTaskText = state.activeTask
     ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : state.activeTask.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${activeTaskProgressPct.toFixed(1)}% · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
     : state.field.stage === 'GROWING' ? `Ріст · ${state.field.progressPct.toFixed(1)}%` : 'Немає активних робіт';
+  const farmStatistics = selectFarmStatistics(state);
 
   const gameScreen = `
     <main class="yard-screen">
       <section class="welcome">
         <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
+      </section>
+      <section class="panel farm-statistics" aria-labelledby="farm-statistics-title">
+        <div class="panel-heading"><div><p class="eyebrow">СТАН ГОСПОДАРСТВА</p><h2 id="farm-statistics-title">Статистика господарства</h2></div></div>
+        <div class="farm-statistics-grid">
+          <article class="farm-stat"><span>Земельний банк</span><strong>${farmStatistics.landBankHa.toLocaleString('uk-UA')} га</strong></article>
+          <article class="farm-stat"><span>Тварини</span><strong>${farmStatistics.animalHeads.toLocaleString('uk-UA')} гол.</strong></article>
+          <article class="farm-stat"><span>Каса</span><strong>${currency(farmStatistics.cashUah)}</strong></article>
+          <article class="farm-stat"><span>Прибуток · 30 ігрових діб</span><strong>${currency(farmStatistics.profitLast30DaysUah)}</strong></article>
+          <article class="farm-stat unavailable" title="Потрібна окрема система симуляції"><span>Населення</span><strong>—</strong></article>
+          <article class="farm-stat unavailable" title="Потрібна окрема система симуляції"><span>Задоволеність</span><strong>—</strong></article>
+          <article class="farm-stat unavailable" title="Система досвіду ще не реалізована"><span>Досвід</span><strong>—</strong></article>
+        </div>
       </section>
       <section class="metrics" aria-label="Стан господарства">
         <article class="metric-card"><span>КАСА</span><strong>${currency(state.balance.UAH)}</strong><small class="${state.payrollArrearsUah > 0 ? 'negative' : 'positive'}">${state.payrollArrearsUah > 0 ? `Борг зарплати ${currency(state.payrollArrearsUah)}` : 'UAH · без боргів'}</small></article>
@@ -412,7 +429,7 @@ function render(): void {
         </section>
         <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div>${notice ? `<p class="notice" role="status">${notice}</p>` : ''}${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}</section>
       </section>
-      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : `Симуляція · ${state.timeScale}x`}</span></div><div class="control-actions"><label class="time-scale-label">Швидкість<select class="time-scale-select" data-action="time-scale" aria-label="Швидкість симуляції">${TIME_SCALES.map((scale) => `<option value="${scale}" ${scale === state.timeScale ? 'selected' : ''}>${scale}x</option>`).join('')}</select></label><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
+      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : `Симуляція · ${state.timeScale}x`}</span></div><div class="control-actions"><button class="secondary-button next-day-button" data-action="next-day">Наступний день</button><label class="time-scale-label">Швидкість<select class="time-scale-select" data-action="time-scale" aria-label="Швидкість симуляції">${TIME_SCALES.map((scale) => `<option value="${scale}" ${scale === state.timeScale ? 'selected' : ''}>${scale}x</option>`).join('')}</select></label><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
     </main>
     <div class="toast-region" aria-live="polite">${notice}</div>
   `;
@@ -449,6 +466,11 @@ function render(): void {
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="pause"]')?.addEventListener('click', () => {
     issue({ commandKey: `pause-${state.gameMinute}-${!state.isPaused}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-action="next-day"]')?.addEventListener('click', () => {
+    advanceToNextDay(() => state, (command) => issue(command, false, false));
+    void persist();
+    render();
   });
   appRoot.querySelector<HTMLSelectElement>('[data-action="time-scale"]')?.addEventListener('change', (event) => {
     const timeScale = Number((event.currentTarget as HTMLSelectElement).value);

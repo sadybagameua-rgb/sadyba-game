@@ -1,0 +1,397 @@
+.yard-screen {
+  color: var(--text);
+  background: transparent;
+}
+
+.yard-screen h1,
+.yard-screen h2,
+.yard-screen h3,
+.yard-screen .metric-card strong,
+.yard-screen .date-card strong,
+.yard-screen .batch-row strong,
+.yard-screen .asset-row strong,
+.yard-screen .animal-action strong,
+.yard-screen .animal-stocks strong,
+.yard-screen .route-card strong,
+.yard-screen .plan-step strong {
+  color: var(--text);
+}
+
+.yard-screen .eyebrow,
+.yard-screen .date-card span,
+.yard-screen .date-card small,
+.yard-screen .welcome-copy,
+.yard-screen .panel-copy,
+.yard-screen .goal-hint,
+.yard-screen .field-facts,
+.yard-screen .field-facts strong,
+.yard-screen .empty-state,
+.yard-screen .batch-row small,
+.yard-screen .asset-row small,
+.yard-screen .animal-action small,
+.yard-screen .animal-stocks span,
+.yard-screen .egg-list h3,
+.yard-screen .route-card small,
+.yard-screen .asset-list h3,
+.yard-screen .event-list p,
+.yard-screen .progress-meta,
+.yard-screen .controls,
+.yard-screen .crop-picker {
+  color: var(--text-dim);
+}
+
+.yard-screen .eyebrow,
+.yard-screen .date-card span,
+.yard-screen .date-card small,
+.yard-screen .metric-card > span,
+.yard-screen .metric-card small,
+.yard-screen .step-badge,
+.yard-screen .field-status,
+.yard-screen .inventory-count,
+.yard-screen .plan-count,
+.yard-screen .goal-hint,
+.yard-screen .progress-meta,
+.yard-screen .field-facts,
+.yard-screen .batch-row small,
+.yard-screen .empty-state,
+.yard-screen .animal-action small,
+.yard-screen .animal-stocks span,
+.yard-screen .asset-row small,
+.yard-screen .route-card small,
+.yard-screen .event-list p,
+.yard-screen .controls,
+.yard-screen .time-scale-label,
+.yard-screen .service-button,
+.yard-screen .sell-button,
+.yard-screen .secondary-button,
+.yard-screen .crop-picker {
+  font-size: 12px;
+}
+
+.yard-screen .panel,
+.yard-screen .metric-card,
+.yard-screen .date-card {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.yard-screen .date-card {
+  min-width: 250px;
+}
+
+.yard-screen .metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.yard-screen .metric-card {
+  min-width: 0;
+}
+
+.yard-screen .metric-card > span,
+.yard-screen .farm-stat > span {
+  color: var(--text-dim);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.yard-screen .metric-card strong,
+.yard-screen .farm-stat strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.yard-screen .metric-card .positive,
+.yard-screen .asset-row .owned-asset {
+  color: var(--green);
+}
+
+.yard-screen .metric-card .negative,
+.yard-screen .error {
+  color: var(--red);
+}
+
+.yard-screen .content-grid,
+.yard-screen .bottom-grid {
+  min-width: 0;
+}
+
+.yard-screen .goal-panel {
+  background: linear-gradient(135deg, rgba(20, 45, 30, 0.96), rgba(11, 29, 20, 0.96));
+}
+
+.yard-screen .panel h2 {
+  font-size: 18px;
+}
+
+.yard-screen .step-badge,
+.yard-screen .field-status,
+.yard-screen .inventory-count,
+.yard-screen .plan-count {
+  border: 1px solid var(--glass-border);
+  background: rgba(232, 181, 74, 0.12);
+  color: var(--gold);
+}
+
+.yard-screen .primary-button {
+  min-height: 48px;
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--bg-0);
+  font-size: 14px;
+}
+
+.yard-screen .primary-button:hover:not(:disabled) {
+  background: var(--gold-strong);
+}
+
+.yard-screen .primary-button:disabled {
+  border-color: rgba(243, 235, 211, 0.32);
+  background: rgba(243, 235, 211, 0.16);
+  color: var(--text-disabled);
+}
+
+.yard-screen .crop-picker select,
+.yard-screen .asset-row select,
+.yard-screen .time-scale-select {
+  min-height: 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--bg-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.yard-screen .goal-hint .hint-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  background: rgba(232, 181, 74, 0.16);
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.yard-screen .progress-track {
+  height: 8px;
+  background: rgba(243, 235, 211, 0.16);
+}
+
+.yard-screen .progress-track span {
+  background: var(--gold);
+}
+
+.yard-screen .farm-statistics {
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, rgba(20, 45, 30, 0.98), rgba(11, 29, 20, 0.98));
+}
+
+.yard-screen .farm-statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.yard-screen .farm-stat {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 13px;
+  border: 1px solid rgba(232, 181, 74, 0.2);
+  border-radius: 10px;
+  background: rgba(14, 32, 22, 0.7);
+}
+
+.yard-screen .farm-stat > span {
+  font-size: 12px;
+}
+
+.yard-screen .farm-stat strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.yard-screen .farm-stat.unavailable strong {
+  color: var(--text-dim);
+}
+
+.yard-screen .farm-scene-wrap {
+  border: 1px solid var(--glass-border);
+  background: var(--bg-0);
+}
+
+.yard-screen .farm-scene-fallback {
+  background: linear-gradient(180deg, var(--bg-1) 0 26%, rgba(79, 191, 107, 0.35) 26% 47%, rgba(232, 181, 74, 0.2) 47% 100%);
+  font-size: 12px;
+}
+
+.yard-screen .farm-scene-fallback.planted {
+  background: repeating-linear-gradient(90deg, rgba(79, 191, 107, 0.35) 0 12px, var(--bg-1) 13px 15px, rgba(79, 191, 107, 0.35) 16px 25px);
+}
+
+.yard-screen .scene-caption {
+  font-size: 12px;
+}
+
+.yard-screen .field-facts strong {
+  color: var(--text);
+}
+
+.yard-screen .plan-step {
+  border-color: rgba(232, 181, 74, 0.22);
+}
+
+.yard-screen .step-number {
+  background: rgba(243, 235, 211, 0.12);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.yard-screen .plan-step.current .step-number {
+  background: rgba(232, 181, 74, 0.18);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+}
+
+.yard-screen .plan-step.done .step-number {
+  background: rgba(79, 191, 107, 0.18);
+  color: var(--green);
+}
+
+.yard-screen .plan-step small {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.yard-screen .batch-row,
+.yard-screen .asset-row {
+  border-color: rgba(232, 181, 74, 0.2);
+}
+
+.yard-screen .sell-button,
+.yard-screen .secondary-button,
+.yard-screen .service-button {
+  min-height: 44px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: rgba(232, 181, 74, 0.1);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.yard-screen .sell-button:hover,
+.yard-screen .secondary-button:hover,
+.yard-screen .service-button:hover {
+  background: rgba(232, 181, 74, 0.2);
+}
+
+.yard-screen .sell-button:disabled,
+.yard-screen .service-button:disabled {
+  border-color: rgba(243, 235, 211, 0.18);
+  background: rgba(243, 235, 211, 0.08);
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+.yard-screen .route-card {
+  border-color: var(--glass-border);
+  background: rgba(14, 32, 22, 0.7);
+}
+
+.yard-screen .event-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--gold);
+}
+
+.yard-screen .notice {
+  color: var(--green);
+  font-size: 12px;
+}
+
+.yard-screen .controls {
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--text-dim);
+}
+
+.yard-screen .control-indicator.paused {
+  background: var(--gold);
+}
+
+.yard-screen .time-scale-select {
+  padding: 7px 10px;
+}
+
+.yard-screen :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .yard-screen .plan-step strong,
+  .yard-screen .asset-row strong,
+  .yard-screen .batch-row strong,
+  .yard-screen .animal-action strong,
+  .yard-screen .animal-stocks strong,
+  .yard-screen .route-card strong,
+  .yard-screen .asset-list h3,
+  .yard-screen .processing-grid h3,
+  .yard-screen .egg-list h3 {
+    font-size: 12px;
+  }
+
+  .yard-screen .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yard-screen .farm-statistics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yard-screen .farm-statistics-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .yard-screen .date-card {
+    min-width: 0;
+  }
+
+  .yard-screen .controls,
+  .yard-screen .control-actions {
+    align-items: stretch;
+  }
+
+  .yard-screen .control-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .yard-screen .farm-statistics-grid {
+    gap: 8px;
+  }
+
+  .yard-screen .farm-stat {
+    min-height: 72px;
+    padding: 10px;
+  }
+
+  .yard-screen .farm-stat strong {
+    font-size: 16px;
+  }
+
+  .yard-screen .controls {
+    align-items: flex-start;
+  }
+
+  .yard-screen .control-actions {
+    width: 100%;
+  }
+}
