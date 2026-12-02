@@ -1,0 +1,42 @@
+import { assumptions } from './config';
+import type { WorldState } from './types';
+
+export function createInitialState(seed = 20260301): WorldState {
+  let value = seed >>> 0;
+  value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
+  value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
+  const deterministicWeather = (value ^ (value >>> 16)) & 1;
+
+  return {
+    schemaVersion: 27,
+    regionId: 'R-01',
+    gameMinute: 7 * 60,
+    calendarDate: '2026-03-01',
+    isPaused: false,
+    lastRealTimestamp: 0,
+    balance: { UAH: assumptions.startBalanceUah, EUR: 0, USD: 0 },
+    ledger: [],
+    processedCommandKeys: [],
+    field: {
+      fieldId: 'FIELD-01',
+      areaHa: assumptions.initialFieldAreaHa,
+      leased: false,
+      soilAnalyzed: false,
+      humusPct: assumptions.initialHumusPct,
+      moisturePct: assumptions.initialMoisturePct,
+      npk: { n: 0, p: 0, k: 0 },
+      cropId: null,
+      stage: 'FALLOW',
+      progressPct: 0,
+      growthRemainingMinutes: 0,
+      previousCropId: null,
+    },
+    batches: [],
+    activeTask: null,
+    seasonYear: 2026,
+    weather: deterministicWeather === 0 ? 'CLEAR' : 'RAIN',
+    unlockedUiTabs: ['UI-01', 'UI-02', 'UI-03', 'UI-09', 'UI-12'],
+    eventLog: ['Господарство створено: Лісостеп, 1 березня 2026 року.'],
+    seed,
+  };
+}

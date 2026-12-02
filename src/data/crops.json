@@ -1,0 +1,28 @@
+[
+  {
+    "id": "C-03",
+    "name": "Ярий ячмінь",
+    "sowingWindow": { "start": "03-05", "end": "04-20" },
+    "harvestWindow": { "start": "07-15", "end": "08-20" },
+    "seedRateKgPerHa": 175,
+    "npk": { "n": 75, "p": 50, "k": 50 },
+    "protectionSkus": ["SKU-43", "SKU-44"],
+    "targetMoisturePct": 14,
+    "storageMonths": 18,
+    "basePriceUahPerTon": 7100,
+    "seedSku": "SKU-02"
+  },
+  {
+    "id": "C-08",
+    "name": "Соя",
+    "sowingWindow": { "start": "04-15", "end": "05-25" },
+    "harvestWindow": { "start": "09-01", "end": "10-15" },
+    "seedRateKgPerHa": 95,
+    "npk": { "n": 40, "p": 60, "k": 60 },
+    "protectionSkus": ["SKU-43", "SKU-44"],
+    "targetMoisturePct": 12,
+    "storageMonths": 18,
+    "basePriceUahPerTon": 16900,
+    "seedSku": "SKU-05"
+  }
+]
