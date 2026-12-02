@@ -1,0 +1,14 @@
+[
+  { "id": "A-01", "name": "ВРХ молочного напряму (корови)", "dailyFeedKgPerHead": 24, "dailyWaterLitersPerHead": 65, "productSku": "SKU-62", "housing": ["INF-05", "INF-28"] },
+  { "id": "A-02", "name": "ВРХ м'ясного напряму (бички)", "dailyFeedKgPerHead": 19, "dailyWaterLitersPerHead": 45, "productSku": "SKU-65", "housing": ["INF-05"] },
+  { "id": "A-03", "name": "Свині (свиноматки та відгодівля)", "dailyFeedKgPerHead": 2.8, "dailyWaterLitersPerHead": 12, "productSku": "SKU-66", "housing": ["INF-06", "INF-25"] },
+  { "id": "A-04", "name": "Вівці (м'ясо-вовновий напрям)", "dailyFeedKgPerHead": 2.7, "dailyWaterLitersPerHead": 6, "productSku": "SKU-68", "housing": ["INF-11", "INF-13"] },
+  { "id": "A-05", "name": "Кози молочні", "dailyFeedKgPerHead": 2.7, "dailyWaterLitersPerHead": 5.5, "productSku": "SKU-63", "housing": ["INF-05"] },
+  { "id": "A-06", "name": "Кролі (м'ясний напрям)", "dailyFeedKgPerHead": 0.16, "dailyWaterLitersPerHead": 0.45, "productSku": "SKU-69", "housing": ["INF-11", "INF-13"] },
+  { "id": "A-07", "name": "Кури-несучки", "dailyFeedKgPerHead": 0.12, "dailyWaterLitersPerHead": 0.25, "productSku": "SKU-64", "housing": ["INF-11"], "eggsPerDayPerHead": 0.85, "layingAgeDays": 140 },
+  { "id": "A-08", "name": "Курчата-бройлери", "dailyFeedKgPerHead": 0.13, "dailyWaterLitersPerHead": 0.28, "productSku": "SKU-67", "housing": ["INF-11"], "cycleDays": 42 },
+  { "id": "A-09", "name": "Індики (важкий крос)", "dailyFeedKgPerHead": 0.32, "dailyWaterLitersPerHead": 0.65, "productSku": "SKU-67", "housing": ["INF-11"], "cycleDays": 130 },
+  { "id": "A-10", "name": "Качки м'ясні", "dailyFeedKgPerHead": 0.22, "dailyWaterLitersPerHead": 0.5, "productSku": "SKU-67", "housing": ["INF-11"], "cycleDays": 60 },
+  { "id": "A-11", "name": "Бджолосім'ї (пасіка)", "dailyFeedKgPerHead": 0, "dailyWaterLitersPerHead": 0, "productSku": "SKU-72", "housing": ["INF-07"] },
+  { "id": "A-12", "name": "Ставкова риба", "dailyFeedKgPerHead": 0.025, "dailyWaterLitersPerHead": 0, "productSku": "SKU-73", "housing": ["INF-07"] }
+]

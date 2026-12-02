@@ -3,14 +3,16 @@ import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
-import { getCrop, getMachine, machineryCatalog, getSpecialty, staffCatalog } from './data/catalog';
+import { getCrop, getInfrastructure, getMachine, getResource, machineryCatalog, getSpecialty, staffCatalog } from './data/catalog';
 import type { FarmSceneHandle } from './scene/FarmScene';
 import './style.css';
 
-const SAVE_KEY = 'sadyba.save.v28';
-const BACKUP_KEY = 'sadyba.save.v28.backup';
-const LEGACY_SAVE_KEY = 'sadyba.save.v27';
-const LEGACY_BACKUP_KEY = 'sadyba.save.v27.backup';
+const SAVE_KEY = 'sadyba.save.v29';
+const BACKUP_KEY = 'sadyba.save.v29.backup';
+const LEGACY_SAVE_KEY = 'sadyba.save.v28';
+const LEGACY_BACKUP_KEY = 'sadyba.save.v28.backup';
+const OLDER_SAVE_KEY = 'sadyba.save.v27';
+const OLDER_BACKUP_KEY = 'sadyba.save.v27.backup';
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
 
@@ -28,12 +30,12 @@ let sceneRenderGeneration = 0;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
 
 async function loadGame(): Promise<void> {
-  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY) ?? localStorage.getItem(OLDER_SAVE_KEY);
   if (!saved) return;
   try {
     state = await deserializeSave(saved);
   } catch {
-    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY);
+    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY) ?? localStorage.getItem(OLDER_BACKUP_KEY);
     if (!backup) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
@@ -53,7 +55,7 @@ async function loadGame(): Promise<void> {
 async function persist(): Promise<void> {
   if (saveDisabled) return;
   try {
-    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY) ?? localStorage.getItem(OLDER_SAVE_KEY);
     if (current) localStorage.setItem(BACKUP_KEY, current);
     localStorage.setItem(SAVE_KEY, await serializeSave(state));
     saveError = '';
@@ -116,8 +118,12 @@ function machineFacts(machine: (typeof machineryCatalog)[number]): string {
 }
 
 function formatDate(stateToFormat: WorldState): string {
+  return formatCalendarDate(stateToFormat.calendarDate);
+}
+
+function formatCalendarDate(date: string): string {
   return new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${stateToFormat.calendarDate}T12:00:00Z`));
+    .format(new Date(`${date}T12:00:00Z`));
 }
 
 function nextTask(): { title: string; description: string; action: string; disabled: boolean; command?: Command } {
@@ -290,6 +296,18 @@ function render(): void {
             }).join('')}</div>
           </div>
         </section>` : ''}
+      ${state.seasonComplete ? `
+        <section class="panel animal-panel">
+          <div class="panel-heading"><div><p class="eyebrow">НОВИЙ НАПРЯМ · ПТАХІВНИЦТВО</p><h2>Кури-несучки</h2></div><span class="inventory-count">${state.animals.reduce((sum, herd) => sum + herd.heads, 0)} / ${getInfrastructure('INF-11').capacityHeads.toLocaleString('uk-UA')} голів</span></div>
+          ${!state.poultryHouseOwned ? `<div class="animal-action"><div><strong>Збудуйте пташник</strong><small>INF-11 · місткість ${getInfrastructure('INF-11').capacityHeads.toLocaleString('uk-UA')} голів · ${currency(getInfrastructure('INF-11').priceUah)}</small></div><button class="sell-button" data-build-poultry ${state.balance.UAH < getInfrastructure('INF-11').priceUah ? 'disabled' : ''}>Збудувати</button></div>` : `
+            <div class="animal-stocks"><span>Поголів’я <strong>${state.animals.reduce((sum, herd) => sum + herd.heads, 0)} гол.</strong></span><span>Корм <strong>${state.feedStockKg.toFixed(1)} кг</strong></span><span>Вода <strong>${state.waterStockCubicMeters.toFixed(2)} м³</strong></span><span>Здоров’я <strong>${state.animals.length ? `${Math.round(state.animals.reduce((sum, herd) => sum + herd.healthPct * herd.heads, 0) / state.animals.reduce((sum, herd) => sum + herd.heads, 0))}%` : '—'}</strong></span></div>
+            <div class="animal-actions">
+              <button class="sell-button" data-buy-layers="${Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0))}" ${state.animals.reduce((sum, herd) => sum + herd.heads, 0) >= getInfrastructure('INF-11').capacityHeads || state.balance.UAH < assumptions.layerHenPriceUahEach * Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0)) ? 'disabled' : ''}>Придбати несучок · до ${Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0))} гол.</button>
+              <button class="sell-button" data-buy-feed="${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg)}" ${state.animals.length === 0 || state.feedStockKg >= assumptions.feedStoreCapacityKg || state.balance.UAH < Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg) / 1000 * getResource('SKU-60').priceUah ? 'disabled' : ''}>Купити корм · до ${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg).toFixed(0)} кг</button>
+              <button class="sell-button" data-buy-water="${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters)}" ${state.animals.length === 0 || state.waterStockCubicMeters >= assumptions.waterStoreCapacityCubicMeters || state.balance.UAH < Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters) * getResource('SKU-59').priceUah ? 'disabled' : ''}>Купити воду · до ${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters).toFixed(1)} м³</button>
+            </div>
+            <div class="egg-list"><h3>Яйця на складі · FIFO</h3>${state.eggBatches.length ? state.eggBatches.map((batch) => `<div class="batch-row"><div><strong>SKU-64 · харчові яйця</strong><small>Придатні до ${formatCalendarDate(new Date(Date.UTC(2026, 2, 1) + batch.expiresAtMinute * 60_000).toISOString().slice(0, 10))}</small></div><strong>${batch.quantityThousands.toFixed(3)} тис.</strong><button class="sell-button" data-sell-eggs="${batch.batchId}">Продати</button></div>`).join('') : '<p class="empty-state">Після щоденного годування придатні кури нестимуть яйця.</p>'}</div>`}
+        </section>` : ''}
       <section class="bottom-grid">
         <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.length} партій</span></div>
           ${state.batches.length ? state.batches.map((batch) => {
@@ -332,58 +350,108 @@ function render(): void {
       if (!batch) return;
       issue({ commandKey: `sell-${batch.batchId}-${state.gameMinute}`, commandType: 'SELL_BATCH', payload: { batchId: batch.batchId, quantityTons: batch.quantityTons }, issuedAtGameMinute: state.gameMinute });
     });
-    appRoot.querySelectorAll<HTMLButtonElement>('[data-buy-machine]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const machine = machineryCatalog.find((item) => item.id === button.dataset.buyMachine);
-        if (!machine) return;
-        issue({
-          commandKey: `buy-${machine.id}-${state.machines.filter((item) => item.modelId === machine.id).length + 1}`,
-          commandType: 'BUY_MACHINE',
-          payload: { machineId: machine.id },
-          issuedAtGameMinute: state.gameMinute,
-        });
-        appRoot.querySelectorAll<HTMLButtonElement>('[data-service-machine]').forEach((button) => {
-          button.addEventListener('click', () => {
-            const machine = state.machines.find((item) => item.unitId === button.dataset.serviceMachine);
-            const serviceType = button.dataset.serviceType;
-            if (!machine || (serviceType !== 'TO250' && serviceType !== 'REPAIR')) return;
-            issue({
-              commandKey: `service-${machine.unitId}-${serviceType}-${state.gameMinute}`,
-              commandType: 'SERVICE_MACHINE',
-              payload: { unitId: machine.unitId, serviceType },
-              issuedAtGameMinute: state.gameMinute,
-            });
-          });
-        });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-sell-eggs]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const batch = state.eggBatches.find((item) => item.batchId === button.dataset.sellEggs);
+      if (!batch) return;
+      issue({
+        commandKey: `sell-eggs-${batch.batchId}-${state.gameMinute}`,
+        commandType: 'SELL_EGGS',
+        payload: { batchId: batch.batchId, quantityThousands: batch.quantityThousands },
+        issuedAtGameMinute: state.gameMinute,
       });
     });
-    appRoot.querySelectorAll<HTMLButtonElement>('[data-hire-worker]').forEach((button) => {
-      const specialty = staffCatalog.find((item) => item.id === button.dataset.hireWorker);
-      const gradeSelect = specialty
-        ? appRoot.querySelector<HTMLSelectElement>(`[data-grade="${specialty.id}"]`)
-        : null;
-      gradeSelect?.addEventListener('change', () => {
-        if (!specialty || !gradeSelect) return;
-        const grade = Number(gradeSelect.value);
-        if (![1, 2, 3, 4, 5].includes(grade)) return;
-        const preview = appRoot.querySelector<HTMLElement>(`[data-salary-preview="${specialty.id}"]`);
-        if (preview) preview.textContent = `Розряд ${grade} · ${currency(Math.round(specialty.baseMonthlySalaryUah * gradeMultiplier(grade)))}/міс.`;
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-build-poultry]')?.addEventListener('click', () => {
+    issue({
+      commandKey: 'build-poultry-house',
+      commandType: 'BUILD_POULTRY_HOUSE',
+      payload: { infrastructureId: 'INF-11' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-buy-layers]')?.addEventListener('click', (event) => {
+    const heads = Number((event.currentTarget as HTMLButtonElement).dataset.buyLayers);
+    if (!Number.isInteger(heads) || heads <= 0) return;
+    issue({
+      commandKey: `buy-layers-${state.gameMinute}-${state.animals.length}`,
+      commandType: 'BUY_LAYERS',
+      payload: { heads },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-buy-feed]')?.addEventListener('click', (event) => {
+    const quantity = Number((event.currentTarget as HTMLButtonElement).dataset.buyFeed);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    issue({
+      commandKey: `buy-feed-${state.gameMinute}-${state.feedStockKg}`,
+      commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-60', quantity },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-buy-water]')?.addEventListener('click', (event) => {
+    const quantity = Number((event.currentTarget as HTMLButtonElement).dataset.buyWater);
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
+    issue({
+      commandKey: `buy-water-${state.gameMinute}-${state.waterStockCubicMeters}`,
+      commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-59', quantity },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-buy-machine]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const machine = machineryCatalog.find((item) => item.id === button.dataset.buyMachine);
+      if (!machine) return;
+      issue({
+        commandKey: `buy-${machine.id}-${state.machines.filter((item) => item.modelId === machine.id).length + 1}`,
+        commandType: 'BUY_MACHINE',
+        payload: { machineId: machine.id },
+        issuedAtGameMinute: state.gameMinute,
       });
-      button.addEventListener('click', () => {
-        if (!specialty) return;
-        const selectedGrade = Number(gradeSelect?.value ?? 3);
-        const grade = ([1, 2, 3, 4, 5] as const).find((value) => value === selectedGrade);
-        if (!grade) {
-          notice = 'Оберіть коректний розряд працівника.';
-          render();
-          return;
-        }
-        issue({
-          commandKey: `hire-${specialty.id}`,
-          commandType: 'HIRE_WORKER',
-          payload: { specialtyId: specialty.id, grade },
-          issuedAtGameMinute: state.gameMinute,
-        });
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-service-machine]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const machine = state.machines.find((item) => item.unitId === button.dataset.serviceMachine);
+      const serviceType = button.dataset.serviceType;
+      if (!machine || (serviceType !== 'TO250' && serviceType !== 'REPAIR')) return;
+      issue({
+        commandKey: `service-${machine.unitId}-${serviceType}-${state.gameMinute}`,
+        commandType: 'SERVICE_MACHINE',
+        payload: { unitId: machine.unitId, serviceType },
+        issuedAtGameMinute: state.gameMinute,
+      });
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-hire-worker]').forEach((button) => {
+    const specialty = staffCatalog.find((item) => item.id === button.dataset.hireWorker);
+    const gradeSelect = specialty
+      ? appRoot.querySelector<HTMLSelectElement>(`[data-grade="${specialty.id}"]`)
+      : null;
+    gradeSelect?.addEventListener('change', () => {
+      if (!specialty || !gradeSelect) return;
+      const grade = Number(gradeSelect.value);
+      if (![1, 2, 3, 4, 5].includes(grade)) return;
+      const preview = appRoot.querySelector<HTMLElement>(`[data-salary-preview="${specialty.id}"]`);
+      if (preview) preview.textContent = `Розряд ${grade} · ${currency(Math.round(specialty.baseMonthlySalaryUah * gradeMultiplier(grade)))}/міс.`;
+    });
+    button.addEventListener('click', () => {
+      if (!specialty) return;
+      const selectedGrade = Number(gradeSelect?.value ?? 3);
+      const grade = ([1, 2, 3, 4, 5] as const).find((value) => value === selectedGrade);
+      if (!grade) {
+        notice = 'Оберіть коректний розряд працівника.';
+        render();
+        return;
+      }
+      issue({
+        commandKey: `hire-${specialty.id}`,
+        commandType: 'HIRE_WORKER',
+        payload: { specialtyId: specialty.id, grade },
+        issuedAtGameMinute: state.gameMinute,
       });
     });
   });

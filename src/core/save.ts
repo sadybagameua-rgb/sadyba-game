@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { assumptions } from './config';
-import { machineIds, specialtyIds } from '../data/catalog';
+import { animalIds, getInfrastructure, machineIds, specialtyIds } from '../data/catalog';
 import type { WorldState } from './types';
 
 const stateSchema = z.object({
-  schemaVersion: z.literal(28),
+  schemaVersion: z.literal(29),
   regionId: z.literal('R-01'),
   gameMinute: z.number().nonnegative(),
   calendarDate: z.string(),
@@ -40,6 +40,17 @@ const stateSchema = z.object({
     grade: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     monthlySalaryUah: z.number().nonnegative(),
   })),
+  poultryHouseOwned: z.boolean(),
+  animals: z.array(z.object({
+    batchId: z.string(), animalId: z.enum(animalIds as [typeof animalIds[number], ...typeof animalIds]),
+    heads: z.number().int().positive(), healthPct: z.number().min(0).max(100), ageDays: z.number().int().nonnegative(),
+  })),
+  feedStockKg: z.number().nonnegative(),
+  waterStockCubicMeters: z.number().nonnegative(),
+  eggBatches: z.array(z.object({
+    batchId: z.string(), quantityThousands: z.number().nonnegative(),
+    harvestedAtMinute: z.number(), expiresAtMinute: z.number(),
+  })),
   payrollArrearsUah: z.number().nonnegative(),
   seasonComplete: z.boolean(),
   activeTask: z.null().or(z.object({
@@ -51,7 +62,7 @@ const stateSchema = z.object({
   unlockedUiTabs: z.array(z.string()), eventLog: z.array(z.string()), seed: z.number(),
 });
 const legacyStateSchema = stateSchema.extend({
-  schemaVersion: z.literal(27),
+  schemaVersion: z.union([z.literal(27), z.literal(28)]),
   field: stateSchema.shape.field.extend({ growthRemainingMinutes: z.number().nonnegative().optional() }),
   workers: stateSchema.shape.workers.optional(),
   payrollArrearsUah: stateSchema.shape.payrollArrearsUah.optional(),
@@ -60,6 +71,17 @@ const legacyStateSchema = stateSchema.extend({
     unitId: z.string(), modelId: z.enum(machineIds as [typeof machineIds[number], ...typeof machineIds]),
     conditionPct: z.number().min(0).max(100), engineHours: z.number().nonnegative(),
     hoursSinceTo250: z.number().nonnegative().optional(),
+  })).optional(),
+  poultryHouseOwned: z.boolean().optional(),
+  animals: z.array(z.object({
+    batchId: z.string(), animalId: z.enum(animalIds as [typeof animalIds[number], ...typeof animalIds]),
+    heads: z.number().int().positive(), healthPct: z.number().min(0).max(100), ageDays: z.number().int().nonnegative(),
+  })).optional(),
+  feedStockKg: z.number().nonnegative().optional(),
+  waterStockCubicMeters: z.number().nonnegative().optional(),
+  eggBatches: z.array(z.object({
+    batchId: z.string(), quantityThousands: z.number().nonnegative(),
+    harvestedAtMinute: z.number(), expiresAtMinute: z.number(),
   })).optional(),
 });
 
@@ -84,6 +106,13 @@ export function validateState(value: unknown): value is WorldState {
   if (new Set(parsed.data.processedCommandKeys).size !== parsed.data.processedCommandKeys.length) return false;
   if (new Set(parsed.data.batches.map((batch) => batch.batchId)).size !== parsed.data.batches.length) return false;
   if (parsed.data.batches.some((b) => b.reservedTons > b.quantityTons)) return false;
+  if (new Set(parsed.data.animals.map((herd) => herd.batchId)).size !== parsed.data.animals.length) return false;
+  if (new Set(parsed.data.eggBatches.map((batch) => batch.batchId)).size !== parsed.data.eggBatches.length) return false;
+  if (parsed.data.animals.length && !parsed.data.poultryHouseOwned) return false;
+  if (parsed.data.animals.reduce((sum, herd) => sum + herd.heads, 0) > getInfrastructure('INF-11').capacityHeads) return false;
+  if (parsed.data.feedStockKg > assumptions.feedStoreCapacityKg
+    || parsed.data.waterStockCubicMeters > assumptions.waterStoreCapacityCubicMeters) return false;
+  if (parsed.data.eggBatches.some((batch) => batch.quantityThousands <= 0 || batch.expiresAtMinute <= batch.harvestedAtMinute)) return false;
   if (parsed.data.machines.some((machine) => !/^M-(0[1-9]|[12]\d|30)$/.test(machine.modelId))) return false;
   if (parsed.data.workers.some((worker) => !/^S-(0[1-9]|[12]\d|3[0-2])$/.test(worker.specialtyId))) return false;
   const expectedBalance = assumptions.startBalanceUah + parsed.data.ledger.reduce(
@@ -120,7 +149,7 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   if (!legacy.success) throw new Error('SAVE_VALIDATION_FAILED');
   const migrated: WorldState = {
     ...legacy.data,
-    schemaVersion: 28,
+    schemaVersion: 29,
     field: { ...legacy.data.field, growthRemainingMinutes: legacy.data.field.growthRemainingMinutes ?? 0 },
     machines: (legacy.data.machines ?? []).map((machine) => ({
       ...machine,
@@ -129,6 +158,11 @@ export async function deserializeSave(text: string): Promise<WorldState> {
         : machine.engineHours % 250,
     })),
     workers: legacy.data.workers ?? [],
+    poultryHouseOwned: legacy.data.poultryHouseOwned ?? false,
+    animals: legacy.data.animals ?? [],
+    feedStockKg: legacy.data.feedStockKg ?? 0,
+    waterStockCubicMeters: legacy.data.waterStockCubicMeters ?? 0,
+    eggBatches: legacy.data.eggBatches ?? [],
     payrollArrearsUah: legacy.data.payrollArrearsUah ?? 0,
     seasonComplete: legacy.data.seasonComplete ?? false,
   };

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { calculateOfflineMinutes, executeCommand } from './engine';
+import { assumptions } from './config';
 import { createInitialState } from './initialState';
 import { deserializeSave, serializeSave } from './save';
-import { cropCatalog, machineIds, machineryCatalog, resourceCatalog, specialtyIds, staffCatalog } from '../data/catalog';
+import { animalCatalog, cropCatalog, machineIds, machineryCatalog, resourceCatalog, specialtyIds, staffCatalog } from '../data/catalog';
 
 function run(state: ReturnType<typeof createInitialState>, command: Parameters<typeof executeCommand>[1]) {
   const result = executeCommand(state, command);
@@ -25,7 +26,8 @@ describe('ядро SADYBA', () => {
     expect(cropCatalog.map((crop) => crop.id)).toEqual(['C-03', 'C-08']);
     expect(machineryCatalog.map((machine) => machine.id)).toEqual(machineIds);
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
-    expect(resourceCatalog[0]?.priceUahPerLiter).toBe(56);
+    expect(animalCatalog.map((animal) => animal.id)).toHaveLength(12);
+    expect(resourceCatalog[0]?.priceUah).toBe(56);
   });
 
   it('обмежує офлайн-дорахунок, округлює до 15 хвилин і поважає паузу', () => {
@@ -105,7 +107,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v28 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v29 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -114,17 +116,126 @@ describe('ядро SADYBA', () => {
     delete envelope.state.workers;
     delete envelope.state.payrollArrearsUah;
     delete envelope.state.seasonComplete;
+    delete envelope.state.poultryHouseOwned;
+    delete envelope.state.animals;
+    delete envelope.state.feedStockKg;
+    delete envelope.state.waterStockCubicMeters;
+    delete envelope.state.eggBatches;
     envelope.checksumSha256 = '';
     const payload = JSON.stringify(envelope);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(28);
+    expect(restored.schemaVersion).toBe(29);
     expect(restored.machines).toEqual([]);
     expect(restored.workers).toEqual([]);
     expect(restored.field.growthRemainingMinutes).toBe(0);
     expect(restored.balance.UAH).toBe(state.balance.UAH);
+    expect(restored.poultryHouseOwned).toBe(false);
+    expect(restored.eggBatches).toEqual([]);
+  });
+
+  it('мігрує збереження v28 до v29 із порожнім пташиним господарством', async () => {
+    const state = createInitialState();
+    const envelope = JSON.parse(await serializeSave(state));
+    envelope.state.schemaVersion = 28;
+    delete envelope.state.poultryHouseOwned;
+    delete envelope.state.animals;
+    delete envelope.state.feedStockKg;
+    delete envelope.state.waterStockCubicMeters;
+    delete envelope.state.eggBatches;
+    envelope.checksumSha256 = '';
+    const payload = JSON.stringify(envelope);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+    envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(29);
+    expect(restored.animals).toEqual([]);
+    expect(restored.feedStockKg).toBe(0);
+  });
+
+  it('відкриває курник, споживає денний корм і воду та дає змогу продати яйця', () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state = run(state, {
+      commandKey: 'HEN-HOUSE', commandType: 'BUILD_POULTRY_HOUSE',
+      payload: { infrastructureId: 'INF-11' }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(executeCommand(state, {
+      commandKey: 'TOO-MANY-HENS', commandType: 'BUY_LAYERS',
+      payload: { heads: 3001 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('INVALID_ANIMAL_COUNT');
+    state = run(state, {
+      commandKey: 'HENS', commandType: 'BUY_LAYERS',
+      payload: { heads: 50 }, issuedAtGameMinute: state.gameMinute,
+    });
+    state = run(state, {
+      commandKey: 'FEED', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-60', quantity: 1000 }, issuedAtGameMinute: state.gameMinute,
+    });
+    state = run(state, {
+      commandKey: 'WATER', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-59', quantity: 10 }, issuedAtGameMinute: state.gameMinute,
+    });
+    state = advance(state, 24 * 60);
+    expect(state.feedStockKg).toBe(994);
+    expect(state.waterStockCubicMeters).toBe(9.9875);
+    expect(state.eggBatches[0]?.quantityThousands).toBe(0.0425);
+
+    state = run(state, {
+      commandKey: 'EGG-SALE', commandType: 'SELL_EGGS',
+      payload: { batchId: state.eggBatches[0]!.batchId, quantityThousands: 0.0425 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.eggBatches).toEqual([]);
+    expect(state.ledger.at(-1)?.amount).toBe(178.5);
+    expect(state.ledger.reduce((sum, entry) => sum + (entry.kind === 'INCOME' ? entry.amount : -entry.amount), 0))
+      .toBeCloseTo(state.balance.UAH - assumptions.startBalanceUah);
+  });
+
+  it('знижує здоров’я за нестачі корму, але не створює від’ємних запасів', () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state.poultryHouseOwned = true;
+    state.animals.push({ batchId: 'HERD-1', animalId: 'A-07', heads: 50, healthPct: 100, ageDays: 140 });
+    state = advance(state, 24 * 60);
+    expect(state.animals[0]?.healthPct).toBe(98);
+    expect(state.feedStockKg).toBe(0);
+    expect(state.waterStockCubicMeters).toBe(0);
+    expect(state.eggBatches).toEqual([]);
+  });
+
+  it('вимагає пташник для придбання поголів’я, обмежує корм і відновлює здоров’я', () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    expect(executeCommand(state, {
+      commandKey: 'HENS-WITHOUT-HOUSE', commandType: 'BUY_LAYERS',
+      payload: { heads: 1 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('POULTRY_HOUSE_REQUIRED');
+    state.poultryHouseOwned = true;
+    state.animals.push({ batchId: 'HERD-1', animalId: 'A-07', heads: 50, healthPct: 98, ageDays: 140 });
+    expect(executeCommand(state, {
+      commandKey: 'TOO-MUCH-FEED', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-60', quantity: assumptions.feedStoreCapacityKg + 1 },
+      issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('STORAGE_CAPACITY_EXCEEDED');
+    state.feedStockKg = 100;
+    state.waterStockCubicMeters = 1;
+    state = advance(state, 24 * 60);
+    expect(state.animals[0]?.healthPct).toBe(98.5);
+  });
+
+  it('списує яйця рівно в момент завершення терміну придатності', () => {
+    const state = createInitialState();
+    state.eggBatches.push({
+      batchId: 'EGG-EXPIRY', quantityThousands: 1,
+      harvestedAtMinute: state.gameMinute, expiresAtMinute: state.gameMinute + 15,
+    });
+    const next = advance(state, 15);
+    expect(next.eggBatches).toEqual([]);
+    expect(next.eventLog.at(-1)).toContain('Зіпсувалися яйця');
   });
 
   it('проходить повний сезон ячменю без боргу чи від’ємних запасів', () => {

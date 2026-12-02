@@ -8,6 +8,10 @@ export type SpecialtyId =
   | 'S-09' | 'S-10' | 'S-11' | 'S-12' | 'S-13' | 'S-14' | 'S-15' | 'S-16'
   | 'S-17' | 'S-18' | 'S-19' | 'S-20' | 'S-21' | 'S-22' | 'S-23' | 'S-24'
   | 'S-25' | 'S-26' | 'S-27' | 'S-28' | 'S-29' | 'S-30' | 'S-31' | 'S-32';
+export type AnimalId =
+  | 'A-01' | 'A-02' | 'A-03' | 'A-04' | 'A-05' | 'A-06'
+  | 'A-07' | 'A-08' | 'A-09' | 'A-10' | 'A-11' | 'A-12';
+export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 
 export interface LedgerEntry {
   key: string;
@@ -60,8 +64,23 @@ export interface Worker {
   monthlySalaryUah: number;
 }
 
+export interface HerdBatch {
+  batchId: string;
+  animalId: AnimalId;
+  heads: number;
+  healthPct: number;
+  ageDays: number;
+}
+
+export interface EggBatch {
+  batchId: string;
+  quantityThousands: number;
+  harvestedAtMinute: number;
+  expiresAtMinute: number;
+}
+
 export interface WorldState {
-  schemaVersion: 28;
+  schemaVersion: 29;
   regionId: 'R-01';
   gameMinute: number;
   calendarDate: string;
@@ -74,6 +93,11 @@ export interface WorldState {
   batches: Batch[];
   machines: OwnedMachine[];
   workers: Worker[];
+  poultryHouseOwned: boolean;
+  animals: HerdBatch[];
+  feedStockKg: number;
+  waterStockCubicMeters: number;
+  eggBatches: EggBatch[];
   payrollArrearsUah: number;
   seasonComplete: boolean;
   activeTask: null | {
@@ -101,6 +125,10 @@ export type Command =
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'START_NEXT_SEASON'; payload: { year: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SERVICE_MACHINE'; payload: { unitId: string; serviceType: 'TO250' | 'REPAIR' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUILD_POULTRY_HOUSE'; payload: { infrastructureId: 'INF-11' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUY_LAYERS'; payload: { heads: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUY_ANIMAL_RESOURCE'; payload: { skuCode: 'SKU-59' | 'SKU-60'; quantity: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SELL_EGGS'; payload: { batchId: string; quantityThousands: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_MACHINE'; payload: { machineId: MachineId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HIRE_WORKER'; payload: { specialtyId: SpecialtyId; grade: 1 | 2 | 3 | 4 | 5 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SAVE_STATE'; payload: { slotId: 'main' }; issuedAtGameMinute: number };

@@ -3,7 +3,9 @@ import cropData from './crops.json';
 import machineryData from './machinery.json';
 import staffData from './staff.json';
 import resourceData from './resources.json';
-import type { MachineId, SpecialtyId } from '../core/types';
+import animalData from './animals.json';
+import infrastructureData from './infrastructure.json';
+import type { AnimalId, MachineId, ResourceId, SpecialtyId } from '../core/types';
 
 const cropSchema = z.object({
   id: z.enum(['C-03', 'C-08']),
@@ -31,6 +33,7 @@ export type CropDefinition = (typeof cropCatalog)[number];
 
 export const machineIds: MachineId[] = Array.from({ length: 30 }, (_, index) => `M-${String(index + 1).padStart(2, '0')}` as MachineId);
 export const specialtyIds: SpecialtyId[] = Array.from({ length: 32 }, (_, index) => `S-${String(index + 1).padStart(2, '0')}` as SpecialtyId);
+export const animalIds: AnimalId[] = Array.from({ length: 12 }, (_, index) => `A-${String(index + 1).padStart(2, '0')}` as AnimalId);
 
 const machineSchema = z.object({
   id: z.enum(machineIds as [MachineId, ...MachineId[]]),
@@ -54,14 +57,36 @@ const staffSchema = z.object({
 });
 
 const resourceSchema = z.object({
-  id: z.literal('SKU-55'),
+  id: z.enum(['SKU-55', 'SKU-59', 'SKU-60', 'SKU-64']),
   name: z.string().min(1),
-  priceUahPerLiter: z.number().positive(),
+  unit: z.string().min(1),
+  priceUah: z.number().positive(),
+});
+
+const animalSchema = z.object({
+  id: z.enum(animalIds as [AnimalId, ...AnimalId[]]),
+  name: z.string().min(1),
+  dailyFeedKgPerHead: z.number().nonnegative(),
+  dailyWaterLitersPerHead: z.number().nonnegative(),
+  productSku: z.string().regex(/^SKU-\d{2}$/),
+  housing: z.array(z.string().regex(/^INF-\d{2}$/)).min(1),
+  eggsPerDayPerHead: z.number().positive().optional(),
+  layingAgeDays: z.number().positive().optional(),
+  cycleDays: z.number().positive().optional(),
+});
+
+const infrastructureSchema = z.object({
+  id: z.literal('INF-11'),
+  name: z.string().min(1),
+  priceUah: z.number().positive(),
+  capacityHeads: z.number().positive(),
 });
 
 export const machineryCatalog = z.array(machineSchema).parse(machineryData);
 export const staffCatalog = z.array(staffSchema).parse(staffData);
 export const resourceCatalog = z.array(resourceSchema).parse(resourceData);
+export const animalCatalog = z.array(animalSchema).parse(animalData);
+export const infrastructureCatalog = z.array(infrastructureSchema).parse(infrastructureData);
 
 function assertCatalogIntegrity(): void {
   const machineCatalogIds = machineryCatalog.map((item) => item.id);
@@ -83,6 +108,22 @@ function assertCatalogIntegrity(): void {
       throw new Error(`UNKNOWN_SPECIALTY_REFERENCE:${machine.id}`);
     }
   }
+  const animals = animalCatalog.map((item) => item.id);
+  if (new Set(animals).size !== animalIds.length || animalIds.some((id) => !animals.includes(id))) {
+    throw new Error('ANIMAL_CATALOG_INCOMPLETE_OR_DUPLICATED');
+  }
+  const resourceIds = resourceCatalog.map((item) => item.id);
+  if (new Set(resourceIds).size !== resourceIds.length
+    || (['SKU-55', 'SKU-59', 'SKU-60', 'SKU-64'] as const).some((id) => !resourceIds.includes(id))) {
+    throw new Error('RESOURCE_CATALOG_INCOMPLETE_OR_DUPLICATED');
+  }
+  if (infrastructureCatalog.length !== 1 || animalCatalog.find((animal) => animal.id === 'A-07')?.housing.includes('INF-11') !== true) {
+    throw new Error('POULTRY_INFRASTRUCTURE_REFERENCE_INVALID');
+  }
+  const layerDefinition = animalCatalog.find((animal) => animal.id === 'A-07');
+  if (!layerDefinition?.eggsPerDayPerHead || !layerDefinition.layingAgeDays) {
+    throw new Error('LAYER_PRODUCTION_PARAMETERS_MISSING');
+  }
 }
 
 assertCatalogIntegrity();
@@ -99,8 +140,20 @@ export function getSpecialty(id: SpecialtyId) {
   return specialty;
 }
 
-export function getResource(id: 'SKU-55') {
+export function getResource(id: ResourceId) {
   const resource = resourceCatalog.find((item) => item.id === id);
   if (!resource) throw new Error(`UNKNOWN_RESOURCE:${id}`);
   return resource;
+}
+
+export function getAnimal(id: AnimalId) {
+  const animal = animalCatalog.find((item) => item.id === id);
+  if (!animal) throw new Error(`UNKNOWN_ANIMAL:${id}`);
+  return animal;
+}
+
+export function getInfrastructure(id: 'INF-11') {
+  const infrastructure = infrastructureCatalog.find((item) => item.id === id);
+  if (!infrastructure) throw new Error(`UNKNOWN_INFRASTRUCTURE:${id}`);
+  return infrastructure;
 }

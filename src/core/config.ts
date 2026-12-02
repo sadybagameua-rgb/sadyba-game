@@ -28,6 +28,18 @@ export const assumptions = {
   // Source SKU prices: SKU-53 and SKU-54.
   to250ServiceCostUah: 9500,
   machineRepairCostUah: 14000,
+  // ASSUMPTION: poultry acquisition price is absent from the source catalog.
+  layerHenPriceUahEach: 850,
+  starterLayerCount: 50,
+  // ASSUMPTION: compact beginner-store capacities, separate from the poultry house.
+  feedStoreCapacityKg: 2000,
+  waterStoreCapacityCubicMeters: 100,
+  // Source A-07: feed/eggs rates; health loss during shortages is unspecified.
+  animalHealthLossPctPerStressDay: 2,
+  // ASSUMPTION: adequate daily rations support gradual recovery from stress.
+  animalHealthRecoveryPctPerGoodDay: 0.5,
+  // ASSUMPTION: egg quality window where the source provides no storage duration.
+  eggShelfLifeDays: 22,
   // Source F12 grade multipliers: salary scale for grades 1–5.
   salaryGradeMultipliers: [0.82, 0.9, 1, 1.09, 1.18],
   // ASSUMPTION: monthly payroll posts on the first calendar day.

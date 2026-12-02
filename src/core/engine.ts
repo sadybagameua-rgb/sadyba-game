@@ -1,5 +1,5 @@
 import { assumptions } from './config';
-import { getCrop, getMachine, getResource, getSpecialty } from '../data/catalog';
+import { getAnimal, getCrop, getInfrastructure, getMachine, getResource, getSpecialty } from '../data/catalog';
 import type { Batch, Command, CommandResult, LedgerEntry, WorldState } from './types';
 
 function cloneState(state: WorldState): WorldState {
@@ -113,6 +113,48 @@ function updateWeatherAndSoil(state: WorldState, previousDate: string): void {
     state.field.moisturePct + (rain ? assumptions.rainMoistureIncreasePct : -assumptions.dailyMoistureDryingPct)));
 }
 
+function processAnimalDay(state: WorldState): string[] {
+  const events: string[] = [];
+  for (const herd of state.animals) {
+    const animal = getAnimal(herd.animalId);
+    const feedNeed = animal.dailyFeedKgPerHead * herd.heads;
+    const waterNeed = (animal.dailyWaterLitersPerHead * herd.heads) / 1000;
+    const feedRatio = feedNeed === 0 ? 1 : Math.min(1, state.feedStockKg / feedNeed);
+    const waterRatio = waterNeed === 0 ? 1 : Math.min(1, state.waterStockCubicMeters / waterNeed);
+    state.feedStockKg = Math.max(0, Number((state.feedStockKg - Math.min(feedNeed, state.feedStockKg)).toFixed(3)));
+    state.waterStockCubicMeters = Math.max(0, Number((state.waterStockCubicMeters - Math.min(waterNeed, state.waterStockCubicMeters)).toFixed(6)));
+    const stress = Math.max(1 - feedRatio, 1 - waterRatio);
+    if (stress > 0) {
+      herd.healthPct = Math.max(0, Number((herd.healthPct - stress * assumptions.animalHealthLossPctPerStressDay).toFixed(2)));
+      events.push(`Нестача корму або води: здоров’я поголів’я ${herd.healthPct}%.`);
+    } else {
+      herd.healthPct = Math.min(100, Number((herd.healthPct + assumptions.animalHealthRecoveryPctPerGoodDay).toFixed(2)));
+    }
+    herd.ageDays += 1;
+    if (herd.animalId === 'A-07' && animal.eggsPerDayPerHead !== undefined
+      && animal.layingAgeDays !== undefined && herd.ageDays >= animal.layingAgeDays
+      && feedRatio === 1 && waterRatio === 1 && herd.healthPct > 0) {
+      const quantityThousands = Number((herd.heads * animal.eggsPerDayPerHead * herd.healthPct / 100 / 1000).toFixed(6));
+      if (quantityThousands > 0) {
+        state.eggBatches.push({
+          batchId: `EGGS-${herd.batchId}-${state.gameMinute}`,
+          quantityThousands,
+          harvestedAtMinute: state.gameMinute,
+          expiresAtMinute: state.gameMinute + assumptions.eggShelfLifeDays * 24 * 60,
+        });
+      }
+    }
+  }
+  return events;
+}
+
+function expireEggs(state: WorldState): string[] {
+  const expired = state.eggBatches.filter((batch) => batch.expiresAtMinute <= state.gameMinute);
+  if (!expired.length) return [];
+  state.eggBatches = state.eggBatches.filter((batch) => batch.expiresAtMinute > state.gameMinute);
+  return [`Зіпсувалися яйця: ${expired.reduce((sum, batch) => sum + batch.quantityThousands, 0).toFixed(3)} тис. шт.`];
+}
+
 export function executeCommand(current: WorldState, command: Command): CommandResult {
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, stateDiff: {}, events: [] };
@@ -149,6 +191,8 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       }
       state.calendarDate = dateForMinute(state.gameMinute);
       updateWeatherAndSoil(state, previousDate);
+      events.push(...expireEggs(state));
+      if (state.calendarDate !== previousDate) events.push(...processAnimalDay(state));
       const payrollEvent = processPayroll(state, previousDate);
       if (payrollEvent) events.push(payrollEvent);
     }
@@ -218,7 +262,7 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       operationHours = state.field.areaHa / workRateHaPerHour;
       fuelLiters = operationHours * fuelLitersPerHour;
     }
-    const fuelCost = Math.ceil(fuelLiters * getResource('SKU-55').priceUahPerLiter);
+    const fuelCost = Math.ceil(fuelLiters * getResource('SKU-55').priceUah);
     const contractorCost = assumptions.contractorCostPerHaUah * state.field.areaHa;
     const cost = combineDefinition ? fuelCost : contractorCost;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
@@ -333,6 +377,60 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
       monthlySalaryUah: Math.round(specialty.baseMonthlySalaryUah * multiplier),
     });
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
+  } else if (command.commandType === 'BUILD_POULTRY_HOUSE') {
+    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    if (state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_ALREADY_OWNED');
+    const building = getInfrastructure(command.payload.infrastructureId);
+    if (state.balance.UAH < building.priceUah) return reject(current, 'INSUFFICIENT_FUNDS');
+    state.poultryHouseOwned = true;
+    addLedger(state, command.commandKey, 'EXPENSE', building.priceUah, `Будівництво: ${building.name}`);
+    events = [`Збудовано ${building.name}.`];
+  } else if (command.commandType === 'BUY_LAYERS') {
+    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    if (!state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_REQUIRED');
+    const building = getInfrastructure('INF-11');
+    const currentHeads = state.animals.reduce((sum, herd) => sum + herd.heads, 0);
+    if (!Number.isInteger(command.payload.heads) || command.payload.heads <= 0
+      || currentHeads + command.payload.heads > building.capacityHeads) return reject(current, 'INVALID_ANIMAL_COUNT');
+    const price = assumptions.layerHenPriceUahEach * command.payload.heads;
+    if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
+    const layingAgeDays = getAnimal('A-07').layingAgeDays;
+    if (layingAgeDays === undefined) throw new Error('LAYER_LAYING_AGE_MISSING');
+    const batchId = `HERD-A07-${state.gameMinute}-${state.animals.length + 1}`;
+    state.animals.push({
+      batchId, animalId: 'A-07', heads: command.payload.heads,
+      healthPct: 100, ageDays: layingAgeDays,
+    });
+    addLedger(state, command.commandKey, 'EXPENSE', price, `Придбання курей-несучок · ${command.payload.heads} гол.`);
+    events = [`Придбано ${command.payload.heads} курей-несучок.`];
+  } else if (command.commandType === 'BUY_ANIMAL_RESOURCE') {
+    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    if (!state.poultryHouseOwned || state.animals.length === 0) return reject(current, 'ANIMALS_REQUIRED');
+    if (!Number.isFinite(command.payload.quantity) || command.payload.quantity <= 0) return reject(current, 'INVALID_QUANTITY');
+    const resource = getResource(command.payload.skuCode);
+    const isFeed = resource.id === 'SKU-60';
+    const currentQuantity = isFeed ? state.feedStockKg : state.waterStockCubicMeters;
+    const capacity = isFeed ? assumptions.feedStoreCapacityKg : assumptions.waterStoreCapacityCubicMeters;
+    if (currentQuantity + command.payload.quantity > capacity + 1e-9) return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
+    const price = isFeed
+      ? command.payload.quantity / 1000 * resource.priceUah
+      : command.payload.quantity * resource.priceUah;
+    if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
+    if (isFeed) state.feedStockKg = Number((state.feedStockKg + command.payload.quantity).toFixed(3));
+    else state.waterStockCubicMeters = Number((state.waterStockCubicMeters + command.payload.quantity).toFixed(6));
+    addLedger(state, command.commandKey, 'EXPENSE', price, `Закупівля ресурсу ${resource.id}`);
+    events = [`Закуплено ${command.payload.quantity} ${isFeed ? 'кг корму' : 'м³ води'}.`];
+  } else if (command.commandType === 'SELL_EGGS') {
+    const batch = state.eggBatches.find((item) => item.batchId === command.payload.batchId);
+    if (!batch) return reject(current, 'EGG_BATCH_NOT_FOUND');
+    if (!Number.isFinite(command.payload.quantityThousands) || command.payload.quantityThousands <= 0
+      || command.payload.quantityThousands > batch.quantityThousands) return reject(current, 'INVALID_QUANTITY');
+    const price = getResource('SKU-64').priceUah;
+    const revenue = Number((command.payload.quantityThousands * price).toFixed(2));
+    batch.quantityThousands = Number((batch.quantityThousands - command.payload.quantityThousands).toFixed(6));
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
+    events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
+    if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
   } else if (command.commandType === 'SAVE_STATE') {
     events = ['SaveState запитано UI-збереженням.'];
   }
