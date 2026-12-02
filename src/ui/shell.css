@@ -75,14 +75,21 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  scrollbar-color: var(--gold) var(--bg-0);
 }
 
-.app-content > .yard-screen {
-  background: #f5f6f1;
+.app-content::-webkit-scrollbar {
+  width: 10px;
 }
 
-.yard-screen .welcome-copy {
-  color: #596657;
+.app-content::-webkit-scrollbar-track {
+  background: var(--bg-0);
+}
+
+.app-content::-webkit-scrollbar-thumb {
+  border: 2px solid var(--bg-0);
+  border-radius: 8px;
+  background: var(--gold);
 }
 
 .section-placeholder {

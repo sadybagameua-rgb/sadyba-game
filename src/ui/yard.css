@@ -235,6 +235,9 @@
 }
 
 .yard-screen .scene-caption {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--bg-0);
   font-size: 12px;
 }
 
@@ -327,6 +330,16 @@
 
 .yard-screen .time-scale-select {
   padding: 7px 10px;
+}
+
+.yard-screen .controls .secondary-button,
+.yard-screen .controls .time-scale-select {
+  border-color: var(--gold);
+  color: var(--text);
+}
+
+.yard-screen .time-scale-label {
+  color: var(--text);
 }
 
 .yard-screen :focus-visible {
