@@ -2,7 +2,6 @@ import { assumptions } from '../../core/config';
 import type { Command, WorldState } from '../../core/types';
 import {
   getCrop,
-  getDevelopmentStage,
   getMachine,
   getSpecialty,
 } from '../../data/catalog';

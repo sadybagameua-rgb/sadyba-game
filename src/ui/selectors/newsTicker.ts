@@ -14,6 +14,10 @@ export function selectNewsTicker(state: WorldState, limit: number): NewsTickerIt
     .map((entry) => {
       const match = EVENT_PATTERN.exec(entry);
       if (!match) return null;
+      const timestamp = new Date(`${match[1]}T${match[2]}:00Z`);
+      if (!Number.isFinite(timestamp.getTime())
+        || timestamp.toISOString().slice(0, 10) !== match[1]
+        || timestamp.toISOString().slice(11, 16) !== match[2]) return null;
       return { date: match[1]!, time: match[2]!, text: match[3]! };
     })
     .filter((entry): entry is NewsTickerItem => entry !== null)
