@@ -57,7 +57,7 @@
 
 .app-hud-stat > span {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -77,8 +77,12 @@
   scrollbar-gutter: stable;
 }
 
-.app-content > main {
-  background: transparent;
+.app-content > .yard-screen {
+  background: #f5f6f1;
+}
+
+.yard-screen .welcome-copy {
+  color: #596657;
 }
 
 .section-placeholder {

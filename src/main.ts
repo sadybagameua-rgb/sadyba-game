@@ -263,6 +263,7 @@ function nextTask(): { title: string; description: string; action: string; disab
 
 function render(): void {
   const appRoot = getRoot();
+  const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
   const goal = nextTask();
   const processingRecipe = getProcessingRecipe('PR-01');
   const processingCapacityLeft = Math.max(0,
@@ -299,7 +300,7 @@ function render(): void {
     : state.field.stage === 'GROWING' ? `Ріст · ${state.field.progressPct.toFixed(1)}%` : 'Немає активних робіт';
 
   const gameScreen = `
-    <main>
+    <main class="yard-screen">
       <section class="welcome">
         <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
@@ -416,6 +417,18 @@ function render(): void {
     <div class="toast-region" aria-live="polite">${notice}</div>
   `;
   appRoot.innerHTML = renderAppShell(state, gameScreen);
+  const navTrack = appRoot.querySelector<HTMLElement>('.bottom-nav-track');
+  const activeNavButton = navTrack?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (navTrack && activeNavButton) {
+    navTrack.scrollLeft = navScrollLeft;
+    const trackBounds = navTrack.getBoundingClientRect();
+    const buttonBounds = activeNavButton.getBoundingClientRect();
+    if (buttonBounds.left < trackBounds.left) {
+      navTrack.scrollLeft += buttonBounds.left - trackBounds.left;
+    } else if (buttonBounds.right > trackBounds.right) {
+      navTrack.scrollLeft += buttonBounds.right - trackBounds.right;
+    }
+  }
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
     button.addEventListener('click', () => {
