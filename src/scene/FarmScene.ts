@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import type { Field } from '../core/types';
 import { visualAssumptions } from '../core/config';
+import { SceneLayer } from './SceneLayer';
 
 export interface FarmSceneHandle {
   dispose: () => void;
 }
 
 function box(
-  scene: THREE.Scene,
+  scene: THREE.Object3D,
   size: [number, number, number],
   position: [number, number, number],
   color: number,
@@ -24,7 +25,7 @@ function box(
   return mesh;
 }
 
-function addFarmhouse(scene: THREE.Scene): void {
+function addFarmhouse(scene: THREE.Object3D): void {
   const { houseWidth, houseHeight, houseDepth } = visualAssumptions;
   const x = -10;
   const z = -7;
@@ -45,7 +46,7 @@ function addFarmhouse(scene: THREE.Scene): void {
   box(scene, [0.2, 0.18, 0.14], [x + 0.32, 0.7, z + houseDepth / 2 + 0.15], 0xd4b267);
 }
 
-function addBarn(scene: THREE.Scene): void {
+function addBarn(scene: THREE.Object3D): void {
   box(scene, [4.1, 2.7, 3.8], [9, 1.35, -7], 0x9c5e40);
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(3.2, 2.3, 4),
@@ -58,7 +59,7 @@ function addBarn(scene: THREE.Scene): void {
   box(scene, [1.7, 2.15, 0.14], [9, 1.08, -5.02], 0x573b2e);
 }
 
-function addSilo(scene: THREE.Scene): void {
+function addSilo(scene: THREE.Object3D): void {
   const silo = new THREE.Mesh(
     new THREE.CylinderGeometry(1.05, 1.05, 3.8, 12),
     new THREE.MeshStandardMaterial({ color: 0xb9c2b1, roughness: 0.7, metalness: 0.15 }),
@@ -74,24 +75,72 @@ function addSilo(scene: THREE.Scene): void {
   scene.add(cap);
 }
 
-function addTree(scene: THREE.Scene, x: number, z: number, scale: number): void {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13 * scale, 0.2 * scale, 1.45 * scale, 7),
-    new THREE.MeshStandardMaterial({ color: 0x75563a, roughness: 1 }),
+function addTrees(scene: THREE.Object3D): void {
+  const positions: [number, number, number][] = [
+    [-16, -2, 1.1], [-15, 2, 0.9], [-14, 6, 1.2], [14, 7, 1], [18, 4, 1.3],
+    [-19, -10, 1.1], [-17, -15, 0.8], [-11, -18, 1], [-4, -19, 1.2],
+    [4, -20, 0.9], [12, -18, 1.1], [19, -14, 1.2], [21, -6, 0.9],
+    [-21, 8, 1], [21, 10, 1.1], [-22, -4, 0.9],
+  ];
+  const trunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.13, 0.2, 1.45, 7),
+    new THREE.MeshStandardMaterial({ color: 0x75563a, roughness: 1 }), positions.length,
   );
-  trunk.position.set(x, 0.72 * scale, z);
-  trunk.castShadow = true;
-  scene.add(trunk);
-  const crown = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.95 * scale, 1),
-    new THREE.MeshStandardMaterial({ color: 0x56764a, roughness: 1, flatShading: true }),
+  const crowns = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.95, 1),
+    new THREE.MeshStandardMaterial({ color: 0x56764a, roughness: 1, flatShading: true }), positions.length,
   );
-  crown.position.set(x, 1.65 * scale, z);
-  crown.castShadow = true;
-  scene.add(crown);
+  const dummy = new THREE.Object3D();
+  positions.forEach(([x, z, scale], index) => {
+    dummy.scale.setScalar(scale);
+    dummy.position.set(x, 0.72 * scale, z);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(index, dummy.matrix);
+    dummy.position.y = 1.65 * scale;
+    dummy.updateMatrix();
+    crowns.setMatrixAt(index, dummy.matrix);
+  });
+  trunks.castShadow = true;
+  crowns.castShadow = true;
+  scene.add(trunks, crowns);
 }
 
-function addField(scene: THREE.Scene, field: Field): void {
+function addVillage(scene: THREE.Object3D): void {
+  const houses: [number, number, number, number][] = [
+    [-18, -13, 0xe6d4ad, 0x925941], [-13, -16, 0xd8c6a1, 0x705048],
+    [-7, -17, 0xe3d7ba, 0x9a6249], [0, -18, 0xcbb99a, 0x79564a],
+    [7, -17, 0xe8d8ae, 0x9c5e40], [14, -15, 0xcfc2a1, 0x76513d],
+  ];
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 1.8, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), houses.length);
+  const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 1.35, 4),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), houses.length);
+  const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.65, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0xacc5bb, roughness: 0.9 }), houses.length);
+  const dummy = new THREE.Object3D();
+  houses.forEach(([x, z, wallColor, roofColor], index) => {
+    dummy.position.set(x, 0.9, z);
+    dummy.rotation.y = 0;
+    dummy.updateMatrix();
+    walls.setMatrixAt(index, dummy.matrix);
+    walls.setColorAt(index, new THREE.Color(wallColor));
+    dummy.position.y = 2.45;
+    dummy.rotation.y = Math.PI / 4;
+    dummy.updateMatrix();
+    roofs.setMatrixAt(index, dummy.matrix);
+    roofs.setColorAt(index, new THREE.Color(roofColor));
+    dummy.position.set(x + 0.65, 1, z + 1.24);
+    dummy.rotation.y = 0;
+    dummy.updateMatrix();
+    windows.setMatrixAt(index, dummy.matrix);
+  });
+  walls.castShadow = true;
+  roofs.castShadow = true;
+  scene.add(walls, roofs, windows);
+  box(scene, [45, 0.04, 2.6], [0, -0.07, -11.3], 0xb19c79);
+}
+
+function addField(scene: THREE.Object3D, field: Field): void {
   const { fieldWidth, fieldDepth, cropRows, plantsPerRow } = visualAssumptions;
   const surface = new THREE.Mesh(
     new THREE.PlaneGeometry(fieldWidth, fieldDepth),
@@ -164,7 +213,7 @@ function addField(scene: THREE.Scene, field: Field): void {
   }
 }
 
-function addWeather(scene: THREE.Scene, weather: 'CLEAR' | 'RAIN'): void {
+function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): void {
   if (weather === 'CLEAR') return;
   const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xaeb9bb, roughness: 1 });
   for (let i = 0; i < 5; i += 1) {
@@ -188,29 +237,40 @@ function addWeather(scene: THREE.Scene, weather: 'CLEAR' | 'RAIN'): void {
   scene.add(rain);
 }
 
-export function mountFarmScene(
-  canvas: HTMLCanvasElement,
-  field: Field,
-  weather: 'CLEAR' | 'RAIN',
-): FarmSceneHandle | null {
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  } catch {
-    canvas.dataset.sceneError = '3D-сцена недоступна у цьому браузері.';
-    return null;
-  }
+export interface FarmVisuals {
+  scene: THREE.Scene;
+  sun: THREE.DirectionalLight;
+  update: (field: Field, weather: 'CLEAR' | 'RAIN') => void;
+  dispose: () => void;
+}
 
+function disposeObjects(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  root.traverse((object) => {
+    if (object instanceof THREE.Mesh) {
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      geometries.add(object.geometry);
+      (Array.isArray(object.material) ? object.material : [object.material]).forEach((material) => materials.add(material));
+    }
+  });
+  geometries.forEach((geometry) => geometry.dispose());
+  materials.forEach((material) => material.dispose());
+}
+
+export function createFarmVisuals(): FarmVisuals {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(weather === 'RAIN' ? 0xbac7c7 : 0xc8d8c1);
-  scene.fog = new THREE.Fog(0xc8d8c1, 35, 85);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  scene.add(new THREE.HemisphereLight(0xe4f0dc, 0x796b50, 2));
-  const sun = new THREE.DirectionalLight(0xfff0d7, weather === 'RAIN' ? 1.5 : 2.5);
+  scene.background = new THREE.Color(0xd8cbb1);
+  scene.fog = new THREE.Fog(0xd8cbb1, 34, 85);
+  scene.add(new THREE.HemisphereLight(0xffeed6, 0x70694f, 1.8));
+  const sun = new THREE.DirectionalLight(0xffd5a5, 2.3);
   sun.position.set(-12, 25, 16);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -25;
+  sun.shadow.camera.right = 25;
+  sun.shadow.camera.top = 25;
+  sun.shadow.camera.bottom = -25;
   scene.add(sun);
 
   const ground = new THREE.Mesh(
@@ -221,106 +281,53 @@ export function mountFarmScene(
   ground.position.y = -0.12;
   ground.receiveShadow = true;
   scene.add(ground);
-
-  addField(scene, field);
   addFarmhouse(scene);
   addBarn(scene);
   addSilo(scene);
-  addTree(scene, -16, -2, 1.1);
-  addTree(scene, -15, 2, 0.9);
-  addTree(scene, -14, 6, 1.2);
-  addTree(scene, 14, 7, 1.0);
-  addTree(scene, 18, 4, 1.3);
-  addWeather(scene, weather);
+  addVillage(scene);
+  addTrees(scene);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 150);
-  const target = new THREE.Vector3(0, 1.1, -1.5);
-  let azimuth = 0.28;
-  let elevation = 0.48;
-  let distance = 31;
-  let frame = 0;
-  let isDragging = false;
-  let pointerX = 0;
-  let pointerY = 0;
-  let disposed = false;
-
-  function resize(): void {
-    const width = Math.max(1, canvas.clientWidth);
-    const height = Math.max(1, canvas.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-  }
-
-  function updateCamera(): void {
-    const horizontal = distance * Math.cos(elevation);
-    camera.position.set(
-      target.x + horizontal * Math.sin(azimuth),
-      target.y + distance * Math.sin(elevation),
-      target.z + horizontal * Math.cos(azimuth),
-    );
-    camera.lookAt(target);
-  }
-
-  function draw(): void {
-    if (disposed) return;
-    updateCamera();
-    renderer.render(scene, camera);
-    frame = window.requestAnimationFrame(draw);
-  }
-
-  function onPointerDown(event: PointerEvent): void {
-    isDragging = true;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    canvas.setPointerCapture(event.pointerId);
-  }
-
-  function onPointerMove(event: PointerEvent): void {
-    if (!isDragging) return;
-    azimuth -= (event.clientX - pointerX) * 0.008;
-    elevation = THREE.MathUtils.clamp(elevation + (event.clientY - pointerY) * 0.004, 0.18, 1.12);
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-  }
-
-  function onPointerUp(): void {
-    isDragging = false;
-  }
-
-  function onWheel(event: WheelEvent): void {
-    distance = THREE.MathUtils.clamp(distance + event.deltaY * 0.018, 19, 48);
-  }
-
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerUp);
-  canvas.addEventListener('wheel', onWheel, { passive: true });
-  resize();
-  draw();
+  const fieldGroup = new THREE.Group();
+  const rainGroup = new THREE.Group();
+  addWeather(rainGroup, 'RAIN');
+  rainGroup.visible = false;
+  scene.add(fieldGroup, rainGroup);
+  let fieldKey = '';
 
   return {
+    scene, sun,
+    update: (field, weather) => {
+      const key = `${field.cropId}:${field.stage}:${field.progressPct}`;
+      if (fieldKey !== key) {
+        disposeObjects(fieldGroup);
+        fieldGroup.clear();
+        addField(fieldGroup, field);
+        fieldKey = key;
+      }
+      const raining = weather === 'RAIN';
+      rainGroup.visible = raining;
+      const color = raining ? 0xb3bfc0 : 0xd8cbb1;
+      (scene.background as THREE.Color).setHex(color);
+      (scene.fog as THREE.Fog).color.setHex(color);
+      sun.intensity = raining ? 1.1 : 2.3;
+    },
     dispose: () => {
-      disposed = true;
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
-      canvas.removeEventListener('wheel', onWheel);
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh) {
-          object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
-        }
-      });
-      renderer.dispose();
+      sun.shadow.dispose();
+      disposeObjects(scene);
     },
   };
+}
+
+export function mountFarmScene(
+  canvas: HTMLCanvasElement,
+  field: Field,
+  weather: 'CLEAR' | 'RAIN',
+): FarmSceneHandle | null {
+  const layer = new SceneLayer();
+  layer.update({ field, weather });
+  if (!layer.mountOnce(canvas)) {
+    layer.dispose();
+    return null;
+  }
+  return layer;
 }
