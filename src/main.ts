@@ -3,12 +3,14 @@ import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
-import { getCrop } from './data/catalog';
+import { getCrop, getMachine, machineryCatalog, getSpecialty, staffCatalog } from './data/catalog';
 import type { FarmSceneHandle } from './scene/FarmScene';
 import './style.css';
 
-const SAVE_KEY = 'sadyba.save.v27';
-const BACKUP_KEY = 'sadyba.save.v27.backup';
+const SAVE_KEY = 'sadyba.save.v28';
+const BACKUP_KEY = 'sadyba.save.v28.backup';
+const LEGACY_SAVE_KEY = 'sadyba.save.v27';
+const LEGACY_BACKUP_KEY = 'sadyba.save.v27.backup';
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
 
@@ -18,20 +20,20 @@ function getRoot(): HTMLDivElement {
 }
 
 let state = createInitialState();
-state.lastRealTimestamp = Date.now();
 let notice = '';
 let saveError = '';
 let saveDisabled = false;
 let farmScene: FarmSceneHandle | null = null;
 let sceneRenderGeneration = 0;
+let selectedCropId: 'C-03' | 'C-08' = 'C-03';
 
 async function loadGame(): Promise<void> {
-  const saved = localStorage.getItem(SAVE_KEY);
+  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
   if (!saved) return;
   try {
     state = await deserializeSave(saved);
   } catch {
-    const backup = localStorage.getItem(BACKUP_KEY);
+    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY);
     if (!backup) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
@@ -51,7 +53,7 @@ async function loadGame(): Promise<void> {
 async function persist(): Promise<void> {
   if (saveDisabled) return;
   try {
-    const current = localStorage.getItem(SAVE_KEY);
+    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     if (current) localStorage.setItem(BACKUP_KEY, current);
     localStorage.setItem(SAVE_KEY, await serializeSave(state));
     saveError = '';
@@ -95,6 +97,24 @@ function currency(amount: number): string {
   return new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH', maximumFractionDigits: 0 }).format(amount);
 }
 
+function gradeMultiplier(grade: number): number {
+  const multiplier = assumptions.salaryGradeMultipliers[grade - 1];
+  if (multiplier === undefined) throw new Error(`INVALID_GRADE:${grade}`);
+  return multiplier;
+}
+
+function machineFacts(machine: (typeof machineryCatalog)[number]): string {
+  const facts: string[] = [];
+  if (machine.workRateHaPerHour !== undefined) facts.push(`${machine.workRateHaPerHour} га/год`);
+  if (machine.workRateTonsPerHour !== undefined) facts.push(`${machine.workRateTonsPerHour} т/год`);
+  if (machine.workRateCubicMetersPerHour !== undefined) facts.push(`${machine.workRateCubicMetersPerHour} м³/год`);
+  if (machine.fuelLitersPerHour !== undefined) facts.push(`${machine.fuelLitersPerHour} л/год`);
+  if (machine.fuelLitersPer100Km !== undefined) facts.push(`${machine.fuelLitersPer100Km} л/100 км`);
+  if (machine.payloadTons !== undefined) facts.push(`вантаж ${machine.payloadTons} т`);
+  if (machine.tractorPowerHpMin !== undefined) facts.push(`тягач ≥ ${machine.tractorPowerHpMin} к.с.`);
+  return facts.join(' · ') || 'Параметри в каталозі';
+}
+
 function formatDate(stateToFormat: WorldState): string {
   return new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${stateToFormat.calendarDate}T12:00:00Z`));
@@ -102,6 +122,45 @@ function formatDate(stateToFormat: WorldState): string {
 
 function nextTask(): { title: string; description: string; action: string; disabled: boolean; command?: Command } {
   const issuedAtGameMinute = state.gameMinute;
+  if (state.seasonComplete) {
+    if (!state.machines.some((machine) => machine.modelId === 'M-01')) {
+      const machine = getMachine('M-01');
+      return {
+        title: 'Переходьте до власної техніки',
+        description: `Придбайте ${machine.name} за ${currency(machine.priceUah)}. Трактор залишиться вашим активом.`,
+        action: 'Придбати міні-трактор',
+        disabled: state.balance.UAH < machine.priceUah,
+        command: { commandKey: 'buy-M-01', commandType: 'BUY_MACHINE', payload: { machineId: machine.id }, issuedAtGameMinute },
+      };
+    }
+    if (!state.workers.some((worker) => worker.specialtyId === 'S-01')) {
+      const specialty = getSpecialty('S-01');
+      return {
+        title: 'Найміть тракториста',
+        description: `Розряд 3 · ${currency(specialty.baseMonthlySalaryUah)} на місяць. Зарплата списується на початку кожного місяця.`,
+        action: 'Найняти тракториста',
+        disabled: false,
+        command: { commandKey: 'hire-S-01', commandType: 'HIRE_WORKER', payload: { specialtyId: specialty.id, grade: 3 }, issuedAtGameMinute },
+      };
+    }
+    const currentYear = Number(state.calendarDate.slice(0, 4));
+    const monthDay = state.calendarDate.slice(5);
+    if (currentYear > state.seasonYear && monthDay >= '03-01' && monthDay <= '04-20') {
+      return {
+        title: `Розпочніть сезон ${currentYear}`,
+        description: `Продовжіть оренду поля за ${currency(state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah)} та підготуйте його до нового врожаю.`,
+        action: 'Почати новий сезон',
+        disabled: state.balance.UAH < state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah,
+        command: { commandKey: `start-season-${currentYear}`, commandType: 'START_NEXT_SEASON', payload: { year: currentYear }, issuedAtGameMinute },
+      };
+    }
+    return {
+      title: 'Перший сезон завершено',
+      description: `Власна техніка й штат доступні. Наступне весняне вікно посіву — сезон ${state.seasonYear + 1}.`,
+      action: 'Господарство розвивається',
+      disabled: true,
+    };
+  }
   if (!state.field.leased) {
     const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerSeasonUah;
     return {
@@ -123,21 +182,18 @@ function nextTask(): { title: string; description: string; action: string; disab
   }
   if (!state.field.cropId) {
     const sowDate = state.calendarDate.slice(5);
-    const barley = getCrop('C-03');
-    const soybean = getCrop('C-08');
-    const barleyInWindow = sowDate >= barley.sowingWindow.start && sowDate <= barley.sowingWindow.end;
-    const soybeanInWindow = sowDate >= soybean.sowingWindow.start && sowDate <= soybean.sowingWindow.end;
-    const cropId = barleyInWindow ? 'C-03' : soybeanInWindow ? 'C-08' : null;
-    const cropName = cropId ? getCrop(cropId).name : 'Наступне вікно посіву ще не настало';
-    const cost = cropId === 'C-03'
-      ? assumptions.barleySeedCostPerHaUah * state.field.areaHa
-      : assumptions.soybeanSeedCostPerHaUah * state.field.areaHa;
+    const cropId = selectedCropId;
+    const selectedCrop = getCrop(cropId);
+    const cropInWindow = sowDate >= selectedCrop.sowingWindow.start && sowDate <= selectedCrop.sowingWindow.end;
+    const cropName = cropInWindow ? selectedCrop.name : `Вікно ${selectedCrop.name.toLowerCase()} ще не настало`;
+    const costPerHa = selectedCrop.seedRateKgPerHa * selectedCrop.seedPriceUahPerTon / 1000;
+    const cost = costPerHa * state.field.areaHa;
     return {
       title: 'Оберіть культуру й засійте поле',
-      description: `${cropName}. Підрядник виконає посів; доступні ярий ячмінь і соя.`,
-      action: state.activeTask?.kind === 'SOWING' ? 'Посів триває' : cropId ? `Посіяти ${cropName.toLowerCase()}` : 'Очікування календарного вікна',
-      disabled: Boolean(state.activeTask) || !cropId || state.weather === 'RAIN' || state.balance.UAH < cost,
-      ...(cropId ? { command: { commandKey: `sow-${state.seasonYear}-${cropId}`, commandType: 'SOW_CROP' as const, payload: { fieldId: 'FIELD-01' as const, cropId }, issuedAtGameMinute } } : {}),
+      description: `${cropName}. Насіння ${selectedCrop.seedRateKgPerHa} кг/га · ${currency(cost)} за поле. Підрядник виконає посів.`,
+      action: state.activeTask?.kind === 'SOWING' ? 'Посів триває' : cropInWindow ? `Посіяти ${selectedCrop.name.toLowerCase()}` : 'Очікування календарного вікна',
+      disabled: Boolean(state.activeTask) || !cropInWindow || state.weather === 'RAIN' || state.balance.UAH < cost,
+      command: { commandKey: `sow-${state.seasonYear}-${cropId}`, commandType: 'SOW_CROP', payload: { fieldId: 'FIELD-01', cropId }, issuedAtGameMinute },
     };
   }
   if (state.field.stage !== 'READY' && state.field.stage !== 'HARVESTING') {
@@ -175,7 +231,7 @@ function render(): void {
   appRoot.innerHTML = `
     <header class="topbar">
       <a class="brand" href="#" aria-label="САДИБА — головна"><span class="brand-mark">С</span><span>САДИБА<small>АГРОГОСПОДАРСТВО</small></span></a>
-      <div class="topbar-status"><span class="season-label">СЕЗОН 2026</span><span class="status-dot"></span><span>${state.isPaused ? 'ПАУЗА' : 'СИМУЛЯЦІЯ'}</span></div>
+      <div class="topbar-status"><span class="season-label">СЕЗОН ${state.seasonYear}</span><span class="status-dot"></span><span>${state.isPaused ? 'ПАУЗА' : 'СИМУЛЯЦІЯ'}</span></div>
     </header>
     <main>
       <section class="welcome">
@@ -183,7 +239,7 @@ function render(): void {
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
       </section>
       <section class="metrics" aria-label="Стан господарства">
-        <article class="metric-card"><span>КАСА</span><strong>${currency(state.balance.UAH)}</strong><small class="positive">UAH · без боргів</small></article>
+        <article class="metric-card"><span>КАСА</span><strong>${currency(state.balance.UAH)}</strong><small class="${state.payrollArrearsUah > 0 ? 'negative' : 'positive'}">${state.payrollArrearsUah > 0 ? `Борг зарплати ${currency(state.payrollArrearsUah)}` : 'UAH · без боргів'}</small></article>
         <article class="metric-card"><span>ПОЛЕ</span><strong>${state.field.areaHa} га</strong><small>${state.field.leased ? 'Орендоване на сезон' : 'Ще не орендоване'}</small></article>
         <article class="metric-card"><span>КУЛЬТУРА</span><strong class="metric-crop">${fieldCrop}</strong><small>${state.field.stage === 'READY' ? 'Готова до збирання' : activeTaskText}</small></article>
         <article class="metric-card"><span>ПОГОДА</span><strong class="weather">${state.weather === 'RAIN' ? 'Дощ' : 'Ясно'}</strong><small>Вологість ґрунту ${state.field.moisturePct}%</small></article>
@@ -193,6 +249,7 @@ function render(): void {
           <div class="panel-heading"><div><p class="eyebrow">ВАША ГОЛОВНА ЗАДАЧА</p><h2>${goal.title}</h2></div><span class="step-badge">${state.field.leased ? state.field.soilAnalyzed ? state.field.cropId ? '03' : '02' : '02' : '01'} / 04</span></div>
           <p class="panel-copy">${goal.description}</p>
           ${state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Сезонний цикл</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
+          ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
           ${goal.command ? `<button class="primary-button" data-action="goal" ${goal.disabled ? 'disabled' : ''}>${goal.action}<span aria-hidden="true">→</span></button>` : `<button class="primary-button" disabled>${goal.action}</button>`}
           <div class="goal-hint"><span class="hint-icon">i</span><span>${state.field.leased ? 'Можна спостерігати за господарством: час рухається в реальному масштабі, як у специфікації.' : 'Почніть із невеликого орендованого поля. Земля, техніка та інші системи відкриються поступово.'}</span></div>
         </section>
@@ -217,6 +274,22 @@ function render(): void {
           <div class="plan-step ${state.batches.length ? 'done' : state.field.stage === 'READY' ? 'current' : ''}"><span class="step-number">${state.batches.length ? '✓' : '04'}</span><div><strong>Урожай і продаж</strong><small>${state.batches.length ? `${state.batches.reduce((sum, batch) => sum + batch.quantityTons, 0).toFixed(1)} т на складі` : 'Збут на місцевому ринку'}</small></div></div>
         </div>
       </section>
+      ${state.seasonComplete ? `
+        <section class="panel assets-panel">
+          <div class="panel-heading"><div><p class="eyebrow">НОВИЙ ЕТАП · ТЕХНІКА Й ПЕРСОНАЛ</p><h2>Керуйте власною командою</h2></div><span class="inventory-count">${state.machines.length} машин · ${state.workers.length} працівників</span></div>
+          ${state.payrollArrearsUah > 0 ? `<p class="error">Заборгованість із зарплати: ${currency(state.payrollArrearsUah)}. Продаж продукції надалі спрямує кошти на її погашення.</p>` : ''}
+          <div class="assets-grid">
+            <div class="asset-list"><h3>Техніка</h3>${machineryCatalog.map((machine) => {
+              const owned = state.machines.filter((item) => item.modelId === machine.id);
+              return `<div class="asset-row"><div><strong>${machine.name}</strong><small>${machineFacts(machine)} · ${currency(machine.priceUah)}</small>${owned.map((item) => `<small class="owned-asset">${item.unitId} · стан ${item.conditionPct}% · ТО ${item.hoursSinceTo250.toFixed(1)}/250 м.г.</small>${item.conditionPct < 100 ? `<button class="service-button" data-service-machine="${item.unitId}" data-service-type="REPAIR" ${state.balance.UAH < assumptions.machineRepairCostUah ? 'disabled' : ''}>Ремонт · ${currency(assumptions.machineRepairCostUah)}</button>` : ''}${item.hoursSinceTo250 >= 250 ? `<button class="service-button" data-service-machine="${item.unitId}" data-service-type="TO250" ${state.balance.UAH < assumptions.to250ServiceCostUah ? 'disabled' : ''}>ТО-250 · ${currency(assumptions.to250ServiceCostUah)}</button>` : ''}`).join('')}</div><button class="sell-button" data-buy-machine="${machine.id}" ${state.balance.UAH < machine.priceUah ? 'disabled' : ''}>${owned.length ? 'Ще одна' : 'Придбати'}</button></div>`;
+            }).join('')}</div>
+            <div class="asset-list"><h3>Персонал · зарплата за місяць</h3>${staffCatalog.map((specialty) => {
+              const worker = state.workers.find((item) => item.specialtyId === specialty.id);
+              const salary = Math.round(specialty.baseMonthlySalaryUah * gradeMultiplier(3));
+              return `<div class="asset-row"><div><strong>${specialty.name}</strong><small data-salary-preview="${specialty.id}">${worker ? `Розряд ${worker.grade} · ${currency(worker.monthlySalaryUah)}/міс.` : `Розряд 3 · ${currency(salary)}/міс.`}</small></div>${worker ? '' : `<select data-grade="${specialty.id}" aria-label="Розряд: ${specialty.name}">${[1, 2, 3, 4, 5].map((grade) => `<option value="${grade}" ${grade === 3 ? 'selected' : ''}>${grade} розряд</option>`).join('')}</select>`}<button class="sell-button" data-hire-worker="${specialty.id}" ${worker ? 'disabled' : ''}>${worker ? 'У штаті' : 'Найняти'}</button></div>`;
+            }).join('')}</div>
+          </div>
+        </section>` : ''}
       <section class="bottom-grid">
         <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.length} партій</span></div>
           ${state.batches.length ? state.batches.map((batch) => {
@@ -235,6 +308,13 @@ function render(): void {
   appRoot.querySelector<HTMLButtonElement>('[data-action="goal"]')?.addEventListener('click', () => {
     if (goal.command) issue(goal.command);
   });
+  appRoot.querySelector<HTMLSelectElement>('[data-crop-choice]')?.addEventListener('change', (event) => {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (value === 'C-03' || value === 'C-08') {
+      selectedCropId = value;
+      render();
+    }
+  });
   appRoot.querySelector<HTMLButtonElement>('[data-action="pause"]')?.addEventListener('click', () => {
     issue({ commandKey: `pause-${state.gameMinute}-${!state.isPaused}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
   });
@@ -251,6 +331,60 @@ function render(): void {
       const batch = state.batches.find((item) => item.batchId === button.dataset.sell);
       if (!batch) return;
       issue({ commandKey: `sell-${batch.batchId}-${state.gameMinute}`, commandType: 'SELL_BATCH', payload: { batchId: batch.batchId, quantityTons: batch.quantityTons }, issuedAtGameMinute: state.gameMinute });
+    });
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-buy-machine]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const machine = machineryCatalog.find((item) => item.id === button.dataset.buyMachine);
+        if (!machine) return;
+        issue({
+          commandKey: `buy-${machine.id}-${state.machines.filter((item) => item.modelId === machine.id).length + 1}`,
+          commandType: 'BUY_MACHINE',
+          payload: { machineId: machine.id },
+          issuedAtGameMinute: state.gameMinute,
+        });
+        appRoot.querySelectorAll<HTMLButtonElement>('[data-service-machine]').forEach((button) => {
+          button.addEventListener('click', () => {
+            const machine = state.machines.find((item) => item.unitId === button.dataset.serviceMachine);
+            const serviceType = button.dataset.serviceType;
+            if (!machine || (serviceType !== 'TO250' && serviceType !== 'REPAIR')) return;
+            issue({
+              commandKey: `service-${machine.unitId}-${serviceType}-${state.gameMinute}`,
+              commandType: 'SERVICE_MACHINE',
+              payload: { unitId: machine.unitId, serviceType },
+              issuedAtGameMinute: state.gameMinute,
+            });
+          });
+        });
+      });
+    });
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-hire-worker]').forEach((button) => {
+      const specialty = staffCatalog.find((item) => item.id === button.dataset.hireWorker);
+      const gradeSelect = specialty
+        ? appRoot.querySelector<HTMLSelectElement>(`[data-grade="${specialty.id}"]`)
+        : null;
+      gradeSelect?.addEventListener('change', () => {
+        if (!specialty || !gradeSelect) return;
+        const grade = Number(gradeSelect.value);
+        if (![1, 2, 3, 4, 5].includes(grade)) return;
+        const preview = appRoot.querySelector<HTMLElement>(`[data-salary-preview="${specialty.id}"]`);
+        if (preview) preview.textContent = `Розряд ${grade} · ${currency(Math.round(specialty.baseMonthlySalaryUah * gradeMultiplier(grade)))}/міс.`;
+      });
+      button.addEventListener('click', () => {
+        if (!specialty) return;
+        const selectedGrade = Number(gradeSelect?.value ?? 3);
+        const grade = ([1, 2, 3, 4, 5] as const).find((value) => value === selectedGrade);
+        if (!grade) {
+          notice = 'Оберіть коректний розряд працівника.';
+          render();
+          return;
+        }
+        issue({
+          commandKey: `hire-${specialty.id}`,
+          commandType: 'HIRE_WORKER',
+          payload: { specialtyId: specialty.id, grade },
+          issuedAtGameMinute: state.gameMinute,
+        });
+      });
     });
   });
 
@@ -296,7 +430,6 @@ if (offlineMinutes > 0) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${result.code}`;
   }
 }
-state.lastRealTimestamp = Date.now();
 render();
 if (!saveDisabled) void persist();
 

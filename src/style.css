@@ -52,6 +52,7 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .metric-card strong { color: var(--green-dark); font: 700 20px system-ui, sans-serif; letter-spacing: -.03em; }
 .metric-card small { color: #899187; font-size: 10px; }
 .metric-card .positive { color: #64885d; }
+.metric-card .negative { color: #ad5140; }
 .metric-card .metric-crop { font-size: 15px; }
 .metric-card .weather { font-size: 16px; }
 
@@ -65,6 +66,8 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .primary-button { display: flex; justify-content: space-between; align-items: center; gap: 35px; border: 0; border-radius: 8px; color: #fff; background: var(--green); padding: 12px 15px; min-width: 210px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .16s, transform .16s; }
 .primary-button:hover:not(:disabled) { background: #244b2c; transform: translateY(-1px); }
 .primary-button:disabled { background: #b7c2b5; cursor: not-allowed; }
+.crop-picker { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 11px; color: #788276; font-size: 10px; }
+.crop-picker select { width: min(100%, 290px); border: 1px solid #dfe7dc; border-radius: 7px; background: #fff; padding: 9px 10px; color: #435144; font: inherit; }
 .primary-button span { font-size: 16px; font-weight: 400; }
 .goal-hint { display: flex; align-items: flex-start; gap: 9px; color: #869081; font-size: 10px; line-height: 1.6; margin-top: 18px; max-width: 480px; }
 .hint-icon { flex: 0 0 15px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: #edf2e8; color: #6f8965; font-size: 9px; font-weight: 700; }
@@ -101,6 +104,18 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .batch-row > strong { white-space: nowrap; }
 .sell-button, .secondary-button { background: #fff; color: #426342; border: 1px solid #dfe7dc; border-radius: 7px; padding: 8px 11px; font-size: 9px; font-weight: 700; cursor: pointer; }
 .sell-button:hover, .secondary-button:hover { background: #f4f7f1; }
+.sell-button:disabled { opacity: .55; cursor: not-allowed; }
+.assets-panel { margin-bottom: 16px; }
+.assets-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; margin-top: 20px; }
+.asset-list h3 { color: #788276; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 8px; }
+.asset-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid #eef0ea; }
+.asset-row > div { min-width: 0; }
+.asset-row strong { display: block; color: #435144; font-size: 10px; line-height: 1.4; }
+.asset-row small { display: block; margin-top: 4px; color: #929a8f; font-size: 9px; line-height: 1.45; }
+.asset-row .owned-asset { color: #64885d; }
+.asset-row select { border: 1px solid #e1e7de; border-radius: 6px; background: #fff; padding: 6px; color: #536050; font: inherit; font-size: 9px; }
+.service-button { display: block; margin-top: 5px; padding: 5px 7px; border: 1px solid #e8dfd3; border-radius: 6px; background: #fffaf4; color: #806541; cursor: pointer; font: inherit; font-size: 8px; }
+.service-button:disabled { opacity: .5; cursor: not-allowed; }
 .event-list { margin-top: 13px; }
 .event-list p { display: flex; align-items: flex-start; gap: 9px; color: #788276; font-size: 10px; line-height: 1.5; margin: 10px 0; }
 .event-dot { width: 6px; height: 6px; flex: 0 0 6px; margin-top: 4px; border-radius: 50%; background: #91aa7f; }
@@ -120,6 +135,7 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
   .metrics { grid-template-columns: repeat(2, 1fr); gap: 9px; }
   .metric-card { min-height: 90px; padding: 13px; }
   .content-grid, .bottom-grid { grid-template-columns: 1fr; gap: 11px; }
+  .assets-grid { grid-template-columns: 1fr; gap: 18px; }
   .panel { padding: 18px; }
   .steps { grid-template-columns: repeat(2, 1fr); row-gap: 17px; }
   .plan-step:nth-child(3) { border-left: 0; padding-left: 0; }

@@ -10,8 +10,6 @@ export const assumptions = {
   leaseCostPerHaPerSeasonUah: 18_000,
   soilAnalysisCostUah: 4_000,
   contractorCostPerHaUah: 3_500,
-  barleySeedCostPerHaUah: 3_150,
-  soybeanSeedCostPerHaUah: 6_080,
   // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.
   barleyYieldPerHaTons: 4.2,
   soybeanYieldPerHaTons: 2.8,
@@ -23,6 +21,17 @@ export const assumptions = {
   dailyMoistureDryingPct: 1,
   // ASSUMPTION: bounded offline catch-up prevents unbounded background simulation.
   offlineSafeWindowRealSeconds: 24 * 60 * 60,
+  // ASSUMPTION: wear is illustrative because F10 lacks model-specific base wear rates.
+  machineWearPercentPerEngineHour: 0.12,
+  // ASSUMPTION: restorative repair adds condition, capped at 100%.
+  machineRepairConditionGainPct: 30,
+  // Source SKU prices: SKU-53 and SKU-54.
+  to250ServiceCostUah: 9500,
+  machineRepairCostUah: 14000,
+  // Source F12 grade multipliers: salary scale for grades 1–5.
+  salaryGradeMultipliers: [0.82, 0.9, 1, 1.09, 1.18],
+  // ASSUMPTION: monthly payroll posts on the first calendar day.
+  payrollDayOfMonth: '01',
   harvestDurationGameMinutes: 2_880,
   soilSamplingDurationGameMinutes: 720,
   sowingDurationGameMinutes: 1_440,
