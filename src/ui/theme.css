@@ -1,12 +1,16 @@
 :root {
   --bg-0: #0b1d14;
   --bg-1: #12301f;
-  --glass: rgba(14, 32, 22, 0.82);
+  --glass: rgba(14, 32, 22, 0.95);
   --glass-blur: 12px;
   --glass-border: rgba(232, 181, 74, 0.28);
   --gold: #E8B54A;
+  --gold-strong: #f3cf7a;
+  --green: #4fbf6b;
+  --red: #e0594f;
   --text: #F3EBD3;
   --text-dim: #b6b19d;
+  --text-disabled: #d0d5c9;
   --radius: 14px;
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   font-family: system-ui, sans-serif;
