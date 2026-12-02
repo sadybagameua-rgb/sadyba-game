@@ -27,3 +27,16 @@ export const assumptions = {
   soilSamplingDurationGameMinutes: 720,
   sowingDurationGameMinutes: 1_440,
 } as const;
+
+export const visualAssumptions = {
+  // ASSUMPTION: normalized art-direction units only; they are not world meters.
+  fieldWidth: 13,
+  fieldDepth: 8,
+  groundWidth: 70,
+  groundDepth: 55,
+  houseWidth: 4,
+  houseHeight: 2,
+  houseDepth: 3.4,
+  cropRows: 14,
+  plantsPerRow: 24,
+} as const;

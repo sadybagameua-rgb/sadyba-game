@@ -4,6 +4,7 @@ import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
 import { getCrop } from './data/catalog';
+import type { FarmSceneHandle } from './scene/FarmScene';
 import './style.css';
 
 const SAVE_KEY = 'sadyba.save.v27';
@@ -21,6 +22,8 @@ state.lastRealTimestamp = Date.now();
 let notice = '';
 let saveError = '';
 let saveDisabled = false;
+let farmScene: FarmSceneHandle | null = null;
+let sceneRenderGeneration = 0;
 
 async function loadGame(): Promise<void> {
   const saved = localStorage.getItem(SAVE_KEY);
@@ -57,16 +60,16 @@ async function persist(): Promise<void> {
   }
 }
 
-function issue(command: Command): void {
+function issue(command: Command, refresh = true): void {
   const result = executeCommand(state, command);
   if (result.ok) {
     state = result.state;
-    notice = result.events.at(-1) ?? 'Дію виконано.';
+    notice = result.events.at(-1) ?? notice;
     void persist();
   } else {
     notice = messageForCode(result.code);
   }
-  render();
+  if (refresh) render();
 }
 
 function messageForCode(code: string): string {
@@ -177,7 +180,7 @@ function render(): void {
     <main>
       <section class="welcome">
         <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
-        <div class="date-card"><span>СЬОГОДНІ</span>        <strong>${formatDate(state)}</strong><small>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
+        <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
       </section>
       <section class="metrics" aria-label="Стан господарства">
         <article class="metric-card"><span>КАСА</span><strong>${currency(state.balance.UAH)}</strong><small class="positive">UAH · без боргів</small></article>
@@ -195,9 +198,12 @@ function render(): void {
         </section>
         <section class="panel field-panel">
           <div class="panel-heading"><div><p class="eyebrow">ПОЛЕ FIELD-01</p><h2>Ваші 20 гектарів</h2></div><span class="field-status">${state.field.leased ? 'ОРЕНДОВАНЕ' : 'ДОСТУПНЕ'}</span></div>
-          <div class="field-illustration ${state.field.cropId ? 'planted' : ''}" aria-label="Схема поля, не 3D-карта">
-            <div class="field-horizon"></div><div class="field-sun"></div><div class="field-lines"></div>
-            <span class="field-label">${state.field.cropId ? getCrop(state.field.cropId).name : 'ЧОРНОЗЕМ · ЛІСОСТЕП'}</span>
+          <div class="farm-scene-wrap">
+            <canvas class="farm-scene" tabindex="0" aria-label="Обертайте 3D-садибу перетягуванням; колесо миші змінює масштаб"></canvas>
+            <div class="farm-scene-fallback ${state.field.cropId ? 'planted' : ''}" data-scene-fallback>
+              <span>${state.field.cropId ? getCrop(state.field.cropId).name : 'ЧОРНОЗЕМ · ЛІСОСТЕП'}</span>
+            </div>
+            <div class="scene-caption">СХЕМА САДИБИ · ПЕРЕТЯГНІТЬ ДЛЯ ОГЛЯДУ</div>
           </div>
           <div class="field-facts"><span>Ґрунт <strong>${state.field.soilAnalyzed ? `Гумус ${state.field.humusPct}%` : 'Ще не досліджений'}</strong></span><span>Площа <strong>${state.field.areaHa} га</strong></span></div>
         </section>
@@ -247,6 +253,31 @@ function render(): void {
       issue({ commandKey: `sell-${batch.batchId}-${state.gameMinute}`, commandType: 'SELL_BATCH', payload: { batchId: batch.batchId, quantityTons: batch.quantityTons }, issuedAtGameMinute: state.gameMinute });
     });
   });
+
+  farmScene?.dispose();
+  farmScene = null;
+  const generation = ++sceneRenderGeneration;
+  const canvas = appRoot.querySelector<HTMLCanvasElement>('.farm-scene');
+  const fallback = appRoot.querySelector<HTMLDivElement>('[data-scene-fallback]');
+  if (canvas && fallback) {
+    void import('./scene/FarmScene').then(({ mountFarmScene }) => {
+      if (!canvas.isConnected || generation !== sceneRenderGeneration) return;
+      const mounted = mountFarmScene(canvas, state.field, state.weather);
+      if (mounted) {
+        farmScene = mounted;
+        fallback.hidden = true;
+      } else {
+        fallback.textContent = canvas.dataset.sceneError ?? '3D-сцена недоступна.';
+        fallback.hidden = false;
+      }
+    }).catch((error: unknown) => {
+      if (!canvas.isConnected || generation !== sceneRenderGeneration) return;
+      fallback.textContent = 'Не вдалося завантажити 3D-сцену.';
+      fallback.hidden = false;
+      saveError = `Помилка завантаження 3D-сцени: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+      console.error(saveError);
+    });
+  }
 }
 
 await loadGame();
@@ -271,10 +302,17 @@ if (!saveDisabled) void persist();
 
 window.setInterval(() => {
   if (state.isPaused) return;
+  const previousDate = state.calendarDate;
+  const previousStage = state.field.stage;
   issue({
     commandKey: `tick-${state.gameMinute}`,
     commandType: 'ADVANCE_TIME',
     payload: { minutes: 15 },
     issuedAtGameMinute: state.gameMinute,
-  });
+  }, false);
+  const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
+  if (clock) {
+    clock.textContent = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
+  }
+  if (state.calendarDate !== previousDate || state.field.stage !== previousStage) render();
 }, 12_500);

@@ -72,12 +72,13 @@ h1 { color: var(--green-dark); font: 700 clamp(25px, 3.2vw, 36px)/1.2 system-ui,
 .progress-track span { display: block; height: 100%; background: #75a266; border-radius: inherit; transition: width .3s; }
 .progress-meta { display: flex; justify-content: space-between; margin: 6px 0 12px; color: #83907e; font-size: 9px; }
 .field-status, .inventory-count, .plan-count { color: #6d8a69; background: #f0f5ee; border-radius: 20px; padding: 6px 9px; font-size: 8px; letter-spacing: .1em; font-weight: 700; white-space: nowrap; }
-.field-illustration { height: 150px; margin-top: 17px; position: relative; overflow: hidden; border-radius: 9px; background: linear-gradient(180deg, #dce9d5 0 26%, #90ad77 26% 47%, #806b47 47% 100%); }
-.field-horizon { position: absolute; left: 0; right: 0; top: 43%; height: 2px; background: #d4d7b1; opacity: .8; }
-.field-sun { position: absolute; right: 40px; top: 19px; width: 26px; height: 26px; background: #f3d996; border-radius: 50%; box-shadow: 0 0 28px #f4dda5; }
-.field-lines { position: absolute; width: 150%; height: 150%; left: -20%; top: 24%; transform: perspective(100px) rotateX(38deg); transform-origin: center top; background: repeating-linear-gradient(90deg, transparent 0 17px, #b29969 18px 22px, transparent 23px 34px); opacity: .75; }
-.field-illustration.planted .field-lines { background: repeating-linear-gradient(90deg, transparent 0 11px, #506841 12px 15px, transparent 16px 24px); }
-.field-label { position: absolute; left: 14px; bottom: 12px; color: #fff; font-size: 8px; letter-spacing: .16em; font-weight: 700; text-shadow: 0 1px 5px #1c2a15; }
+.farm-scene-wrap { height: 176px; margin-top: 17px; position: relative; overflow: hidden; border-radius: 9px; background: #c8d8c1; }
+.farm-scene { display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
+.farm-scene:active { cursor: grabbing; }
+.farm-scene-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #dce9d5 0 26%, #90ad77 26% 47%, #806b47 47% 100%); font-size: 8px; letter-spacing: .16em; font-weight: 700; text-shadow: 0 1px 5px #1c2a15; }
+.farm-scene-fallback[hidden] { display: none; }
+.farm-scene-fallback.planted { background: repeating-linear-gradient(90deg, #b5c29a 0 12px, #617b4e 13px 15px, #b5c29a 16px 25px); }
+.scene-caption { position: absolute; bottom: 9px; left: 11px; color: #fff; font-size: 7px; letter-spacing: .13em; font-weight: 700; text-shadow: 0 1px 4px #1c2a15; pointer-events: none; }
 .field-facts { display: flex; justify-content: space-between; margin-top: 14px; color: #8b9487; font-size: 10px; }
 .field-facts strong { color: #394b3a; margin-left: 5px; font-weight: 600; }
 
