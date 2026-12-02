@@ -44,4 +44,41 @@ describe('перехід до наступного дня', () => {
       'TOGGLE_PAUSE',
     ]);
   });
+
+  it('просуває непоставлену на паузу гру без перемикання паузи', () => {
+    let state: WorldState = createInitialState();
+    const commands: Command[] = [];
+    expect(advanceToNextDay(() => state, (command) => {
+      commands.push(command);
+      const result = executeCommand(state, command);
+      if (result.ok) state = result.state;
+      return result.ok;
+    })).toBe(true);
+    expect(state.calendarDate).toBe('2026-03-02');
+    expect(state.gameMinute).toBe(1440);
+    expect(state.isPaused).toBe(false);
+    expect(commands.map((command) => command.commandType)).toEqual(['ADVANCE_TIME']);
+  });
+
+  it('о 00:00 переходить на наступну добу, а не залишається на місці', () => {
+    let state: WorldState = createInitialState();
+    const first = executeCommand(state, {
+      commandKey: 'to-midnight',
+      commandType: 'ADVANCE_TIME',
+      payload: { minutes: 1440 - state.gameMinute },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error(first.code);
+    state = first.state;
+    const start = state.gameMinute;
+    expect(advanceToNextDay(() => state, (command) => {
+      const result = executeCommand(state, command);
+      if (result.ok) state = result.state;
+      return result.ok;
+    })).toBe(true);
+    expect(state.gameMinute - start).toBe(1440);
+    expect(state.calendarDate).toBe('2026-03-03');
+    expect(state.eventLog.filter((event) => event.includes('— Добове оновлення:'))).toHaveLength(2);
+  });
 });
