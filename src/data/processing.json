@@ -1,0 +1,16 @@
+[
+  {
+    "id": "PR-01",
+    "name": "Мала лінія переробки сої",
+    "inputSku": "SKU-26",
+    "inputCropId": "C-08",
+    "outputs": [
+      { "skuCode": "SKU-74", "tonsPerInputTon": 0.18 },
+      { "skuCode": "SKU-75", "tonsPerInputTon": 0.77 }
+    ],
+    "plantPriceUah": 680000,
+    "processingCostUahPerInputTon": 1800,
+    "capacityTonsPerGameDay": 5,
+    "assumption": "ASSUMPTION"
+  }
+]

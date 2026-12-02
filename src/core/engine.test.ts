@@ -3,7 +3,10 @@ import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
 import { createInitialState } from './initialState';
 import { deserializeSave, serializeSave } from './save';
-import { animalCatalog, cropCatalog, machineIds, machineryCatalog, resourceCatalog, specialtyIds, staffCatalog } from '../data/catalog';
+import {
+  animalCatalog, cropCatalog, machineIds, machineryCatalog, processedProductCatalog,
+  processingRecipeCatalog, resourceCatalog, specialtyIds, staffCatalog,
+} from '../data/catalog';
 
 function run(state: ReturnType<typeof createInitialState>, command: Parameters<typeof executeCommand>[1]) {
   const result = executeCommand(state, command);
@@ -28,6 +31,8 @@ describe('ядро SADYBA', () => {
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
     expect(animalCatalog.map((animal) => animal.id)).toHaveLength(12);
     expect(resourceCatalog[0]?.priceUah).toBe(56);
+    expect(processingRecipeCatalog[0]?.assumption).toBe('ASSUMPTION');
+    expect(processedProductCatalog).toHaveLength(2);
   });
 
   it('обмежує офлайн-дорахунок, округлює до 15 хвилин і поважає паузу', () => {
@@ -107,7 +112,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v29 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v30 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -121,22 +126,28 @@ describe('ядро SADYBA', () => {
     delete envelope.state.feedStockKg;
     delete envelope.state.waterStockCubicMeters;
     delete envelope.state.eggBatches;
+    delete envelope.state.processingPlantOwned;
+    delete envelope.state.processedBatches;
+    delete envelope.state.processedTonsToday;
+    delete envelope.state.processingDay;
     envelope.checksumSha256 = '';
     const payload = JSON.stringify(envelope);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(29);
+    expect(restored.schemaVersion).toBe(30);
     expect(restored.machines).toEqual([]);
     expect(restored.workers).toEqual([]);
     expect(restored.field.growthRemainingMinutes).toBe(0);
     expect(restored.balance.UAH).toBe(state.balance.UAH);
     expect(restored.poultryHouseOwned).toBe(false);
     expect(restored.eggBatches).toEqual([]);
+    expect(restored.processingPlantOwned).toBe(false);
+    expect(restored.processedBatches).toEqual([]);
   });
 
-  it('мігрує збереження v28 до v29 із порожнім пташиним господарством', async () => {
+  it('мігрує збереження v28 до v30 із порожнім пташиним господарством', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 28;
@@ -145,15 +156,46 @@ describe('ядро SADYBA', () => {
     delete envelope.state.feedStockKg;
     delete envelope.state.waterStockCubicMeters;
     delete envelope.state.eggBatches;
+    delete envelope.state.processingPlantOwned;
+    delete envelope.state.processedBatches;
+    delete envelope.state.processedTonsToday;
+    delete envelope.state.processingDay;
     envelope.checksumSha256 = '';
     const payload = JSON.stringify(envelope);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(29);
+    expect(restored.schemaVersion).toBe(30);
     expect(restored.animals).toEqual([]);
     expect(restored.feedStockKg).toBe(0);
+  });
+
+  it('мігрує збереження v29 до v30 без втрати тваринницького стану', async () => {
+    const state = createInitialState();
+    state.poultryHouseOwned = true;
+    state.animals.push({ batchId: 'HEN-V29', animalId: 'A-07', heads: 50, healthPct: 96, ageDays: 150 });
+    state.feedStockKg = 200;
+    state.eggBatches.push({
+      batchId: 'EGG-V29', quantityThousands: 0.04,
+      harvestedAtMinute: state.gameMinute, expiresAtMinute: state.gameMinute + 20_000,
+    });
+    const envelope = JSON.parse(await serializeSave(state));
+    envelope.state.schemaVersion = 29;
+    delete envelope.state.processingPlantOwned;
+    delete envelope.state.processedBatches;
+    delete envelope.state.processedTonsToday;
+    delete envelope.state.processingDay;
+    envelope.checksumSha256 = '';
+    const payload = JSON.stringify(envelope);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+    envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(30);
+    expect(restored.animals).toEqual(state.animals);
+    expect(restored.eggBatches).toEqual(state.eggBatches);
+    expect(restored.processingPlantOwned).toBe(false);
   });
 
   it('відкриває курник, споживає денний корм і воду та дає змогу продати яйця', () => {
@@ -236,6 +278,71 @@ describe('ядро SADYBA', () => {
     const next = advance(state, 15);
     expect(next.eggBatches).toEqual([]);
     expect(next.eventLog.at(-1)).toContain('Зіпсувалися яйця');
+  });
+
+  it('переробляє сою в олію та шрот у межах денної потужності й продає вихід', async () => {
+    let state = createInitialState();
+    state.seasonComplete = true;
+    state.batches.push({
+      batchId: 'SOY-RAW', skuCode: 'SKU-26', quantityTons: 8, reservedTons: 0,
+      moisturePct: 12, qualityPct: 95, harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    state = run(state, {
+      commandKey: 'MILL', commandType: 'BUILD_PROCESSING_PLANT',
+      payload: { recipeId: 'PR-01' }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(executeCommand(state, {
+      commandKey: 'NO-OPERATOR', commandType: 'PROCESS_SOYBEANS',
+      payload: { batchId: 'SOY-RAW', quantityTons: 1 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('PROCESSING_OPERATOR_REQUIRED');
+    state.workers.push({ workerId: 'OPERATOR-S29', specialtyId: 'S-29', grade: 3, monthlySalaryUah: 30_500 });
+    state.field.previousCropId = 'C-08';
+    state.seasonComplete = false;
+    state = run(state, {
+      commandKey: 'PROCESS-SOY', commandType: 'PROCESS_SOYBEANS',
+      payload: { batchId: 'SOY-RAW', quantityTons: 5 }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.batches[0]?.quantityTons).toBe(3);
+    expect(state.processedTonsToday).toBe(5);
+    expect(state.seasonComplete).toBe(false);
+    expect(state.processedBatches.map((batch) => [batch.skuCode, batch.quantityTons])).toEqual([
+      ['SKU-74', 0.9], ['SKU-75', 3.85],
+    ]);
+    expect(executeCommand(state, {
+      commandKey: 'OVER-CAPACITY', commandType: 'PROCESS_SOYBEANS',
+      payload: { batchId: 'SOY-RAW', quantityTons: 1 }, issuedAtGameMinute: state.gameMinute,
+    }).code).toBe('DAILY_PROCESSING_CAPACITY_EXCEEDED');
+
+    state = run(state, {
+      commandKey: 'SELL-OIL', commandType: 'SELL_PROCESSED_PRODUCT',
+      payload: { batchId: state.processedBatches[0]!.batchId, quantityTons: 0.9 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    state = run(state, {
+      commandKey: 'SELL-MEAL', commandType: 'SELL_PROCESSED_PRODUCT',
+      payload: { batchId: state.processedBatches[0]!.batchId, quantityTons: 3.85 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.processedBatches).toEqual([]);
+    expect(state.ledger.at(-2)?.amount).toBe(45_000);
+    expect(state.ledger.at(-1)?.amount).toBe(73_150);
+    expect(await deserializeSave(await serializeSave(state))).toEqual(state);
+
+    state = advance(state, 24 * 60);
+    expect(state.processingDay).not.toBe(state.calendarDate);
+    state = run(state, {
+      commandKey: 'PROCESS-NEXT-DAY', commandType: 'PROCESS_SOYBEANS',
+      payload: { batchId: 'SOY-RAW', quantityTons: 1 }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.processedTonsToday).toBe(1);
+    expect(state.processingDay).toBe(state.calendarDate);
+    state = run(state, {
+      commandKey: 'PROCESS-LAST-SOY', commandType: 'PROCESS_SOYBEANS',
+      payload: { batchId: 'SOY-RAW', quantityTons: 2 }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(state.batches[0]?.quantityTons).toBe(0);
+    expect(state.seasonComplete).toBe(true);
   });
 
   it('проходить повний сезон ячменю без боргу чи від’ємних запасів', () => {

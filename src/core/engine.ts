@@ -1,5 +1,7 @@
 import { assumptions } from './config';
-import { getAnimal, getCrop, getInfrastructure, getMachine, getResource, getSpecialty } from '../data/catalog';
+import {
+  getAnimal, getCrop, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe, getResource, getSpecialty,
+} from '../data/catalog';
 import type { Batch, Command, CommandResult, LedgerEntry, WorldState } from './types';
 
 function cloneState(state: WorldState): WorldState {
@@ -10,6 +12,24 @@ function addLedger(state: WorldState, commandKey: string, kind: 'INCOME' | 'EXPE
   const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description };
   state.ledger.push(entry);
   state.balance.UAH += kind === 'INCOME' ? amount : -amount;
+}
+
+function settlePayrollArrears(state: WorldState, commandKey: string): string | null {
+  if (state.payrollArrearsUah <= 0) return null;
+  const paid = Number(Math.min(state.balance.UAH, state.payrollArrearsUah).toFixed(2));
+  if (paid <= 0) return null;
+  const arrearsKey = `PAYROLL-ARREARS-${commandKey}`;
+  state.processedCommandKeys.push(arrearsKey);
+  addLedger(state, arrearsKey, 'EXPENSE', paid, 'Погашення заборгованості із зарплати');
+  state.payrollArrearsUah = Number((state.payrollArrearsUah - paid).toFixed(2));
+  return `Погашено зарплатну заборгованість: ${paid} UAH.`;
+}
+
+function completeSeasonIfCropsCleared(state: WorldState, events: string[]): void {
+  if (state.seasonComplete || !state.field.previousCropId || !state.batches.every((batch) => batch.quantityTons === 0)) return;
+  state.seasonComplete = true;
+  state.unlockedUiTabs = [...new Set([...state.unlockedUiTabs, 'UI-04', 'UI-10'])];
+  events.push('Урожай сезону реалізовано або перероблено. Сезон завершено.');
 }
 
 function processPayroll(state: WorldState, previousDate: string): string | null {
@@ -334,21 +354,9 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityTons} т, виручка ${revenue} UAH.`];
-    if (state.payrollArrearsUah > 0) {
-      const arrearsPaid = Number(Math.min(state.balance.UAH, state.payrollArrearsUah).toFixed(2));
-      if (arrearsPaid > 0) {
-        const arrearsKey = `PAYROLL-ARREARS-${command.commandKey}`;
-        state.processedCommandKeys.push(arrearsKey);
-        addLedger(state, arrearsKey, 'EXPENSE', arrearsPaid, 'Погашення заборгованості із зарплати');
-        state.payrollArrearsUah = Number((state.payrollArrearsUah - arrearsPaid).toFixed(2));
-        events.push(`Погашено зарплатну заборгованість: ${arrearsPaid} UAH.`);
-      }
-    }
-    if (state.field.previousCropId && state.batches.every((item) => item.quantityTons === 0)) {
-      state.seasonComplete = true;
-      state.unlockedUiTabs = [...new Set([...state.unlockedUiTabs, 'UI-04', 'UI-10'])];
-      events.push('Перший сезон завершено. Відкрито техніку та персонал.');
-    }
+    const payrollEvent = settlePayrollArrears(state, command.commandKey);
+    if (payrollEvent) events.push(payrollEvent);
+    completeSeasonIfCropsCleared(state, events);
   } else if (command.commandType === 'BUY_MACHINE') {
     if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     const machine = getMachine(command.payload.machineId);
@@ -431,6 +439,58 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
     if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
+    const payrollEvent = settlePayrollArrears(state, command.commandKey);
+    if (payrollEvent) events.push(payrollEvent);
+  } else if (command.commandType === 'BUILD_PROCESSING_PLANT') {
+    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    if (state.processingPlantOwned) return reject(current, 'PROCESSING_PLANT_ALREADY_OWNED');
+    const recipe = getProcessingRecipe(command.payload.recipeId);
+    if (state.balance.UAH < recipe.plantPriceUah) return reject(current, 'INSUFFICIENT_FUNDS');
+    state.processingPlantOwned = true;
+    addLedger(state, command.commandKey, 'EXPENSE', recipe.plantPriceUah, `Придбання: ${recipe.name}`);
+    events = [`Встановлено ${recipe.name}. Найміть оператора S-29 для запуску.`];
+  } else if (command.commandType === 'PROCESS_SOYBEANS') {
+    if (!state.processingPlantOwned) return reject(current, 'PROCESSING_PLANT_REQUIRED');
+    if (!state.workers.some((worker) => worker.specialtyId === 'S-29')) return reject(current, 'PROCESSING_OPERATOR_REQUIRED');
+    const recipe = getProcessingRecipe('PR-01');
+    const batch = state.batches.find((item) => item.batchId === command.payload.batchId);
+    if (!batch) return reject(current, 'BATCH_NOT_FOUND');
+    if (batch.skuCode !== recipe.inputSku) return reject(current, 'WRONG_INPUT_PRODUCT');
+    if (batch.reservedTons > 0) return reject(current, 'BATCH_RESERVED');
+    const quantity = command.payload.quantityTons;
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(quantity * 1000)
+      || quantity > batch.quantityTons) return reject(current, 'INVALID_QUANTITY');
+    const processedToday = state.processingDay === state.calendarDate ? state.processedTonsToday : 0;
+    if (processedToday + quantity > recipe.capacityTonsPerGameDay + 1e-9) return reject(current, 'DAILY_PROCESSING_CAPACITY_EXCEEDED');
+    const cost = Number((quantity * recipe.processingCostUahPerInputTon).toFixed(2));
+    if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
+    batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(3));
+    for (const output of recipe.outputs) {
+      state.processedBatches.push({
+        batchId: `PROCESSED-${state.gameMinute}-${state.processedCommandKeys.length}-${output.skuCode}`,
+        skuCode: output.skuCode,
+        quantityTons: Number((quantity * output.tonsPerInputTon).toFixed(6)),
+        createdAtMinute: state.gameMinute,
+      });
+    }
+    state.processingDay = state.calendarDate;
+    state.processedTonsToday = Number((processedToday + quantity).toFixed(3));
+    addLedger(state, command.commandKey, 'EXPENSE', cost, `Переробка сої · ${quantity} т`);
+    events = [`Перероблено ${quantity} т сої; витрати цеху ${cost} UAH.`];
+    completeSeasonIfCropsCleared(state, events);
+  } else if (command.commandType === 'SELL_PROCESSED_PRODUCT') {
+    const batch = state.processedBatches.find((item) => item.batchId === command.payload.batchId);
+    if (!batch) return reject(current, 'PROCESSED_BATCH_NOT_FOUND');
+    const quantity = command.payload.quantityTons;
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > batch.quantityTons) return reject(current, 'INVALID_QUANTITY');
+    const product = getProcessedProduct(batch.skuCode);
+    const revenue = Number((quantity * product.priceUahPerTon).toFixed(2));
+    batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(6));
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж ${product.name} · партія ${batch.batchId}`);
+    events = [`Продано ${quantity.toFixed(3)} т · ${product.name} за ${revenue} UAH.`];
+    if (batch.quantityTons === 0) state.processedBatches = state.processedBatches.filter((item) => item.batchId !== batch.batchId);
+    const payrollEvent = settlePayrollArrears(state, command.commandKey);
+    if (payrollEvent) events.push(payrollEvent);
   } else if (command.commandType === 'SAVE_STATE') {
     events = ['SaveState запитано UI-збереженням.'];
   }

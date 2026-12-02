@@ -5,7 +5,9 @@ import staffData from './staff.json';
 import resourceData from './resources.json';
 import animalData from './animals.json';
 import infrastructureData from './infrastructure.json';
-import type { AnimalId, MachineId, ResourceId, SpecialtyId } from '../core/types';
+import processingData from './processing.json';
+import processedProductData from './processed-products.json';
+import type { AnimalId, MachineId, ProcessedSku, ResourceId, SpecialtyId } from '../core/types';
 
 const cropSchema = z.object({
   id: z.enum(['C-03', 'C-08']),
@@ -82,11 +84,36 @@ const infrastructureSchema = z.object({
   capacityHeads: z.number().positive(),
 });
 
+const processedProductSchema = z.object({
+  skuCode: z.enum(['SKU-74', 'SKU-75']),
+  name: z.string().min(1),
+  unit: z.string().min(1),
+  priceUahPerTon: z.number().positive(),
+  assumption: z.literal('ASSUMPTION'),
+});
+
+const processingRecipeSchema = z.object({
+  id: z.literal('PR-01'),
+  name: z.string().min(1),
+  inputSku: z.literal('SKU-26'),
+  inputCropId: z.literal('C-08'),
+  outputs: z.array(z.object({
+    skuCode: z.enum(['SKU-74', 'SKU-75']),
+    tonsPerInputTon: z.number().positive().max(1),
+  })).min(1),
+  plantPriceUah: z.number().positive(),
+  processingCostUahPerInputTon: z.number().nonnegative(),
+  capacityTonsPerGameDay: z.number().positive(),
+  assumption: z.literal('ASSUMPTION'),
+});
+
 export const machineryCatalog = z.array(machineSchema).parse(machineryData);
 export const staffCatalog = z.array(staffSchema).parse(staffData);
 export const resourceCatalog = z.array(resourceSchema).parse(resourceData);
 export const animalCatalog = z.array(animalSchema).parse(animalData);
 export const infrastructureCatalog = z.array(infrastructureSchema).parse(infrastructureData);
+export const processedProductCatalog = z.array(processedProductSchema).parse(processedProductData);
+export const processingRecipeCatalog = z.array(processingRecipeSchema).parse(processingData);
 
 function assertCatalogIntegrity(): void {
   const machineCatalogIds = machineryCatalog.map((item) => item.id);
@@ -124,6 +151,17 @@ function assertCatalogIntegrity(): void {
   if (!layerDefinition?.eggsPerDayPerHead || !layerDefinition.layingAgeDays) {
     throw new Error('LAYER_PRODUCTION_PARAMETERS_MISSING');
   }
+  const productSkus = processedProductCatalog.map((product) => product.skuCode);
+  if (new Set(productSkus).size !== productSkus.length
+    || !processingRecipeCatalog.length
+    || processingRecipeCatalog.some((recipe) =>
+      recipe.outputs.some((output) => !productSkus.includes(output.skuCode)))) {
+    throw new Error('PROCESSING_PRODUCT_REFERENCE_INVALID');
+  }
+  if (processingRecipeCatalog.some((recipe) =>
+    recipe.outputs.reduce((sum, output) => sum + output.tonsPerInputTon, 0) > 1)) {
+    throw new Error('PROCESSING_OUTPUTS_EXCEED_INPUT_MASS');
+  }
 }
 
 assertCatalogIntegrity();
@@ -156,4 +194,16 @@ export function getInfrastructure(id: 'INF-11') {
   const infrastructure = infrastructureCatalog.find((item) => item.id === id);
   if (!infrastructure) throw new Error(`UNKNOWN_INFRASTRUCTURE:${id}`);
   return infrastructure;
+}
+
+export function getProcessedProduct(id: ProcessedSku) {
+  const product = processedProductCatalog.find((item) => item.skuCode === id);
+  if (!product) throw new Error(`UNKNOWN_PROCESSED_PRODUCT:${id}`);
+  return product;
+}
+
+export function getProcessingRecipe(id: 'PR-01') {
+  const recipe = processingRecipeCatalog.find((item) => item.id === id);
+  if (!recipe) throw new Error(`UNKNOWN_PROCESSING_RECIPE:${id}`);
+  return recipe;
 }

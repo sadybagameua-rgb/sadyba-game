@@ -3,16 +3,21 @@ import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
-import { getCrop, getInfrastructure, getMachine, getResource, machineryCatalog, getSpecialty, staffCatalog } from './data/catalog';
+import {
+  getCrop, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe, getResource,
+  machineryCatalog, getSpecialty, staffCatalog,
+} from './data/catalog';
 import type { FarmSceneHandle } from './scene/FarmScene';
 import './style.css';
 
-const SAVE_KEY = 'sadyba.save.v29';
-const BACKUP_KEY = 'sadyba.save.v29.backup';
-const LEGACY_SAVE_KEY = 'sadyba.save.v28';
-const LEGACY_BACKUP_KEY = 'sadyba.save.v28.backup';
-const OLDER_SAVE_KEY = 'sadyba.save.v27';
-const OLDER_BACKUP_KEY = 'sadyba.save.v27.backup';
+const SAVE_KEY = 'sadyba.save.v30';
+const BACKUP_KEY = 'sadyba.save.v30.backup';
+const LEGACY_SAVE_KEY = 'sadyba.save.v29';
+const LEGACY_BACKUP_KEY = 'sadyba.save.v29.backup';
+const OLDER_SAVE_KEY = 'sadyba.save.v28';
+const OLDER_BACKUP_KEY = 'sadyba.save.v28.backup';
+const OLDEST_SAVE_KEY = 'sadyba.save.v27';
+const OLDEST_BACKUP_KEY = 'sadyba.save.v27.backup';
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
 
@@ -30,12 +35,14 @@ let sceneRenderGeneration = 0;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
 
 async function loadGame(): Promise<void> {
-  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY) ?? localStorage.getItem(OLDER_SAVE_KEY);
+  const saved = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)
+    ?? localStorage.getItem(OLDER_SAVE_KEY) ?? localStorage.getItem(OLDEST_SAVE_KEY);
   if (!saved) return;
   try {
     state = await deserializeSave(saved);
   } catch {
-    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY) ?? localStorage.getItem(OLDER_BACKUP_KEY);
+    const backup = localStorage.getItem(BACKUP_KEY) ?? localStorage.getItem(LEGACY_BACKUP_KEY)
+      ?? localStorage.getItem(OLDER_BACKUP_KEY) ?? localStorage.getItem(OLDEST_BACKUP_KEY);
     if (!backup) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
@@ -55,7 +62,8 @@ async function loadGame(): Promise<void> {
 async function persist(): Promise<void> {
   if (saveDisabled) return;
   try {
-    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY) ?? localStorage.getItem(OLDER_SAVE_KEY);
+    const current = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY)
+      ?? localStorage.getItem(OLDER_SAVE_KEY) ?? localStorage.getItem(OLDEST_SAVE_KEY);
     if (current) localStorage.setItem(BACKUP_KEY, current);
     localStorage.setItem(SAVE_KEY, await serializeSave(state));
     saveError = '';
@@ -229,6 +237,10 @@ function nextTask(): { title: string; description: string; action: string; disab
 function render(): void {
   const appRoot = getRoot();
   const goal = nextTask();
+  const processingRecipe = getProcessingRecipe('PR-01');
+  const processingCapacityLeft = Math.max(0,
+    processingRecipe.capacityTonsPerGameDay - (state.processingDay === state.calendarDate ? state.processedTonsToday : 0));
+  const processingOperatorHired = state.workers.some((worker) => worker.specialtyId === 'S-29');
   const fieldCrop = state.field.cropId ? getCrop(state.field.cropId).name : 'Не засіяно';
   const activeTaskText = state.activeTask
     ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : 'Збирання'} · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
@@ -308,9 +320,25 @@ function render(): void {
             </div>
             <div class="egg-list"><h3>Яйця на складі · FIFO</h3>${state.eggBatches.length ? state.eggBatches.map((batch) => `<div class="batch-row"><div><strong>SKU-64 · харчові яйця</strong><small>Придатні до ${formatCalendarDate(new Date(Date.UTC(2026, 2, 1) + batch.expiresAtMinute * 60_000).toISOString().slice(0, 10))}</small></div><strong>${batch.quantityThousands.toFixed(3)} тис.</strong><button class="sell-button" data-sell-eggs="${batch.batchId}">Продати</button></div>`).join('') : '<p class="empty-state">Після щоденного годування придатні кури нестимуть яйця.</p>'}</div>`}
         </section>` : ''}
+      ${state.seasonComplete || state.processingPlantOwned || state.processedBatches.length ? `
+        <section class="panel processing-panel">
+          <div class="panel-heading"><div><p class="eyebrow">НОВИЙ НАПРЯМ · ПЕРЕРОБКА</p><h2>Соя → олія та шрот</h2></div><span class="inventory-count">${state.processingPlantOwned ? 'ЛІНІЮ ВСТАНОВЛЕНО' : 'ПОТРІБНО ІНВЕСТУВАТИ'}</span></div>
+          ${!state.processingPlantOwned ? `<div class="animal-action"><div><strong>${processingRecipe.name}</strong><small>Потужність ${processingRecipe.capacityTonsPerGameDay} т/добу · ${currency(processingRecipe.plantPriceUah)}</small></div><button class="sell-button" data-build-processing ${state.balance.UAH < processingRecipe.plantPriceUah ? 'disabled' : ''}>Встановити лінію</button></div>` : `
+            <p class="panel-copy">${processingOperatorHired ? `Оператор S-29 у штаті · сьогодні доступно ${processingCapacityLeft.toFixed(3)} т переробки.` : 'Для запуску лінії найміть оператора переробки S-29 у розділі «Персонал».'}</p>
+            <div class="processing-grid">
+              <div><h3>Сировина · соя</h3>${state.batches.filter((batch) => batch.skuCode === processingRecipe.inputSku && batch.quantityTons > 0).map((batch) => {
+                const quantity = Math.floor(Math.min(batch.quantityTons, processingCapacityLeft) * 1000) / 1000;
+                return `<div class="batch-row"><div><strong>${batch.batchId}</strong><small>SKU-26 · зерно сої</small></div><strong>${batch.quantityTons.toFixed(3)} т</strong><button class="sell-button" data-process-soy="${batch.batchId}" data-process-quantity="${quantity}" ${!processingOperatorHired || quantity <= 0 || state.balance.UAH < quantity * processingRecipe.processingCostUahPerInputTon ? 'disabled' : ''}>Переробити ${quantity.toFixed(3)} т</button></div>`;
+              }).join('') || '<p class="empty-state">Партій сої для переробки поки немає.</p>'}</div>
+              <div><h3>Готова продукція</h3>${state.processedBatches.map((batch) => {
+                const product = getProcessedProduct(batch.skuCode);
+                return `<div class="batch-row"><div><strong>${product.name}</strong><small>${product.skuCode} · ${currency(product.priceUahPerTon)}/т</small></div><strong>${batch.quantityTons.toFixed(3)} т</strong><button class="sell-button" data-sell-processed="${batch.batchId}">Продати</button></div>`;
+              }).join('') || '<p class="empty-state">Готова продукція з’явиться після переробки сої.</p>'}</div>
+            </div>`}
+        </section>` : ''}
       <section class="bottom-grid">
-        <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.length} партій</span></div>
-          ${state.batches.length ? state.batches.map((batch) => {
+        <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.filter((batch) => batch.quantityTons > 0).length} партій</span></div>
+          ${state.batches.some((batch) => batch.quantityTons > 0) ? state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => {
             const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
             const crop = getCrop(cropId);
             return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${batch.skuCode} · ${batch.qualityPct}% якості</small></div><strong>${batch.quantityTons.toFixed(2)} т</strong><button class="sell-button" data-sell="${batch.batchId}">Продати</button></div>`;
@@ -399,6 +427,38 @@ function render(): void {
       commandType: 'BUY_ANIMAL_RESOURCE',
       payload: { skuCode: 'SKU-59', quantity },
       issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-build-processing]')?.addEventListener('click', () => {
+    issue({
+      commandKey: 'build-processing-plant',
+      commandType: 'BUILD_PROCESSING_PLANT',
+      payload: { recipeId: 'PR-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-process-soy]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const quantityTons = Number(button.dataset.processQuantity);
+      if (!Number.isFinite(quantityTons) || quantityTons <= 0) return;
+      issue({
+        commandKey: `process-soy-${button.dataset.processSoy}-${state.gameMinute}-${quantityTons}`,
+        commandType: 'PROCESS_SOYBEANS',
+        payload: { batchId: button.dataset.processSoy ?? '', quantityTons },
+        issuedAtGameMinute: state.gameMinute,
+      });
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-sell-processed]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const batch = state.processedBatches.find((item) => item.batchId === button.dataset.sellProcessed);
+      if (!batch) return;
+      issue({
+        commandKey: `sell-processed-${batch.batchId}-${state.gameMinute}`,
+        commandType: 'SELL_PROCESSED_PRODUCT',
+        payload: { batchId: batch.batchId, quantityTons: batch.quantityTons },
+        issuedAtGameMinute: state.gameMinute,
+      });
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-buy-machine]').forEach((button) => {
