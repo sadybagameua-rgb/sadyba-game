@@ -9,7 +9,11 @@ import {
   getRegion, getResource, getRoute, machineryCatalog, getSpecialty, staffCatalog,
 } from './data/catalog';
 import type { FarmSceneHandle } from './scene/FarmScene';
+import { renderAppShell } from './ui/AppShell';
+import { APP_SECTIONS, navigateToSection, normalizeInitialRoute } from './ui/router';
 import './style.css';
+import './ui/theme.css';
+import './ui/shell.css';
 
 const SAVE_KEY = 'sadyba.save.v36';
 const BACKUP_KEY = 'sadyba.save.v36.backup';
@@ -259,6 +263,7 @@ function nextTask(): { title: string; description: string; action: string; disab
 
 function render(): void {
   const appRoot = getRoot();
+  const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
   const goal = nextTask();
   const processingRecipe = getProcessingRecipe('PR-01');
   const processingCapacityLeft = Math.max(0,
@@ -294,12 +299,8 @@ function render(): void {
     ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : state.activeTask.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${activeTaskProgressPct.toFixed(1)}% · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
     : state.field.stage === 'GROWING' ? `Ріст · ${state.field.progressPct.toFixed(1)}%` : 'Немає активних робіт';
 
-  appRoot.innerHTML = `
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="САДИБА — головна"><span class="brand-mark">С</span><span>САДИБА<small>АГРОГОСПОДАРСТВО</small></span></a>
-      <div class="topbar-status"><span class="season-label">СЕЗОН ${state.seasonYear}</span><span class="status-dot"></span><span>${state.isPaused ? 'ПАУЗА' : 'СИМУЛЯЦІЯ'}</span></div>
-    </header>
-    <main>
+  const gameScreen = `
+    <main class="yard-screen">
       <section class="welcome">
         <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
@@ -415,6 +416,26 @@ function render(): void {
     </main>
     <div class="toast-region" aria-live="polite">${notice}</div>
   `;
+  appRoot.innerHTML = renderAppShell(state, gameScreen);
+  const navTrack = appRoot.querySelector<HTMLElement>('.bottom-nav-track');
+  const activeNavButton = navTrack?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (navTrack && activeNavButton) {
+    navTrack.scrollLeft = navScrollLeft;
+    const trackBounds = navTrack.getBoundingClientRect();
+    const buttonBounds = activeNavButton.getBoundingClientRect();
+    if (buttonBounds.left < trackBounds.left) {
+      navTrack.scrollLeft += buttonBounds.left - trackBounds.left;
+    } else if (buttonBounds.right > trackBounds.right) {
+      navTrack.scrollLeft += buttonBounds.right - trackBounds.right;
+    }
+  }
+
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
+      if (section) navigateToSection(section.id);
+    });
+  });
 
   appRoot.querySelector<HTMLButtonElement>('[data-action="goal"]')?.addEventListener('click', () => {
     if (goal.command) issue(goal.command);
@@ -653,6 +674,8 @@ function render(): void {
 }
 
 await loadGame();
+window.addEventListener('hashchange', render);
+normalizeInitialRoute();
 const offlineMinutes = calculateOfflineMinutes(state, Date.now());
 if (offlineMinutes > 0) {
   const result = executeCommand(state, {
@@ -685,9 +708,12 @@ window.setInterval(() => {
     issuedAtGameMinute: state.gameMinute,
   }, false);
   const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
+  const hudClock = getRoot().querySelector<HTMLElement>('[data-hud-clock]');
+  const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
   if (clock) {
-    clock.textContent = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
+    clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
   }
+  if (hudClock) hudClock.textContent = gameClock;
   const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
     || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
   if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
