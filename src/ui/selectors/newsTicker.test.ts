@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState } from '../../core/initialState';
+import { selectNewsTicker } from './newsTicker';
+
+describe('селектор стрічки новин', () => {
+  it('повертає до ліміту останніх коректних записів від найновішого до найстарішого', () => {
+    const state = createInitialState();
+    state.eventLog = [
+      '2026-03-01 08:00 — Перша подія',
+      'пошкоджений запис',
+      '2026-03-02 09:30 — Друга подія',
+      '2026-03-03 10:45 — Третя подія',
+    ];
+    expect(selectNewsTicker(state, 2)).toEqual([
+      { date: '2026-03-03', time: '10:45', text: 'Третя подія' },
+      { date: '2026-03-02', time: '09:30', text: 'Друга подія' },
+    ]);
+  });
+
+  it('повертає порожній список для порожнього журналу або некоректного ліміту', () => {
+    const state = createInitialState();
+    state.eventLog = ['не дата'];
+    expect(selectNewsTicker(state, 3)).toEqual([]);
+    expect(selectNewsTicker(state, 0)).toEqual([]);
+  });
+});
