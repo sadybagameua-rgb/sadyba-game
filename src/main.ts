@@ -12,16 +12,21 @@ import { renderAppShell } from './ui/AppShell';
 import { formatGameDateTime, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
+import { messageForCode } from './ui/messageForCode';
+import { selectFieldWorks } from './ui/selectors/fieldWorks';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import { selectNextGoal } from './ui/selectors/nextGoal';
 import { selectNewsTicker } from './ui/selectors/newsTicker';
+import { selectFieldMachines } from './ui/selectors/fieldMachines';
+import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
 import './ui/yard.css';
 import './ui/premium.css';
+import './ui/panels/polya/polya.css';
 
 const SAVE_KEY = 'sadyba.save.v36';
 const BACKUP_KEY = 'sadyba.save.v36.backup';
@@ -41,6 +46,8 @@ let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
+let selectedFieldId: string | null = null;
+let fieldMachinesOpenId: string | null = null;
 let estateDrawerOpen = false;
 let journalOpen = false;
 let journalReturnFocusKey = 'journal-open';
@@ -177,31 +184,6 @@ function issue(command: Command, refresh = true, save = true): boolean {
   return result.ok;
 }
 
-function messageForCode(code: string): string {
-  const messages: Record<string, string> = {
-    FIELD_ALREADY_RENTED: 'Це поле вже орендоване.',
-    FIELD_NOT_RENTED: 'Спочатку орендуйте поле.',
-    SOIL_NOT_ANALYZED: 'Спочатку завершіть аналіз ґрунту.',
-    SOIL_ALREADY_ANALYZED: 'Ґрунт уже проаналізовано.',
-    ACTIVE_TASK_EXISTS: 'Спочатку завершіть поточну роботу.',
-    OUTSIDE_SOWING_WINDOW: 'Зараз поза календарним вікном сівби для цієї культури.',
-    OUTSIDE_HARVEST_WINDOW: 'Зараз поза календарним вікном збирання.',
-    WEATHER_BLOCKED: 'Погодні умови поки не дозволяють виїзд у поле.',
-    CROP_NOT_READY: 'Культура ще росте. Стежте за прогресом у журналі.',
-    BATCH_RESERVED: 'Частину цієї партії вже зарезервовано для рейсу.',
-    INVALID_QUANTITY: 'Некоректна кількість для продажу.',
-    INSUFFICIENT_FUNDS: 'Недостатньо коштів для цієї дії.',
-    GAME_PAUSED: 'Зніміть паузу, щоб продовжити.',
-    ROUTE_LOCKED: 'Спочатку відкрийте потрібний рівень розвитку та регіон.',
-    FREIGHT_TRUCK_REQUIRED: 'Для цього рейсу потрібна справна вантажівка M-22.',
-    DRIVER_REQUIRED: 'Найміть водія вантажного транспорту S-04.',
-    TRUCK_PAYLOAD_EXCEEDED: 'Кількість вантажу перевищує місткість вантажівки.',
-    DELIVERY_MILESTONE_REQUIRED: 'Спершу доставте потрібний обсяг продукції.',
-    INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
-  };
-  return messages[code] ?? `Дію не виконано (${code}).`;
-}
-
 function currency(amount: number): string {
   return formatMoney(amount);
 }
@@ -235,6 +217,7 @@ function formatCalendarDate(date: string): string {
 
 function render(): void {
   const appRoot = getRoot();
+  if (window.location.hash !== '#/polya') fieldMachinesOpenId = null;
   const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
   const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
   const drawerScrollTop = appRoot.querySelector<HTMLElement>('.estate-content')?.scrollTop ?? 0;
@@ -462,7 +445,13 @@ function render(): void {
       </div>
     </section>
   `;
-  appRoot.innerHTML = renderAppShell(state, gameScreen, overlays);
+  appRoot.innerHTML = renderAppShell(state, gameScreen, overlays
+    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId,
+  { selectedCropId, notice, saveError });
+  if (fieldMachinesOpenId) {
+    appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
+      .forEach((element) => { element.inert = true; });
+  }
   const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
   focusableElements.forEach((element, index) => {
     if (!element.dataset.focusKey) {
@@ -476,7 +465,10 @@ function render(): void {
   const nextFocus = focusKeyToRestore
     ? [...focusableElements].find((element) => element.dataset.focusKey === focusKeyToRestore)
     : undefined;
-  if (nextFocus) nextFocus.focus({ preventScroll: true });
+  const fallbackFocus = focusKeyToRestore === 'field-machines-open'
+    ? appRoot.querySelector<HTMLElement>('.polya-field-area[aria-selected="true"]')
+    : null;
+  if (nextFocus ?? fallbackFocus) (nextFocus ?? fallbackFocus)?.focus({ preventScroll: true });
   const content = appRoot.querySelector<HTMLElement>('.app-content');
   if (content) content.scrollTop = contentScrollTop;
   const drawerContent = appRoot.querySelector<HTMLElement>('.estate-content');
@@ -545,6 +537,69 @@ function render(): void {
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
       if (section) navigateToSection(section.id);
     });
+  });
+
+  const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-field-work]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      const fieldId = selectedFieldId ?? state.field.fieldId;
+      const work = selectFieldWorks(state, fieldId, selectedCropId)
+        .find((item) => item.type === button.dataset.fieldWork);
+      if (work?.command) issue(work.command);
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-action="open-field-machines"]')?.addEventListener('click', () => {
+    const fieldId = selectedFieldId ?? state.field.fieldId;
+    if (selectFieldMachines(state, fieldId).length === 0) return;
+    fieldMachinesOpenId = fieldId;
+    focusAfterRenderKey = 'field-machines-close';
+    render();
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-action="close-field-machines"]')?.addEventListener('click', () => {
+    fieldMachinesOpenId = null;
+    focusAfterRenderKey = 'field-machines-open';
+    render();
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('.polya-field-area[data-field-id]').forEach((area) => {
+    const selectField = (): void => {
+      const fieldId = area.dataset.fieldId;
+      if (!fieldId || fieldId === selectedFieldId) return;
+      selectedFieldId = fieldId;
+      focusAfterRenderKey = area.dataset.focusKey ?? null;
+      render();
+    };
+    area.addEventListener('click', selectField);
+  });
+  polyaTabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const targetHash = button.dataset.hash;
+      if (targetHash && window.location.hash !== targetHash) {
+        focusAfterRenderKey = button.dataset.focusKey ?? null;
+        window.location.hash = targetHash;
+      }
+    });
+  });
+  polyaTabList?.addEventListener('keydown', (event) => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const buttons = [...polyaTabList.querySelectorAll<HTMLButtonElement>('[data-polya-tab]')];
+    const currentIndex = buttons.indexOf(event.target);
+    const targetIndex = event.key === 'ArrowRight'
+      ? (currentIndex + 1) % buttons.length
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + buttons.length) % buttons.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : -1;
+    const target = buttons[targetIndex];
+    if (!target) return;
+    event.preventDefault();
+    focusAfterRenderKey = target.dataset.focusKey ?? null;
+    const targetHash = target.dataset.hash;
+    if (targetHash && window.location.hash !== targetHash) window.location.hash = targetHash;
+    else target.focus();
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="goal"]').forEach((button) => {
@@ -802,6 +857,12 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (fieldMachinesOpenId) {
+      fieldMachinesOpenId = null;
+      focusAfterRenderKey = 'field-machines-open';
+      render();
+      return;
+    }
     if (journalOpen) {
       journalOpen = false;
       focusAfterRenderKey = journalReturnFocusKey;
@@ -816,9 +877,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
-  if (event.key !== 'Tab' || (!journalOpen && !estateDrawerOpen)) return;
+  if (event.key !== 'Tab' || (!fieldMachinesOpenId && !journalOpen && !estateDrawerOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    journalOpen ? '.journal-dialog' : '.estate-dialog',
+    fieldMachinesOpenId ? '.field-machines-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
