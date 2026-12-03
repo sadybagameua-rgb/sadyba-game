@@ -29,4 +29,14 @@ it('використовує обрану культуру й прогрес з�
   expect(html).toContain('Посів · 58 %');
   expect(html).toContain('До завершення: 0,7 год');
   expect(html).toContain(`role="status">${messageForCode('WEATHER_BLOCKED')}`);
+  expect(html).toContain('>Поза вікном</p>');
+});
+
+it('показує лише інформаційний бейдж без штрафу', () => {
+  const state = createInitialState();
+  state.calendarDate = '2026-05-01';
+  const html = renderPolyaPanel(state, '#/polya/roboty', 'FIELD-01', { selectedCropId: 'C-08' });
+  expect(html).toContain('>У вікні сівби</p>');
+  expect(html).not.toContain('25 %');
+  expect(html).not.toContain('штраф');
 });

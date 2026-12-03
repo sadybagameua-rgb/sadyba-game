@@ -5,6 +5,13 @@ import { getCrop, getMachine, type CropDefinition } from '../../data/catalog';
 export type FieldWorkType = 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SOW_CROP' | 'HARVEST_FIELD';
 type FieldCommand = Extract<Command, { commandType: FieldWorkType }>;
 
+export function selectSowingWindow(calendarDate: string, cropId: CropDefinition['id'] | null): boolean | null {
+  if (!cropId) return null;
+  const { sowingWindow } = getCrop(cropId);
+  const monthDay = calendarDate.slice(5);
+  return monthDay >= sowingWindow.start && monthDay <= sowingWindow.end;
+}
+
 export interface FieldWork {
   type: FieldWorkType;
   enabled: boolean;
@@ -81,7 +88,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
       !field.soilAnalyzed ? 'SOIL_NOT_ANALYZED'
         : field.stage !== 'FALLOW' ? 'FIELD_NOT_AVAILABLE'
           : state.activeTask ? 'ACTIVE_TASK_EXISTS'
-            : monthDay < crop.sowingWindow.start || monthDay > crop.sowingWindow.end ? 'OUTSIDE_SOWING_WINDOW'
+            : !selectSowingWindow(state.calendarDate, cropId) ? 'OUTSIDE_SOWING_WINDOW'
               : state.weather === 'RAIN' || field.moisturePct > 85 ? 'WEATHER_BLOCKED'
                 : state.balance.UAH < seedCost ? 'INSUFFICIENT_FUNDS' : null,
       {

@@ -2,7 +2,7 @@ import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { formatMoney } from '../../format';
 import { messageForCode } from '../../messageForCode';
-import { selectFieldWorks, type FieldWorkType } from '../../selectors/fieldWorks';
+import { selectFieldWorks, selectSowingWindow, type FieldWorkType } from '../../selectors/fieldWorks';
 import type { FieldViewModel } from '../../selectors/fields';
 import { renderFieldProgress } from './renderFieldProgress';
 
@@ -14,6 +14,7 @@ const quantity = (value: number | null, unit: string): string => value === null 
 
 export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropId: CropDefinition['id']): string {
   const task = field.activeTask?.kind === 'DELIVERY' ? null : field.activeTask;
+  const inWindow = selectSowingWindow(state.calendarDate, cropId);
   return `<div class="polya-works">
     ${task ? `<section class="polya-state-card" aria-label="Поточна робота">
       ${renderFieldProgress(task)}<p>До завершення: ${quantity(task.remainingMinutes / 60, 'год')}</p>
@@ -23,6 +24,7 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
         ${(['C-03', 'C-08'] as const).map((id) => `<option value="${id}"${id === cropId ? ' selected' : ''}>${getCrop(id).name}</option>`).join('')}
       </select>
     </label>
+    <p class="polya-sowing-window">${inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном'}</p>
     <div class="polya-state-grid">
       ${selectFieldWorks(state, field.fieldId, cropId).map((work) => `<section class="polya-state-card">
         <h2>${LABELS[work.type]}</h2>

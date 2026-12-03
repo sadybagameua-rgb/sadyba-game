@@ -3,7 +3,7 @@ import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop, getMachine } from '../../data/catalog';
-import { selectFieldWorks } from './fieldWorks';
+import { selectFieldWorks, selectSowingWindow } from './fieldWorks';
 
 function analyzed(): WorldState {
   const state = createInitialState();
@@ -55,6 +55,19 @@ const scenarios: Array<[string, () => WorldState]> = [
 ];
 
 describe('роботи поля', () => {
+  it.each([
+    ['C-03', '2026-03-15', true], ['C-03', '2026-05-01', false],
+    ['C-08', '2026-05-01', true], ['C-08', '2026-03-15', false],
+    ['C-03', '2026-03-05', true], ['C-03', '2026-04-20', true],
+    ['C-08', '2026-04-15', true], ['C-08', '2026-05-25', true],
+  ] as const)('визначає вікно %s на %s', (cropId, date, expected) => {
+    expect(selectSowingWindow(date, cropId)).toBe(expected);
+  });
+
+  it('не вигадує вікно без культури', () => {
+    expect(selectSowingWindow('2026-03-15', null)).toBeNull();
+  });
+
   it.each(scenarios)('доступність і витрати збігаються з ядром: %s', (_name, fixture) => {
     const state = fixture();
     const before = structuredClone(state);
