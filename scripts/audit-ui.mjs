@@ -74,7 +74,7 @@ try {
     await page.locator('[data-action="pause"]').first().click();
     await page.locator('[data-action="pause"]').first().click();
     await page.locator('[data-route="dovidka"]').click();
-    const navigationVisible = await page.locator('[aria-current="page"]').evaluate((button) => {
+    const navigationVisible = await page.locator('[data-route="dovidka"][aria-current="page"]').evaluate((button) => {
       const track = button.closest('.bottom-nav-track').getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
       return bounds.left >= track.left - 1 && bounds.right <= track.right + 1;
@@ -208,6 +208,30 @@ try {
         .every((element) => element.scrollWidth <= element.clientWidth + 1);
     });
     if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `fields-${width}.png`) });
+    const fieldRoutesFit = [];
+    let fieldCommands = false;
+    for (const route of ['roboty', 'istoriya']) {
+      await page.locator(`[data-hash="#/polya/${route}"]`).click();
+      await page.locator(`#polya-tab-${route}[aria-selected="true"]`).waitFor();
+      fieldRoutesFit.push(await page.evaluate(() =>
+        [document.documentElement, document.body, ...document.querySelectorAll('.polya-panel, .polya-tab-panel')]
+          .every((element) => element.scrollWidth <= element.clientWidth + 1)));
+      if (route === 'roboty') {
+        const before = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v36')).state);
+        const analysisButton = page.locator('[data-field-work="ANALYZE_SOIL"]');
+        const analysisDisabled = await analysisButton.isDisabled();
+        await analysisButton.evaluate((button) => button.click());
+        const disabledUnchanged = await page.evaluate((ledger) =>
+          JSON.stringify(JSON.parse(localStorage.getItem('sadyba.save.v36')).state.ledger) === ledger,
+        JSON.stringify(before.ledger));
+        await page.locator('[data-field-work="RENT_FIELD"]').click();
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('sadyba.save.v36')).state.field.leased);
+        const after = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v36')).state);
+        const rentalEntries = after.ledger.filter((entry) => entry.description === 'Оренда поля на сезон');
+        fieldCommands = analysisDisabled && disabledUnchanged && rentalEntries.length === 1
+          && before.balance.UAH - after.balance.UAH === rentalEntries[0].amount;
+      }
+    }
     const checks = {
       offlineSummary,
       hudOverflow: hudFits && offlineHudFits,
@@ -223,6 +247,8 @@ try {
       fieldsNoTask,
       fieldsMachineryDisabled,
       fieldsOverflow: fieldsFit,
+      fieldRoutesOverflow: fieldRoutesFit.every(Boolean),
+      fieldCommands,
     };
     console.log(`\n${width}px`);
     console.table(checks);
