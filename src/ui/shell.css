@@ -15,7 +15,9 @@
     radial-gradient(ellipse at 50% 24%, rgba(59, 91, 48, 0.32), transparent 58%),
     var(--bg-0);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-ui);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .app-hud {
@@ -112,6 +114,7 @@
 .section-placeholder .eyebrow {
   margin: 0;
   color: var(--gold);
+  font-size: 12px;
 }
 
 .section-placeholder h1 {

@@ -1,22 +1,27 @@
-import { calculateOfflineMinutes, executeCommand } from './core/engine';
+import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
-import { TIME_SCALES } from './core/types';
+import type { SceneLayer } from './scene/SceneLayer';
 import {
   getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe,
-  getRegion, getResource, getRoute, machineryCatalog, getSpecialty, staffCatalog,
+  getRegion, getResource, getRoute, machineryCatalog, staffCatalog,
 } from './data/catalog';
-import type { FarmSceneHandle } from './scene/FarmScene';
 import { renderAppShell } from './ui/AppShell';
-import { advanceToNextDay } from './ui/commands/advanceToNextDay';
-import { APP_SECTIONS, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { formatGameDateTime, formatMoney } from './ui/format';
+import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
+import { icon } from './ui/icons';
+import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
+import { selectNextGoal } from './ui/selectors/nextGoal';
+import { selectNewsTicker } from './ui/selectors/newsTicker';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
 import './ui/yard.css';
+import './ui/premium.css';
 
 const SAVE_KEY = 'sadyba.save.v36';
 const BACKUP_KEY = 'sadyba.save.v36.backup';
@@ -32,11 +37,63 @@ function getRoot(): HTMLDivElement {
 
 let state = createInitialState();
 let notice = '';
+let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
-let farmScene: FarmSceneHandle | null = null;
-let sceneRenderGeneration = 0;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
+let estateDrawerOpen = false;
+let journalOpen = false;
+let journalReturnFocusKey = 'journal-open';
+let drawerReturnFocusKey = 'estate-open';
+let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
+let tickerIndex = 0;
+let tickerSignature = '';
+let tickerPaused = false;
+let lastRenderedCash = state.balance.UAH;
+let pausedRemainderMilliseconds = 0;
+let saveQueue = Promise.resolve();
+let focusAfterRenderKey: string | null = null;
+let sceneLayer: SceneLayer | null = null;
+let sceneLoading: Promise<void> | null = null;
+let sceneFailed = false;
+
+function updateScene(): void {
+  const isYard = getSectionFromHash(window.location.hash) === 'dvir';
+  const layerElement = document.querySelector<HTMLElement>('#scene-layer');
+  if (!layerElement) throw new Error('SCENE_LAYER_MISSING');
+  layerElement.hidden = !isYard;
+  if (!isYard) {
+    sceneLayer?.pause();
+    return;
+  }
+  if (sceneLayer) {
+    sceneLayer.update({ field: state.field, weather: state.weather });
+    sceneLayer.resume();
+    return;
+  }
+  if (sceneLoading || sceneFailed) return;
+  const canvas = document.querySelector<HTMLCanvasElement>('#scene-canvas');
+  const unavailable = document.querySelector<HTMLElement>('#scene-unavailable');
+  if (!canvas || !unavailable) throw new Error('SCENE_ELEMENTS_MISSING');
+  sceneLoading = import('./scene/SceneLayer').then(({ SceneLayer: Layer }) => {
+    const layer = new Layer();
+    layer.setQuality(window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop');
+    layer.update({ field: state.field, weather: state.weather });
+    if (!layer.mountOnce(canvas)) {
+      layer.dispose();
+      sceneFailed = true;
+      unavailable.hidden = false;
+      return;
+    }
+    sceneLayer = layer;
+    layerElement.classList.add('scene-ready');
+    if (getSectionFromHash(window.location.hash) !== 'dvir') layer.pause();
+  }).catch((error: unknown) => {
+    sceneFailed = true;
+    unavailable.hidden = false;
+    console.error('Не вдалося завантажити 3D-сцену:', error);
+  }).finally(() => { sceneLoading = null; });
+}
 
 async function loadGame(): Promise<void> {
   const saved = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
@@ -63,31 +120,58 @@ async function loadGame(): Promise<void> {
   }
 }
 
-async function persist(): Promise<void> {
-  if (saveDisabled) return;
-  try {
-    const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
-      .map((key) => localStorage.getItem(key)).find((value) => value !== null);
-    if (current) localStorage.setItem(BACKUP_KEY, current);
-    localStorage.setItem(SAVE_KEY, await serializeSave(state));
-    saveError = '';
-  } catch (error) {
-    saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+function persist(): Promise<void> {
+  if (saveDisabled) return Promise.resolve();
+  const snapshot = structuredClone(state);
+  saveQueue = saveQueue.then(async () => {
+    try {
+      const serialized = await serializeSave(snapshot);
+      const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
+        .map((key) => localStorage.getItem(key)).find((value) => value !== null);
+      if (current) localStorage.setItem(BACKUP_KEY, current);
+      localStorage.setItem(SAVE_KEY, serialized);
+      saveError = '';
+    } catch (error) {
+      saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+      render();
+    }
+  });
+  return saveQueue;
+}
+
+function syncClock(now: number): boolean {
+  const result = advanceElapsedTime(state, now);
+  if (result.error) {
+    notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
+    return false;
   }
+  state = result.state;
+  return true;
 }
 
 function issue(command: Command, refresh = true, save = true): boolean {
+  const now = Date.now();
+  const previousMinute = state.gameMinute;
+  offlineSummary = '';
+  if (!syncClock(now)) {
+    if (refresh) render();
+    return false;
+  }
   const result = executeCommand(state, command);
   if (result.ok) {
+    if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
+      pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
+    }
     state = result.state;
-    if (command.commandType === 'ADVANCE_TIME' || command.commandType === 'TOGGLE_PAUSE'
-      || command.commandType === 'SET_TIME_SCALE') {
-      state.lastRealTimestamp = Date.now();
+    if (command.commandType === 'TOGGLE_PAUSE') {
+      state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
+      if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
     }
     notice = result.events.at(-1) ?? notice;
     if (save) void persist();
   } else {
     notice = messageForCode(result.code);
+    if (save && state.gameMinute !== previousMinute) void persist();
   }
   if (refresh) render();
   return result.ok;
@@ -119,7 +203,7 @@ function messageForCode(code: string): string {
 }
 
 function currency(amount: number): string {
-  return new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH', maximumFractionDigits: 0 }).format(amount);
+  return formatMoney(amount);
 }
 
 function gradeMultiplier(grade: number): number {
@@ -149,126 +233,15 @@ function formatCalendarDate(date: string): string {
     .format(new Date(`${date}T12:00:00Z`));
 }
 
-function nextTask(): { title: string; description: string; action: string; disabled: boolean; command?: Command } {
-  const issuedAtGameMinute = state.gameMinute;
-  if (state.seasonComplete) {
-    if (!state.machines.some((machine) => machine.modelId === 'M-01')) {
-      const machine = getMachine('M-01');
-      return {
-        title: 'Переходьте до власної техніки',
-        description: `Придбайте ${machine.name} за ${currency(machine.priceUah)}. Трактор залишиться вашим активом.`,
-        action: 'Придбати міні-трактор',
-        disabled: state.balance.UAH < machine.priceUah,
-        command: { commandKey: 'buy-M-01', commandType: 'BUY_MACHINE', payload: { machineId: machine.id }, issuedAtGameMinute },
-      };
-    }
-    if (!state.workers.some((worker) => worker.specialtyId === 'S-01')) {
-      const specialty = getSpecialty('S-01');
-      return {
-        title: 'Найміть тракториста',
-        description: `Розряд 3 · ${currency(specialty.baseMonthlySalaryUah)} на місяць. Зарплата списується на початку кожного місяця.`,
-        action: 'Найняти тракториста',
-        disabled: false,
-        command: { commandKey: 'hire-S-01', commandType: 'HIRE_WORKER', payload: { specialtyId: specialty.id, grade: 3 }, issuedAtGameMinute },
-      };
-    }
-    const currentYear = Number(state.calendarDate.slice(0, 4));
-    const monthDay = state.calendarDate.slice(5);
-    if (currentYear > state.seasonYear && monthDay >= '03-01' && monthDay <= '04-20') {
-      return {
-        title: `Розпочніть сезон ${currentYear}`,
-        description: `Продовжіть оренду поля за ${currency(state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah)} та підготуйте його до нового врожаю.`,
-        action: 'Почати новий сезон',
-        disabled: state.balance.UAH < state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah,
-        command: { commandKey: `start-season-${currentYear}`, commandType: 'START_NEXT_SEASON', payload: { year: currentYear }, issuedAtGameMinute },
-      };
-    }
-    return {
-      title: 'Перший сезон завершено',
-      description: `Власна техніка й штат доступні. Наступне весняне вікно посіву — сезон ${state.seasonYear + 1}.`,
-      action: 'Господарство розвивається',
-      disabled: true,
-    };
-  }
-  if (!state.field.leased) {
-    const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerSeasonUah;
-    return {
-      title: 'Орендуйте перше поле',
-      description: `${state.field.areaHa} га для навчального сезону. Оренда на сезон — ${currency(cost)}.`,
-      action: 'Орендувати поле',
-      disabled: state.balance.UAH < cost,
-      command: { commandKey: `rent-${state.seasonYear}`, commandType: 'RENT_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
-    };
-  }
-  if (!state.field.soilAnalyzed) {
-    return {
-      title: 'Перевірте ґрунт перед сівбою',
-      description: `Аналіз покаже стан поля й відкриє наступний крок. Вартість — ${currency(assumptions.soilAnalysisCostUah)}.`,
-      action: state.activeTask?.kind === 'SOIL_ANALYSIS' ? 'Аналіз триває' : 'Замовити аналіз ґрунту',
-      disabled: Boolean(state.activeTask),
-      command: { commandKey: `soil-${state.seasonYear}`, commandType: 'ANALYZE_SOIL', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
-    };
-  }
-  if (!state.field.cropId) {
-    const sowDate = state.calendarDate.slice(5);
-    const cropId = selectedCropId;
-    const selectedCrop = getCrop(cropId);
-    const cropInWindow = sowDate >= selectedCrop.sowingWindow.start && sowDate <= selectedCrop.sowingWindow.end;
-    const cropName = cropInWindow ? selectedCrop.name : `Вікно ${selectedCrop.name.toLowerCase()} ще не настало`;
-    const costPerHa = selectedCrop.seedRateKgPerHa * selectedCrop.seedPriceUahPerTon / 1000;
-    const cost = costPerHa * state.field.areaHa;
-    return {
-      title: 'Оберіть культуру й засійте поле',
-      description: `${cropName}. Насіння ${selectedCrop.seedRateKgPerHa} кг/га · ${currency(cost)} за поле. Підрядник виконає посів.`,
-      action: state.activeTask?.kind === 'SOWING' ? 'Посів триває' : cropInWindow ? `Посіяти ${selectedCrop.name.toLowerCase()}` : 'Очікування календарного вікна',
-      disabled: Boolean(state.activeTask) || !cropInWindow || state.weather === 'RAIN' || state.balance.UAH < cost,
-      command: { commandKey: `sow-${state.seasonYear}-${cropId}`, commandType: 'SOW_CROP', payload: { fieldId: 'FIELD-01', cropId }, issuedAtGameMinute },
-    };
-  }
-  if (state.field.stage !== 'READY' && state.field.stage !== 'HARVESTING') {
-    return {
-      title: `Вирощуйте ${getCrop(state.field.cropId).name.toLowerCase()}`,
-      description: `Ріст: ${state.field.progressPct.toFixed(1)}%. Погодні умови змінюються за детермінованим seed.`,
-      action: 'Культура росте',
-      disabled: true,
-    };
-  }
-  if (state.field.stage === 'READY' && !state.activeTask) {
-    const combine = state.machines.find((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10
-      && state.workers.some((worker) => worker.specialtyId === 'S-02'));
-    if (combine) {
-      const definition = getMachine('M-06');
-      if (definition.workRateHaPerHour === undefined || definition.fuelLitersPerHour === undefined) {
-        throw new Error('M06_HARVEST_PARAMETERS_MISSING');
-      }
-      const requiredFuel = Number((state.field.areaHa / definition.workRateHaPerHour * definition.fuelLitersPerHour).toFixed(3));
-      return {
-        title: 'Зберіть урожай власною технікою',
-        description: `Комбайн M-06 потребує ${requiredFuel.toFixed(1)} л дизеля; на складі ${state.fuelStockLiters.toFixed(1)} л.`,
-        action: 'Почати комбайнування',
-        disabled: state.weather === 'RAIN' || state.fuelStockLiters < requiredFuel,
-        command: { commandKey: `harvest-${state.seasonYear}-${state.field.previousCropId ?? state.field.cropId}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
-      };
-    }
-    const cost = assumptions.contractorCostPerHaUah * state.field.areaHa;
-    return {
-      title: 'Замовте комбайнування',
-      description: `Підрядник збере врожай за ${currency(cost)}.`,
-      action: 'Замовити збирання',
-      disabled: state.weather === 'RAIN' || state.balance.UAH < cost,
-      command: { commandKey: `harvest-${state.seasonYear}-${state.field.previousCropId ?? state.field.cropId}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
-    };
-  }
-  if (state.activeTask?.kind === 'HARVEST') {
-    return { title: 'Збираємо врожай', description: 'Підрядник працює в полі. Після завершення зерно з’явиться на складі.', action: 'Збирання триває', disabled: true };
-  }
-  return { title: 'Урожай зібрано', description: 'Відкрийте склад і продайте доступну партію врожаю.', action: 'Урожай на складі', disabled: true };
-}
-
 function render(): void {
   const appRoot = getRoot();
   const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
-  const goal = nextTask();
+  const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
+  const drawerScrollTop = appRoot.querySelector<HTMLElement>('.estate-content')?.scrollTop ?? 0;
+  const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
+  const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
+  const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
+  const goal = selectNextGoal(state, selectedCropId);
   const processingRecipe = getProcessingRecipe('PR-01');
   const processingCapacityLeft = Math.max(0,
     processingRecipe.capacityTonsPerGameDay - (state.processingDay === state.calendarDate ? state.processedTonsToday : 0));
@@ -303,9 +276,19 @@ function render(): void {
     ? `${state.activeTask.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : state.activeTask.kind === 'SOWING' ? 'Посів' : state.activeTask.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${activeTaskProgressPct.toFixed(1)}% · ще ${Math.ceil(state.activeTask.remainingMinutes / 60)} ігрових год.`
     : state.field.stage === 'GROWING' ? `Ріст · ${state.field.progressPct.toFixed(1)}%` : 'Немає активних робіт';
   const farmStatistics = selectFarmStatistics(state);
+  const quests = selectActiveQuests(state, selectedCropId);
+  const updatedTickerItems = selectNewsTicker(state, 3);
+  const nextTickerSignature = JSON.stringify(updatedTickerItems);
+  if (nextTickerSignature !== tickerSignature) tickerIndex = 0;
+  tickerSignature = nextTickerSignature;
+  tickerItems = updatedTickerItems;
+  const progressBar = (label: string, value: number): string => {
+    const progress = Math.max(0, Math.min(100, value));
+    return `<div class="quest-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="transform:scaleX(${progress / 100})"></span></div>`;
+  };
 
-  const gameScreen = `
-    <main class="yard-screen">
+  const legacyScreen = `
+    <div class="yard-screen legacy-screen">
       <section class="welcome">
         <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
@@ -336,17 +319,6 @@ function render(): void {
           ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
           ${goal.command ? `<button class="primary-button" data-action="goal" ${goal.disabled ? 'disabled' : ''}>${goal.action}<span aria-hidden="true">→</span></button>` : `<button class="primary-button" disabled>${goal.action}</button>`}
           <div class="goal-hint"><span class="hint-icon">i</span><span>${state.field.leased ? 'Можна спостерігати за господарством: час рухається в реальному масштабі, як у специфікації.' : 'Почніть із невеликого орендованого поля. Земля, техніка та інші системи відкриються поступово.'}</span></div>
-        </section>
-        <section class="panel field-panel">
-          <div class="panel-heading"><div><p class="eyebrow">ПОЛЕ FIELD-01</p><h2>Ваші 20 гектарів</h2></div><span class="field-status">${state.field.leased ? 'ОРЕНДОВАНЕ' : 'ДОСТУПНЕ'}</span></div>
-          <div class="farm-scene-wrap">
-            <canvas class="farm-scene" tabindex="0" aria-label="Обертайте 3D-садибу перетягуванням; колесо миші змінює масштаб"></canvas>
-            <div class="farm-scene-fallback ${state.field.cropId ? 'planted' : ''}" data-scene-fallback>
-              <span>${state.field.cropId ? getCrop(state.field.cropId).name : 'ЧОРНОЗЕМ · ЛІСОСТЕП'}</span>
-            </div>
-            <div class="scene-caption">СХЕМА САДИБИ · ПЕРЕТЯГНІТЬ ДЛЯ ОГЛЯДУ</div>
-          </div>
-          <div class="field-facts"><span>Ґрунт <strong>${state.field.soilAnalyzed ? `Гумус ${state.field.humusPct}%` : 'Ще не досліджений'}</strong></span><span>Площа <strong>${state.field.areaHa} га</strong></span></div>
         </section>
       </div>
       <section class="panel plan-panel">
@@ -429,11 +401,132 @@ function render(): void {
         </section>
         <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div>${notice ? `<p class="notice" role="status">${notice}</p>` : ''}${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}</section>
       </section>
-      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : `Симуляція · ${state.timeScale}x`}</span></div><div class="control-actions"><button class="secondary-button next-day-button" data-action="next-day">Наступний день</button><label class="time-scale-label">Швидкість<select class="time-scale-select" data-action="time-scale" aria-label="Швидкість симуляції">${TIME_SCALES.map((scale) => `<option value="${scale}" ${scale === state.timeScale ? 'selected' : ''}>${scale}x</option>`).join('')}</select></label><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
-    </main>
-    <div class="toast-region" aria-live="polite">${notice}</div>
+      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : 'Час іде природно'}</span></div><div class="control-actions"><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
+    </div>
   `;
-  appRoot.innerHTML = renderAppShell(state, gameScreen);
+  const harvestTons = state.batches.reduce((total, batch) => total + batch.quantityTons, 0);
+  const activeTask = quests.find((quest) => quest.kind === 'task');
+  const growthQuest = quests.find((quest) => quest.kind === 'growth');
+  const emptyQuest = quests.find((quest) => quest.kind === 'empty');
+  const gameScreen = `
+    <main class="premium-yard" id="yard-dashboard">
+      ${offlineSummary || notice ? `<div class="premium-message" role="status" aria-live="polite">${offlineSummary || notice}</div>` : ''}
+      <div class="premium-layout">
+        <aside class="yard-glass yard-side-left" aria-labelledby="farm-statistics-title">
+          <div class="yard-panel-title"><div><p class="yard-kicker">ГОСПОДАРСТВО</p><h2 id="farm-statistics-title">Статистика господарства</h2></div></div>
+          <dl class="farm-stat-list">
+            <div class="farm-stat-line"><dt>Земельний банк</dt><dd><strong>${farmStatistics.landBankHa.toLocaleString('uk-UA')} га</strong></dd></div>
+            <div class="farm-stat-line"><dt>Зерно на складі</dt><dd><strong>${harvestTons.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} т</strong></dd></div>
+            <div class="farm-stat-line"><dt>Тварини</dt><dd><strong>${farmStatistics.animalHeads.toLocaleString('uk-UA')} гол.</strong></dd></div>
+            <div class="farm-stat-line"><dt>Прибуток · 30 діб</dt><dd><strong>${currency(farmStatistics.profitLast30DaysUah)}</strong></dd></div>
+            <div class="farm-stat-line"><dt>Населення</dt><dd><strong title="Буде доступно після системи населення">—</strong></dd></div>
+            <div class="farm-stat-line"><dt>Задоволеність</dt><dd><strong title="Буде доступно після системи населення">—</strong></dd></div>
+            <div class="farm-stat-line"><dt>Досвід</dt><dd><strong title="Система досвіду ще не реалізована">—</strong></dd></div>
+          </dl>
+        </aside>
+        <div class="premium-center" aria-hidden="true"></div>
+        <aside class="yard-glass yard-side-right" aria-labelledby="active-quests-title">
+          <div class="yard-panel-title"><div><p class="yard-kicker">СИМУЛЯЦІЯ</p><h2 id="active-quests-title">Активні завдання</h2></div>${state.isPaused ? '<span class="pause-badge">ПАУЗА</span>' : ''}</div>
+          ${activeTask?.kind === 'task' ? `<div class="quest-card"><strong>${activeTask.title}</strong>${progressBar('Прогрес задачі', activeTask.progressPct)}<span>${activeTask.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %${activeTask.unitId ? ` · ${activeTask.unitId}` : ''}</span><time>${activeTask.etaDateTime}</time></div>` : growthQuest?.kind === 'growth' ? `<div class="quest-card"><strong>${growthQuest.cropName} · ріст</strong>${progressBar('Ріст культури', growthQuest.progressPct)}<span>${growthQuest.progressPct.toLocaleString('uk-UA', { maximumFractionDigits: 1 })} %</span></div>` : `<p class="empty-state">${emptyQuest?.kind === 'empty' ? emptyQuest.title : 'Немає активних робіт'}</p>`}
+          <article class="goal-card" aria-labelledby="goal-title">
+            <p class="yard-kicker">ВАШ НАСТУПНИЙ КРОК</p><h3 id="goal-title">${goal.title}</h3>
+            <p>${goal.description}</p>
+            ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="premium-crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя</option></select></label>` : ''}
+            <button type="button" class="primary-button goal-action" data-action="goal" data-focus-key="goal-action" ${goal.disabled || !goal.command ? 'disabled aria-disabled="true"' : ''}>${goal.action}<span aria-hidden="true">→</span></button>
+            ${goal.disabled ? '<p class="goal-unavailable">Дія зараз недоступна: перевірте умови, кошти, погоду та поточні роботи.</p>' : ''}
+          </article>
+          <div class="yard-panel-title event-heading"><div><p class="yard-kicker">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div><button type="button" class="icon-button" data-action="open-journal" data-focus-key="journal-open" aria-label="Відкрити журнал подій">${icon('news', 19)}</button></div>
+          <div class="premium-events">${tickerItems.map((event) => `<p><time>${event.date} ${event.time}</time> · ${event.text}</p>`).join('') || `<p>${state.eventLog.at(-1) ?? 'Подій поки немає.'}</p>`}</div>
+          ${notice ? `<p class="notice" role="status">${notice}</p>` : ''}
+          ${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}
+        </aside>
+      </div>
+      <div class="yard-actions" aria-label="Дії господарства">
+        <button type="button" class="estate-open" data-action="open-estate" data-focus-key="estate-open">${icon('warehouse', 19)}<span>Господарство</span></button>
+      </div>
+    </main>
+  `;
+  const overlays = `
+    <section class="estate-drawer" ${estateDrawerOpen ? '' : 'hidden'} aria-hidden="${!estateDrawerOpen}">
+      <button type="button" class="drawer-backdrop" data-action="close-estate" aria-label="Закрити панель господарства"></button>
+      <div class="estate-dialog" role="dialog" aria-modal="true" aria-labelledby="estate-title">
+        <header class="estate-dialog-header"><h2 id="estate-title">Господарство</h2><button type="button" class="dialog-close" data-action="close-estate" data-focus-key="estate-close" aria-label="Закрити панель">${icon('close', 20)}</button></header>
+        <div class="estate-content">${legacyScreen}</div>
+      </div>
+    </section>
+    <section class="journal-overlay" ${journalOpen ? '' : 'hidden'} aria-hidden="${!journalOpen}">
+      <button type="button" class="journal-backdrop" data-action="close-journal" aria-label="Закрити журнал подій"></button>
+      <div class="journal-dialog" role="dialog" aria-modal="true" aria-labelledby="journal-title">
+        <header class="journal-dialog-header"><h2 id="journal-title">Журнал подій</h2><button type="button" class="dialog-close" data-action="close-journal" data-focus-key="journal-close" aria-label="Закрити журнал">${icon('close', 20)}</button></header>
+        <div class="journal-list">${selectNewsTicker(state, 50).map((event) => `<article class="journal-entry"><time>${event.date} · ${event.time}</time><p>${event.text}</p></article>`).join('') || '<p class="empty-state">Записів у журналі поки немає.</p>'}</div>
+      </div>
+    </section>
+  `;
+  appRoot.innerHTML = renderAppShell(state, gameScreen, overlays);
+  const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
+  focusableElements.forEach((element, index) => {
+    if (!element.dataset.focusKey) {
+      const signature = Object.entries(element.dataset).sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, value]) => `${key}-${value ?? ''}`).join('-');
+      element.dataset.focusKey = signature || `focus-${index}`;
+    }
+  });
+  const focusKeyToRestore = focusAfterRenderKey ?? previousFocusKey;
+  focusAfterRenderKey = null;
+  const nextFocus = focusKeyToRestore
+    ? [...focusableElements].find((element) => element.dataset.focusKey === focusKeyToRestore)
+    : undefined;
+  if (nextFocus) nextFocus.focus({ preventScroll: true });
+  const content = appRoot.querySelector<HTMLElement>('.app-content');
+  if (content) content.scrollTop = contentScrollTop;
+  const drawerContent = appRoot.querySelector<HTMLElement>('.estate-content');
+  if (drawerContent) drawerContent.scrollTop = drawerScrollTop;
+  const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
+  if (journalContent) journalContent.scrollTop = journalScrollTop;
+  const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
+  const cashDelta = appRoot.querySelector<HTMLElement>('[data-cash-delta]');
+  if (cashValue && state.balance.UAH !== lastRenderedCash) {
+    const oldCash = lastRenderedCash;
+    const newCash = state.balance.UAH;
+    const change = newCash - oldCash;
+    cashValue.textContent = formatMoney(oldCash);
+    if (cashDelta) {
+      cashDelta.textContent = `${change > 0 ? '+' : '−'}${formatMoney(Math.abs(change))}`;
+      cashDelta.classList.toggle('cash-increase', change > 0);
+      cashDelta.classList.toggle('cash-decrease', change < 0);
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cashValue.textContent = formatMoney(newCash);
+    } else {
+      const start = performance.now();
+      const animate = (now: number): void => {
+        const progress = Math.min(1, (now - start) / 400);
+        cashValue.textContent = formatMoney(oldCash + (newCash - oldCash) * progress);
+        if (progress < 1) window.requestAnimationFrame(animate);
+      };
+      window.requestAnimationFrame(animate);
+    }
+    window.setTimeout(() => {
+      if (cashDelta?.isConnected) cashDelta.textContent = '';
+    }, 800);
+    lastRenderedCash = newCash;
+  }
+  const tickerMessage = appRoot.querySelector<HTMLButtonElement>('.ticker-message');
+  if (tickerMessage) {
+    tickerMessage.replaceChildren();
+    const item = tickerItems[tickerIndex];
+    if (item) {
+      const timestamp = document.createElement('time');
+      timestamp.textContent = `${item.date} ${item.time}`;
+      tickerMessage.append(timestamp, document.createTextNode(` · ${item.text}`));
+    } else {
+      tickerMessage.textContent = 'Господарство створено. Подій поки немає.';
+    }
+    tickerMessage.addEventListener('mouseenter', () => { tickerPaused = true; });
+    tickerMessage.addEventListener('mouseleave', () => { tickerPaused = false; });
+    tickerMessage.addEventListener('focus', () => { tickerPaused = true; });
+    tickerMessage.addEventListener('blur', () => { tickerPaused = false; });
+  }
   const navTrack = appRoot.querySelector<HTMLElement>('.bottom-nav-track');
   const activeNavButton = navTrack?.querySelector<HTMLElement>('[aria-current="page"]');
   if (navTrack && activeNavButton) {
@@ -454,34 +547,69 @@ function render(): void {
     });
   });
 
-  appRoot.querySelector<HTMLButtonElement>('[data-action="goal"]')?.addEventListener('click', () => {
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="goal"]').forEach((button) => {
+    button.addEventListener('click', () => {
     if (goal.command) issue(goal.command);
+    });
   });
-  appRoot.querySelector<HTMLSelectElement>('[data-crop-choice]')?.addEventListener('change', (event) => {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (value === 'C-03' || value === 'C-08') {
-      selectedCropId = value;
-      render();
-    }
+  appRoot.querySelectorAll<HTMLSelectElement>('[data-crop-choice]').forEach((select) => {
+    select.addEventListener('change', (event) => {
+      const value = (event.currentTarget as HTMLSelectElement).value;
+      if (value === 'C-03' || value === 'C-08') {
+        selectedCropId = value;
+        render();
+      }
+    });
   });
-  appRoot.querySelector<HTMLButtonElement>('[data-action="pause"]')?.addEventListener('click', () => {
-    issue({ commandKey: `pause-${state.gameMinute}-${!state.isPaused}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+    });
   });
-  appRoot.querySelector<HTMLButtonElement>('[data-action="next-day"]')?.addEventListener('click', () => {
-    advanceToNextDay(() => state, (command) => issue(command, false, false));
-    void persist();
+  appRoot.querySelector<HTMLButtonElement>('[data-action="open-estate"]')?.addEventListener('click', () => {
+    drawerReturnFocusKey = 'estate-open';
+    estateDrawerOpen = true;
+    focusAfterRenderKey = 'estate-close';
     render();
   });
-  appRoot.querySelector<HTMLSelectElement>('[data-action="time-scale"]')?.addEventListener('change', (event) => {
-    const timeScale = Number((event.currentTarget as HTMLSelectElement).value);
-    const selectedScale = TIME_SCALES.find((scale) => scale === timeScale);
-    if (selectedScale === undefined) return;
-    issue({
-      commandKey: `time-scale-${state.gameMinute}-${timeScale}`,
-      commandType: 'SET_TIME_SCALE',
-      payload: { timeScale: selectedScale },
-      issuedAtGameMinute: state.gameMinute,
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-estate"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      estateDrawerOpen = false;
+      focusAfterRenderKey = drawerReturnFocusKey;
+      render();
     });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-journal"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      journalReturnFocusKey = button.dataset.focusKey ?? 'journal-open';
+      journalOpen = true;
+      focusAfterRenderKey = 'journal-close';
+      render();
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-journal"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      journalOpen = false;
+      focusAfterRenderKey = journalReturnFocusKey;
+      render();
+    });
+  });
+  navTrack?.addEventListener('keydown', (event) => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const buttons = [...navTrack.querySelectorAll<HTMLButtonElement>('[data-route]')];
+    const currentIndex = buttons.indexOf(event.target);
+    const destinationIndex = event.key === 'ArrowRight'
+      ? (currentIndex + 1) % buttons.length
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + buttons.length) % buttons.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : -1;
+    if (destinationIndex < 0) return;
+    event.preventDefault();
+    buttons[destinationIndex]?.click();
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="save"]')?.addEventListener('click', () => {
     issue({
@@ -669,53 +797,78 @@ function render(): void {
     });
   });
 
-  farmScene?.dispose();
-  farmScene = null;
-  const generation = ++sceneRenderGeneration;
-  const canvas = appRoot.querySelector<HTMLCanvasElement>('.farm-scene');
-  const fallback = appRoot.querySelector<HTMLDivElement>('[data-scene-fallback]');
-  if (canvas && fallback) {
-    void import('./scene/FarmScene').then(({ mountFarmScene }) => {
-      if (!canvas.isConnected || generation !== sceneRenderGeneration) return;
-      const mounted = mountFarmScene(canvas, state.field, state.weather);
-      if (mounted) {
-        farmScene = mounted;
-        fallback.hidden = true;
-      } else {
-        fallback.textContent = canvas.dataset.sceneError ?? '3D-сцена недоступна.';
-        fallback.hidden = false;
-      }
-    }).catch((error: unknown) => {
-      if (!canvas.isConnected || generation !== sceneRenderGeneration) return;
-      fallback.textContent = 'Не вдалося завантажити 3D-сцену.';
-      fallback.hidden = false;
-      saveError = `Помилка завантаження 3D-сцени: ${error instanceof Error ? error.message : 'невідома помилка'}`;
-      console.error(saveError);
-    });
-  }
+  updateScene();
 }
 
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    if (journalOpen) {
+      journalOpen = false;
+      focusAfterRenderKey = journalReturnFocusKey;
+      render();
+      return;
+    }
+    if (estateDrawerOpen) {
+      estateDrawerOpen = false;
+      focusAfterRenderKey = drawerReturnFocusKey;
+      render();
+      return;
+    }
+  }
+
+  if (event.key !== 'Tab' || (!journalOpen && !estateDrawerOpen)) return;
+  const dialog = getRoot().querySelector<HTMLElement>(
+    journalOpen ? '.journal-dialog' : '.estate-dialog',
+  );
+  const controls = dialog
+    ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
+    : [];
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (!first || !last) return;
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
 await loadGame();
+const mobileQuality = window.matchMedia('(max-width: 760px)');
+mobileQuality.addEventListener('change', (event) => {
+  sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
+});
 window.addEventListener('hashchange', render);
 normalizeInitialRoute();
-const offlineMinutes = calculateOfflineMinutes(state, Date.now());
-if (offlineMinutes > 0) {
-  const result = executeCommand(state, {
-    commandKey: `offline-${state.lastRealTimestamp}`,
-    commandType: 'ADVANCE_TIME',
-    payload: { minutes: offlineMinutes },
-    issuedAtGameMinute: state.gameMinute,
-  });
-  if (result.ok) {
-    state = result.state;
-    state.lastRealTimestamp = Date.now();
-    notice = `Світ оновлено за час відсутності: ${(offlineMinutes / 60).toFixed(1)} ігрових год.`;
-  } else {
-    saveError = `Не вдалося виконати офлайн-розрахунок: ${result.code}`;
-  }
+const offline = advanceOfflineTime(state, Date.now());
+if (offline.error) {
+  saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
+} else {
+  state = offline.state;
+  offlineSummary = offline.summary ?? '';
 }
 render();
 if (!saveDisabled) void persist();
+
+window.setInterval(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || tickerPaused || tickerItems.length < 2) return;
+  tickerIndex = (tickerIndex + 1) % tickerItems.length;
+  const message = getRoot().querySelector<HTMLButtonElement>('.ticker-message');
+  const item = tickerItems[tickerIndex];
+  if (message && item) {
+    message.style.opacity = '0';
+    window.setTimeout(() => {
+      if (!message.isConnected) return;
+      message.replaceChildren();
+      const timestamp = document.createElement('time');
+      timestamp.textContent = `${item.date} ${item.time}`;
+      message.append(timestamp, document.createTextNode(` · ${item.text}`));
+      message.style.opacity = '1';
+    }, 200);
+  }
+}, 6_000);
 
 window.setInterval(() => {
   if (state.isPaused) return;
@@ -723,20 +876,21 @@ window.setInterval(() => {
   const previousStage = state.field.stage;
   const previousTaskId = state.activeTask?.taskId ?? null;
   const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
-  issue({
-    commandKey: `tick-${state.gameMinute}`,
-    commandType: 'ADVANCE_TIME',
-    payload: { minutes: 15 * state.timeScale },
-    issuedAtGameMinute: state.gameMinute,
-  }, false);
+  const previousMinute = state.gameMinute;
+  if (!syncClock(Date.now())) {
+    render();
+    return;
+  }
+  if (state.gameMinute === previousMinute) return;
+  void persist();
   const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
-  const hudClock = getRoot().querySelector<HTMLElement>('[data-hud-clock]');
+  const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
   const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
   if (clock) {
     clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
   }
-  if (hudClock) hudClock.textContent = gameClock;
+  if (hudDateTime) hudDateTime.textContent = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
   const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
     || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
   if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
-}, 12_500);
+}, 1_000);

@@ -60,7 +60,6 @@
 .yard-screen .route-card small,
 .yard-screen .event-list p,
 .yard-screen .controls,
-.yard-screen .time-scale-label,
 .yard-screen .service-button,
 .yard-screen .sell-button,
 .yard-screen .secondary-button,
@@ -154,8 +153,7 @@
 }
 
 .yard-screen .crop-picker select,
-.yard-screen .asset-row select,
-.yard-screen .time-scale-select {
+.yard-screen .asset-row select {
   min-height: 44px;
   border: 1px solid var(--glass-border);
   border-radius: 8px;
@@ -328,17 +326,8 @@
   background: var(--gold);
 }
 
-.yard-screen .time-scale-select {
-  padding: 7px 10px;
-}
-
-.yard-screen .controls .secondary-button,
-.yard-screen .controls .time-scale-select {
+.yard-screen .controls .secondary-button {
   border-color: var(--gold);
-  color: var(--text);
-}
-
-.yard-screen .time-scale-label {
   color: var(--text);
 }
 

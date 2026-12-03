@@ -14,6 +14,8 @@
 ЗАДАЧА (крок 3): ПРЕМІАЛЬНИЙ «ДВІР» — 3D-село як фон, скляний HUD, активні завдання, стрічка новин
 Гілка від актуального main. Один PR. Макети: `docs/mockups/ref-2-farm-stats-hud.jpg` (основний), `ref-1-village-hud.jpg`; якщо є `docs/mockups/m5-*` — він головний. Принципи: `docs/UI_VISION.md` §1, §4.1, §5. Мета: екран, який гравець хоче показати друзям, і який чесно показує стан гри.
 
+**Рішення власника щодо часу:** темп фіксований — одна ігрова доба за одну реальну годину; перемикачів швидкості та кнопки «Наступний день» немає, пауза залишається. Вимоги до них у початковому описі нижче замінено цим рішенням. Офлайн-прогрес за тим самим темпом, з межею 14 ігрових діб і підсумком подій, реалізується наступним окремим комітом.
+
 0. ВІДПРАВНА ТОЧКА (перевірено в коді)
 - Є: `renderAppShell(state, gameScreen)` (src/ui/AppShell.ts), `APP_SECTIONS`/`getSectionFromHash`/`navigateToSection` (src/ui/router.ts), `selectFarmStatistics(state)` (src/ui/selectors/farmStatistics.ts), `advanceToNextDay(getState, dispatch)` (src/ui/commands/advanceToNextDay.ts), `mountFarmScene(canvas, field, weather): FarmSceneHandle | null` з `dispose()` (src/scene/FarmScene.ts), `nextTask()` усередині src/main.ts, `issue(command, refresh, save)`.
 - ПРОБЛЕМА №1 (критична для фону на весь екран): `render()` у main.ts на КОЖНОМУ виклику робить `appRoot.innerHTML = …`, викликає `farmScene?.dispose()` і заново `mountFarmScene(...)`. Для повноекранного фону це неприйнятно (мерехтіння, витік GPU-ресурсів, падіння FPS). Сцену треба змонтувати ОДИН РАЗ у постійному шарі поза innerHTML.
