@@ -196,6 +196,18 @@ try {
         .every((element) => element.scrollWidth <= element.clientWidth + 1);
     });
     if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `offline-${width}.png`) });
+    await page.locator('[data-route="polya"]').click();
+    await page.locator('.polya-field-plan').waitFor();
+    const fieldsNoTask = await page.locator('.polya-operation-progress').count() === 0;
+    const fieldMachinesButton = page.getByRole('button', { name: 'Техніка на полі (0)', exact: true });
+    const fieldsMachineryDisabled = await fieldMachinesButton.count() === 1
+      && await fieldMachinesButton.isDisabled();
+    const fieldsFit = await page.evaluate(() => {
+      return [document.documentElement, document.body,
+        ...document.querySelectorAll('.app-hud, .polya-panel, .polya-tab-panel, .polya-field-map')]
+        .every((element) => element.scrollWidth <= element.clientWidth + 1);
+    });
+    if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `fields-${width}.png`) });
     const checks = {
       offlineSummary,
       hudOverflow: hudFits && offlineHudFits,
@@ -208,6 +220,9 @@ try {
       canvas: sameCanvas && initialContexts > 0 && finalContexts === initialContexts,
       dialogs: drawerOpened && drawerFocused && drawerClosed && drawerFocusRestored
         && journalOpened && journalClosed && journalFocusRestored,
+      fieldsNoTask,
+      fieldsMachineryDisabled,
+      fieldsOverflow: fieldsFit,
     };
     console.log(`\n${width}px`);
     console.table(checks);
