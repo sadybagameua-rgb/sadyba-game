@@ -1,0 +1,121 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`план поля > відображає стадію FALLOW 1`] = `
+"<svg class="polya-field-plan stage-fallow" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M0 10 10 0" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > відображає стадію GROWING 1`] = `
+"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M2 0v10 M7 0v10 M0 3l2 2 2-2 M5 7l2 2 2-2" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > відображає стадію HARVESTING 1`] = `
+"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M0 2h10 M0 7h10" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > відображає стадію READY 1`] = `
+"<svg class="polya-field-plan stage-ready" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M2 0v10 M7 0v10 M0 2l2 2 2-2 M5 6l2 2 2-2" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > відображає стадію SOIL_ANALYSIS 1`] = `
+"<svg class="polya-field-plan stage-soil_analysis" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><circle cx="5" cy="5" r="1.5" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > відображає стадію SOWN 1`] = `
+"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M2 0v10 M7 0v10" stroke-dasharray="1 2" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > показує виконану частку із залишком 42 хв 1`] = `
+"<svg class="polya-field-plan stage-fallow" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M0 10 10 0" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    <rect class="polya-plan-done" x="0" y="0" width="3.668242085795321" height="3.1622776601683795" />
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
+
+exports[`план поля > показує виконану частку із залишком 100 хв 1`] = `
+"<svg class="polya-field-plan stage-fallow" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M0 10 10 0" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    <rect class="polya-plan-done" x="0" y="0" width="0" height="3.1622776601683795" />
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;
