@@ -119,3 +119,18 @@ exports[`план поля > показує виконану частку із �
   <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
 </svg>"
 `;
+
+exports[`план поля > розрізняє візерунок сої та ячменю на стадії росту 1`] = `
+"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
+    <pattern id="field-plan-FIELD-01-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6"><path d="M2 0v10 M7 0v10 M2 4l-2-2 M2 4l2-2 M7 8l-2-2 M7 8l2-2" /></g></pattern>
+  </defs>
+  <g clip-path="url(#field-plan-FIELD-01-outline)">
+    <path class="polya-plan-base" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+    <path class="polya-plan-pattern" d="M0 0h6.324555320336759v3.1622776601683795H0Z" fill="url(#field-plan-FIELD-01-pattern)" />
+    
+  </g>
+  <path class="polya-plan-outline" d="M0 0h6.324555320336759v3.1622776601683795H0Z" />
+</svg>"
+`;

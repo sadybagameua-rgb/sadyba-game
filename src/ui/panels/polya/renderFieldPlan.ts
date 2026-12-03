@@ -16,13 +16,22 @@ const STAGE_PATTERNS: Record<FieldViewModel['stage'], string> = {
   HARVESTING: '<path d="M0 2h10 M0 7h10" />',
 };
 
+const SOY_PATTERNS: Partial<Record<FieldViewModel['stage'], string>> = {
+  SOWN: '<path d="M0 2h10 M0 7h10" stroke-dasharray="1 2" />',
+  GROWING: '<path d="M2 0v10 M7 0v10 M2 4l-2-2 M2 4l2-2 M7 8l-2-2 M7 8l2-2" />',
+  READY: '<path d="M2 0v10 M7 0v10" /><circle cx="2" cy="3" r="1" /><circle cx="7" cy="7" r="1" />',
+  HARVESTING: '<path d="M0 3h10 M0 8h10" stroke-dasharray="2 2" />',
+};
+
 export function renderFieldPlan(field: FieldViewModel, outline?: FieldOutline): string {
   const width = Math.sqrt(field.areaHa * 2);
   const height = Math.sqrt(field.areaHa / 2);
   const shape = outline ?? { width, height, path: `M0 0h${width}v${height}H0Z` };
   const id = `field-plan-${field.fieldId}`;
   const knownCrop = field.cropId === null || field.cropId === 'C-03' || field.cropId === 'C-08';
-  const pattern = knownCrop ? STAGE_PATTERNS[field.stage] : '';
+  const pattern = knownCrop
+    ? (field.cropId === 'C-08' ? SOY_PATTERNS[field.stage] ?? STAGE_PATTERNS[field.stage] : STAGE_PATTERNS[field.stage])
+    : '';
   const done = field.activeTask ? taskDone(field.activeTask) : null;
 
   return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}" viewBox="0 0 ${shape.width} ${shape.height}" aria-hidden="true" focusable="false">

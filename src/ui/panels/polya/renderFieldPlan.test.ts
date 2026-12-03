@@ -33,4 +33,11 @@ describe('план поля', () => {
     expect(taskDone({ ...task, durationMinutes: 0 })).toBe(0);
     expect(renderFieldPlan(field)).not.toContain('polya-plan-done');
   });
+
+  it('розрізняє візерунок сої та ячменю на стадії росту', () => {
+    const soy = renderFieldPlan({ ...field, stage: 'GROWING', cropId: 'C-08' });
+    const barley = renderFieldPlan({ ...field, stage: 'GROWING', cropId: 'C-03' });
+    expect(soy).not.toBe(barley);
+    expect(soy).toMatchSnapshot();
+  });
 });
