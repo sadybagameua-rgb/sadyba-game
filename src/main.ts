@@ -410,6 +410,7 @@ function render(): void {
   const emptyQuest = quests.find((quest) => quest.kind === 'empty');
   const gameScreen = `
     <main class="premium-yard" id="yard-dashboard">
+      ${offlineSummary || notice ? `<div class="premium-message" role="status" aria-live="polite">${offlineSummary || notice}</div>` : ''}
       <div class="premium-layout">
         <aside class="yard-glass yard-side-left" aria-labelledby="farm-statistics-title">
           <div class="yard-panel-title"><div><p class="yard-kicker">ГОСПОДАРСТВО</p><h2 id="farm-statistics-title">Статистика господарства</h2></div></div>
@@ -443,7 +444,6 @@ function render(): void {
       <div class="yard-actions" aria-label="Дії господарства">
         <button type="button" class="estate-open" data-action="open-estate" data-focus-key="estate-open">${icon('warehouse', 19)}<span>Господарство</span></button>
       </div>
-      ${offlineSummary || notice ? `<div class="premium-message" role="status" aria-live="polite">${offlineSummary || notice}</div>` : ''}
     </main>
   `;
   const overlays = `

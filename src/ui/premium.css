@@ -349,12 +349,13 @@
   .hud-resource-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .app-shell { grid-template-rows: auto minmax(0, 1fr) 36px 64px; }
   .app-hud { gap: 7px; }
-  .hud-topline { min-height: 38px; }
-  .app-brand { gap: 6px; }
+  .hud-topline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; min-height: 38px; }
+  .app-brand { grid-column: 1; grid-row: 1; gap: 6px; }
   .app-brand svg { width: 24px; height: 24px; }
-  .hud-date-time { min-height: 38px; max-width: 52vw; padding: 0 8px; font-size: 12px; }
-  .hud-date-time svg { width: 17px; height: 17px; }
-  .hud-pause { min-width: 44px; min-height: 44px; padding: 0 9px; }
+  .hud-date-time { grid-column: 1 / -1; grid-row: 2; min-width: 0; min-height: 38px; padding: 0 8px; font-size: 12px; white-space: normal; }
+  .hud-date-time time { min-width: 0; }
+  .hud-date-time svg { flex: 0 0 auto; width: 17px; height: 17px; }
+  .hud-pause { grid-column: 2; grid-row: 1; min-width: 44px; min-height: 44px; padding: 0 9px; }
   .hud-pause span { display: none; }
   .hud-chip { min-height: 42px; padding: 4px 8px; }
   .news-ticker { gap: 7px; padding: 0 10px; }
@@ -376,7 +377,8 @@
   .yard-actions { position: sticky; bottom: 0; justify-content: stretch; gap: 8px; margin-top: 4px; padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(8,24,16,.95) 24%); }
   .yard-actions button { min-height: 48px; }
   .yard-actions .estate-open { flex: 1; }
-  .premium-message { position: static; max-width: none; margin-top: 10px; box-shadow: none; }
+  .premium-yard:has(> .premium-message) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .premium-message { position: static; max-width: none; margin: 0 0 10px; box-shadow: none; }
   .estate-dialog { top: auto; right: 0; bottom: 0; width: 100%; height: 85vh; height: 85dvh; border: 1px solid var(--glass-border); border-radius: 18px 18px 0 0; }
   .estate-content { padding: 8px; }
   .journal-overlay { padding: 12px; }

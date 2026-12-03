@@ -1,10 +1,13 @@
 /* global process, fetch, console, document, sessionStorage, localStorage, getComputedStyle, innerWidth, innerHeight, NodeFilter, HTMLCanvasElement, window */
 import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const port = 4175;
 const url = `http://127.0.0.1:${port}/sadyba-game/`;
+const screenshotDirectory = process.env.UI_AUDIT_SCREENSHOTS;
 const preview = spawn(process.execPath, [
   'node_modules/vite/bin/vite.js', 'preview', '--config', 'vite.config.ts',
   '--host', '127.0.0.1', '--port', String(port), '--strictPort',
@@ -16,6 +19,7 @@ async function waitForPreview() {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (preview.exitCode !== null) throw new Error(`Preview exited: ${previewError}`);
     try {
+      if (screenshotDirectory) await mkdir(screenshotDirectory, { recursive: true });
       const response = await fetch(url);
       if (response.ok) return;
     } catch {
@@ -60,6 +64,11 @@ try {
     });
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
+    const hudFits = await page.evaluate(() => {
+      return [document.documentElement, ...document.querySelectorAll('.app-hud, .hud-topline')]
+        .every((element) => element.scrollWidth <= element.clientWidth + 1);
+    });
+    if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `start-${width}.png`) });
     const firstCanvas = await page.locator('#scene-canvas').elementHandle();
     const initialContexts = await page.evaluate(() => window.__sceneContexts);
     await page.locator('[data-action="pause"]').first().click();
@@ -166,20 +175,30 @@ try {
     await page.evaluate(() => sessionStorage.setItem('audit-time-offset', String(2 * 60 * 60 * 1000)));
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('#yard-dashboard').waitFor();
+    await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
     const offlineSummary = await page.evaluate(() => {
       const holders = [...document.querySelectorAll('#app *')].filter((element) =>
         [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.includes('Поки вас не було')));
       const message = document.querySelector('.premium-message');
       const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const rect = message?.getBoundingClientRect();
-      const blockers = ['[data-action="open-journal"]', '[data-action="open-estate"]', '.premium-events', '.ticker-journal', '.bottom-nav']
-        .map((selector) => document.querySelector(selector)).filter(Boolean);
+      const blockers = document.querySelectorAll('.app-hud, [data-action="open-journal"], [data-action="open-estate"], .premium-events, .event-heading, .news-ticker, .bottom-nav');
+      const content = document.querySelector('.app-content').getBoundingClientRect();
       return holders.length === 1 && holders[0].classList.contains('premium-message')
         && !document.querySelector('.notice')?.textContent.includes('Поки вас не було')
-        && Boolean(rect) && blockers.every((element) => !overlaps(rect, element.getBoundingClientRect()));
+        && Boolean(rect) && rect.width > 0 && rect.height > 0
+        && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+        && rect.top >= content.top && rect.bottom <= content.bottom
+        && [...blockers].every((element) => !overlaps(rect, element.getBoundingClientRect()));
     });
+    const offlineHudFits = await page.evaluate(() => {
+      return [document.documentElement, ...document.querySelectorAll('.app-hud, .hud-topline')]
+        .every((element) => element.scrollWidth <= element.clientWidth + 1);
+    });
+    if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `offline-${width}.png`) });
     const checks = {
       offlineSummary,
+      hudOverflow: hudFits && offlineHudFits,
       overflow: !metrics.overflow,
       console: errors.length === 0,
       text: metrics.smallText.length === 0,
