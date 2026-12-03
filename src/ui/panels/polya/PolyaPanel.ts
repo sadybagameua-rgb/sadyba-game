@@ -6,6 +6,8 @@ import { selectFieldMachines } from '../../selectors/fieldMachines';
 import { renderFieldPlan } from './renderFieldPlan';
 import { renderFieldProgress } from './renderFieldProgress';
 import { renderFieldWorks } from './renderFieldWorks';
+import { renderFieldHistory } from './renderFieldHistory';
+import { escapeHtml } from '../../html';
 
 export interface PolyaPanelOptions {
   selectedCropId?: CropDefinition['id'];
@@ -206,15 +208,6 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
   `;
 }
 
-function renderEmptyState(tab: Exclude<(typeof TABS)[number], { id: 'map' }>): string {
-  const messages: Record<Exclude<(typeof TABS)[number]['id'], 'map'>, string> = {
-    stan: 'Детальний стан поля з’явиться в наступному кроці.',
-    roboty: 'Розділ робіт з’явиться в наступному кроці.',
-    istoriya: 'Історія полів з’явиться в наступному кроці.',
-  };
-  return messages[tab.id];
-}
-
 export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldId?: string | null, options: PolyaPanelOptions = {}): string {
   const fields = selectFields(state);
   if (fields.length === 0) throw new Error('FIELD_VIEW_MISSING');
@@ -240,8 +233,8 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
               data-focus-key="polya-tab-${tab.id}">${tab.label}</button>`;
   }).join('')}
       </div>
-      ${options.notice ? `<p class="polya-notice" role="status">${options.notice}</p>` : ''}
-      ${options.saveError ? `<p class="polya-notice" role="alert">${options.saveError}</p>` : ''}
+      ${options.notice ? `<p class="polya-notice" role="status">${escapeHtml(options.notice)}</p>` : ''}
+      ${options.saveError ? `<p class="polya-notice" role="alert">${escapeHtml(options.saveError)}</p>` : ''}
       <section class="polya-tab-panel" id="${tabPanelId}" role="tabpanel"
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
         ${activeTab.id === 'map'
@@ -250,7 +243,7 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
       ? renderFieldState(selectedField, state)
       : activeTab.id === 'roboty'
         ? renderFieldWorks(state, selectedField, options.selectedCropId ?? 'C-03')
-        : `<p>${renderEmptyState(activeTab)}</p>`}
+        : renderFieldHistory(state, selectedField.fieldId)}
       </section>
     </main>
   `;
