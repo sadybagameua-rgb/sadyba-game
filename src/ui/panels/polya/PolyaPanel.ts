@@ -47,10 +47,6 @@ function renderFieldSummary(field: FieldViewModel): string {
   `).join('');
 }
 
-function formatProgress(progressPct: number): string {
-  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(progressPct);
-}
-
 function formatNumber(value: number): string {
   return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(value);
 }
@@ -79,7 +75,7 @@ function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string): stri
     <div class="polya-field-map" role="listbox" aria-label="Схематична мапа полів">
       ${fields.map((field) => {
     const selected = field.fieldId === selectedFieldId;
-    const label = `${field.fieldId} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'} · ${formatProgress(field.progressPct)} %`;
+    const label = `${field.fieldId} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'}`;
     return `
         <button type="button" class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
           role="option" aria-label="${label}" aria-selected="${selected}"

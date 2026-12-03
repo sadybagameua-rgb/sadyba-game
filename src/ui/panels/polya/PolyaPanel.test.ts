@@ -114,7 +114,8 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('<dd>Під паром</dd>');
     expect(panel).toContain('<dd>—</dd>');
     expect(panel).toContain('role="listbox" aria-label="Схематична мапа полів"');
-    expect(panel).toContain('role="option" aria-label="FIELD-01 · 20 га · — · 0 %" aria-selected="true"');
+    expect(panel).toContain('role="option" aria-label="FIELD-01 · 20 га · —" aria-selected="true"');
+    expect(panel).toContain('<span class="polya-field-label">FIELD-01 · 20 га · —</span>');
     expect(panel).toContain('Не орендовано');
     expect(panel).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
@@ -185,7 +186,8 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain(`<dd>${field.crop?.name}</dd>`);
     expect(panel).toContain('<dd>Росте</dd>');
     expect(panel).toContain(`stage-growing is-selected`);
-    expect(panel).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name} · ${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(field.progressPct)} %"`);
+    expect(panel).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}"`);
+    expect(panel).toContain(`<span class="polya-field-label">${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}</span>`);
     expect(panel).toContain(`<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>${field.crop?.name}</span>`);
     expect(panel).not.toContain('урожай');
 
