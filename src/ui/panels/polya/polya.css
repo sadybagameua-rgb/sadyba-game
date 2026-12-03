@@ -170,51 +170,62 @@
 
 .polya-plan-base,
 .polya-legend-swatch {
-  fill: var(--bg-1);
+  fill: var(--field-plan-fill, var(--bg-1));
   background: var(--bg-1);
 }
 
-.stage-soil_analysis .polya-plan-base,
+.polya-plan-surface.stage-soil_analysis {
+  --field-plan-fill: var(--gold-strong);
+}
+
+.polya-plan-surface.stage-sown {
+  --field-plan-fill: var(--green);
+}
+
+.polya-plan-surface.stage-growing {
+  --field-plan-fill: color-mix(in srgb, var(--green) 72%, var(--bg-1));
+}
+
+.polya-plan-surface.stage-ready {
+  --field-plan-fill: var(--gold);
+}
+
+.polya-plan-surface.stage-harvesting {
+  --field-plan-fill: var(--red);
+}
+
+.polya-plan-surface.stage-fallow,
+.polya-plan-surface.is-unknown-crop {
+  --field-plan-fill: var(--bg-1);
+}
+
 .polya-legend-swatch.stage-soil_analysis {
   fill: var(--gold-strong);
   background: var(--gold-strong);
 }
 
-.stage-sown .polya-plan-base,
 .polya-legend-swatch.stage-sown {
   fill: var(--green);
   background: var(--green);
 }
 
-.stage-growing .polya-plan-base,
 .polya-legend-swatch.stage-growing {
   fill: color-mix(in srgb, var(--green) 72%, var(--bg-1));
   background: color-mix(in srgb, var(--green) 72%, var(--bg-1));
 }
 
-.stage-ready .polya-plan-base,
 .polya-legend-swatch.stage-ready {
   fill: var(--gold);
   background: var(--gold);
 }
 
-.stage-harvesting .polya-plan-base,
 .polya-legend-swatch.stage-harvesting {
   fill: var(--red);
   background: var(--red);
 }
 
-.is-unknown-crop .polya-plan-base {
-  fill: var(--bg-1);
-}
-
 .polya-plan-pattern {
   opacity: .35;
-}
-
-.polya-plan-done {
-  fill: var(--bg-0);
-  opacity: .45;
 }
 
 .polya-plan-outline {

@@ -21,10 +21,22 @@ describe('план поля', () => {
     },
   );
 
-  it.each([100, 42])('показує виконану частку із залишком %s хв', (remainingMinutes) => {
-    const svg = renderFieldPlan({ ...field, activeTask: { ...task, remainingMinutes } });
+  it.each([100, 42, 0])('показує виконану частку із залишком %s хв', (remainingMinutes) => {
+    const svg = renderFieldPlan({ ...field, stage: 'SOWN', cropId: 'C-03', activeTask: { ...task, remainingMinutes } });
     expect(svg).toMatchSnapshot();
+    expect(svg).toContain('class="polya-plan-remaining" clip-path="url(#field-plan-FIELD-01-remaining)"><g class="polya-plan-surface stage-fallow"');
+    expect(svg).toContain('class="polya-plan-done" clip-path="url(#field-plan-FIELD-01-done)"><g class="polya-plan-surface stage-sown"');
     expect(svg).not.toMatch(/Техніка|machine|data-machine/i);
+  });
+
+  it.each([100, 42, 0])('залишає стиглу культуру на незбираній частці із залишком %s хв', (remainingMinutes) => {
+    const svg = renderFieldPlan({
+      ...field, stage: 'HARVESTING', cropId: 'C-03',
+      activeTask: { ...task, kind: 'HARVEST', remainingMinutes },
+    });
+    expect(svg).toMatchSnapshot();
+    expect(svg).toContain('class="polya-plan-remaining" clip-path="url(#field-plan-FIELD-01-remaining)"><g class="polya-plan-surface stage-ready"');
+    expect(svg).toContain('class="polya-plan-done" clip-path="url(#field-plan-FIELD-01-done)"><g class="polya-plan-surface stage-harvesting"');
   });
 
   it('обмежує частку та не малює її без задачі', () => {

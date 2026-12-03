@@ -29,20 +29,28 @@ export function renderFieldPlan(field: FieldViewModel, outline?: FieldOutline): 
   const shape = outline ?? { width, height, path: `M0 0h${width}v${height}H0Z` };
   const id = `field-plan-${field.fieldId}`;
   const knownCrop = field.cropId === null || field.cropId === 'C-03' || field.cropId === 'C-08';
-  const pattern = knownCrop
-    ? (field.cropId === 'C-08' ? SOY_PATTERNS[field.stage] ?? STAGE_PATTERNS[field.stage] : STAGE_PATTERNS[field.stage])
-    : '';
   const done = field.activeTask ? taskDone(field.activeTask) : null;
+  const previousStage = field.activeTask?.kind === 'HARVEST' ? 'READY' : 'FALLOW';
+  const pattern = (stage: FieldViewModel['stage']): string => knownCrop
+    ? (field.cropId === 'C-08' ? SOY_PATTERNS[stage] ?? STAGE_PATTERNS[stage] : STAGE_PATTERNS[stage])
+    : '';
+  const surface = (stage: FieldViewModel['stage'], patternId: string): string =>
+    `<g class="polya-plan-surface stage-${stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}">
+      <path class="polya-plan-base" d="${shape.path}" />
+      <path class="polya-plan-pattern" d="${shape.path}" fill="url(#${patternId})" />
+    </g>`;
 
   return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}" viewBox="0 0 ${shape.width} ${shape.height}" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="${id}-outline"><path d="${shape.path}" /></clipPath>
-    <pattern id="${id}-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6">${pattern}</g></pattern>
+    ${done === null ? '' : `<clipPath id="${id}-done"><rect x="0" y="0" width="${shape.width * done}" height="${shape.height}" /></clipPath>
+    <clipPath id="${id}-remaining"><rect x="${shape.width * done}" y="0" width="${shape.width * (1 - done)}" height="${shape.height}" /></clipPath>
+    <pattern id="${id}-previous" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6">${pattern(previousStage)}</g></pattern>`}
+    <pattern id="${id}-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6">${pattern(field.stage)}</g></pattern>
   </defs>
   <g clip-path="url(#${id}-outline)">
-    <path class="polya-plan-base" d="${shape.path}" />
-    <path class="polya-plan-pattern" d="${shape.path}" fill="url(#${id}-pattern)" />
-    ${done === null ? '' : `<rect class="polya-plan-done" x="0" y="0" width="${shape.width * done}" height="${shape.height}" />`}
+    ${done === null ? surface(field.stage, `${id}-pattern`) : `<g class="polya-plan-remaining" clip-path="url(#${id}-remaining)">${surface(previousStage, `${id}-previous`)}</g>
+    <g class="polya-plan-done" clip-path="url(#${id}-done)">${surface(field.stage, `${id}-pattern`)}</g>`}
   </g>
   <path class="polya-plan-outline" d="${shape.path}" />
 </svg>`;
