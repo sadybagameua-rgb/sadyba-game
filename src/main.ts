@@ -1,4 +1,4 @@
-import { calculateOfflineMinutes, executeCommand } from './core/engine';
+import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
@@ -10,7 +10,7 @@ import {
 } from './data/catalog';
 import { renderAppShell } from './ui/AppShell';
 import { formatGameDateTime, formatMoney } from './ui/format';
-import { advanceElapsedTime } from './ui/gameClock';
+import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
@@ -840,22 +840,13 @@ mobileQuality.addEventListener('change', (event) => {
 });
 window.addEventListener('hashchange', render);
 normalizeInitialRoute();
-const offlineMinutes = calculateOfflineMinutes(state, Date.now());
-if (offlineMinutes > 0) {
-  const result = executeCommand(state, {
-    commandKey: `offline-${state.lastRealTimestamp}`,
-    commandType: 'ADVANCE_TIME',
-    payload: { minutes: offlineMinutes },
-    issuedAtGameMinute: state.gameMinute,
-  });
-  if (result.ok) {
-    state = result.state;
-    notice = `Світ оновлено за час відсутності: ${(offlineMinutes / 60).toFixed(1)} ігрових год.`;
-  } else {
-    saveError = `Не вдалося виконати офлайн-розрахунок: ${result.code}`;
-  }
+const offline = advanceOfflineTime(state, Date.now());
+if (offline.error) {
+  saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
+} else {
+  state = offline.state;
+  notice = offline.summary ?? '';
 }
-state.lastRealTimestamp = Date.now();
 render();
 if (!saveDisabled) void persist();
 

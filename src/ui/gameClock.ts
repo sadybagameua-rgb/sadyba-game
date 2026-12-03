@@ -3,6 +3,7 @@ import type { WorldState } from '../core/types';
 
 export const GAME_MINUTES_PER_REAL_SECOND = 0.4;
 const TICK_MINUTES = 15;
+const MAX_OFFLINE_MINUTES = 14 * 24 * 60;
 
 export function gameMinutesForRealMilliseconds(milliseconds: number): number {
   return Math.max(0, milliseconds) / 1000 * GAME_MINUTES_PER_REAL_SECOND;
@@ -33,5 +34,41 @@ export function advanceElapsedTime(
     state: { ...result.state, lastRealTimestamp: state.lastRealTimestamp + consumedMilliseconds },
     minutes,
     error: null,
+  };
+}
+
+export function advanceOfflineTime(
+  state: WorldState,
+  now: number,
+): ReturnType<typeof advanceElapsedTime> & { summary: string | null } {
+  if (state.isPaused || state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) {
+    return {
+      state: { ...state, lastRealTimestamp: now },
+      minutes: 0,
+      error: null,
+      summary: null,
+    };
+  }
+
+  const maxElapsedMilliseconds = MAX_OFFLINE_MINUTES / GAME_MINUTES_PER_REAL_SECOND * 1000;
+  const result = advanceElapsedTime({
+    ...state,
+    lastRealTimestamp: Math.max(state.lastRealTimestamp, now - maxElapsedMilliseconds),
+  }, now);
+  if (result.error) return { ...result, state, summary: null };
+  if (result.minutes === 0) return { ...result, summary: null };
+
+  const days = Math.floor(result.minutes / 1440);
+  const hours = Math.floor(result.minutes % 1440 / 60);
+  const minutes = result.minutes % 60;
+  const duration = [
+    days ? `${days} ${days === 1 ? 'доба' : days < 5 ? 'доби' : 'діб'}` : '',
+    hours ? `${hours} год` : '',
+    minutes ? `${minutes} хв` : '',
+  ].filter(Boolean).join(' ');
+  const events = result.state.eventLog.slice(state.eventLog.length);
+  return {
+    ...result,
+    summary: `Поки вас не було: ${duration}.${events.length ? ` ${events.join(' ')}` : ''}`,
   };
 }
