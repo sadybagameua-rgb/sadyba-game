@@ -2,6 +2,14 @@ import type { WorldState } from '../../../core/types';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { selectFieldHistory } from '../../selectors/fieldHistory';
+import { TASK_LABELS } from './renderFieldProgress';
+
+const TASK_DONE = /^Завдання завершено: (SOIL_ANALYSIS|SOWING|HARVEST)\.$/;
+
+function displayText(text: string): string {
+  const done = TASK_DONE.exec(text);
+  return done ? `Завдання завершено: ${TASK_LABELS[done[1] as keyof typeof TASK_LABELS]}.` : text;
+}
 
 export function renderFieldHistory(state: WorldState, fieldId: string): string {
   const history = selectFieldHistory(state, fieldId);
@@ -9,7 +17,7 @@ export function renderFieldHistory(state: WorldState, fieldId: string): string {
   const currentDay = Math.floor(state.gameMinute / 1440) * 1440;
   return `<ol class="polya-history">${history.map((entry) => `<li class="polya-state-card">
     ${entry.gameMinute === null ? '<span>Час: —</span>' : `<time>${formatGameDateTime(state.calendarDate, entry.gameMinute - currentDay)}</time>`}
-    <p>${escapeHtml(entry.text)}</p>
+    <p>${escapeHtml(displayText(entry.text))}</p>
     ${entry.amountUah === null ? '' : `<strong>${entry.kind === 'EXPENSE' ? '−' : '+'}${formatMoney(entry.amountUah)}</strong>`}
   </li>`).join('')}</ol>`;
 }
