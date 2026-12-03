@@ -1,4 +1,4 @@
-/* global process, fetch, console, document, getComputedStyle, innerWidth, innerHeight, NodeFilter, HTMLCanvasElement, window */
+/* global process, fetch, console, document, sessionStorage, localStorage, getComputedStyle, innerWidth, innerHeight, NodeFilter, HTMLCanvasElement, window */
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
@@ -46,6 +46,11 @@ try {
       if (message.type() === 'error') errors.push(message.text());
     });
     await page.addInitScript(() => {
+      const offset = Number(sessionStorage.getItem('audit-time-offset') || 0);
+      if (offset) {
+        const realNow = Date.now.bind(Date);
+        Date.now = () => realNow() + offset;
+      }
       const original = HTMLCanvasElement.prototype.getContext;
       window.__sceneContexts = 0;
       HTMLCanvasElement.prototype.getContext = function (...args) {
@@ -156,7 +161,25 @@ try {
         lowContrast,
       };
     });
+    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith('sadyba.save')));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => sessionStorage.setItem('audit-time-offset', String(2 * 60 * 60 * 1000)));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#yard-dashboard').waitFor();
+    const offlineSummary = await page.evaluate(() => {
+      const holders = [...document.querySelectorAll('#app *')].filter((element) =>
+        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.includes('Поки вас не було')));
+      const message = document.querySelector('.premium-message');
+      const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const rect = message?.getBoundingClientRect();
+      const blockers = ['[data-action="open-journal"]', '[data-action="open-estate"]', '.premium-events', '.ticker-journal', '.bottom-nav']
+        .map((selector) => document.querySelector(selector)).filter(Boolean);
+      return holders.length === 1 && holders[0].classList.contains('premium-message')
+        && !document.querySelector('.notice')?.textContent.includes('Поки вас не було')
+        && Boolean(rect) && blockers.every((element) => !overlaps(rect, element.getBoundingClientRect()));
+    });
     const checks = {
+      offlineSummary,
       overflow: !metrics.overflow,
       console: errors.length === 0,
       text: metrics.smallText.length === 0,

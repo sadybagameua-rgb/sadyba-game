@@ -37,6 +37,7 @@ function getRoot(): HTMLDivElement {
 
 let state = createInitialState();
 let notice = '';
+let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
@@ -151,6 +152,7 @@ function syncClock(now: number): boolean {
 function issue(command: Command, refresh = true, save = true): boolean {
   const now = Date.now();
   const previousMinute = state.gameMinute;
+  offlineSummary = '';
   if (!syncClock(now)) {
     if (refresh) render();
     return false;
@@ -441,7 +443,7 @@ function render(): void {
       <div class="yard-actions" aria-label="Дії господарства">
         <button type="button" class="estate-open" data-action="open-estate" data-focus-key="estate-open">${icon('warehouse', 19)}<span>Господарство</span></button>
       </div>
-      ${notice ? `<div class="premium-message" role="status" aria-live="polite">${notice}</div>` : ''}
+      ${offlineSummary || notice ? `<div class="premium-message" role="status" aria-live="polite">${offlineSummary || notice}</div>` : ''}
     </main>
   `;
   const overlays = `
@@ -845,7 +847,7 @@ if (offline.error) {
   saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
 } else {
   state = offline.state;
-  notice = offline.summary ?? '';
+  offlineSummary = offline.summary ?? '';
 }
 render();
 if (!saveDisabled) void persist();

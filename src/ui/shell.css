@@ -15,7 +15,9 @@
     radial-gradient(ellipse at 50% 24%, rgba(59, 91, 48, 0.32), transparent 58%),
     var(--bg-0);
   color: var(--text);
-  font-family: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-family: var(--font-ui);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .app-hud {
