@@ -42,6 +42,7 @@ let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
 let selectedCropId: 'C-03' | 'C-08' = 'C-03';
+let selectedFieldId: string | null = null;
 let estateDrawerOpen = false;
 let journalOpen = false;
 let journalReturnFocusKey = 'journal-open';
@@ -463,7 +464,7 @@ function render(): void {
       </div>
     </section>
   `;
-  appRoot.innerHTML = renderAppShell(state, gameScreen, overlays);
+  appRoot.innerHTML = renderAppShell(state, gameScreen, overlays, selectedFieldId);
   const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
   focusableElements.forEach((element, index) => {
     if (!element.dataset.focusKey) {
@@ -549,6 +550,21 @@ function render(): void {
   });
 
   const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
+  appRoot.querySelectorAll<SVGGElement>('.polya-field-area[data-field-id]').forEach((area) => {
+    const selectField = (): void => {
+      const fieldId = area.dataset.fieldId;
+      if (!fieldId || fieldId === selectedFieldId) return;
+      selectedFieldId = fieldId;
+      focusAfterRenderKey = area.dataset.focusKey ?? null;
+      render();
+    };
+    area.addEventListener('click', selectField);
+    area.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      selectField();
+    });
+  });
   polyaTabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       const targetHash = button.dataset.hash;

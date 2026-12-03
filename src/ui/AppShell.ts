@@ -19,7 +19,12 @@ const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
   dovidka: 'info',
 };
 
-export function renderAppShell(state: WorldState, gameScreen: string, overlays = ''): string {
+export function renderAppShell(
+  state: WorldState,
+  gameScreen: string,
+  overlays = '',
+  selectedFieldId?: string | null,
+): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const section = APP_SECTIONS.find((item) => item.id === activeSection);
   const resources = selectHudResources(state);
@@ -27,7 +32,7 @@ export function renderAppShell(state: WorldState, gameScreen: string, overlays =
   const gameContent = activeSection === 'dvir'
     ? gameScreen
     : activeSection === 'polya'
-      ? renderPolyaPanel(state, window.location.hash)
+      ? renderPolyaPanel(state, window.location.hash, selectedFieldId)
       : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
 

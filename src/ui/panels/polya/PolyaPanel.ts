@@ -1,4 +1,5 @@
 import type { WorldState } from '../../../core/types';
+import { getCrop } from '../../../data/catalog';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
 
 const TABS = [
@@ -42,9 +43,53 @@ function renderFieldSummary(field: FieldViewModel): string {
   `).join('');
 }
 
-function renderEmptyState(tab: (typeof TABS)[number]): string {
-  const messages: Record<(typeof TABS)[number]['id'], string> = {
-    map: 'Мапа ділянок з’явиться в наступному кроці.',
+function formatProgress(progressPct: number): string {
+  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(progressPct);
+}
+
+function getCropName(cropId: string | null): string {
+  if (!cropId) return '—';
+  if (cropId === 'C-03' || cropId === 'C-08') return getCrop(cropId).name;
+  return cropId;
+}
+
+function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string): string {
+  const rowHeight = 130;
+  return `
+    <svg class="polya-field-map" role="listbox" aria-label="Схематична мапа полів"
+      viewBox="0 0 760 ${fields.length * rowHeight}">
+      ${fields.map((field, index) => {
+    const selected = field.fieldId === selectedFieldId;
+    const label = `${field.fieldId} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'} · ${formatProgress(field.progressPct)} %`;
+    return `
+        <g class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
+          role="option" aria-label="${label}" aria-selected="${selected}" tabindex="0"
+          data-field-id="${field.fieldId}" data-focus-key="polya-field-${field.fieldId}">
+          <rect class="polya-field-shape" x="8" y="${index * rowHeight + 8}" width="744" height="110" rx="14"></rect>
+          <text class="polya-field-label" x="28" y="${index * rowHeight + 77}">${label}</text>
+        </g>`;
+  }).join('')}
+    </svg>
+  `;
+}
+
+function renderRotationStrip(field: FieldViewModel): string {
+  return `
+    <div class="polya-rotation-strip">
+      <div>
+        <span class="polya-map-label">Сівозміна</span>
+        <p><span>${getCropName(field.previousCropId)}</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>${field.crop?.name ?? '—'}</span></p>
+      </div>
+      <div>
+        <span class="polya-map-label">Вплив на врожай</span>
+        <p><span title="буде після правила сівозміни в ядрі" aria-label="Не визначено: буде після правила сівозміни в ядрі">—</span></p>
+      </div>
+    </div>
+  `;
+}
+
+function renderEmptyState(tab: Exclude<(typeof TABS)[number], { id: 'map' }>): string {
+  const messages: Record<Exclude<(typeof TABS)[number]['id'], 'map'>, string> = {
     stan: 'Детальний стан поля з’явиться в наступному кроці.',
     roboty: 'Розділ робіт з’явиться в наступному кроці.',
     istoriya: 'Історія полів з’явиться в наступному кроці.',
@@ -52,18 +97,20 @@ function renderEmptyState(tab: (typeof TABS)[number]): string {
   return messages[tab.id];
 }
 
-export function renderPolyaPanel(state: WorldState, hash: string): string {
-  const [field] = selectFields(state);
-  if (!field) throw new Error('FIELD_VIEW_MISSING');
+export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldId?: string | null): string {
+  const fields = selectFields(state);
+  if (fields.length === 0) throw new Error('FIELD_VIEW_MISSING');
+  const selectedField = fields.find((field) => field.fieldId === selectedFieldId) ?? fields[0];
+  if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
   const activeTab = getActiveTab(hash);
   const tabPanelId = 'polya-tabpanel';
 
   return `
-    <main class="polya-panel" id="polya-panel-root">
+    <main class="polya-panel${activeTab.id === 'map' ? ' polya-map-active' : ''}" id="polya-panel-root">
       <header class="polya-panel-header">
         <h1>Поля</h1>
         <dl class="polya-field-summary" aria-label="Поточне поле">
-          ${renderFieldSummary(field)}
+          ${renderFieldSummary(selectedField)}
         </dl>
       </header>
       <div class="polya-tabs" role="tablist" aria-label="Розділи панелі «Поля»">
@@ -77,7 +124,9 @@ export function renderPolyaPanel(state: WorldState, hash: string): string {
       </div>
       <section class="polya-tab-panel" id="${tabPanelId}" role="tabpanel"
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
-        <p>${renderEmptyState(activeTab)}</p>
+        ${activeTab.id === 'map'
+    ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderRotationStrip(selectedField)}</div>`
+    : `<p>${renderEmptyState(activeTab)}</p>`}
       </section>
     </main>
   `;

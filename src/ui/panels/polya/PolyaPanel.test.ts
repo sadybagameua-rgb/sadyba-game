@@ -1,7 +1,69 @@
 import { describe, expect, it } from 'vitest';
+import { assumptions } from '../../../core/config';
+import { executeCommand } from '../../../core/engine';
 import { createInitialState } from '../../../core/initialState';
+import type { Command, WorldState } from '../../../core/types';
 import { selectFields } from '../../selectors/fields';
 import { renderPolyaPanel } from './PolyaPanel';
+
+function run(state: WorldState, command: Command): WorldState {
+  const result = executeCommand(state, command);
+  if (!result.ok) throw new Error(result.code);
+  return result.state;
+}
+
+function advance(state: WorldState, minutes: number): WorldState {
+  return run(state, {
+    commandKey: `POLYA-PANEL-TIME-${state.gameMinute}`,
+    commandType: 'ADVANCE_TIME',
+    payload: { minutes },
+    issuedAtGameMinute: state.gameMinute,
+  });
+}
+
+function growingField(): WorldState {
+  let state = createInitialState();
+  state = run(state, {
+    commandKey: 'POLYA-PANEL-RENT',
+    commandType: 'RENT_FIELD',
+    payload: { fieldId: 'FIELD-01' },
+    issuedAtGameMinute: state.gameMinute,
+  });
+  state = run(state, {
+    commandKey: 'POLYA-PANEL-ANALYZE',
+    commandType: 'ANALYZE_SOIL',
+    payload: { fieldId: 'FIELD-01' },
+    issuedAtGameMinute: state.gameMinute,
+  });
+  state = advance(state, assumptions.soilSamplingDurationGameMinutes);
+
+  for (let day = 0; state.calendarDate < '2026-03-05' || state.weather === 'RAIN' || state.field.moisturePct > 85; day += 1) {
+    if (day > 100) throw new Error('SOWING_WINDOW_FIXTURE_DID_NOT_OPEN');
+    state = advance(state, 24 * 60);
+  }
+
+  state = run(state, {
+    commandKey: 'POLYA-PANEL-SOW',
+    commandType: 'SOW_CROP',
+    payload: { fieldId: 'FIELD-01', cropId: 'C-03' },
+    issuedAtGameMinute: state.gameMinute,
+  });
+  state = advance(state, assumptions.sowingDurationGameMinutes);
+  for (let step = 0; state.field.stage !== 'GROWING' || state.field.progressPct <= 0; step += 1) {
+    if (step > 300) throw new Error('GROWING_FIELD_FIXTURE_DID_NOT_PROGRESS');
+    state = advance(state, 15);
+  }
+  return state;
+}
+
+function readyField(): WorldState {
+  let state = growingField();
+  for (let day = 0; state.field.stage !== 'READY' || state.calendarDate < '2026-07-15' || state.weather === 'RAIN'; day += 1) {
+    if (day > 160) throw new Error('HARVEST_WINDOW_FIXTURE_DID_NOT_OPEN');
+    state = advance(state, 24 * 60);
+  }
+  return state;
+}
 
 describe('каркас панелі «Поля»', () => {
   it('показує вкладки з правильними hash і активною вкладкою згідно з маршрутом', () => {
@@ -37,21 +99,23 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain(`<dd>${field.leased ? 'Орендовано' : 'Не орендовано'}</dd>`);
     expect(panel).toContain('<dd>Під паром</dd>');
     expect(panel).toContain('<dd>—</dd>');
-    expect(panel).toContain('Мапа ділянок з’явиться в наступному кроці.');
+    expect(panel).toContain('role="listbox" aria-label="Схематична мапа полів"');
+    expect(panel).toContain('role="option" aria-label="FIELD-01 · 20 га · — · 0 %" aria-selected="true" tabindex="0"');
+    expect(panel).toContain('Не орендовано');
+    expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
+    expect(panel).toContain('title="буде після правила сівозміни в ядрі"');
+    expect(panel).toContain('aria-label="Не визначено: буде після правила сівозміни в ядрі"');
     expect(panel).not.toContain('кристал');
     expect(panel).not.toContain('GDD');
     expect(panel).not.toContain('°C');
   });
 
   it('показує культуру та стадію з selectFields для орендованого поля', () => {
-    const state = createInitialState();
-    state.field.leased = true;
-    state.field.cropId = 'C-03';
-    state.field.stage = 'GROWING';
-    state.field.progressPct = 42;
+    const state = growingField();
     const [field] = selectFields(state);
     if (!field) throw new Error('FIELD_VIEW_MISSING');
 
+    expect(field.progressPct).toBeGreaterThan(0);
     const panel = renderPolyaPanel(state, '#/polya');
 
     expect(panel).toContain(`<dd>${field.fieldId}</dd>`);
@@ -59,7 +123,30 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain(`<dd>${field.leased ? 'Орендовано' : 'Не орендовано'}</dd>`);
     expect(panel).toContain(`<dd>${field.crop?.name}</dd>`);
     expect(panel).toContain('<dd>Росте</dd>');
-    expect(panel).not.toContain('42');
+    expect(panel).toContain(`stage-growing is-selected`);
+    expect(panel).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name} · ${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(field.progressPct)} %"`);
+    expect(panel).toContain(`<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>${field.crop?.name}</span>`);
     expect(panel).not.toContain('урожай');
+  });
+
+  it('після збирання показує previousCropId, відсутню поточну культуру й невідомий вплив сівозміни', () => {
+    let state = readyField();
+    state = run(state, {
+      commandKey: 'POLYA-PANEL-HARVEST',
+      commandType: 'HARVEST_FIELD',
+      payload: { fieldId: 'FIELD-01' },
+      issuedAtGameMinute: state.gameMinute,
+    });
+    state = advance(state, assumptions.harvestDurationGameMinutes);
+    const [field] = selectFields(state);
+    if (!field) throw new Error('FIELD_VIEW_MISSING');
+
+    const panel = renderPolyaPanel(state, '#/polya', field.fieldId);
+
+    expect(field.previousCropId).toBe('C-03');
+    expect(field.crop).toBeNull();
+    expect(panel).toContain('<span>Ярий ячмінь</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
+    expect(panel).toContain('aria-label="Не визначено: буде після правила сівозміни в ядрі">—</span>');
+    expect(panel).not.toMatch(/Вплив на врожай<\/span>\s*<p>\s*<span[^>]*>\s*\d/);
   });
 });
