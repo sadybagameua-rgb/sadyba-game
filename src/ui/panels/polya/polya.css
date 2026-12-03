@@ -114,6 +114,32 @@
   gap: var(--space-4);
 }
 
+.polya-operation-progress {
+  position: relative;
+  min-height: 36px;
+  overflow: hidden;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--bg-0);
+}
+
+.polya-operation-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--gold);
+}
+
+.polya-operation-label {
+  position: relative;
+  display: block;
+  padding: 8px;
+  color: var(--text);
+  background: rgba(11, 29, 20, .8);
+  font-size: var(--type-body);
+  font-weight: 700;
+  text-align: center;
+}
+
 .polya-field-map {
   display: block;
   width: 100%;
