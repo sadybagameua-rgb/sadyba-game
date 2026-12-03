@@ -12,6 +12,8 @@ import { renderAppShell } from './ui/AppShell';
 import { formatGameDateTime, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
+import { messageForCode } from './ui/messageForCode';
+import { selectFieldWorks } from './ui/selectors/fieldWorks';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
@@ -180,31 +182,6 @@ function issue(command: Command, refresh = true, save = true): boolean {
   }
   if (refresh) render();
   return result.ok;
-}
-
-function messageForCode(code: string): string {
-  const messages: Record<string, string> = {
-    FIELD_ALREADY_RENTED: 'Це поле вже орендоване.',
-    FIELD_NOT_RENTED: 'Спочатку орендуйте поле.',
-    SOIL_NOT_ANALYZED: 'Спочатку завершіть аналіз ґрунту.',
-    SOIL_ALREADY_ANALYZED: 'Ґрунт уже проаналізовано.',
-    ACTIVE_TASK_EXISTS: 'Спочатку завершіть поточну роботу.',
-    OUTSIDE_SOWING_WINDOW: 'Зараз поза календарним вікном сівби для цієї культури.',
-    OUTSIDE_HARVEST_WINDOW: 'Зараз поза календарним вікном збирання.',
-    WEATHER_BLOCKED: 'Погодні умови поки не дозволяють виїзд у поле.',
-    CROP_NOT_READY: 'Культура ще росте. Стежте за прогресом у журналі.',
-    BATCH_RESERVED: 'Частину цієї партії вже зарезервовано для рейсу.',
-    INVALID_QUANTITY: 'Некоректна кількість для продажу.',
-    INSUFFICIENT_FUNDS: 'Недостатньо коштів для цієї дії.',
-    GAME_PAUSED: 'Зніміть паузу, щоб продовжити.',
-    ROUTE_LOCKED: 'Спочатку відкрийте потрібний рівень розвитку та регіон.',
-    FREIGHT_TRUCK_REQUIRED: 'Для цього рейсу потрібна справна вантажівка M-22.',
-    DRIVER_REQUIRED: 'Найміть водія вантажного транспорту S-04.',
-    TRUCK_PAYLOAD_EXCEEDED: 'Кількість вантажу перевищує місткість вантажівки.',
-    DELIVERY_MILESTONE_REQUIRED: 'Спершу доставте потрібний обсяг продукції.',
-    INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
-  };
-  return messages[code] ?? `Дію не виконано (${code}).`;
 }
 
 function currency(amount: number): string {
@@ -469,7 +446,8 @@ function render(): void {
     </section>
   `;
   appRoot.innerHTML = renderAppShell(state, gameScreen, overlays
-    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId);
+    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId,
+  { selectedCropId, notice, saveError });
   if (fieldMachinesOpenId) {
     appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
       .forEach((element) => { element.inert = true; });
@@ -562,6 +540,15 @@ function render(): void {
   });
 
   const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-field-work]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      const fieldId = selectedFieldId ?? state.field.fieldId;
+      const work = selectFieldWorks(state, fieldId, selectedCropId)
+        .find((item) => item.type === button.dataset.fieldWork);
+      if (work?.command) issue(work.command);
+    });
+  });
   appRoot.querySelector<HTMLButtonElement>('[data-action="open-field-machines"]')?.addEventListener('click', () => {
     const fieldId = selectedFieldId ?? state.field.fieldId;
     if (selectFieldMachines(state, fieldId).length === 0) return;

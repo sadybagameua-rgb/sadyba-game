@@ -1,10 +1,17 @@
 import type { WorldState } from '../../../core/types';
-import { getCrop } from '../../../data/catalog';
+import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
 import { selectFieldMachines } from '../../selectors/fieldMachines';
 import { renderFieldPlan } from './renderFieldPlan';
 import { renderFieldProgress } from './renderFieldProgress';
+import { renderFieldWorks } from './renderFieldWorks';
+
+export interface PolyaPanelOptions {
+  selectedCropId?: CropDefinition['id'];
+  notice?: string;
+  saveError?: string;
+}
 
 const TABS = [
   { id: 'map', label: 'Мапа й сівозміна', hash: '#/polya' },
@@ -208,7 +215,7 @@ function renderEmptyState(tab: Exclude<(typeof TABS)[number], { id: 'map' }>): s
   return messages[tab.id];
 }
 
-export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldId?: string | null): string {
+export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldId?: string | null, options: PolyaPanelOptions = {}): string {
   const fields = selectFields(state);
   if (fields.length === 0) throw new Error('FIELD_VIEW_MISSING');
   const selectedField = fields.find((field) => field.fieldId === selectedFieldId) ?? fields[0];
@@ -233,13 +240,17 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
               data-focus-key="polya-tab-${tab.id}">${tab.label}</button>`;
   }).join('')}
       </div>
+      ${options.notice ? `<p class="polya-notice" role="status">${options.notice}</p>` : ''}
+      ${options.saveError ? `<p class="polya-notice" role="alert">${options.saveError}</p>` : ''}
       <section class="polya-tab-panel" id="${tabPanelId}" role="tabpanel"
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
         ${activeTab.id === 'map'
     ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderMapCrop(selectedField, state)}${renderRotationStrip(selectedField)}</div>`
     : activeTab.id === 'stan'
       ? renderFieldState(selectedField, state)
-      : `<p>${renderEmptyState(activeTab)}</p>`}
+      : activeTab.id === 'roboty'
+        ? renderFieldWorks(state, selectedField, options.selectedCropId ?? 'C-03')
+        : `<p>${renderEmptyState(activeTab)}</p>`}
       </section>
     </main>
   `;

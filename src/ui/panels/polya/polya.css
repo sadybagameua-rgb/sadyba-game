@@ -437,6 +437,42 @@
   gap: var(--space-3);
 }
 
+.polya-works {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.polya-crop-choice {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--type-body);
+}
+
+.polya-crop-choice select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--bg-0);
+  font: inherit;
+}
+
+.polya-works .polya-machines-button {
+  margin-top: var(--space-3);
+}
+
+.polya-tab-panel .polya-work-reason,
+.polya-notice {
+  margin: var(--space-3) 0;
+  color: var(--text);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
 .polya-state-status {
   justify-self: start;
   padding: 8px 12px;
