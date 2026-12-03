@@ -1,0 +1,191 @@
+{
+ "version": "fieldgen-2",
+ "worldSeed": "sadyba-ua-v1",
+ "areaScale": 0.001,
+ "note": "Межі тирів — ігрове рішення на основі розподілу S3 (поля ≥ 2 га). realShare* — факт S3 2023 без полів < 2 га.",
+ "tiers": [
+  {
+   "id": "T1",
+   "name": "Пай",
+   "minHa": 2,
+   "maxHa": 5,
+   "kinds": [
+    "strip"
+   ],
+   "templates": 4,
+   "buy": true,
+   "rent": true,
+   "unlock": "start",
+   "realShareOfFieldsPct": 36.9,
+   "realShareOfAreaPct": 6.0,
+   "realMeanHa": 3.1,
+   "gameCount": 673,
+   "templateIds": [
+    "TPL-T1-01",
+    "TPL-T1-02",
+    "TPL-T1-03",
+    "TPL-T1-04"
+   ]
+  },
+  {
+   "id": "T2",
+   "name": "Наділ",
+   "minHa": 5,
+   "maxHa": 10,
+   "kinds": [
+    "strip",
+    "rect"
+   ],
+   "templates": 4,
+   "buy": true,
+   "rent": true,
+   "unlock": "start",
+   "realShareOfFieldsPct": 22.8,
+   "realShareOfAreaPct": 8.5,
+   "realMeanHa": 7.1,
+   "gameCount": 393,
+   "templateIds": [
+    "TPL-T2-01",
+    "TPL-T2-02",
+    "TPL-T2-03",
+    "TPL-T2-04"
+   ]
+  },
+  {
+   "id": "T3",
+   "name": "Фермерське поле",
+   "minHa": 10,
+   "maxHa": 25,
+   "kinds": [
+    "rect",
+    "trapezoid"
+   ],
+   "templates": 5,
+   "buy": true,
+   "rent": true,
+   "unlock": "start",
+   "realShareOfFieldsPct": 20.8,
+   "realShareOfAreaPct": 16.2,
+   "realMeanHa": 14.8,
+   "gameCount": 355,
+   "templateIds": [
+    "TPL-T3-01",
+    "TPL-T3-02",
+    "TPL-T3-03",
+    "TPL-T3-04",
+    "TPL-T3-05"
+   ]
+  },
+  {
+   "id": "T4",
+   "name": "Поле",
+   "minHa": 25,
+   "maxHa": 50,
+   "kinds": [
+    "rect",
+    "trapezoid",
+    "irregular"
+   ],
+   "templates": 6,
+   "buy": true,
+   "rent": true,
+   "unlock": "progress-1",
+   "realShareOfFieldsPct": 9.5,
+   "realShareOfAreaPct": 17.4,
+   "realMeanHa": 35.0,
+   "gameCount": 162,
+   "templateIds": [
+    "TPL-T4-01",
+    "TPL-T4-02",
+    "TPL-T4-03",
+    "TPL-T4-04",
+    "TPL-T4-05",
+    "TPL-T4-06"
+   ]
+  },
+  {
+   "id": "T5",
+   "name": "Велике поле",
+   "minHa": 50,
+   "maxHa": 100,
+   "kinds": [
+    "rect",
+    "trapezoid",
+    "irregular"
+   ],
+   "templates": 6,
+   "buy": true,
+   "rent": true,
+   "unlock": "progress-2",
+   "realShareOfFieldsPct": 6.6,
+   "realShareOfAreaPct": 24.0,
+   "realMeanHa": 69.9,
+   "gameCount": 112,
+   "templateIds": [
+    "TPL-T5-01",
+    "TPL-T5-02",
+    "TPL-T5-03",
+    "TPL-T5-04",
+    "TPL-T5-05",
+    "TPL-T5-06"
+   ]
+  },
+  {
+   "id": "T6",
+   "name": "Масив",
+   "minHa": 100,
+   "maxHa": 200,
+   "kinds": [
+    "irregular",
+    "trapezoid"
+   ],
+   "templates": 5,
+   "buy": "later",
+   "rent": true,
+   "unlock": "progress-3",
+   "realShareOfFieldsPct": 2.8,
+   "realShareOfAreaPct": 19.6,
+   "realMeanHa": 132.6,
+   "gameCount": 47,
+   "templateIds": [
+    "TPL-T6-01",
+    "TPL-T6-02",
+    "TPL-T6-03",
+    "TPL-T6-04",
+    "TPL-T6-05"
+   ]
+  },
+  {
+   "id": "T7",
+   "name": "Великий масив",
+   "minHa": 200,
+   "maxHa": 1000,
+   "kinds": [
+    "irregular"
+   ],
+   "templates": 4,
+   "buy": "later",
+   "rent": true,
+   "unlock": "progress-4",
+   "realShareOfFieldsPct": 0.5,
+   "realShareOfAreaPct": 8.3,
+   "realMeanHa": 290.6,
+   "gameCount": 7,
+   "templateIds": [
+    "TPL-T7-01",
+    "TPL-T7-02",
+    "TPL-T7-03",
+    "TPL-T7-04"
+   ]
+  }
+ ],
+ "soilZones": {
+  "P": "Полісся: дерново-підзолисті",
+  "LS": "Лісостеп: чорноземи типові й сірі опідзолені",
+  "SA": "Північний Степ: чорноземи звичайні",
+  "SB": "Південний Степ: чорноземи південні",
+  "SS": "Сухий Степ: темно-каштанові й каштанові",
+  "K": "Карпати: буроземи",
+  "KR": "Гірський Крим: гірські ґрунти"
+ }
+}

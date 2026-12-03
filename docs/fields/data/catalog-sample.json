@@ -1,0 +1,1034 @@
+{
+ "generatorVersion": "fieldgen-2",
+ "worldSeed": "sadyba-ua-v1",
+ "digest": "39e1ad46b78775c2",
+ "note": "Еталонний зразок Python-прототипу fieldgen-2: перші 8 полів 3 областей. Повний каталог (1 749 полів) відтворюється генератором, у репозиторій не кладеться.",
+ "totals": {
+  "fields": 1749,
+  "gameHa": 32027
+ },
+ "oblasts": {
+  "UA-05": [
+   {
+    "id": "UA-05-F0001",
+    "oblastId": "UA-05",
+    "tier": "T6",
+    "areaHa": 144.5,
+    "shapeTemplateId": "TPL-T6-01",
+    "rotationDeg": 0,
+    "mirror": false,
+    "anchor": [
+     29.2721,
+     48.797
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 12412261,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 1589500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0002",
+    "oblastId": "UA-05",
+    "tier": "T6",
+    "areaHa": 106.5,
+    "shapeTemplateId": "TPL-T6-02",
+    "rotationDeg": 270,
+    "mirror": true,
+    "anchor": [
+     28.2835,
+     48.9878
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 9148137,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 1171500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0003",
+    "oblastId": "UA-05",
+    "tier": "T6",
+    "areaHa": 141.4,
+    "shapeTemplateId": "TPL-T6-05",
+    "rotationDeg": 285,
+    "mirror": true,
+    "anchor": [
+     28.245,
+     49.6695
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 12145977,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 1555400,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0004",
+    "oblastId": "UA-05",
+    "tier": "T5",
+    "areaHa": 83.5,
+    "shapeTemplateId": "TPL-T5-05",
+    "rotationDeg": 210,
+    "mirror": false,
+    "anchor": [
+     29.412,
+     48.4536
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 7172483,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 918500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0005",
+    "oblastId": "UA-05",
+    "tier": "T5",
+    "areaHa": 61.8,
+    "shapeTemplateId": "TPL-T5-03",
+    "rotationDeg": 30,
+    "mirror": true,
+    "anchor": [
+     29.4861,
+     48.7369
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 5308496,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 679800,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0006",
+    "oblastId": "UA-05",
+    "tier": "T5",
+    "areaHa": 81.4,
+    "shapeTemplateId": "TPL-T5-01",
+    "rotationDeg": 300,
+    "mirror": true,
+    "anchor": [
+     27.8356,
+     49.3445
+    ],
+    "soilZone": "SA",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 6992097,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 895400,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0007",
+    "oblastId": "UA-05",
+    "tier": "T5",
+    "areaHa": 80.0,
+    "shapeTemplateId": "TPL-T5-02",
+    "rotationDeg": 315,
+    "mirror": true,
+    "anchor": [
+     29.3118,
+     48.2388
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 6871840,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 880000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   },
+   {
+    "id": "UA-05-F0008",
+    "oblastId": "UA-05",
+    "tier": "T5",
+    "areaHa": 69.6,
+    "shapeTemplateId": "TPL-T5-01",
+    "rotationDeg": 225,
+    "mirror": false,
+    "anchor": [
+     28.51,
+     48.8403
+    ],
+    "soilZone": "LS",
+    "cropSuitability": {
+     "wheat": 0.241,
+     "barley": 0.071,
+     "corn": 0.347,
+     "sunflower": 0.233,
+     "soy": 0.062,
+     "rapeseed": 0.046
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 85898,
+     "totalUah": 5978501,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 765600,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове"
+    }
+   }
+  ],
+  "UA-21": [
+   {
+    "id": "UA-21-F0001",
+    "oblastId": "UA-21",
+    "tier": "T4",
+    "areaHa": 34.3,
+    "shapeTemplateId": "TPL-T4-04",
+    "rotationDeg": 90,
+    "mirror": true,
+    "anchor": [
+     24.243,
+     48.1704
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 1932393,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 377300,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0002",
+    "oblastId": "UA-21",
+    "tier": "T3",
+    "areaHa": 11.6,
+    "shapeTemplateId": "TPL-T3-02",
+    "rotationDeg": 30,
+    "mirror": false,
+    "anchor": [
+     23.4235,
+     48.6972
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 653521,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 127600,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0003",
+    "oblastId": "UA-21",
+    "tier": "T3",
+    "areaHa": 16.2,
+    "shapeTemplateId": "TPL-T3-01",
+    "rotationDeg": 15,
+    "mirror": true,
+    "anchor": [
+     23.0927,
+     48.7423
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 912676,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 178200,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0004",
+    "oblastId": "UA-21",
+    "tier": "T3",
+    "areaHa": 15.7,
+    "shapeTemplateId": "TPL-T3-02",
+    "rotationDeg": 210,
+    "mirror": true,
+    "anchor": [
+     22.5099,
+     48.4124
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 884507,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 172700,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0005",
+    "oblastId": "UA-21",
+    "tier": "T2",
+    "areaHa": 10.0,
+    "shapeTemplateId": "TPL-T2-03",
+    "rotationDeg": 45,
+    "mirror": false,
+    "anchor": [
+     24.4035,
+     48.0547
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 563380,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 110000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0006",
+    "oblastId": "UA-21",
+    "tier": "T2",
+    "areaHa": 5.9,
+    "shapeTemplateId": "TPL-T2-03",
+    "rotationDeg": 105,
+    "mirror": true,
+    "anchor": [
+     23.681,
+     48.2821
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 332394,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 64900,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0007",
+    "oblastId": "UA-21",
+    "tier": "T2",
+    "areaHa": 6.1,
+    "shapeTemplateId": "TPL-T2-04",
+    "rotationDeg": 210,
+    "mirror": true,
+    "anchor": [
+     23.5535,
+     48.0637
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 343662,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 67100,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   },
+   {
+    "id": "UA-21-F0008",
+    "oblastId": "UA-21",
+    "tier": "T2",
+    "areaHa": 6.3,
+    "shapeTemplateId": "TPL-T2-03",
+    "rotationDeg": 225,
+    "mirror": true,
+    "anchor": [
+     23.2968,
+     48.1732
+    ],
+    "soilZone": "K",
+    "cropSuitability": {
+     "wheat": 0.256,
+     "barley": 0.02,
+     "corn": 0.56,
+     "sunflower": 0.038,
+     "soy": 0.127,
+     "rapeseed": 0.0
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 56338,
+     "totalUah": 354929,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 11000,
+     "totalUahYear": 69300,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-61",
+     "neighborName": "Тернопільська"
+    }
+   }
+  ],
+  "UA-65": [
+   {
+    "id": "UA-65-F0001",
+    "oblastId": "UA-65",
+    "tier": "T7",
+    "areaHa": 286.1,
+    "shapeTemplateId": "TPL-T7-01",
+    "rotationDeg": 300,
+    "mirror": true,
+    "anchor": [
+     33.6177,
+     47.209
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 9793489,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 1430500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0002",
+    "oblastId": "UA-65",
+    "tier": "T6",
+    "areaHa": 139.0,
+    "shapeTemplateId": "TPL-T6-05",
+    "rotationDeg": 285,
+    "mirror": false,
+    "anchor": [
+     35.0488,
+     46.3379
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 4758109,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 695000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0003",
+    "oblastId": "UA-65",
+    "tier": "T6",
+    "areaHa": 130.8,
+    "shapeTemplateId": "TPL-T6-04",
+    "rotationDeg": 120,
+    "mirror": false,
+    "anchor": [
+     34.575,
+     46.8566
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 4477415,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 654000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0004",
+    "oblastId": "UA-65",
+    "tier": "T5",
+    "areaHa": 80.3,
+    "shapeTemplateId": "TPL-T5-06",
+    "rotationDeg": 270,
+    "mirror": true,
+    "anchor": [
+     34.4461,
+     47.2092
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 2748749,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 401500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0005",
+    "oblastId": "UA-65",
+    "tier": "T5",
+    "areaHa": 78.5,
+    "shapeTemplateId": "TPL-T5-03",
+    "rotationDeg": 120,
+    "mirror": true,
+    "anchor": [
+     34.2213,
+     46.9715
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 2687134,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 392500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0006",
+    "oblastId": "UA-65",
+    "tier": "T5",
+    "areaHa": 62.1,
+    "shapeTemplateId": "TPL-T5-05",
+    "rotationDeg": 315,
+    "mirror": true,
+    "anchor": [
+     33.4082,
+     46.703
+    ],
+    "soilZone": "SB",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 2125745,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 310500,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0007",
+    "oblastId": "UA-65",
+    "tier": "T5",
+    "areaHa": 55.2,
+    "shapeTemplateId": "TPL-T5-03",
+    "rotationDeg": 45,
+    "mirror": true,
+    "anchor": [
+     32.8734,
+     46.6689
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 1889551,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 276000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   },
+   {
+    "id": "UA-65-F0008",
+    "oblastId": "UA-65",
+    "tier": "T5",
+    "areaHa": 50.2,
+    "shapeTemplateId": "TPL-T5-05",
+    "rotationDeg": 75,
+    "mirror": true,
+    "anchor": [
+     34.4375,
+     46.9856
+    ],
+    "soilZone": "SS",
+    "cropSuitability": {
+     "wheat": 0.388,
+     "barley": 0.162,
+     "corn": 0.045,
+     "sunflower": 0.269,
+     "soy": 0.063,
+     "rapeseed": 0.073
+    },
+    "mode": "free",
+    "fieldId": null,
+    "priceRef": {
+     "uahPerHa": 34231,
+     "totalUah": 1718396,
+     "basis": "медіана угод",
+     "source": "S6",
+     "asOf": "2026-10",
+     "secondary": true,
+     "label": "довідкове"
+    },
+    "rentRef": {
+     "uahPerHaYear": 5000,
+     "totalUahYear": 251000,
+     "source": "S7",
+     "asOf": "2025-11",
+     "secondary": true,
+     "label": "довідкове, за сусідньою областю",
+     "neighborOblastId": "UA-48",
+     "neighborName": "Миколаївська"
+    }
+   }
+  ]
+ }
+}
