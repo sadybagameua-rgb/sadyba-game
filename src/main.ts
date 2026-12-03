@@ -22,6 +22,7 @@ import './ui/theme.css';
 import './ui/shell.css';
 import './ui/yard.css';
 import './ui/premium.css';
+import './ui/panels/polya/polya.css';
 
 const SAVE_KEY = 'sadyba.save.v36';
 const BACKUP_KEY = 'sadyba.save.v36.backup';
@@ -545,6 +546,38 @@ function render(): void {
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
       if (section) navigateToSection(section.id);
     });
+  });
+
+  const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
+  polyaTabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const targetHash = button.dataset.hash;
+      if (targetHash && window.location.hash !== targetHash) {
+        focusAfterRenderKey = button.dataset.focusKey ?? null;
+        window.location.hash = targetHash;
+      }
+    });
+  });
+  polyaTabList?.addEventListener('keydown', (event) => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const buttons = [...polyaTabList.querySelectorAll<HTMLButtonElement>('[data-polya-tab]')];
+    const currentIndex = buttons.indexOf(event.target);
+    const targetIndex = event.key === 'ArrowRight'
+      ? (currentIndex + 1) % buttons.length
+      : event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + buttons.length) % buttons.length
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : -1;
+    const target = buttons[targetIndex];
+    if (!target) return;
+    event.preventDefault();
+    focusAfterRenderKey = target.dataset.focusKey ?? null;
+    const targetHash = target.dataset.hash;
+    if (targetHash && window.location.hash !== targetHash) window.location.hash = targetHash;
+    else target.focus();
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="goal"]').forEach((button) => {

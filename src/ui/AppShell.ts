@@ -4,6 +4,7 @@ import { icon, type IconName } from './icons';
 import { selectHudResources } from './selectors/hudResources';
 import { selectNewsTicker } from './selectors/newsTicker';
 import { APP_SECTIONS, getSectionFromHash } from './router';
+import { renderPolyaPanel } from './panels/polya/PolyaPanel';
 
 const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
   dvir: 'house',
@@ -25,7 +26,9 @@ export function renderAppShell(state: WorldState, gameScreen: string, overlays =
   const latestNews = selectNewsTicker(state, 1)[0];
   const gameContent = activeSection === 'dvir'
     ? gameScreen
-    : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
+    : activeSection === 'polya'
+      ? renderPolyaPanel(state, window.location.hash)
+      : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
 
   return `

@@ -1,0 +1,134 @@
+.app-content > .polya-panel {
+  width: min(100%, 1120px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 32px);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.polya-panel-header {
+  display: grid;
+  gap: var(--space-4);
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.polya-panel-header h1 {
+  margin: 0;
+  color: var(--text);
+  font: 700 clamp(24px, 3vw, 32px)/1.2 var(--font-display);
+}
+
+.polya-field-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.polya-summary-item {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--bg-0);
+}
+
+.polya-summary-item dt {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: var(--type-label);
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.polya-summary-item dd {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-body);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.polya-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding: 4px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
+}
+
+.polya-tab {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: 600 var(--type-body)/1.25 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.polya-tab[aria-selected="true"] {
+  border-color: var(--gold);
+  background: rgba(232,181,74,.12);
+  color: var(--text);
+  box-shadow: var(--gold-glow);
+}
+
+.polya-tab:focus-visible,
+.polya-tab-panel:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
+
+.polya-tab-panel {
+  min-height: 190px;
+  padding: clamp(20px, 4vw, 36px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.polya-tab-panel p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .app-content > .polya-panel {
+    padding: 12px;
+  }
+
+  .polya-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .polya-tab {
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polya-panel *,
+  .polya-panel *::before,
+  .polya-panel *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
