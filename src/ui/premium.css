@@ -136,7 +136,6 @@
 .hud-date-time svg { color: var(--gold); }
 
 .hud-pause,
-.hud-speed button,
 .ticker-journal {
   min-height: 44px;
   border: 1px solid var(--glass-border);
@@ -154,7 +153,7 @@
 
 .hud-resource-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(120px, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -179,11 +178,6 @@
 .hud-chip small { color: #d7ddcf; font-size: 12px; font-weight: 600; letter-spacing: .08em; }
 .hud-fuel i { height: 4px; overflow: hidden; border-radius: 4px; background: rgba(243,235,211,.2); }
 .hud-fuel i b { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
-
-.hud-speed { display: flex; gap: 4px; }
-.hud-speed button { min-width: 44px; min-height: 44px; padding: 0 7px; }
-.hud-speed button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); box-shadow: var(--gold-glow); }
-.hud-speed button:disabled { opacity: .58; cursor: not-allowed; }
 
 .app-content { position: relative; z-index: var(--z-ui); overflow-x: hidden; scrollbar-gutter: stable; pointer-events: none; }
 
@@ -300,7 +294,6 @@
   pointer-events: auto;
 }
 .yard-actions button { min-height: 48px; border: 1px solid var(--gold); border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
-.yard-actions .next-day { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 18px; background: var(--gold-grad); color: #172519; }
 .yard-actions .estate-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; background: var(--glass-strong); color: var(--text); }
 .yard-actions button:disabled { opacity: .7; cursor: wait; }
 
@@ -354,7 +347,6 @@
   .app-content { pointer-events: auto; }
   .app-hud { padding: 8px 12px; }
   .hud-resource-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .hud-speed { grid-column: 1 / -1; justify-content: center; }
   .app-shell { grid-template-rows: auto minmax(0, 1fr) 36px 64px; }
   .app-hud { gap: 7px; }
   .hud-topline { min-height: 38px; }
@@ -367,7 +359,6 @@
   .hud-chip { min-height: 42px; padding: 4px 8px; }
   .hud-chip strong { font-size: 12px; }
   .hud-chip small { font-size: 12px; }
-  .hud-speed button { min-width: 44px; min-height: 44px; }
   .news-ticker { gap: 7px; padding: 0 10px; }
   .ticker-journal { min-width: 44px; min-height: 44px; padding: 0 8px; }
   .ticker-journal span { display: none; }
@@ -386,7 +377,6 @@
   .yard-side-right { order: 2; }
   .yard-actions { position: sticky; bottom: 0; justify-content: stretch; gap: 8px; margin-top: 4px; padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, rgba(8,24,16,.95) 24%); }
   .yard-actions button { min-height: 48px; }
-  .yard-actions .next-day { flex: 2; }
   .yard-actions .estate-open { flex: 1; }
   .estate-dialog { top: auto; right: 0; bottom: 0; width: 100%; height: 85vh; height: 85dvh; border: 1px solid var(--glass-border); border-radius: 18px 18px 0 0; }
   .estate-content { padding: 8px; }

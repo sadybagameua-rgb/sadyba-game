@@ -7,7 +7,6 @@ export interface HudResources {
   grainTons: number;
   weather: { kind: 'CLEAR' | 'RAIN'; label: string; temperatureC: null };
   isPaused: boolean;
-  timeScale: WorldState['timeScale'];
 }
 
 export function selectHudResources(state: WorldState): HudResources {
@@ -26,6 +25,5 @@ export function selectHudResources(state: WorldState): HudResources {
       temperatureC: null,
     },
     isPaused: state.isPaused,
-    timeScale: state.timeScale,
   };
 }

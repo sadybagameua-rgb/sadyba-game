@@ -4,14 +4,13 @@ import { createInitialState } from './core/initialState';
 import { deserializeSave, serializeSave } from './core/save';
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
-import { TIME_SCALES } from './core/types';
 import {
   getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe,
   getRegion, getResource, getRoute, machineryCatalog, staffCatalog,
 } from './data/catalog';
 import { renderAppShell } from './ui/AppShell';
-import { advanceToNextDay } from './ui/commands/advanceToNextDay';
 import { formatGameDateTime, formatMoney } from './ui/format';
+import { advanceElapsedTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
@@ -50,7 +49,8 @@ let tickerIndex = 0;
 let tickerSignature = '';
 let tickerPaused = false;
 let lastRenderedCash = state.balance.UAH;
-let advanceBusy = false;
+let pausedRemainderMilliseconds = 0;
+let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
 let sceneLayer: SceneLayer | null = null;
 let sceneLoading: Promise<void> | null = null;
@@ -119,31 +119,57 @@ async function loadGame(): Promise<void> {
   }
 }
 
-async function persist(): Promise<void> {
-  if (saveDisabled) return;
-  try {
-    const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
-      .map((key) => localStorage.getItem(key)).find((value) => value !== null);
-    if (current) localStorage.setItem(BACKUP_KEY, current);
-    localStorage.setItem(SAVE_KEY, await serializeSave(state));
-    saveError = '';
-  } catch (error) {
-    saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+function persist(): Promise<void> {
+  if (saveDisabled) return Promise.resolve();
+  const snapshot = structuredClone(state);
+  saveQueue = saveQueue.then(async () => {
+    try {
+      const serialized = await serializeSave(snapshot);
+      const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
+        .map((key) => localStorage.getItem(key)).find((value) => value !== null);
+      if (current) localStorage.setItem(BACKUP_KEY, current);
+      localStorage.setItem(SAVE_KEY, serialized);
+      saveError = '';
+    } catch (error) {
+      saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+      render();
+    }
+  });
+  return saveQueue;
+}
+
+function syncClock(now: number): boolean {
+  const result = advanceElapsedTime(state, now);
+  if (result.error) {
+    notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
+    return false;
   }
+  state = result.state;
+  return true;
 }
 
 function issue(command: Command, refresh = true, save = true): boolean {
+  const now = Date.now();
+  const previousMinute = state.gameMinute;
+  if (!syncClock(now)) {
+    if (refresh) render();
+    return false;
+  }
   const result = executeCommand(state, command);
   if (result.ok) {
+    if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
+      pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
+    }
     state = result.state;
-    if (command.commandType === 'ADVANCE_TIME' || command.commandType === 'TOGGLE_PAUSE'
-      || command.commandType === 'SET_TIME_SCALE') {
-      state.lastRealTimestamp = Date.now();
+    if (command.commandType === 'TOGGLE_PAUSE') {
+      state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
+      if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
     }
     notice = result.events.at(-1) ?? notice;
     if (save) void persist();
   } else {
     notice = messageForCode(result.code);
+    if (save && state.gameMinute !== previousMinute) void persist();
   }
   if (refresh) render();
   return result.ok;
@@ -373,7 +399,7 @@ function render(): void {
         </section>
         <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div>${notice ? `<p class="notice" role="status">${notice}</p>` : ''}${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}</section>
       </section>
-      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : `Симуляція · ${state.timeScale}x`}</span></div><div class="control-actions"><button class="secondary-button next-day-button" data-action="next-day">Наступний день</button><label class="time-scale-label">Швидкість<select class="time-scale-select" data-action="time-scale" aria-label="Швидкість симуляції">${TIME_SCALES.map((scale) => `<option value="${scale}" ${scale === state.timeScale ? 'selected' : ''}>${scale}x</option>`).join('')}</select></label><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
+      <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : 'Час іде природно'}</span></div><div class="control-actions"><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
     </div>
   `;
   const harvestTons = state.batches.reduce((total, batch) => total + batch.quantityTons, 0);
@@ -413,7 +439,6 @@ function render(): void {
         </aside>
       </div>
       <div class="yard-actions" aria-label="Дії господарства">
-        <button type="button" class="next-day" data-action="next-day" data-focus-key="next-day" ${advanceBusy ? 'disabled aria-busy="true"' : ''}>${icon('skip', 20)}<span>${advanceBusy ? 'Виконується…' : 'Наступний день'}</span></button>
         <button type="button" class="estate-open" data-action="open-estate" data-focus-key="estate-open">${icon('warehouse', 19)}<span>Господарство</span></button>
       </div>
       ${notice ? `<div class="premium-message" role="status" aria-live="polite">${notice}</div>` : ''}
@@ -536,46 +561,7 @@ function render(): void {
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
     button.addEventListener('click', () => {
-      issue({ commandKey: `pause-${state.gameMinute}-${!state.isPaused}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
-    });
-  });
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="next-day"]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (advanceBusy) return;
-      advanceBusy = true;
-      render();
-      window.requestAnimationFrame(() => {
-        const advanced = advanceToNextDay(() => state, (command) => issue(command, false, false));
-        if (advanced) notice = `Настав ${formatGameDateTime(state.calendarDate, state.gameMinute % 1440)}.`;
-        advanceBusy = false;
-        void persist();
-        render();
-      });
-    });
-  });
-  appRoot.querySelectorAll<HTMLSelectElement>('[data-action="time-scale"]').forEach((select) => {
-    select.addEventListener('change', (event) => {
-    const timeScale = Number((event.currentTarget as HTMLSelectElement).value);
-    const selectedScale = TIME_SCALES.find((scale) => scale === timeScale);
-    if (selectedScale === undefined) return;
-    issue({
-      commandKey: `time-scale-${state.gameMinute}-${timeScale}`,
-      commandType: 'SET_TIME_SCALE',
-      payload: { timeScale: selectedScale },
-      issuedAtGameMinute: state.gameMinute,
-    });
-    });
-  });
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-time-scale]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const timeScale = TIME_SCALES.find((scale) => scale === Number(button.dataset.timeScale));
-      if (timeScale === undefined || state.isPaused) return;
-      issue({
-        commandKey: `time-scale-${state.gameMinute}-${timeScale}`,
-        commandType: 'SET_TIME_SCALE',
-        payload: { timeScale },
-        issuedAtGameMinute: state.gameMinute,
-      });
+      issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="open-estate"]')?.addEventListener('click', () => {
@@ -864,12 +850,12 @@ if (offlineMinutes > 0) {
   });
   if (result.ok) {
     state = result.state;
-    state.lastRealTimestamp = Date.now();
     notice = `Світ оновлено за час відсутності: ${(offlineMinutes / 60).toFixed(1)} ігрових год.`;
   } else {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${result.code}`;
   }
 }
+state.lastRealTimestamp = Date.now();
 render();
 if (!saveDisabled) void persist();
 
@@ -897,12 +883,13 @@ window.setInterval(() => {
   const previousStage = state.field.stage;
   const previousTaskId = state.activeTask?.taskId ?? null;
   const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
-  issue({
-    commandKey: `tick-${state.gameMinute}`,
-    commandType: 'ADVANCE_TIME',
-    payload: { minutes: 15 * state.timeScale },
-    issuedAtGameMinute: state.gameMinute,
-  }, false);
+  const previousMinute = state.gameMinute;
+  if (!syncClock(Date.now())) {
+    render();
+    return;
+  }
+  if (state.gameMinute === previousMinute) return;
+  void persist();
   const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
   const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
   const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
@@ -913,4 +900,4 @@ window.setInterval(() => {
   const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
     || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
   if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
-}, 12_500);
+}, 1_000);

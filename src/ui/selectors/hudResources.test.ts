@@ -4,7 +4,7 @@ import { assumptions } from '../../core/config';
 import { selectHudResources } from './hudResources';
 
 describe('селектор ресурсів HUD', () => {
-  it('читає касу, пальне, зерно, погоду й швидкість без вигаданих значень', () => {
+  it('читає касу, пальне, зерно, погоду й паузу без вигаданих значень', () => {
     const state = createInitialState();
     expect(selectHudResources(state)).toEqual({
       cashUah: state.balance.UAH,
@@ -16,7 +16,6 @@ describe('селектор ресурсів HUD', () => {
         temperatureC: null,
       },
       isPaused: state.isPaused,
-      timeScale: state.timeScale,
     });
 
     state.fuelStockLiters = assumptions.fuelStoreCapacityLiters / 2;

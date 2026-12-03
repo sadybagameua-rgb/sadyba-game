@@ -27,7 +27,6 @@ export function renderAppShell(state: WorldState, gameScreen: string, overlays =
     ? gameScreen
     : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
-  const speedOptions = [1, 2, 5, 10, 24] as const;
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>
@@ -46,7 +45,6 @@ export function renderAppShell(state: WorldState, gameScreen: string, overlays =
           <div class="hud-chip hud-fuel" aria-label="Пальне: ${formatLiters(resources.fuel.liters)} з ${formatLiters(resources.fuel.capacityLiters)}">${icon('fuel', 20)}<span><strong>${formatLiters(resources.fuel.liters)} / ${formatLiters(resources.fuel.capacityLiters)}</strong><small>ПАЛЬНЕ</small><i role="progressbar" aria-label="Запас пального" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i></span></div>
           <div class="hud-chip" aria-label="Зерно: ${formatTons(resources.grainTons)}">${icon('wheat', 20)}<span><strong>${formatTons(resources.grainTons)}</strong><small>ЗЕРНО</small></span></div>
           <div class="hud-chip" aria-label="Погода: ${resources.weather.label}">${icon(resources.weather.kind === 'RAIN' ? 'rain' : 'sun', 20)}<span><strong>${resources.weather.label} · —</strong><small>ПОГОДА</small></span></div>
-          <div class="hud-speed" role="group" aria-label="Швидкість симуляції">${speedOptions.map((speed) => `<button type="button" data-time-scale="${speed}" aria-pressed="${resources.timeScale === speed}" ${resources.isPaused ? 'disabled' : ''}>${speed}×</button>`).join('')}</div>
         </div>
       </header>
       <div class="app-content" id="main-content" tabindex="-1">${gameContent}</div>
