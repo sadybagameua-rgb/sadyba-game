@@ -9,6 +9,7 @@ import {
   getRegion, getResource, getRoute, machineryCatalog, staffCatalog,
 } from './data/catalog';
 import { renderAppShell } from './ui/AppShell';
+import { isFieldCropId, type FieldCropId } from './ui/fieldConstants';
 import { formatGameDateTime, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
@@ -45,7 +46,7 @@ let notice = '';
 let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
-let selectedCropId: 'C-03' | 'C-08' = 'C-03';
+let selectedCropId: FieldCropId = 'C-03';
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
 let estateDrawerOpen = false;
@@ -610,7 +611,7 @@ function render(): void {
   appRoot.querySelectorAll<HTMLSelectElement>('[data-crop-choice]').forEach((select) => {
     select.addEventListener('change', (event) => {
       const value = (event.currentTarget as HTMLSelectElement).value;
-      if (value === 'C-03' || value === 'C-08') {
+      if (isFieldCropId(value)) {
         selectedCropId = value;
         render();
       }

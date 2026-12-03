@@ -1,5 +1,6 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
+import { FIELD_CROP_IDS } from '../../fieldConstants';
 import { formatMoney } from '../../format';
 import { messageForCode } from '../../messageForCode';
 import { selectFieldWorks, selectSowingWindow, type FieldWorkType } from '../../selectors/fieldWorks';
@@ -21,7 +22,7 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
     </section>` : '<p>На полі зараз немає активної роботи.</p>'}
     <label class="polya-crop-choice">Культура для посіву
       <select data-crop-choice data-focus-key="polya-crop-choice" aria-label="Культура для посіву">
-        ${(['C-03', 'C-08'] as const).map((id) => `<option value="${id}"${id === cropId ? ' selected' : ''}>${getCrop(id).name}</option>`).join('')}
+        ${FIELD_CROP_IDS.map((id) => `<option value="${id}"${id === cropId ? ' selected' : ''}>${getCrop(id).name}</option>`).join('')}
       </select>
     </label>
     <p class="polya-sowing-window">${inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном'}</p>

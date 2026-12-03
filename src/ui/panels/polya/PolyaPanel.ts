@@ -1,5 +1,6 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
+import { isFieldCropId } from '../../fieldConstants';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
 import { selectFieldMachines } from '../../selectors/fieldMachines';
@@ -71,7 +72,7 @@ function formatWindowDate(value: string): string {
 
 function getCropName(cropId: string | null): string {
   if (!cropId) return '—';
-  if (cropId === 'C-03' || cropId === 'C-08') return getCrop(cropId).name;
+  if (isFieldCropId(cropId)) return getCrop(cropId).name;
   return cropId;
 }
 
