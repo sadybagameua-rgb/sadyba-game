@@ -44,7 +44,7 @@ npm run audit:ui
 - `DECISIONS.md` — оборотні рішення щодо прогалин у специфікації.
 - `AUDIT.md` — аудит наявних систем, меж MVP та план безпечної еволюції Simulation Engine.
 - `ROADMAP.md`, `PROGRESS.md` — етапи та фактичний стан реалізації.
-- `docs/UI_VISION.md`, `docs/REVIEW_CHECKLIST.md`, `docs/mockups/` — бачення інтерфейсу («чистий менеджмент», карта екранів, стиль, епіки) та чек-лист рев'ю PR.
+- `docs/UI_VISION.md`, `docs/ROADMAP-v2.md`, `docs/REVIEW_CHECKLIST.md`, `docs/mockups/` (v2 — `docs/mockups/v2/`) — бачення інтерфейсу («чистий менеджмент», карта екранів, стиль, епіки) та чек-лист рев'ю PR.
 
 Ціни культур, стартовий бюджет і календар посіву походять із наданої специфікації. Відсутні в ній числові параметри сценарію винесені до `src/core/config.ts` і позначені `ASSUMPTION`.
 
