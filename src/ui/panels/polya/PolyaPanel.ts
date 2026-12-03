@@ -1,5 +1,6 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
+import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
 
 const TABS = [
@@ -47,6 +48,19 @@ function formatProgress(progressPct: number): string {
   return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 1 }).format(progressPct);
 }
 
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(value);
+}
+
+function formatPercent(value: number | null): string {
+  return value === null ? '—' : `${formatNumber(value)} %`;
+}
+
+function formatWindowDate(value: string): string {
+  const [month, day] = value.split('-');
+  return `${day}.${month}`;
+}
+
 function getCropName(cropId: string | null): string {
   if (!cropId) return '—';
   if (cropId === 'C-03' || cropId === 'C-08') return getCrop(cropId).name;
@@ -88,6 +102,88 @@ function renderRotationStrip(field: FieldViewModel): string {
   `;
 }
 
+function renderStateRows(rows: Array<[string, string]>): string {
+  return rows.map(([label, value]) => `
+    <div class="polya-state-row">
+      <dt>${label}</dt>
+      <dd>${value}</dd>
+    </div>
+  `).join('');
+}
+
+function renderFieldState(field: FieldViewModel, state: WorldState): string {
+  const status = !field.leased ? 'До оренди' : !field.soilAnalyzed ? 'До аналізу' : 'Ґрунт проаналізовано';
+  const readyAt = field.stage === 'GROWING' && field.growthRemainingMinutes > 0
+    ? formatGameDateTime(state.calendarDate, state.gameMinute % 1440 + field.growthRemainingMinutes)
+    : '—';
+  const cropRows: Array<[string, string]> = field.crop ? [
+    ['Культура', field.crop.name],
+    ['Вікно сівби', `${formatWindowDate(field.crop.sowingWindow.start)} — ${formatWindowDate(field.crop.sowingWindow.end)}`],
+    ['Вікно жнив', `${formatWindowDate(field.crop.harvestWindow.start)} — ${formatWindowDate(field.crop.harvestWindow.end)}`],
+    ['Норма висіву', `${formatNumber(field.crop.seedRateKgPerHa)} кг/га`],
+    ['Ціна за тонну', `${formatMoney(field.crop.basePriceUahPerTon)} / т`],
+    ['Цільова вологість', formatPercent(field.crop.targetMoisturePct)],
+    ['Зберігання', `${formatNumber(field.crop.storageMonths)} міс.`],
+  ] : [
+    ['Культура', '—'],
+    ['Вікно сівби', '—'],
+    ['Вікно жнив', '—'],
+    ['Норма висіву', '—'],
+    ['Ціна за тонну', '—'],
+    ['Цільова вологість', '—'],
+    ['Зберігання', '—'],
+  ];
+
+  return `
+    <div class="polya-state-content">
+      <div class="polya-state-status" role="status">${status}</div>
+      <div class="polya-state-grid">
+        <section class="polya-state-card">
+          <h2>Ділянка</h2>
+          <dl>${renderStateRows([
+    ['Площа', `${formatArea(field.areaHa)} га`],
+    ['Оренда за сезон', formatMoney(field.leaseCostUahPerSeason)],
+    ['Статус оренди', field.leased ? 'Орендовано' : 'Не орендовано'],
+    ['Аналіз ґрунту', field.soilAnalyzed ? 'Проведено' : 'Не проведено'],
+  ])}</dl>
+        </section>
+        <section class="polya-state-card">
+          <h2>Ґрунт</h2>
+          <dl>${renderStateRows([
+    ['Гумус', formatPercent(field.humusPct)],
+    ['Вологість', formatPercent(field.moisturePct)],
+    ['N', field.npk ? formatNumber(field.npk.n) : '—'],
+    ['P', field.npk ? formatNumber(field.npk.p) : '—'],
+    ['K', field.npk ? formatNumber(field.npk.k) : '—'],
+  ])}</dl>
+        </section>
+        <section class="polya-state-card">
+          <h2>Ріст</h2>
+          <dl>${renderStateRows([
+    ['Стадія', STAGE_LABELS[field.stage]],
+    ['Прогрес', formatPercent(field.progressPct)],
+    ['Орієнтовна готовність', readyAt],
+  ])}</dl>
+        </section>
+        <section class="polya-state-card">
+          <h2>Культура${field.crop?.assumption ? ' <span class="polya-assumption">ASSUMPTION</span>' : ''}</h2>
+          <dl>${renderStateRows(cropRows)}</dl>
+        </section>
+        <section class="polya-state-card polya-state-unavailable">
+          <h2>Інші показники</h2>
+          <dl>${renderStateRows([
+    ['Температура', '—'],
+    ['Вологість, мм', '—'],
+    ['GDD', '—'],
+    ['Прогноз урожаю', '—'],
+  ])}</dl>
+          <p>Температура, вологість у мм і GDD будуть після #8. Ядро не рахує прогноз урожаю.</p>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
 function renderEmptyState(tab: Exclude<(typeof TABS)[number], { id: 'map' }>): string {
   const messages: Record<Exclude<(typeof TABS)[number]['id'], 'map'>, string> = {
     stan: 'Детальний стан поля з’явиться в наступному кроці.',
@@ -106,7 +202,7 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
   const tabPanelId = 'polya-tabpanel';
 
   return `
-    <main class="polya-panel${activeTab.id === 'map' ? ' polya-map-active' : ''}" id="polya-panel-root">
+    <main class="polya-panel${activeTab.id === 'map' ? ' polya-map-active' : activeTab.id === 'stan' ? ' polya-state-active' : ''}" id="polya-panel-root">
       <header class="polya-panel-header">
         <h1>Поля</h1>
         <dl class="polya-field-summary" aria-label="Поточне поле">
@@ -126,7 +222,9 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
         ${activeTab.id === 'map'
     ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderRotationStrip(selectedField)}</div>`
-    : `<p>${renderEmptyState(activeTab)}</p>`}
+    : activeTab.id === 'stan'
+      ? renderFieldState(selectedField, state)
+      : `<p>${renderEmptyState(activeTab)}</p>`}
       </section>
     </main>
   `;
