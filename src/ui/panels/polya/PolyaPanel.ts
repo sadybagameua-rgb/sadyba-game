@@ -110,6 +110,17 @@ function renderRotationStrip(field: FieldViewModel): string {
   `;
 }
 
+function renderMapCrop(field: FieldViewModel): string {
+  const task = field.activeTask;
+  const count = task && task.kind !== 'DELIVERY' && task.machineUnitId ? 1 : 0;
+  return `<section class="polya-map-crop">
+    <h2>Культура</h2>
+    <p>${field.crop?.name ?? '—'}</p>
+    <button type="button" class="polya-machines-button" data-action="open-field-machines"
+      data-focus-key="field-machines-open"${count === 0 ? ' disabled title="На полі зараз немає техніки"' : ''}>Техніка на полі (${count})</button>
+  </section>`;
+}
+
 function renderStateRows(rows: Array<[string, string]>): string {
   return rows.map(([label, value]) => `
     <div class="polya-state-row">
@@ -229,7 +240,7 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
       <section class="polya-tab-panel" id="${tabPanelId}" role="tabpanel"
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
         ${activeTab.id === 'map'
-    ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderRotationStrip(selectedField)}</div>`
+    ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderMapCrop(selectedField)}${renderRotationStrip(selectedField)}</div>`
     : activeTab.id === 'stan'
       ? renderFieldState(selectedField, state)
       : `<p>${renderEmptyState(activeTab)}</p>`}

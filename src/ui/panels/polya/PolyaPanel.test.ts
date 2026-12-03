@@ -116,6 +116,7 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('role="listbox" aria-label="Схематична мапа полів"');
     expect(panel).toContain('role="option" aria-label="FIELD-01 · 20 га · — · 0 %" aria-selected="true"');
     expect(panel).toContain('Не орендовано');
+    expect(panel).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
     expect(panel).toContain('title="буде після правила сівозміни в ядрі"');
     expect(panel).toContain('aria-label="Не визначено: буде після правила сівозміни в ядрі"');
