@@ -2,6 +2,8 @@ import type { WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
+import { renderFieldPlan } from './renderFieldPlan';
+import { renderFieldProgress } from './renderFieldProgress';
 
 const TABS = [
   { id: 'map', label: 'Мапа й сівозміна', hash: '#/polya' },
@@ -68,22 +70,28 @@ function getCropName(cropId: string | null): string {
 }
 
 function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string): string {
-  const rowHeight = 130;
+  const selectedField = fields.find((field) => field.fieldId === selectedFieldId);
+  if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
+  const task = selectedField.activeTask?.kind === 'DELIVERY' ? null : selectedField.activeTask;
   return `
-    <svg class="polya-field-map" role="listbox" aria-label="Схематична мапа полів"
-      viewBox="0 0 760 ${fields.length * rowHeight}">
-      ${fields.map((field, index) => {
+    ${renderFieldProgress(task)}
+    <div class="polya-field-map" role="listbox" aria-label="Схематична мапа полів">
+      ${fields.map((field) => {
     const selected = field.fieldId === selectedFieldId;
     const label = `${field.fieldId} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'} · ${formatProgress(field.progressPct)} %`;
     return `
-        <g class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
-          role="option" aria-label="${label}" aria-selected="${selected}" tabindex="0"
+        <button type="button" class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
+          role="option" aria-label="${label}" aria-selected="${selected}"
           data-field-id="${field.fieldId}" data-focus-key="polya-field-${field.fieldId}">
-          <rect class="polya-field-shape" x="8" y="${index * rowHeight + 8}" width="744" height="110" rx="14"></rect>
-          <text class="polya-field-label" x="28" y="${index * rowHeight + 77}">${label}</text>
-        </g>`;
+          ${renderFieldPlan(field)}
+          <span class="polya-field-label">${label}</span>
+        </button>`;
   }).join('')}
-    </svg>
+    </div>
+    <div class="polya-map-legend" aria-label="Легенда стадій">
+      ${(Object.entries(STAGE_LABELS) as Array<[FieldViewModel['stage'], string]>).map(([stage, label]) =>
+    `<span><i class="polya-legend-swatch stage-${stage.toLowerCase()}" aria-hidden="true"></i>${label}</span>`).join('')}
+    </div>
   `;
 }
 

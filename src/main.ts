@@ -550,7 +550,7 @@ function render(): void {
   });
 
   const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
-  appRoot.querySelectorAll<SVGGElement>('.polya-field-area[data-field-id]').forEach((area) => {
+  appRoot.querySelectorAll<HTMLButtonElement>('.polya-field-area[data-field-id]').forEach((area) => {
     const selectField = (): void => {
       const fieldId = area.dataset.fieldId;
       if (!fieldId || fieldId === selectedFieldId) return;
@@ -559,11 +559,6 @@ function render(): void {
       render();
     };
     area.addEventListener('click', selectField);
-    area.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      selectField();
-    });
   });
   polyaTabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
     button.addEventListener('click', () => {

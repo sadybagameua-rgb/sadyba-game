@@ -141,64 +141,121 @@
 }
 
 .polya-field-map {
-  display: block;
+  display: grid;
+  gap: var(--space-3);
   width: 100%;
   max-width: 760px;
-  height: auto;
   margin: 0 auto;
-  overflow: visible;
 }
 
 .polya-field-area {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--bg-0);
+  color: var(--text);
   cursor: pointer;
-  color: var(--bg-0);
 }
 
-.polya-field-shape {
-  fill: var(--bg-1);
-  stroke: var(--glass-border);
-  stroke-width: 2;
-  transition: stroke .15s ease, filter .15s ease;
-}
-
-.polya-field-area.stage-fallow {
+.polya-field-plan {
+  display: block;
+  width: 100%;
+  height: auto;
   color: var(--text);
 }
 
-.polya-field-area.stage-soil_analysis .polya-field-shape {
+.polya-plan-base,
+.polya-legend-swatch {
+  fill: var(--bg-1);
+  background: var(--bg-1);
+}
+
+.stage-soil_analysis .polya-plan-base,
+.polya-legend-swatch.stage-soil_analysis {
   fill: var(--gold-strong);
+  background: var(--gold-strong);
 }
 
-.polya-field-area.stage-sown .polya-field-shape {
+.stage-sown .polya-plan-base,
+.polya-legend-swatch.stage-sown {
   fill: var(--green);
+  background: var(--green);
 }
 
-.polya-field-area.stage-growing .polya-field-shape {
+.stage-growing .polya-plan-base,
+.polya-legend-swatch.stage-growing {
   fill: color-mix(in srgb, var(--green) 72%, var(--bg-1));
+  background: color-mix(in srgb, var(--green) 72%, var(--bg-1));
 }
 
-.polya-field-area.stage-ready .polya-field-shape {
+.stage-ready .polya-plan-base,
+.polya-legend-swatch.stage-ready {
   fill: var(--gold);
+  background: var(--gold);
 }
 
-.polya-field-area.stage-harvesting .polya-field-shape {
+.stage-harvesting .polya-plan-base,
+.polya-legend-swatch.stage-harvesting {
   fill: var(--red);
+  background: var(--red);
 }
 
-.polya-field-area.is-selected .polya-field-shape,
-.polya-field-area:focus-visible .polya-field-shape {
+.is-unknown-crop .polya-plan-base {
+  fill: var(--bg-1);
+}
+
+.polya-plan-pattern {
+  opacity: .35;
+}
+
+.polya-plan-done {
+  fill: var(--bg-0);
+  opacity: .45;
+}
+
+.polya-plan-outline {
+  fill: none;
   stroke: var(--gold-strong);
-  stroke-width: 5;
+  stroke-width: .06;
+}
+
+.polya-field-area.is-selected {
+  border-color: var(--gold);
 }
 
 .polya-field-area:focus-visible {
-  outline: none;
+  outline: 3px solid var(--gold-strong);
+  outline-offset: 3px;
 }
 
 .polya-field-label {
-  fill: currentColor;
-  font: 700 20px var(--font-ui);
-  pointer-events: none;
+  font: 700 var(--type-body)/1.4 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.polya-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text);
+  font-size: var(--type-label);
+}
+
+.polya-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.polya-legend-swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 2px;
 }
 
 .polya-rotation-strip {
@@ -364,10 +421,6 @@
   .polya-map-active .polya-summary-item dd,
   .polya-state-active .polya-summary-item dd {
     line-height: 1.15;
-  }
-
-  .polya-field-label {
-    font-size: 32px;
   }
 
   .polya-state-grid {

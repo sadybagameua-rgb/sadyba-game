@@ -30,7 +30,7 @@ export function renderFieldPlan(field: FieldViewModel, outline?: FieldOutline): 
   const pattern = knownCrop ? STAGE_PATTERNS[field.stage] : '';
   const done = field.activeTask ? taskDone(field.activeTask) : null;
 
-  return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}" viewBox="0 0 ${shape.width} ${shape.height}" aria-hidden="true" focusable="false">
+  return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}" viewBox="0 0 ${shape.width} ${shape.height}" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="${id}-outline"><path d="${shape.path}" /></clipPath>
     <pattern id="${id}-pattern" width=".08" height=".16" viewBox="0 0 10 10"><g fill="currentColor" stroke="currentColor" stroke-width=".6">${pattern}</g></pattern>
