@@ -1,7 +1,7 @@
 import type { FieldTask } from '../../../core/types';
-import { taskDone } from './renderFieldPlan';
+import { taskDone } from '../../selectors/taskProgress';
 
-const TASK_LABELS: Record<FieldTask['kind'], string> = {
+export const TASK_LABELS: Record<FieldTask['kind'], string> = {
   SOIL_ANALYSIS: 'Аналіз ґрунту',
   SOWING: 'Посів',
   HARVEST: 'Збір',

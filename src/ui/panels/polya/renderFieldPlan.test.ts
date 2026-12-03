@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../../core/initialState';
 import type { FieldTask } from '../../../core/types';
 import { selectFields } from '../../selectors/fields';
-import { renderFieldPlan, taskDone } from './renderFieldPlan';
+import { taskDone } from '../../selectors/taskProgress';
+import { renderFieldPlan } from './renderFieldPlan';
 
 const field = selectFields(createInitialState())[0];
 if (!field) throw new Error('FIELD_VIEW_MISSING');

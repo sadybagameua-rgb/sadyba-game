@@ -282,6 +282,94 @@
   outline-offset: 2px;
 }
 
+.field-machines-overlay {
+  position: fixed;
+  z-index: var(--z-modal);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, .75);
+}
+
+.field-machines-dialog {
+  width: min(100%, 900px);
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-lg);
+  background: var(--bg-0);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.field-machines-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.field-machines-header h2 {
+  margin: 0;
+  color: var(--gold-strong);
+  font: 700 var(--type-panel-title)/1.3 var(--font-display);
+}
+
+.field-machines-close {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--glass);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.field-machines-close:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
+
+.field-machines-content {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.field-machine-card {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass);
+}
+
+.field-machine-icon {
+  display: grid;
+  place-items: center;
+  color: var(--gold-strong);
+}
+
+.field-machine-card h3 {
+  margin: 0 0 var(--space-3);
+  font: 700 var(--type-panel-title)/1.3 var(--font-display);
+}
+
+.field-machine-card p,
+.field-machines-content > p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
 .polya-map-legend span {
   display: inline-flex;
   align-items: center;
@@ -422,6 +510,22 @@
 }
 
 @media (max-width: 600px) {
+  .field-machines-overlay {
+    padding: 0;
+  }
+
+  .field-machines-dialog {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .field-machine-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .app-content > .polya-panel {
     padding: 12px;
   }

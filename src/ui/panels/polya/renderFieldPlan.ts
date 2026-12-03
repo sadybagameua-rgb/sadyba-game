@@ -1,5 +1,5 @@
-import type { ActiveTask } from '../../../core/types';
 import type { FieldViewModel } from '../../selectors/fields';
+import { taskDone } from '../../selectors/taskProgress';
 
 export interface FieldOutline {
   width: number;
@@ -15,11 +15,6 @@ const STAGE_PATTERNS: Record<FieldViewModel['stage'], string> = {
   READY: '<path d="M2 0v10 M7 0v10 M0 2l2 2 2-2 M5 6l2 2 2-2" />',
   HARVESTING: '<path d="M0 2h10 M0 7h10" />',
 };
-
-export function taskDone(task: ActiveTask): number {
-  if (task.durationMinutes <= 0) return 0;
-  return Math.max(0, Math.min(1, 1 - task.remainingMinutes / task.durationMinutes));
-}
 
 export function renderFieldPlan(field: FieldViewModel, outline?: FieldOutline): string {
   const width = Math.sqrt(field.areaHa * 2);

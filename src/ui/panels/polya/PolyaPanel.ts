@@ -2,6 +2,7 @@ import type { WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
+import { selectFieldMachines } from '../../selectors/fieldMachines';
 import { renderFieldPlan } from './renderFieldPlan';
 import { renderFieldProgress } from './renderFieldProgress';
 
@@ -110,9 +111,8 @@ function renderRotationStrip(field: FieldViewModel): string {
   `;
 }
 
-function renderMapCrop(field: FieldViewModel): string {
-  const task = field.activeTask;
-  const count = task && task.kind !== 'DELIVERY' && task.machineUnitId ? 1 : 0;
+function renderMapCrop(field: FieldViewModel, state: WorldState): string {
+  const count = selectFieldMachines(state, field.fieldId).length;
   return `<section class="polya-map-crop">
     <h2>Культура</h2>
     <p>${field.crop?.name ?? '—'}</p>
@@ -240,7 +240,7 @@ export function renderPolyaPanel(state: WorldState, hash: string, selectedFieldI
       <section class="polya-tab-panel" id="${tabPanelId}" role="tabpanel"
         aria-labelledby="polya-tab-${activeTab.id}" tabindex="0">
         ${activeTab.id === 'map'
-    ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderMapCrop(selectedField)}${renderRotationStrip(selectedField)}</div>`
+    ? `<div class="polya-map-content">${renderFieldMap(fields, selectedField.fieldId)}${renderMapCrop(selectedField, state)}${renderRotationStrip(selectedField)}</div>`
     : activeTab.id === 'stan'
       ? renderFieldState(selectedField, state)
       : `<p>${renderEmptyState(activeTab)}</p>`}
