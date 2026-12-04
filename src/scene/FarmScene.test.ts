@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createInitialState } from '../core/initialState';
 import { createFarmVisuals } from './FarmScene';
 import { sceneColor } from './themeColor';
-import { readSceneThemeToken } from './themeColor.testSupport.js';
+import { readSceneThemeToken } from './themeColor.testSupport';
 
 describe('farm visuals', () => {
   beforeEach(() => {
@@ -26,14 +26,14 @@ describe('farm visuals', () => {
     visuals.update({ ...field, cropId: 'C-03', stage: 'READY', progressPct: 100 }, 'RAIN');
     expect(dispose).toHaveBeenCalledOnce();
     expect(geometryDispose).toHaveBeenCalledOnce();
-    expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-b3bfc0'));
-    expect((visuals.scene.fog as THREE.Fog).color.getHex()).toBe(sceneColor('scene-color-b3bfc0'));
+    expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-sky-rain'));
+    expect((visuals.scene.fog as THREE.Fog).color.getHex()).toBe(sceneColor('scene-color-sky-rain'));
     expect(visuals.sun.intensity).toBe(1.1);
     const activeInstances: THREE.InstancedMesh[] = [];
     visuals.scene.traverse((object) => { if (object instanceof THREE.InstancedMesh) activeInstances.push(object); });
     expect(activeInstances.filter((mesh) => mesh.count > 70)).toHaveLength(2);
     visuals.update(field, 'CLEAR');
-    expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-d8cbb1'));
+    expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-sky-clear'));
     visuals.dispose();
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../core/initialState';
-import { readSceneThemeToken } from './themeColor.testSupport.js';
+import { readSceneThemeToken } from './themeColor.testSupport';
 
 const rendererMocks = vi.hoisted(() => {
   const instances: MockRenderer[] = [];

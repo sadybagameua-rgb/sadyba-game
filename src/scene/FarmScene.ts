@@ -30,47 +30,47 @@ function addFarmhouse(scene: THREE.Object3D): void {
   const { houseWidth, houseHeight, houseDepth } = visualAssumptions;
   const x = -10;
   const z = -7;
-  box(scene, [houseWidth, houseHeight, houseDepth], [x, houseHeight / 2, z], sceneColor('scene-color-e9e0ca'));
+  box(scene, [houseWidth, houseHeight, houseDepth], [x, houseHeight / 2, z], sceneColor('scene-color-farmhouse-wall'));
 
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(3, 2, 4),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-7b4938'), roughness: 0.94 }),
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-farmhouse-roof'), roughness: 0.94 }),
   );
   roof.position.set(x, houseHeight + 1, z);
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
   scene.add(roof);
 
-  box(scene, [0.85, 1.35, 0.12], [x, 0.68, z + houseDepth / 2 + 0.07], sceneColor('scene-color-624b38'));
-  box(scene, [0.62, 0.6, 0.1], [x - 1.15, 1.22, z + houseDepth / 2 + 0.08], sceneColor('scene-color-a6c8c0'));
-  box(scene, [0.62, 0.6, 0.1], [x + 1.15, 1.22, z + houseDepth / 2 + 0.08], sceneColor('scene-color-a6c8c0'));
-  box(scene, [0.2, 0.18, 0.14], [x + 0.32, 0.7, z + houseDepth / 2 + 0.15], sceneColor('scene-color-d4b267'));
+  box(scene, [0.85, 1.35, 0.12], [x, 0.68, z + houseDepth / 2 + 0.07], sceneColor('scene-color-farmhouse-door'));
+  box(scene, [0.62, 0.6, 0.1], [x - 1.15, 1.22, z + houseDepth / 2 + 0.08], sceneColor('scene-color-farmhouse-window'));
+  box(scene, [0.62, 0.6, 0.1], [x + 1.15, 1.22, z + houseDepth / 2 + 0.08], sceneColor('scene-color-farmhouse-window'));
+  box(scene, [0.2, 0.18, 0.14], [x + 0.32, 0.7, z + houseDepth / 2 + 0.15], sceneColor('scene-color-farmhouse-handle'));
 }
 
 function addBarn(scene: THREE.Object3D): void {
-  box(scene, [4.1, 2.7, 3.8], [9, 1.35, -7], sceneColor('scene-color-9c5e40'));
+  box(scene, [4.1, 2.7, 3.8], [9, 1.35, -7], sceneColor('scene-color-barn-wall'));
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(3.2, 2.3, 4),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-614738'), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-barn-roof'), roughness: 0.95 }),
   );
   roof.position.set(9, 3.65, -7);
   roof.rotation.y = Math.PI / 4;
   roof.castShadow = true;
   scene.add(roof);
-  box(scene, [1.7, 2.15, 0.14], [9, 1.08, -5.02], sceneColor('scene-color-573b2e'));
+  box(scene, [1.7, 2.15, 0.14], [9, 1.08, -5.02], sceneColor('scene-color-barn-door'));
 }
 
 function addSilo(scene: THREE.Object3D): void {
   const silo = new THREE.Mesh(
     new THREE.CylinderGeometry(1.05, 1.05, 3.8, 12),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-b9c2b1'), roughness: 0.7, metalness: 0.15 }),
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-silo'), roughness: 0.7, metalness: 0.15 }),
   );
   silo.position.set(12, 1.9, -3);
   silo.castShadow = true;
   scene.add(silo);
   const cap = new THREE.Mesh(
     new THREE.ConeGeometry(1.2, 0.8, 12),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-6a7c69'), roughness: 0.8 }),
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-silo-cap'), roughness: 0.8 }),
   );
   cap.position.set(12, 4.2, -3);
   scene.add(cap);
@@ -85,11 +85,11 @@ function addTrees(scene: THREE.Object3D): void {
   ];
   const trunks = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.13, 0.2, 1.45, 7),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-75563a'), roughness: 1 }), positions.length,
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-tree-trunk'), roughness: 1 }), positions.length,
   );
   const crowns = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.95, 1),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-56764a'), roughness: 1, flatShading: true }), positions.length,
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-tree-crown'), roughness: 1, flatShading: true }), positions.length,
   );
   const dummy = new THREE.Object3D();
   positions.forEach(([x, z, scale], index) => {
@@ -108,16 +108,16 @@ function addTrees(scene: THREE.Object3D): void {
 
 function addVillage(scene: THREE.Object3D): void {
   const houses: [number, number, number, number][] = [
-    [-18, -13, sceneColor('scene-color-e6d4ad'), sceneColor('scene-color-925941')], [-13, -16, sceneColor('scene-color-d8c6a1'), sceneColor('scene-color-705048')],
-    [-7, -17, sceneColor('scene-color-e3d7ba'), sceneColor('scene-color-9a6249')], [0, -18, sceneColor('scene-color-cbb99a'), sceneColor('scene-color-79564a')],
-    [7, -17, sceneColor('scene-color-e8d8ae'), sceneColor('scene-color-9c5e40')], [14, -15, sceneColor('scene-color-cfc2a1'), sceneColor('scene-color-76513d')],
+    [-18, -13, sceneColor('scene-color-village-wall-northwest'), sceneColor('scene-color-village-roof-northwest')], [-13, -16, sceneColor('scene-color-village-wall-west'), sceneColor('scene-color-village-roof-west')],
+    [-7, -17, sceneColor('scene-color-village-wall-north'), sceneColor('scene-color-village-roof-north')], [0, -18, sceneColor('scene-color-village-wall-center'), sceneColor('scene-color-village-roof-center')],
+    [7, -17, sceneColor('scene-color-village-wall-northeast'), sceneColor('scene-color-barn-wall')], [14, -15, sceneColor('scene-color-village-wall-east'), sceneColor('scene-color-village-roof-east')],
   ];
   const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 1.8, 2.4),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-ffffff'), roughness: 0.9 }), houses.length);
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-instance-base'), roughness: 0.9 }), houses.length);
   const roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 1.35, 4),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-ffffff'), roughness: 0.95 }), houses.length);
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-instance-base'), roughness: 0.95 }), houses.length);
   const windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.65, 0.08),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-acc5bb'), roughness: 0.9 }), houses.length);
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-village-window'), roughness: 0.9 }), houses.length);
   const dummy = new THREE.Object3D();
   houses.forEach(([x, z, wallColor, roofColor], index) => {
     dummy.position.set(x, 0.9, z);
@@ -138,7 +138,7 @@ function addVillage(scene: THREE.Object3D): void {
   walls.castShadow = true;
   roofs.castShadow = true;
   scene.add(walls, roofs, windows);
-  box(scene, [45, 0.04, 2.6], [0, -0.07, -11.3], sceneColor('scene-color-b19c79'));
+  box(scene, [45, 0.04, 2.6], [0, -0.07, -11.3], sceneColor('scene-color-road'));
 }
 
 function addField(scene: THREE.Object3D, field: Field): void {
@@ -146,7 +146,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
   const surface = new THREE.Mesh(
     new THREE.PlaneGeometry(fieldWidth, fieldDepth),
     new THREE.MeshStandardMaterial({
-      color: field.cropId ? sceneColor('scene-color-756342') : sceneColor('scene-color-6d5a3f'),
+      color: field.cropId ? sceneColor('scene-color-planted-ground') : sceneColor('scene-color-bare-soil'),
       roughness: 1,
     }),
   );
@@ -156,7 +156,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
   scene.add(surface);
 
   const furrowMaterial = new THREE.MeshStandardMaterial({
-    color: field.cropId ? sceneColor('scene-color-5d633e') : sceneColor('scene-color-947b54'),
+    color: field.cropId ? sceneColor('scene-color-planted-soil') : sceneColor('scene-color-bare-field'),
     roughness: 1,
   });
   for (let row = 0; row < cropRows; row += 1) {
@@ -170,7 +170,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
   const height = field.stage === 'READY' ? 0.72 : 0.2 + (field.progressPct / 100) * 0.48;
   const plantGeometry = new THREE.CylinderGeometry(0.028, 0.042, 1, 5);
   const plantMaterial = new THREE.MeshStandardMaterial({
-    color: field.cropId === 'C-03' ? sceneColor('scene-color-91a54d') : sceneColor('scene-color-688848'),
+    color: field.cropId === 'C-03' ? sceneColor('scene-color-barley-leaf') : sceneColor('scene-color-soybean-leaf'),
     roughness: 0.95,
   });
   const count = cropRows * plantsPerRow;
@@ -195,7 +195,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
   if (field.stage === 'READY') {
     const heads = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.075, 5, 4),
-      new THREE.MeshStandardMaterial({ color: field.cropId === 'C-03' ? sceneColor('scene-color-d8bd62') : sceneColor('scene-color-a4b962'), roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: field.cropId === 'C-03' ? sceneColor('scene-color-barley-ready') : sceneColor('scene-color-soybean-ready'), roughness: 1 }),
       count,
     );
     index = 0;
@@ -216,7 +216,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
 
 function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): void {
   if (weather === 'CLEAR') return;
-  const cloudMaterial = new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-aeb9bb'), roughness: 1 });
+  const cloudMaterial = new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-cloud'), roughness: 1 });
   for (let i = 0; i < 5; i += 1) {
     const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), cloudMaterial);
     cloud.scale.set(1.8, 0.62, 0.8);
@@ -225,7 +225,7 @@ function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): void {
   }
   const rain = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.018, 0.38, 0.018),
-    new THREE.MeshBasicMaterial({ color: sceneColor('scene-color-91bfd0'), transparent: true, opacity: 0.7 }),
+    new THREE.MeshBasicMaterial({ color: sceneColor('scene-color-rain'), transparent: true, opacity: 0.7 }),
     70,
   );
   const dummy = new THREE.Object3D();
@@ -261,10 +261,10 @@ function disposeObjects(root: THREE.Object3D): void {
 
 export function createFarmVisuals(): FarmVisuals {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(sceneColor('scene-color-d8cbb1'));
-  scene.fog = new THREE.Fog(sceneColor('scene-color-d8cbb1'), 34, 85);
-  scene.add(new THREE.HemisphereLight(sceneColor('scene-color-ffeed6'), sceneColor('scene-color-70694f'), 1.8));
-  const sun = new THREE.DirectionalLight(sceneColor('scene-color-ffd5a5'), 2.3);
+  scene.background = new THREE.Color(sceneColor('scene-color-sky-clear'));
+  scene.fog = new THREE.Fog(sceneColor('scene-color-sky-clear'), 34, 85);
+  scene.add(new THREE.HemisphereLight(sceneColor('scene-color-sky-light'), sceneColor('scene-color-ground-light'), 1.8));
+  const sun = new THREE.DirectionalLight(sceneColor('scene-color-sunlight'), 2.3);
   sun.position.set(-12, 25, 16);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -276,7 +276,7 @@ export function createFarmVisuals(): FarmVisuals {
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(visualAssumptions.groundWidth, visualAssumptions.groundDepth),
-    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-82976b'), roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-ground'), roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.12;
@@ -307,7 +307,7 @@ export function createFarmVisuals(): FarmVisuals {
       }
       const raining = weather === 'RAIN';
       rainGroup.visible = raining;
-      const color = raining ? sceneColor('scene-color-b3bfc0') : sceneColor('scene-color-d8cbb1');
+      const color = raining ? sceneColor('scene-color-sky-rain') : sceneColor('scene-color-sky-clear');
       (scene.background as THREE.Color).setHex(color);
       (scene.fog as THREE.Fog).color.setHex(color);
       sun.intensity = raining ? 1.1 : 2.3;

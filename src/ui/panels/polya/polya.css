@@ -2,49 +2,49 @@
   width: min(100%, 1120px);
   min-height: 100%;
   margin: 0 auto;
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(var(--space-l), 3vw, var(--space-xxl));
   color: var(--text);
   pointer-events: auto;
 }
 
 .polya-panel-header {
   display: grid;
-  gap: var(--space-4);
-  padding: clamp(var(--space-4), 3vw, var(--space-6));
+  gap: var(--space-l);
+  padding: clamp(var(--space-l), 3vw, var(--space-xl));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   background: var(--glass-strong);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--color-ffffff0f);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--color-surface-highlight);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
 .polya-panel-header h1 {
   margin: 0;
   color: var(--text);
-  font: 700 clamp(var(--type-size-24px), 3vw, var(--type-size-32px))/1.2 var(--font-display);
+  font: 700 clamp(var(--type-hero-min), 3vw, var(--type-panel-hero-max))/1.2 var(--font-display);
 }
 
 .polya-field-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
-  gap: var(--space-2);
+  gap: var(--space-s);
   margin: 0;
 }
 
 .polya-summary-item {
   min-width: 0;
-  padding: var(--space-10px) var(--space-3);
+  padding: var(--space-panel-gap) var(--space-m);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--bg-0);
 }
 
 .polya-summary-item dt {
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-xxs);
   color: var(--text-dim);
   font-size: var(--type-label);
   font-weight: 600;
-  letter-spacing: var(--tracking-04em);
+  letter-spacing: var(--tracking-field-positive);
 }
 
 .polya-summary-item dd {
@@ -58,9 +58,9 @@
 .polya-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: var(--space-4) 0;
-  padding: var(--space-1);
+  gap: var(--space-s);
+  margin: var(--space-l) 0;
+  padding: var(--space-xxs);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass-strong);
@@ -69,9 +69,9 @@
 .polya-tab {
   min-width: 0;
   min-height: 48px;
-  padding: var(--space-2) var(--space-10px);
+  padding: var(--space-s) var(--space-panel-gap);
   border: 1px solid var(--transparent);
-  border-radius: var(--radius-10px);
+  border-radius: var(--radius-m);
   background: var(--transparent);
   color: var(--text-dim);
   cursor: pointer;
@@ -81,7 +81,7 @@
 
 .polya-tab[aria-selected="true"] {
   border-color: var(--gold);
-  background: var(--color-e8b54a1f);
+  background: var(--color-accent-subtle-bg);
   color: var(--text);
   box-shadow: var(--gold-glow);
 }
@@ -94,11 +94,11 @@
 
 .polya-tab-panel {
   min-height: 190px;
-  padding: clamp(var(--space-20px), 4vw, var(--space-36px));
+  padding: clamp(var(--space-page-inset), 4vw, var(--space-empty-panel-inset));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   background: var(--glass-strong);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--color-ffffff0f);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--color-surface-highlight);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
@@ -111,7 +111,7 @@
 
 .polya-map-content {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-l);
 }
 
 .polya-operation-progress {
@@ -132,9 +132,9 @@
 .polya-operation-label {
   position: relative;
   display: block;
-  padding: var(--space-2);
+  padding: var(--space-s);
   color: var(--text);
-  background: var(--color-0b1d14cc);
+  background: var(--color-progress-label-bg);
   font-size: var(--type-body);
   font-weight: 700;
   text-align: center;
@@ -142,7 +142,7 @@
 
 .polya-field-map {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-m);
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
@@ -150,10 +150,10 @@
 
 .polya-field-area {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-s);
   min-width: 0;
   min-height: 44px;
-  padding: var(--space-2);
+  padding: var(--space-s);
   border: 2px solid var(--transparent);
   border-radius: var(--radius);
   background: var(--bg-0);
@@ -251,16 +251,16 @@
 .polya-map-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-s) var(--space-m);
   color: var(--text);
   font-size: var(--type-label);
 }
 
 .polya-map-crop {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-s);
   justify-items: start;
-  padding: var(--space-3);
+  padding: var(--space-m);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--bg-0);
@@ -273,7 +273,7 @@
 
 .polya-machines-button {
   min-height: 44px;
-  padding: var(--space-2) var(--space-14px);
+  padding: var(--space-s) var(--space-section-inset);
   border: 1px solid var(--gold);
   border-radius: var(--radius);
   background: var(--glass);
@@ -299,8 +299,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: var(--space-6);
-  background: var(--color-000000bf);
+  padding: var(--space-xl);
+  background: var(--color-modal-backdrop);
   pointer-events: auto;
 }
 
@@ -308,7 +308,7 @@
   width: min(100%, 900px);
   max-height: 100%;
   overflow: auto;
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(var(--space-l), 3vw, var(--space-xxl));
   border: 1px solid var(--gold);
   border-radius: var(--radius-lg);
   background: var(--bg-0);
@@ -320,7 +320,7 @@
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-m);
 }
 
 .field-machines-header h2 {
@@ -349,16 +349,16 @@
 
 .field-machines-content {
   display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  gap: var(--space-m);
+  margin-top: var(--space-l);
 }
 
 .field-machine-card {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: var(--space-l);
+  padding: var(--space-l);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass);
@@ -371,13 +371,13 @@
 }
 
 .field-machine-card h3 {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-m);
   font: 700 var(--type-panel-title)/1.3 var(--font-display);
 }
 
 .field-machine-card p,
 .field-machines-content > p {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-s);
   font-size: var(--type-body);
   line-height: 1.4;
 }
@@ -385,21 +385,21 @@
 .polya-map-legend span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-5px);
+  gap: var(--space-detail-gap);
 }
 
 .polya-legend-swatch {
   width: 12px;
   height: 12px;
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-2px);
+  border-radius: var(--radius-swatch);
 }
 
 .polya-rotation-strip {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-m);
+  padding: var(--space-m);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--bg-0);
@@ -413,14 +413,14 @@
   color: var(--text-dim);
   font-size: var(--type-label);
   font-weight: 600;
-  letter-spacing: var(--tracking-04em);
+  letter-spacing: var(--tracking-field-positive);
 }
 
 .polya-rotation-strip p {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  gap: var(--space-s);
+  margin-top: var(--space-xxs);
   color: var(--text);
   font-size: var(--type-body);
   font-weight: 650;
@@ -434,17 +434,17 @@
 
 .polya-state-content {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-m);
 }
 
 .polya-works {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-l);
 }
 
 .polya-history {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-m);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -464,7 +464,7 @@
 
 .polya-crop-choice {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-s);
   color: var(--text);
   font-size: var(--type-body);
 }
@@ -473,7 +473,7 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: var(--space-2);
+  padding: var(--space-s);
   border: 1px solid var(--gold);
   border-radius: var(--radius);
   color: var(--text);
@@ -482,12 +482,12 @@
 }
 
 .polya-works .polya-machines-button {
-  margin-top: var(--space-3);
+  margin-top: var(--space-m);
 }
 
 .polya-tab-panel .polya-work-reason,
 .polya-notice {
-  margin: var(--space-3) 0;
+  margin: var(--space-m) 0;
   color: var(--text);
   font-size: var(--type-body);
   line-height: 1.4;
@@ -495,9 +495,9 @@
 
 .polya-state-status {
   justify-self: start;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-s) var(--space-m);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-999px);
+  border-radius: var(--radius-status-pill);
   background: var(--bg-0);
   color: var(--gold-strong);
   font-size: var(--type-body);
@@ -507,12 +507,12 @@
 .polya-state-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-m);
 }
 
 .polya-state-card {
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-l);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass);
@@ -520,14 +520,14 @@
 }
 
 .polya-state-card h2 {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-m);
   color: var(--text);
   font: 700 var(--type-panel-title)/1.25 var(--font-display);
 }
 
 .polya-state-card dl {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-s);
   margin: 0;
 }
 
@@ -535,9 +535,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   align-items: baseline;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-e8b54a1f);
+  gap: var(--space-s);
+  padding-bottom: var(--space-s);
+  border-bottom: 1px solid var(--color-accent-subtle-bg);
 }
 
 .polya-state-row:last-child {
@@ -567,11 +567,11 @@
 .polya-assumption {
   color: var(--gold-strong);
   font: 600 var(--type-label)/1.3 var(--font-ui);
-  letter-spacing: var(--tracking-04em);
+  letter-spacing: var(--tracking-field-positive);
 }
 
 .polya-state-unavailable p {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-m) 0 0;
   color: var(--text-dim);
   font-size: var(--type-label);
   line-height: 1.45;
@@ -595,7 +595,7 @@
   }
 
   .app-content > .polya-panel {
-    padding: var(--space-3);
+    padding: var(--space-m);
   }
 
   .polya-tabs {
@@ -603,28 +603,28 @@
   }
 
   .polya-tab {
-    padding-inline: var(--space-2);
+    padding-inline: var(--space-s);
   }
 
   .polya-map-active .polya-summary-item,
   .polya-state-active .polya-summary-item {
-    padding: var(--space-2px) var(--space-2);
+    padding: var(--space-compact-inset) var(--space-s);
   }
 
   .polya-map-active .polya-panel-header,
   .polya-state-active .polya-panel-header {
-    gap: var(--space-2);
-    padding-block: var(--space-3);
+    gap: var(--space-s);
+    padding-block: var(--space-m);
   }
 
   .polya-map-active .polya-field-summary,
   .polya-state-active .polya-field-summary {
-    row-gap: var(--space-1);
+    row-gap: var(--space-xxs);
   }
 
   .polya-map-active .polya-summary-item dt,
   .polya-state-active .polya-summary-item dt {
-    margin-bottom: var(--space-2px);
+    margin-bottom: var(--space-compact-inset);
   }
 
   .polya-map-active .polya-summary-item dd,
