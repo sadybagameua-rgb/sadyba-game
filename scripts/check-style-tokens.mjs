@@ -8,20 +8,8 @@ const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/i;
 const spacingProperty = /^(?:(?:margin|padding)(?:-[\w-]+)?|(?:row-|column-)?gap|border(?:-[\w-]+)?-radius|box-shadow|text-shadow)$/;
 
 function withoutVariables(value) {
-  let result = '';
-  for (let index = 0; index < value.length; index += 1) {
-    if (value.slice(index, index + 4) !== 'var(') {
-      result += value[index];
-      continue;
-    }
-    let depth = 1;
-    for (index += 4; index < value.length && depth; index += 1) {
-      if (value[index] === '(') depth += 1;
-      if (value[index] === ')') depth -= 1;
-    }
-    index -= 1;
-  }
-  return result;
+  // Ignore token names, but still inspect fallback values.
+  return value.replace(/\bvar\s*\(\s*--[\w-]+/g, 'var(');
 }
 
 export function styleTokenViolations(source, isTheme = false) {
@@ -30,6 +18,9 @@ export function styleTokenViolations(source, isTheme = false) {
   for (const [, property, value] of clean.matchAll(/(?:^|(?<=[;{}\n]))\s*([\w-]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/g)) {
     if (property.startsWith('--') && /!important|\binherit\b/i.test(value)) {
       violations.push(`${property}: !important/inherit must be direct declarations`);
+    }
+    if (isTheme && /^--(?:scene-)?color-[\da-f]{6,8}$|^--shadow-[\da-f]{8}$/.test(property)) {
+      violations.push(`${property}: name tokens by semantic role, not color or hash`);
     }
     if (isTheme) continue;
     const literal = withoutVariables(value);
@@ -60,10 +51,13 @@ async function checkSources() {
         : colorLiteral.test(source) ? ['color literal outside theme.css'] : [];
       // Inline style values in TS use camelCase properties and quoted strings.
       if (entry.name.endsWith('.ts')) {
-        for (const [, property, value] of source.matchAll(/\b([a-zA-Z]+):\s*['"]([^'"]+)['"]/g)) {
+        for (const [, property, value] of source.matchAll(/['"]?\b([a-zA-Z]+)['"]?:\s*['"]([^'"]+)['"]/g)) {
           const cssProperty = property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
           if (!/^(?:color|background|fill|stroke|padding|margin|gap|border-radius|box-shadow|text-shadow)/.test(cssProperty)) continue;
           errors.push(...styleTokenViolations(`${cssProperty}: ${value};`));
+        }
+        for (const [, property, value] of source.matchAll(/\b(fill|stroke|color|background-color)=["']([^"']+)["']/g)) {
+          errors.push(...styleTokenViolations(`${property}: ${value};`));
         }
       }
       violations.push(...errors.map((error) => `${path}: ${error}`));

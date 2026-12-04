@@ -9,6 +9,8 @@ test('rejects literal colors and layout lengths outside the theme', () => {
   for (const property of ['padding', 'margin-inline', 'gap', 'border-top-left-radius', 'box-shadow', 'text-shadow']) {
     assert.notEqual(styleTokenViolations(`${property}: 2px;`).length, 0, property);
   }
+  assert.notEqual(styleTokenViolations('color: var(--color-bg, red);').length, 0);
+  assert.notEqual(styleTokenViolations('padding: var(--space-s, 2px);').length, 0);
 });
 
 test('allows tokens and direct important/inherit declarations but not token values', () => {
@@ -16,4 +18,5 @@ test('allows tokens and direct important/inherit declarations but not token valu
   assert.equal(styleTokenViolations('--bad: inherit;', true).length, 1);
   assert.equal(styleTokenViolations('--bad: 0 !important;', true).length, 1);
   assert.deepEqual(styleTokenViolations('--color-bg: rgba(0,0,0,.5);', true), []);
+  assert.notEqual(styleTokenViolations('--color-aabbcc: white;', true).length, 0);
 });
