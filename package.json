@@ -7,7 +7,7 @@
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "build": "tsc -b && vite build --config vite.config.ts",
     "typecheck": "tsc -b --pretty",
-    "lint": "node scripts/check-style-tokens.mjs && eslint .",
+    "lint": "node scripts/check-style-tokens.mjs && node --test scripts/check-style-token-fixtures.mjs && eslint .",
     "test": "vitest run --config vite.config.ts",
     "audit:ui": "node scripts/audit-ui.mjs",
     "test:watch": "vitest --config vite.config.ts"

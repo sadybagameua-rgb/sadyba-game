@@ -14,7 +14,7 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   background: var(--glass-strong);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--color-surface-highlight);
+  box-shadow: var(--shadow), var(--shadow-surface-highlight);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
@@ -98,7 +98,7 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   background: var(--glass-strong);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--color-surface-highlight);
+  box-shadow: var(--shadow), var(--shadow-surface-highlight);
   backdrop-filter: blur(14px) saturate(1.15);
 }
 
