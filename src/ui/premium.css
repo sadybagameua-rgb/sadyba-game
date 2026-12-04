@@ -107,7 +107,7 @@
   gap: var(--space-9px);
   min-height: 44px;
   color: var(--text);
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: var(--type-logo);
   letter-spacing: var(--tracking-06em);
 }
@@ -303,7 +303,7 @@
 .premium-events { display: grid; gap: var(--space-2); margin-top: var(--space-10px); }
 .premium-events p { margin: 0; color: var(--color-e0e4d8); font-size: var(--type-body); line-height: 1.4; }
 .icon-button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--glass-border); border-radius: var(--radius-9px); background: var(--bg-1); color: var(--gold); cursor: pointer; }
-.cash-delta { min-height: 0; font-size: var(--type-size-12px) !important; letter-spacing: var(--tracking-0-important); }
+.cash-delta { min-height: 0; font-size: var(--type-size-12px) !important; letter-spacing: 0 !important; }
 .cash-delta.cash-increase { color: var(--color-b7e7b9); }
 .cash-delta.cash-decrease { color: var(--color-ffc0ae); }
 .ticker-message { transition: opacity 200ms ease-out; }

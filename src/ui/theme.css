@@ -18,7 +18,6 @@
   --radius-lg: 18px;
   --radius-none: 0;
   --radius-round: 50%;
-  --radius-inherit: inherit;
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   --space-1: 4px;
   --space-negative-4px: -4px;
@@ -266,10 +265,10 @@
   --space-9px: 9px;
   --tracking-0-08em: 0.08em;
   --tracking-0-12em: 0.12em;
-  --tracking-0-important: 0 !important;
   --tracking-02em: -.02em;
   --tracking-03em: -.03em;
   --tracking-04em: .04em;
+  --tracking-heading-tight: -.04em;
   --tracking-06em: .06em;
   --tracking-08em: .08em;
   --tracking-12em: .12em;

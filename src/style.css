@@ -38,7 +38,7 @@ main { max-width: 1200px; margin: auto; padding: var(--space-44px) var(--space-2
 .welcome { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-6); margin-bottom: var(--space-30px); }
 .eyebrow { color: var(--color-81907f); font-size: var(--type-size-9px); font-weight: 700; letter-spacing: var(--tracking-17em); margin: 0 0 var(--space-9px); }
 h1, h2, p { margin-top: 0; }
-h1 { color: var(--green-dark); font: 700 clamp(var(--type-size-25px), 3.2vw, var(--type-size-36px))/1.2 var(--font-ui); letter-spacing: var(--tracking-04em); margin-bottom: var(--space-9px); }
+h1 { color: var(--green-dark); font: 700 clamp(var(--type-size-25px), 3.2vw, var(--type-size-36px))/1.2 var(--font-ui); letter-spacing: var(--tracking-heading-tight); margin-bottom: var(--space-9px); }
 .welcome-copy { color: var(--muted); font-size: var(--type-size-13px); margin-bottom: 0; }
 .date-card { min-width: 225px; padding: var(--space-13px) var(--space-17px); border: 1px solid var(--color-e4e9df); border-radius: var(--radius-12px); background: var(--color-fbfcf8); display: grid; gap: var(--space-3px); }
 .date-card span { font-size: var(--type-size-8px); letter-spacing: var(--tracking-16em); color: var(--color-899385); font-weight: 700; }
@@ -72,7 +72,7 @@ h1 { color: var(--green-dark); font: 700 clamp(var(--type-size-25px), 3.2vw, var
 .goal-hint { display: flex; align-items: flex-start; gap: var(--space-9px); color: var(--color-869081); font-size: var(--type-size-10px); line-height: 1.6; margin-top: var(--space-18px); max-width: 480px; }
 .hint-icon { flex: 0 0 15px; width: 15px; height: 15px; border-radius: var(--radius-round); display: grid; place-items: center; background: var(--color-edf2e8); color: var(--color-6f8965); font-size: var(--type-size-9px); font-weight: 700; }
 .progress-track { height: 5px; background: var(--color-edf0e9); border-radius: var(--radius-8px); overflow: hidden; margin-top: var(--space-3); }
-.progress-track span { display: block; height: 100%; background: var(--color-75a266); border-radius: var(--radius-inherit); transition: width .3s; }
+.progress-track span { display: block; height: 100%; background: var(--color-75a266); border-radius: inherit; transition: width .3s; }
 .progress-meta { display: flex; justify-content: space-between; margin: var(--space-6px) 0 var(--space-3); color: var(--color-83907e); font-size: var(--type-size-9px); }
 .field-status, .inventory-count, .plan-count { color: var(--color-6d8a69); background: var(--color-f0f5ee); border-radius: var(--radius-20px); padding: var(--space-6px) var(--space-9px); font-size: var(--type-size-8px); letter-spacing: var(--tracking-1em); font-weight: 700; white-space: nowrap; }
 .farm-scene-wrap { height: 176px; margin-top: var(--space-17px); position: relative; overflow: hidden; border-radius: var(--radius-9px); background: var(--color-c8d8c1); }
