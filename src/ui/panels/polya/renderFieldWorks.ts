@@ -1,6 +1,7 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { FIELD_CROP_IDS } from '../../fieldConstants';
+import { renderBadge, renderButton, renderCard } from '../../components';
 import { formatMoney } from '../../format';
 import { messageForCode } from '../../messageForCode';
 import { selectFieldWorks, selectSowingWindow, type FieldWorkType } from '../../selectors/fieldWorks';
@@ -17,17 +18,17 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
   const task = field.activeTask?.kind === 'DELIVERY' ? null : field.activeTask;
   const inWindow = selectSowingWindow(state.calendarDate, cropId);
   return `<div class="polya-works">
-    ${task ? `<section class="polya-state-card" aria-label="Поточна робота">
+    ${task ? renderCard(`
       ${renderFieldProgress(task)}<p>До завершення: ${quantity(task.remainingMinutes / 60, 'год')}</p>
-    </section>` : '<p>На полі зараз немає активної роботи.</p>'}
+    `, 'polya-state-card', 'section', ' aria-label="Поточна робота"') : '<p>На полі зараз немає активної роботи.</p>'}
     <label class="polya-crop-choice">Культура для посіву
       <select data-crop-choice data-focus-key="polya-crop-choice" aria-label="Культура для посіву">
         ${FIELD_CROP_IDS.map((id) => `<option value="${id}"${id === cropId ? ' selected' : ''}>${getCrop(id).name}</option>`).join('')}
       </select>
     </label>
-    <p class="polya-sowing-window">${inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном'}</p>
+    ${renderBadge(inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном', 'polya-sowing-window', 'p')}
     <div class="polya-state-grid">
-      ${selectFieldWorks(state, field.fieldId, cropId).map((work) => `<section class="polya-state-card">
+      ${selectFieldWorks(state, field.fieldId, cropId).map((work) => renderCard(`
         <h2>${LABELS[work.type]}</h2>
         <dl>${([
     ['Гроші', formatMoney(work.costs.moneyUah)],
@@ -37,10 +38,9 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
     ['Машина / підрядник', work.costs.machine ?? '—'],
     ['Оператор', work.costs.operator ?? '—'],
   ]).map(([label, value]) => `<div class="polya-state-row"><dt>${label}</dt><dd${value === '—' ? ' title="Ядро не надає даних для цієї операції"' : ''}>${value}</dd></div>`).join('')}</dl>
-        <button type="button" class="polya-machines-button" data-field-work="${work.type}"
-          data-focus-key="field-work-${work.type}"${work.enabled ? '' : ` disabled aria-describedby="reason-${work.type}"`}>${LABELS[work.type]}</button>
+        ${renderButton({ className: 'polya-machines-button', attributes: ` data-field-work="${work.type}" data-focus-key="field-work-${work.type}"${work.enabled ? '' : ` disabled aria-describedby="reason-${work.type}"`}`, content: LABELS[work.type] })}
         ${work.refusalCode ? `<p class="polya-work-reason" id="reason-${work.type}">${messageForCode(work.refusalCode)}</p>` : ''}
-      </section>`).join('')}
+      `)).join('')}
     </div>
   </div>`;
 }

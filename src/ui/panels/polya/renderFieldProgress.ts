@@ -1,4 +1,5 @@
 import type { FieldTask } from '../../../core/types';
+import { renderProgress } from '../../components';
 import { taskDone } from '../../selectors/taskProgress';
 
 export const TASK_LABELS: Record<FieldTask['kind'], string> = {
@@ -11,7 +12,11 @@ export function renderFieldProgress(task: FieldTask | null): string {
   if (!task) return '';
   const percent = Math.round(taskDone(task) * 100);
   const label = `${TASK_LABELS[task.kind]} · ${percent} %`;
-  return `<div class="polya-operation-progress" role="progressbar" aria-label="${TASK_LABELS[task.kind]}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
-    <span class="polya-operation-fill" style="width: ${percent}%"></span><span class="polya-operation-label">${label}</span>
-  </div>`;
+  return renderProgress({
+    className: 'polya-operation-progress',
+    label: TASK_LABELS[task.kind],
+    value: percent,
+    text: label,
+    fillClass: 'polya-operation-fill',
+  });
 }
