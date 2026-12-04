@@ -23,7 +23,7 @@ export function renderFieldMachinesDialog(state: WorldState, fieldId: string): s
               <p>Виконано: ${formatNumber.format(card.completedHa)} з ${formatNumber.format(card.areaHa)} га</p>
               <p>Залишилось: ${formatNumber.format(card.remainingMinutes / 60)} год</p>
               <p>Пальне: ${card.fuelPct === null ? '—' : `${formatNumber.format(card.fuelPct)} %`}</p>
-              ${renderProgress({ className: 'polya-operation-progress', label: 'Виконано', value: card.progressPct, text: `${card.progressPct} %`, fillClass: 'polya-operation-fill' })}
+              ${renderProgress({ className: 'polya-operation-progress', label: 'Виконано', value: card.progressPct, text: `${card.progressPct} %`, fillClass: 'polya-operation-fill', labelClass: 'polya-operation-label' })}
             </div>
           </article>`).join('')}
       </div>`;

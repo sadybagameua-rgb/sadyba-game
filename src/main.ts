@@ -805,12 +805,6 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
-    if (fieldMachinesOpenId) {
-      fieldMachinesOpenId = null;
-      focusAfterRenderKey = 'field-machines-open';
-      render();
-      return;
-    }
     if (journalOpen) {
       journalOpen = false;
       focusAfterRenderKey = journalReturnFocusKey;
@@ -825,9 +819,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
-  if (event.key !== 'Tab' || (!fieldMachinesOpenId && !journalOpen && !estateDrawerOpen)) return;
+  if (event.key !== 'Tab' || (!journalOpen && !estateDrawerOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    fieldMachinesOpenId ? '.field-machines-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
+    journalOpen ? '.journal-dialog' : '.estate-dialog',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]

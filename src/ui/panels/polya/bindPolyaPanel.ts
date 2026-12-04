@@ -27,6 +27,27 @@ export function bindPolyaPanel({
   issue,
 }: PolyaPanelBindings): void {
   const fieldId = selectedFieldId ?? state.field.fieldId;
+  const dialog = root.querySelector<HTMLElement>('.field-machines-dialog');
+  dialog?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onMachineDialog(null);
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')];
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-field-work]').forEach((button) => {
     button.addEventListener('click', () => {
       if (button.disabled) return;

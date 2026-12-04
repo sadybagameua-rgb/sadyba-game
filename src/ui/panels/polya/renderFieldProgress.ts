@@ -18,5 +18,6 @@ export function renderFieldProgress(task: FieldTask | null): string {
     value: percent,
     text: label,
     fillClass: 'polya-operation-fill',
+    labelClass: 'polya-operation-label',
   });
 }

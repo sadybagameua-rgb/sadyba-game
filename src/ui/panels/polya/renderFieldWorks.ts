@@ -40,7 +40,7 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
   ]).map(([label, value]) => `<div class="polya-state-row"><dt>${label}</dt><dd${value === '—' ? ' title="Ядро не надає даних для цієї операції"' : ''}>${value}</dd></div>`).join('')}</dl>
         ${renderButton({ className: 'polya-machines-button', attributes: ` data-field-work="${work.type}" data-focus-key="field-work-${work.type}"${work.enabled ? '' : ` disabled aria-describedby="reason-${work.type}"`}`, content: LABELS[work.type] })}
         ${work.refusalCode ? `<p class="polya-work-reason" id="reason-${work.type}">${messageForCode(work.refusalCode)}</p>` : ''}
-      `)).join('')}
+      `, 'polya-state-card')).join('')}
     </div>
   </div>`;
 }
