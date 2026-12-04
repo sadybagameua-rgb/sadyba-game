@@ -17,7 +17,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 90972
     },
     "rent": {
       "value": 11000,
@@ -59,13 +60,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 65558
     },
     "rent": {
       "value": 1000,
       "source": "S7 (довідкове, за сусідньою областю: Рівненська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-56",
       "neighborName": "Рівненська"
     },
@@ -99,15 +101,16 @@
       "value": 42619,
       "source": "S6 (довідкове, за сусідньою областю: Харківська)",
       "asOf": "2026-10",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-63",
-      "neighborName": "Харківська"
+      "neighborName": "Харківська",
+      "averageValue": 48061
     },
     "rent": {
       "value": 2000,
       "source": "S7 (довідкове, за сусідньою областю: Запорізька)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-23",
       "neighborName": "Запорізька"
     },
@@ -143,7 +146,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 46292
     },
     "rent": {
       "value": 6000,
@@ -183,15 +187,16 @@
       "value": 38481,
       "source": "S6 (довідкове, за сусідньою областю: Запорізька)",
       "asOf": "2026-10",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-23",
-      "neighborName": "Запорізька"
+      "neighborName": "Запорізька",
+      "averageValue": 47143
     },
     "rent": {
       "value": 2000,
       "source": "S7 (довідкове, за сусідньою областю: Запорізька)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-23",
       "neighborName": "Запорізька"
     },
@@ -227,7 +232,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 55575
     },
     "rent": {
       "value": 3700,
@@ -268,13 +274,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 84169
     },
     "rent": {
       "value": 11000,
       "source": "S7 (довідкове, за сусідньою областю: Тернопільська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-61",
       "neighborName": "Тернопільська"
     },
@@ -311,7 +318,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 47143
     },
     "rent": {
       "value": 2000,
@@ -353,13 +361,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 144945
     },
     "rent": {
       "value": 11000,
       "source": "S7 (довідкове, за сусідньою областю: Тернопільська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-61",
       "neighborName": "Тернопільська"
     },
@@ -392,15 +401,16 @@
       "value": 96862,
       "source": "S6 (довідкове, за сусідньою областю: Київська)",
       "asOf": "2026-10",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-32",
-      "neighborName": "Київська"
+      "neighborName": "Київська",
+      "averageValue": 98420
     },
     "rent": {
       "value": 13000,
       "source": "S7 (довідкове, за сусідньою областю: Київська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-32",
       "neighborName": "Київська"
     },
@@ -424,7 +434,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 98420
     },
     "rent": {
       "value": 13000,
@@ -466,13 +477,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 59766
     },
     "rent": {
       "value": 9400,
       "source": "S7 (довідкове, за сусідньою областю: Черкаська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-71",
       "neighborName": "Черкаська"
     },
@@ -505,15 +517,16 @@
       "value": 34231,
       "source": "S6 (довідкове, за сусідньою областю: Херсонська)",
       "asOf": "2026-10",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-65",
-      "neighborName": "Херсонська"
+      "neighborName": "Херсонська",
+      "averageValue": 37378
     },
     "rent": {
       "value": 2000,
       "source": "S7 (довідкове, за сусідньою областю: Запорізька)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-23",
       "neighborName": "Запорізька"
     },
@@ -548,15 +561,16 @@
       "value": 34231,
       "source": "S6 (довідкове, за сусідньою областю: Херсонська)",
       "asOf": "2026-10",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-65",
-      "neighborName": "Херсонська"
+      "neighborName": "Херсонська",
+      "averageValue": 37378
     },
     "rent": {
       "value": 2000,
       "source": "S7 (довідкове, за сусідньою областю: Запорізька)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-23",
       "neighborName": "Запорізька"
     },
@@ -593,13 +607,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 121058
     },
     "rent": {
       "value": 11000,
       "source": "S7 (довідкове, за сусідньою областю: Тернопільська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-61",
       "neighborName": "Тернопільська"
     },
@@ -636,7 +651,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 41206
     },
     "rent": {
       "value": 5000,
@@ -679,7 +695,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 43755
     },
     "rent": {
       "value": 3500,
@@ -721,7 +738,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 89470
     },
     "rent": {
       "value": 6200,
@@ -763,7 +781,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 69315
     },
     "rent": {
       "value": 1000,
@@ -805,7 +824,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 44344
     },
     "rent": {
       "value": 5000,
@@ -846,7 +866,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 105574
     },
     "rent": {
       "value": 11000,
@@ -888,13 +909,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 48061
     },
     "rent": {
       "value": 6000,
       "source": "S7 (довідкове, за сусідньою областю: Дніпропетровська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-12",
       "neighborName": "Дніпропетровська"
     },
@@ -930,13 +952,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 37378
     },
     "rent": {
       "value": 5000,
       "source": "S7 (довідкове, за сусідньою областю: Миколаївська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-48",
       "neighborName": "Миколаївська"
     },
@@ -972,7 +995,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 82688
     },
     "rent": {
       "value": 7200,
@@ -1014,7 +1038,8 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 71330
     },
     "rent": {
       "value": 9400,
@@ -1056,13 +1081,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 45822
     },
     "rent": {
       "value": 5000,
       "source": "S7 (довідкове, за сусідньою областю: Сумська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-59",
       "neighborName": "Сумська"
     },
@@ -1098,13 +1124,14 @@
       "asOf": "2026-10",
       "assumption": false,
       "neighborOblastId": null,
-      "neighborName": null
+      "neighborName": null,
+      "averageValue": 76441
     },
     "rent": {
       "value": 11000,
       "source": "S7 (довідкове, за сусідньою областю: Тернопільська)",
       "asOf": "2025-11",
-      "assumption": false,
+      "assumption": true,
       "neighborOblastId": "UA-61",
       "neighborName": "Тернопільська"
     },

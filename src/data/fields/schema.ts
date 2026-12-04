@@ -48,6 +48,7 @@ export const fieldInstanceSchema = z.object({
 }).strict();
 const regionalReference = z.object({
   value: z.number().nonnegative(), source: z.string().min(1), asOf: z.string().min(1), assumption: z.boolean(),
+  averageValue: z.number().nonnegative().optional(),
   neighborOblastId: oblastIdSchema.nullable(), neighborName: z.string().nullable(),
 }).strict();
 export const oblastDataSchema = z.object({
