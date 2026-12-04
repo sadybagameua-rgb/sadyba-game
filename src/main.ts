@@ -557,7 +557,6 @@ function render(): void {
     },
     onTabFocus: (focusKey) => { focusAfterRenderKey = focusKey; },
     issue,
-    render,
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="goal"]').forEach((button) => {

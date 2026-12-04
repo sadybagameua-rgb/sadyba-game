@@ -13,7 +13,6 @@ interface PolyaPanelBindings {
   onMachineDialog: (fieldId: string | null) => void;
   onTabFocus: (focusKey: string | null) => void;
   issue: (command: Command) => void;
-  render: () => void;
 }
 
 export function bindPolyaPanel({
@@ -26,7 +25,6 @@ export function bindPolyaPanel({
   onMachineDialog,
   onTabFocus,
   issue,
-  render,
 }: PolyaPanelBindings): void {
   const fieldId = selectedFieldId ?? state.field.fieldId;
   root.querySelectorAll<HTMLButtonElement>('[data-field-work]').forEach((button) => {
@@ -92,8 +90,5 @@ export function bindPolyaPanel({
       const value = (event.currentTarget as HTMLSelectElement).value;
       if (isFieldCropId(value)) onCropChange(value);
     });
-  });
-  root.querySelectorAll<HTMLElement>('.polya-refresh').forEach((button) => {
-    button.addEventListener('click', render);
   });
 }
