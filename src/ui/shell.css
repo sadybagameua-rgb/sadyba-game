@@ -139,7 +139,7 @@
 
 .bottom-nav-track {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: var(--space-control-gap);
   max-width: 1200px;
   margin: 0 auto;

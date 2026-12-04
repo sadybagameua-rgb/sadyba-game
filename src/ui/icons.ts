@@ -9,6 +9,7 @@ const iconPaths: Record<string, string> = {
   landmark: '<path d="m3 9 9-6 9 6"/><path d="M4 21h16M6 10v8m4-8v8m4-8v8m4-8v8"/>',
   shield: '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
   coin: '<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.6-.6-1.6-1-3-1-1.7 0-3 .8-3 2s1 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.2 0-2.4-.4-3-1.1M12 6v12"/>',
   fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 21h14"/><path d="M7 7h6v5H7zm9 1h2l2 2v7a2 2 0 0 1-4 0v-4"/>',
   wheat: '<path d="M12 22V3"/><path d="M12 7c-4 0-6-2-6-5 4 0 6 2 6 5Zm0 4c4 0 6-2 6-5-4 0-6 2-6 5Zm0 2c-4 0-6-2-6-5 4 0 6 2 6 5Zm0 4c4 0 6-2 6-5-4 0-6 2-6 5Z"/>',

@@ -63,6 +63,20 @@ let focusAfterRenderKey: string | null = null;
 let sceneLayer: SceneLayer | null = null;
 let sceneLoading: Promise<void> | null = null;
 let sceneFailed = false;
+let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
+
+function updateMap(): void {
+  const panel = document.querySelector<HTMLElement>('#mapa-panel');
+  if (!panel) return;
+  mapModule ??= import('./ui/panels/mapa/MapPanel');
+  void mapModule.then(({ mountMapPanel }) => {
+    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') mountMapPanel(panel);
+  }).catch((error: unknown) => {
+    console.error('Не вдалося завантажити мапу:', error);
+    if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
+    mapModule = null;
+  });
+}
 
 function updateScene(): void {
   const isYard = getSectionFromHash(window.location.hash) === 'dvir';
@@ -448,6 +462,7 @@ function render(): void {
   appRoot.innerHTML = renderAppShell(state, gameScreen, overlays
     + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId,
   { selectedCropId, notice, saveError });
+  updateMap();
   if (fieldMachinesOpenId) {
     appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
       .forEach((element) => { element.inert = true; });

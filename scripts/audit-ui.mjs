@@ -232,6 +232,21 @@ try {
           && before.balance.UAH - after.balance.UAH === rentalEntries[0].amount;
       }
     }
+    await page.locator('[data-route="mapa"]').click();
+    await page.locator('.mapa-region').first().waitFor();
+    const mapRegions = await page.locator('.mapa-region').count() === 27;
+    await page.locator('.mapa-region').first().focus();
+    await page.keyboard.press('Enter');
+    const mapSelection = await page.locator('.mapa-region').first().getAttribute('aria-pressed') === 'true';
+    const mapView = await page.locator('.mapa-svg').getAttribute('viewBox');
+    await page.getByRole('button', { name: 'Збільшити' }).click();
+    const mapZoom = await page.locator('.mapa-svg').getAttribute('viewBox') !== mapView;
+    await page.getByRole('button', { name: 'Уся мапа' }).click();
+    await page.locator('.app-content').evaluate((element) => { element.scrollTop = 0; });
+    const mapFits = await page.evaluate(() =>
+      [document.documentElement, document.body, ...document.querySelectorAll('#mapa-panel, .mapa-card')]
+        .every((element) => element.scrollWidth <= element.clientWidth + 1));
+    if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `mapa-${width}.png`) });
     const checks = {
       offlineSummary,
       hudOverflow: hudFits && offlineHudFits,
@@ -249,6 +264,10 @@ try {
       fieldsOverflow: fieldsFit,
       fieldRoutesOverflow: fieldRoutesFit.every(Boolean),
       fieldCommands,
+      mapRegions,
+      mapSelection,
+      mapZoom,
+      mapFits,
     };
     console.log(`\n${width}px`);
     console.table(checks);
