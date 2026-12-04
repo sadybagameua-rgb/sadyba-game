@@ -9,6 +9,7 @@ export const APP_SECTIONS = [
   { id: 'rada', label: 'Рада' },
   { id: 'meriia', label: 'Мерія' },
   { id: 'dovidka', label: 'Довідка' },
+  { id: 'mapa', label: 'Мапа' },
 ] as const;
 
 export type SectionId = (typeof APP_SECTIONS)[number]['id'];

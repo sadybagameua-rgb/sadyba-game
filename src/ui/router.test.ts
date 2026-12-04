@@ -10,5 +10,6 @@ describe('маршрути розділів', () => {
   it('розпізнає розділ і підмаршрут', () => {
     expect(getSectionFromHash('#/polya')).toBe('polya');
     expect(getSectionFromHash('#/polya/robots')).toBe('polya');
+    expect(getSectionFromHash('#/mapa')).toBe('mapa');
   });
 });
