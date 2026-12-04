@@ -76,6 +76,6 @@ await write('src/data/geo/ukraine-oblasts.json', {
 await write('src/data/geo/dnipro.json', {
   source: 'Natural Earth 1:10m Rivers + Lake Centerlines',
   license: 'Public domain',
-  asOf: '2022-05-05',
+  asOf: '2017-10-23',
   lines: riverLines,
 });
