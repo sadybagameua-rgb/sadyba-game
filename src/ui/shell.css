@@ -12,7 +12,7 @@
   height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 24%, rgba(59, 91, 48, 0.32), transparent 58%),
+    radial-gradient(ellipse at 50% 24%, var(--color-3b5b3052), var(--transparent) 58%),
     var(--bg-0);
   color: var(--text);
   font-family: var(--font-ui);
@@ -25,9 +25,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--space-6);
   min-width: 0;
-  padding: 12px max(24px, calc((100vw - 1200px) / 2));
+  padding: var(--space-3) max(var(--space-6), calc((100vw - var(--layout-content-width)) / 2));
   border-bottom: 1px solid var(--glass-border);
   background: var(--glass);
   backdrop-filter: blur(var(--glass-blur));
@@ -37,9 +37,9 @@
 .app-brand {
   flex: 0 0 auto;
   color: var(--text);
-  font-size: 19px;
+  font-size: var(--type-size-19px);
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--tracking-0-12em);
   text-decoration: none;
 }
 
@@ -47,26 +47,26 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(18px, 4vw, 56px);
+  gap: clamp(var(--space-18px), 4vw, var(--space-56px));
   min-width: 0;
 }
 
 .app-hud-stat {
   display: grid;
-  gap: 3px;
+  gap: var(--space-3px);
   min-width: 0;
 }
 
 .app-hud-stat > span {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--type-size-12px);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--tracking-0-12em);
 }
 
 .app-hud-stat strong {
   color: var(--gold);
-  font-size: 14px;
+  font-size: var(--type-size-14px);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -90,7 +90,7 @@
 
 .app-content::-webkit-scrollbar-thumb {
   border: 2px solid var(--bg-0);
-  border-radius: 8px;
+  border-radius: var(--radius-8px);
   background: var(--gold);
 }
 
@@ -98,11 +98,11 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 10px;
+  gap: var(--space-10px);
   width: min(100% - 32px, 760px);
   min-height: min(52vh, 480px);
-  margin: clamp(24px, 8vh, 80px) auto;
-  padding: 32px;
+  margin: clamp(var(--space-6), 8vh, var(--space-80px)) auto;
+  padding: var(--space-8);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass);
@@ -114,7 +114,7 @@
 .section-placeholder .eyebrow {
   margin: 0;
   color: var(--gold);
-  font-size: 12px;
+  font-size: var(--type-size-12px);
 }
 
 .section-placeholder h1 {
@@ -130,17 +130,17 @@
 .bottom-nav {
   z-index: 2;
   min-width: 0;
-  padding: 9px max(20px, calc((100vw - 1200px) / 2)) calc(9px + env(safe-area-inset-bottom));
+  padding: var(--space-9px) max(var(--space-20px), calc((100vw - var(--layout-content-width)) / 2)) calc(var(--space-9px) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--glass-border);
   background: var(--glass);
   backdrop-filter: blur(var(--glass-blur));
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-b1242669);
 }
 
 .bottom-nav-track {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-6px);
   max-width: 1200px;
   margin: 0 auto;
 }
@@ -148,14 +148,14 @@
 .nav-button {
   min-width: 0;
   min-height: 48px;
-  padding: 8px 6px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
+  padding: var(--space-2) var(--space-6px);
+  border: 1px solid var(--transparent);
+  border-radius: var(--radius-10px);
+  background: var(--transparent);
   color: var(--text-dim);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-size-12px);
   font-weight: 650;
   white-space: nowrap;
   transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
@@ -164,7 +164,7 @@
 .nav-button:hover,
 .nav-button:focus-visible {
   color: var(--text);
-  background: rgba(232, 181, 74, 0.1);
+  background: var(--color-e8b54a1a);
 }
 
 .nav-button:focus-visible {
@@ -174,22 +174,22 @@
 
 .nav-button.active {
   border-color: var(--gold);
-  background: rgba(232, 181, 74, 0.14);
+  background: var(--color-e8b54a24);
   color: var(--gold);
-  box-shadow: inset 0 0 18px rgba(232, 181, 74, 0.08);
+  box-shadow: var(--shadow-6b51dae7);
 }
 
 @media (max-width: 760px) {
   .app-hud {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 9px 16px;
-    padding: 10px 16px;
+    gap: var(--space-9px) var(--space-4);
+    padding: var(--space-10px) var(--space-4);
   }
 
   .app-brand {
     grid-column: 1 / -1;
-    font-size: 16px;
+    font-size: var(--type-size-16px);
   }
 
   .app-hud-stats {
@@ -197,28 +197,28 @@
     grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) auto;
     justify-content: stretch;
-    gap: 12px;
+    gap: var(--space-3);
   }
 
   .app-hud-stat strong {
-    font-size: 12px;
+    font-size: var(--type-size-12px);
   }
 
   .app-content > main {
-    padding: 22px 14px 20px;
+    padding: var(--space-22px) var(--space-14px) var(--space-20px);
   }
 
   .bottom-nav {
-    padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+    padding: var(--space-7px) var(--space-10px) calc(var(--space-7px) + env(safe-area-inset-bottom));
   }
 
   .bottom-nav-track {
     display: flex;
-    gap: 5px;
+    gap: var(--space-5px);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
-    scrollbar-color: var(--gold) transparent;
+    scrollbar-color: var(--gold) var(--transparent);
     touch-action: pan-x;
   }
 
@@ -226,12 +226,12 @@
     flex: 0 0 auto;
     min-width: 68px;
     min-height: 48px;
-    padding-inline: 10px;
+    padding-inline: var(--space-10px);
   }
 
   .section-placeholder {
     min-height: 300px;
-    padding: 24px 16px;
+    padding: var(--space-6) var(--space-4);
   }
 }
 
