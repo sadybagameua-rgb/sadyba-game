@@ -19,3 +19,14 @@ it('показує суми та дату, виводить текст журн�
   expect(html).toContain('&lt;img');
   expect(html).not.toContain('<img');
 });
+
+it('показує назву операції замість коду завдання, не змінюючи журнал ядра', () => {
+  const state = createInitialState();
+  state.eventLog.push('2026-03-01 19:00 — Завдання завершено: SOIL_ANALYSIS.', '2026-03-03 07:00 — Завдання завершено: HARVEST.');
+  const log = [...state.eventLog];
+  const html = renderPolyaPanel(state, '#/polya/istoriya');
+  expect(html).toContain('Завдання завершено: Аналіз ґрунту.');
+  expect(html).toContain('Завдання завершено: Збір.');
+  expect(html).not.toMatch(/SOIL_ANALYSIS|HARVEST/);
+  expect(state.eventLog).toEqual(log);
+});

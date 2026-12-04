@@ -5,6 +5,12 @@ import {
   getMachine,
   getSpecialty,
 } from '../../data/catalog';
+import {
+  CONTRACTOR_LABEL,
+  HARVEST_COMBINE_MODEL_ID,
+  findOwnHarvestCombine,
+  type FieldCropId,
+} from '../fieldConstants';
 import { formatMoney } from '../format';
 
 export interface NextGoal {
@@ -15,7 +21,7 @@ export interface NextGoal {
   command?: Command;
 }
 
-export function selectNextGoal(state: WorldState, selectedCropId: 'C-03' | 'C-08' = 'C-03'): NextGoal {
+export function selectNextGoal(state: WorldState, selectedCropId: FieldCropId = 'C-03'): NextGoal {
   const issuedAtGameMinute = state.gameMinute;
   if (state.seasonComplete) {
     if (!state.machines.some((machine) => machine.modelId === 'M-01')) {
@@ -84,7 +90,7 @@ export function selectNextGoal(state: WorldState, selectedCropId: 'C-03' | 'C-08
     const cost = costPerHa * state.field.areaHa;
     return {
       title: 'Оберіть культуру й засійте поле',
-      description: `${cropName}. Насіння ${selectedCrop.seedRateKgPerHa} кг/га · ${formatMoney(cost)} за поле. Підрядник виконає посів.`,
+      description: `${cropName}. Насіння ${selectedCrop.seedRateKgPerHa} кг/га · ${formatMoney(cost)} за поле. ${CONTRACTOR_LABEL} виконає посів.`,
       action: state.activeTask?.kind === 'SOWING' ? 'Посів триває' : cropInWindow ? `Посіяти ${selectedCrop.name.toLowerCase()}` : 'Очікування календарного вікна',
       disabled: Boolean(state.activeTask) || !cropInWindow || state.weather === 'RAIN' || state.balance.UAH < cost,
       command: { commandKey: `sow-${state.seasonYear}-${selectedCropId}`, commandType: 'SOW_CROP', payload: { fieldId: 'FIELD-01', cropId: selectedCropId }, issuedAtGameMinute },
@@ -99,17 +105,16 @@ export function selectNextGoal(state: WorldState, selectedCropId: 'C-03' | 'C-08
     };
   }
   if (state.field.stage === 'READY' && !state.activeTask) {
-    const combine = state.machines.find((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10
-      && state.workers.some((worker) => worker.specialtyId === 'S-02'));
+    const combine = findOwnHarvestCombine(state);
     if (combine) {
-      const definition = getMachine('M-06');
+      const definition = getMachine(HARVEST_COMBINE_MODEL_ID);
       if (definition.workRateHaPerHour === undefined || definition.fuelLitersPerHour === undefined) {
         throw new Error('M06_HARVEST_PARAMETERS_MISSING');
       }
       const requiredFuel = Number((state.field.areaHa / definition.workRateHaPerHour * definition.fuelLitersPerHour).toFixed(3));
       return {
         title: 'Зберіть урожай власною технікою',
-        description: `Комбайн M-06 потребує ${requiredFuel.toFixed(1)} л дизеля; на складі ${state.fuelStockLiters.toFixed(1)} л.`,
+        description: `Комбайн ${HARVEST_COMBINE_MODEL_ID} потребує ${requiredFuel.toFixed(1)} л дизеля; на складі ${state.fuelStockLiters.toFixed(1)} л.`,
         action: 'Почати комбайнування',
         disabled: state.weather === 'RAIN' || state.fuelStockLiters < requiredFuel,
         command: { commandKey: `harvest-${state.seasonYear}-${state.field.previousCropId ?? state.field.cropId}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
@@ -118,14 +123,14 @@ export function selectNextGoal(state: WorldState, selectedCropId: 'C-03' | 'C-08
     const cost = assumptions.contractorCostPerHaUah * state.field.areaHa;
     return {
       title: 'Замовте комбайнування',
-      description: `Підрядник збере врожай за ${formatMoney(cost)}.`,
+      description: `${CONTRACTOR_LABEL} збере врожай за ${formatMoney(cost)}.`,
       action: 'Замовити збирання',
       disabled: state.weather === 'RAIN' || state.balance.UAH < cost,
       command: { commandKey: `harvest-${state.seasonYear}-${state.field.previousCropId ?? state.field.cropId}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
     };
   }
   if (state.activeTask?.kind === 'HARVEST') {
-    return { title: 'Збираємо врожай', description: 'Підрядник працює в полі. Після завершення зерно з’явиться на складі.', action: 'Збирання триває', disabled: true };
+    return { title: 'Збираємо врожай', description: `${CONTRACTOR_LABEL} працює в полі. Після завершення зерно з’явиться на складі.`, action: 'Збирання триває', disabled: true };
   }
   return { title: 'Урожай зібрано', description: 'Відкрийте склад і продайте доступну партію врожаю.', action: 'Урожай на складі', disabled: true };
 }

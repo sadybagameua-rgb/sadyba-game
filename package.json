@@ -7,9 +7,10 @@
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "build": "tsc -b && vite build --config vite.config.ts",
     "typecheck": "tsc -b --pretty",
-    "lint": "eslint .",
+    "lint": "node scripts/check-style-tokens.mjs && node --test scripts/check-style-token-fixtures.mjs && eslint .",
     "test": "vitest run --config vite.config.ts",
     "audit:ui": "node scripts/audit-ui.mjs",
+    "audit:visual": "npm run build && node scripts/audit-visual-parity.mjs",
     "test:watch": "vitest --config vite.config.ts"
   },
   "dependencies": {

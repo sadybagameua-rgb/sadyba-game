@@ -1,6 +1,7 @@
 import { assumptions } from '../../core/config';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop, getMachine, type CropDefinition } from '../../data/catalog';
+import { CONTRACTOR_LABEL, HARVEST_COMBINE_MODEL_ID, findOwnHarvestCombine } from '../fieldConstants';
 
 export type FieldWorkType = 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SOW_CROP' | 'HARVEST_FIELD';
 type FieldCommand = Extract<Command, { commandType: FieldWorkType }>;
@@ -33,10 +34,8 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
   const crop = getCrop(cropId);
   const monthDay = state.calendarDate.slice(5);
   const harvestCrop = field.cropId ? getCrop(field.cropId) : null;
-  const combine = state.machines.find((machine) =>
-    machine.modelId === 'M-06' && machine.conditionPct > 10
-    && state.workers.some((worker) => worker.specialtyId === 'S-02'));
-  const definition = combine ? getMachine('M-06') : null;
+  const combine = findOwnHarvestCombine(state);
+  const definition = combine ? getMachine(HARVEST_COMBINE_MODEL_ID) : null;
   let operationHours: number | null = null;
   let fuelLiters: number | null = null;
   if (definition) {
@@ -93,7 +92,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
                 : state.balance.UAH < seedCost ? 'INSUFFICIENT_FUNDS' : null,
       {
         moneyUah: seedCost, seedKg: crop.seedRateKgPerHa * field.areaHa, fuelLiters: null,
-        hours: assumptions.sowingDurationGameMinutes / 60, machine: 'Підрядник', operator: null,
+        hours: assumptions.sowingDurationGameMinutes / 60, machine: CONTRACTOR_LABEL, operator: null,
       }),
     makeWork('HARVEST_FIELD',
       !field.cropId ? 'NO_CROP'
@@ -106,7 +105,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
       {
         moneyUah: harvestCost, seedKg: null, fuelLiters: requiredFuelLiters,
         hours: operationHours ?? assumptions.harvestDurationGameMinutes / 60,
-        machine: definition?.name ?? 'Підрядник', operator: null,
+        machine: definition?.name ?? CONTRACTOR_LABEL, operator: null,
       }),
   ];
 }

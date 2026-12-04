@@ -57,9 +57,10 @@ export class SceneLayer {
       overlay.dataset.scenePerf = '';
       overlay.setAttribute('aria-hidden', 'true');
       Object.assign(overlay.style, {
-        position: 'fixed', top: '4px', left: '4px', zIndex: '2147483647',
-        pointerEvents: 'none', background: 'rgba(0, 0, 0, 0.85)', color: '#fff',
-        font: '12px/1.4 monospace', padding: '4px 6px', borderRadius: '4px',
+        position: 'fixed', top: 'var(--space-xxs)', left: 'var(--space-xxs)', zIndex: '2147483647',
+        pointerEvents: 'none', background: 'var(--color-perf-bg)', color: 'var(--color-white)',
+        font: 'var(--font-scene-performance)',
+        padding: 'var(--space-xxs) var(--space-control-gap)', borderRadius: 'var(--radius-fuel)',
       });
       overlay.textContent = 'FPS — · Frame — ms CPU · Calls —';
       document.body.appendChild(overlay);

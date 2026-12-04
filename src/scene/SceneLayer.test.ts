@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../core/initialState';
+import { readSceneThemeToken } from './themeColor.testSupport';
 
 const rendererMocks = vi.hoisted(() => {
   const instances: MockRenderer[] = [];
@@ -84,6 +85,7 @@ describe('SceneLayer lifecycle', () => {
     nextFrame = 0;
     doc = Object.assign(new EventTarget(), {
       hidden: false,
+      documentElement: {},
       body: { appendChild: vi.fn() },
       createElement: vi.fn(() => new MockOverlay()),
     });
@@ -95,7 +97,7 @@ describe('SceneLayer lifecycle', () => {
     vi.stubGlobal('window', {
       devicePixelRatio: 3,
       location,
-      getComputedStyle: () => ({ visibility: 'visible' }),
+      getComputedStyle: () => ({ visibility: 'visible', getPropertyValue: readSceneThemeToken }),
       matchMedia: () => motion,
       requestAnimationFrame: (callback: FrameRequestCallback) => { frames.set(++nextFrame, callback); return nextFrame; },
       cancelAnimationFrame: (id: number) => frames.delete(id),

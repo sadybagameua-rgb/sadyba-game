@@ -9,18 +9,18 @@ import {
   getRegion, getResource, getRoute, machineryCatalog, staffCatalog,
 } from './data/catalog';
 import { renderAppShell } from './ui/AppShell';
+import type { FieldCropId } from './ui/fieldConstants';
 import { formatGameDateTime, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { messageForCode } from './ui/messageForCode';
-import { selectFieldWorks } from './ui/selectors/fieldWorks';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import { selectNextGoal } from './ui/selectors/nextGoal';
 import { selectNewsTicker } from './ui/selectors/newsTicker';
-import { selectFieldMachines } from './ui/selectors/fieldMachines';
 import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
+import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
@@ -45,7 +45,7 @@ let notice = '';
 let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
-let selectedCropId: 'C-03' | 'C-08' = 'C-03';
+let selectedCropId: FieldCropId = 'C-03';
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
 let estateDrawerOpen = false;
@@ -539,81 +539,29 @@ function render(): void {
     });
   });
 
-  const polyaTabList = appRoot.querySelector<HTMLElement>('.polya-tabs');
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-field-work]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (button.disabled) return;
-      const fieldId = selectedFieldId ?? state.field.fieldId;
-      const work = selectFieldWorks(state, fieldId, selectedCropId)
-        .find((item) => item.type === button.dataset.fieldWork);
-      if (work?.command) issue(work.command);
-    });
-  });
-  appRoot.querySelector<HTMLButtonElement>('[data-action="open-field-machines"]')?.addEventListener('click', () => {
-    const fieldId = selectedFieldId ?? state.field.fieldId;
-    if (selectFieldMachines(state, fieldId).length === 0) return;
-    fieldMachinesOpenId = fieldId;
-    focusAfterRenderKey = 'field-machines-close';
-    render();
-  });
-  appRoot.querySelector<HTMLButtonElement>('[data-action="close-field-machines"]')?.addEventListener('click', () => {
-    fieldMachinesOpenId = null;
-    focusAfterRenderKey = 'field-machines-open';
-    render();
-  });
-  appRoot.querySelectorAll<HTMLButtonElement>('.polya-field-area[data-field-id]').forEach((area) => {
-    const selectField = (): void => {
-      const fieldId = area.dataset.fieldId;
-      if (!fieldId || fieldId === selectedFieldId) return;
+  bindPolyaPanel({
+    root: appRoot,
+    state,
+    selectedCropId,
+    selectedFieldId,
+    onCropChange: (cropId) => { selectedCropId = cropId; render(); },
+    onFieldSelect: (fieldId, focusKey) => {
       selectedFieldId = fieldId;
-      focusAfterRenderKey = area.dataset.focusKey ?? null;
+      focusAfterRenderKey = focusKey;
       render();
-    };
-    area.addEventListener('click', selectField);
-  });
-  polyaTabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const targetHash = button.dataset.hash;
-      if (targetHash && window.location.hash !== targetHash) {
-        focusAfterRenderKey = button.dataset.focusKey ?? null;
-        window.location.hash = targetHash;
-      }
-    });
-  });
-  polyaTabList?.addEventListener('keydown', (event) => {
-    if (!(event.target instanceof HTMLButtonElement)) return;
-    const buttons = [...polyaTabList.querySelectorAll<HTMLButtonElement>('[data-polya-tab]')];
-    const currentIndex = buttons.indexOf(event.target);
-    const targetIndex = event.key === 'ArrowRight'
-      ? (currentIndex + 1) % buttons.length
-      : event.key === 'ArrowLeft'
-        ? (currentIndex - 1 + buttons.length) % buttons.length
-        : event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? buttons.length - 1
-            : -1;
-    const target = buttons[targetIndex];
-    if (!target) return;
-    event.preventDefault();
-    focusAfterRenderKey = target.dataset.focusKey ?? null;
-    const targetHash = target.dataset.hash;
-    if (targetHash && window.location.hash !== targetHash) window.location.hash = targetHash;
-    else target.focus();
+    },
+    onMachineDialog: (fieldId) => {
+      fieldMachinesOpenId = fieldId;
+      focusAfterRenderKey = fieldId ? 'field-machines-close' : 'field-machines-open';
+      render();
+    },
+    onTabFocus: (focusKey) => { focusAfterRenderKey = focusKey; },
+    issue,
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="goal"]').forEach((button) => {
     button.addEventListener('click', () => {
     if (goal.command) issue(goal.command);
-    });
-  });
-  appRoot.querySelectorAll<HTMLSelectElement>('[data-crop-choice]').forEach((select) => {
-    select.addEventListener('change', (event) => {
-      const value = (event.currentTarget as HTMLSelectElement).value;
-      if (value === 'C-03' || value === 'C-08') {
-        selectedCropId = value;
-        render();
-      }
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
@@ -857,12 +805,6 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
-    if (fieldMachinesOpenId) {
-      fieldMachinesOpenId = null;
-      focusAfterRenderKey = 'field-machines-open';
-      render();
-      return;
-    }
     if (journalOpen) {
       journalOpen = false;
       focusAfterRenderKey = journalReturnFocusKey;
@@ -877,9 +819,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
-  if (event.key !== 'Tab' || (!fieldMachinesOpenId && !journalOpen && !estateDrawerOpen)) return;
+  if (event.key !== 'Tab' || (!journalOpen && !estateDrawerOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    fieldMachinesOpenId ? '.field-machines-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
+    journalOpen ? '.journal-dialog' : '.estate-dialog',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
