@@ -3,7 +3,7 @@ import counts from '../../data/fields/counts.json';
 import { ukraineOblasts } from '../../data/geo/schema';
 import { projectMap } from '../panels/mapa/projection';
 import { fullView, viewBoxOf, type MapView } from './mapView';
-import { hitTestRegion, layoutLabels, pointInRegion, selectRegionDetails } from './mapRegions';
+import { hitTestRegion, layoutLabels, pickRegion, pointInRegion, selectRegionDetails } from './mapRegions';
 
 const regions = projectMap(ukraineOblasts.features, []).regions;
 
@@ -63,6 +63,19 @@ describe('селектори областей мапи', () => {
     expect(hitTestRegion([outer, inner], 20, 20)).toBe('inner');
     expect(hitTestRegion([outer, inner], 50, 50)).toBeNull();
     expect(hitTestRegion([outer, inner], 70, 70)).toBe('outer');
+  });
+
+  it('допомагає вибрати невелике місто, не підміняючи далеку область', () => {
+    const sevastopol = regions.find(({ id }) => id === 'UA-40')!;
+    const scale = 342 / 1000;
+    const x = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2 + 10 / scale;
+    const y = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
+    expect(pickRegion(regions, x, y, 22, scale)).toBe('UA-40');
+    const large = regions.find(({ id }) => id === 'UA-05')!;
+    const largeX = (large.bounds.minX + large.bounds.maxX) / 2;
+    const largeY = (large.bounds.minY + large.bounds.maxY) / 2;
+    expect(hitTestRegion(regions, largeX, largeY)).toBe('UA-05');
+    expect(pickRegion(regions, largeX, largeY, 22, scale)).toBe('UA-05');
   });
 
   it.each([342, 960])('розміщує підписи без накладень на ширині %i', (width) => {

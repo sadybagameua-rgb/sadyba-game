@@ -23,6 +23,23 @@ export function hitTestRegion(regions: readonly Region[], x: number, y: number):
   return hits[0]?.id ?? null;
 }
 
+export function pickRegion(regions: readonly Region[], x: number, y: number, tolerancePx: number, pxPerUnit: number): string | null {
+  const hit = hitTestRegion(regions, x, y);
+  const isSmall = (region: Region): boolean =>
+    (region.bounds.maxX - region.bounds.minX) * pxPerUnit < 44 &&
+    (region.bounds.maxY - region.bounds.minY) * pxPerUnit < 44;
+  const exact = regions.find((region) => region.id === hit);
+  if (exact && isSmall(exact)) return hit;
+  const nearby = regions.filter((region) => {
+    if (!isSmall(region)) return false;
+    const dx = Math.max(region.bounds.minX - x, 0, x - region.bounds.maxX) * pxPerUnit;
+    const dy = Math.max(region.bounds.minY - y, 0, y - region.bounds.maxY) * pxPerUnit;
+    return Math.hypot(dx, dy) <= tolerancePx;
+  });
+  nearby.sort((a, b) => a.areaWorld - b.areaWorld);
+  return nearby[0]?.id ?? hit;
+}
+
 export function selectRegionDetails(id: string, startOblastId: string): { id: string; name: string; fieldCount: number; isStart: boolean } {
   const entry = Object.entries(counts).find(([key]) => key === id)?.[1];
   if (!entry) throw new Error(`MAP_REGION_UNKNOWN:${id}`);

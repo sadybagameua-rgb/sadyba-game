@@ -16,7 +16,7 @@
   box-shadow: var(--shadow);
 }
 .mapa-controls { display: flex; flex-wrap: wrap; gap: var(--space-s); }
-.mapa-control {
+.mapa-control, .mapa-name-item {
   min-width: var(--map-target-size);
   min-height: var(--map-target-size);
   padding: var(--space-s) var(--space-m);
@@ -27,7 +27,7 @@
   font: inherit;
   cursor: pointer;
 }
-.mapa-control:focus-visible, .mapa-region:focus-visible {
+.mapa-control:focus-visible, .mapa-name-item:focus-visible, .mapa-region:focus-visible {
   outline: var(--map-focus-width) solid var(--gold);
   outline-offset: var(--map-focus-offset);
 }
@@ -52,6 +52,8 @@
 .mapa-labels [hidden] { display: none; }
 .mapa-caption { font-size: var(--type-label); color: var(--text-dim); }
 .mapa-name-list { display: none; }
+.mapa-name-item { width: 100%; overflow-wrap: anywhere; }
+.mapa-name-item[aria-pressed="true"] { background: var(--color-map-selected); color: var(--bg-0); }
 @media (max-width: 760px) {
   .mapa-name-list {
     display: grid;

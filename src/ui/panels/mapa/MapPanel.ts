@@ -6,7 +6,7 @@ import { renderBadge } from '../../components/Badge';
 import { renderCard } from '../../components/Card';
 import { formatFieldCount } from '../../format';
 import { escapeHtml } from '../../html';
-import { hitTestRegion, layoutLabels, selectRegionDetails } from '../../selectors/mapRegions';
+import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
@@ -50,7 +50,11 @@ export function renderMapPanel(): string {
     </svg>
     <p class="mapa-legend">Стартова область — потовщена обводка</p>
     <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
-    <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ name }) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
+    <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ id, name }) => `<li>${renderButton({
+      className: 'mapa-name-item',
+      attributes: ` data-region-pick="${id}" aria-pressed="${id === selectedId}"`,
+      content: escapeHtml(name),
+    })}</li>`).join('')}</ul>
   `, 'mapa-card')}`;
 }
 
@@ -95,6 +99,8 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     selectedId = id;
     panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.region === id)));
+    panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
     current.innerHTML = renderDetails();
     updateLabels();
   };
@@ -102,6 +108,8 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
     });
+    panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+      element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));
     element.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
     });
@@ -154,7 +162,7 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     const point = { x: event.clientX, y: event.clientY };
     if (event.type === 'pointerup' && pointers.size === 1 && down && !dragged && isTap(down, point)) {
       const world = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y);
-      select(hitTestRegion(map.regions, world.x, world.y));
+      select(pickRegion(map.regions, world.x, world.y, 22, pxPerUnit()));
     }
     pointers.delete(event.pointerId);
     pinch = null;
