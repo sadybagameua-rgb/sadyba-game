@@ -24,6 +24,7 @@ let startId: string | null = null;
 let resizeObserver: ResizeObserver | null = null;
 const pointers = new Map<number, Point>();
 let down: Point | null = null;
+let downRect: DOMRect | null = null;
 let gestureView = view;
 let pinch: { view: MapView; points: PointPair } | null = null;
 let dragged = false;
@@ -34,6 +35,26 @@ let selectedFieldId: string | null = null;
 let fieldSort: FieldSort = 'tier';
 let pendingParcelAction: { kind: 'rent' | 'buy'; id: string } | null = null;
 let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
+let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
+
+function suppressClickOutsideMap(event: MouseEvent): void {
+  if (event.detail === 0 || (event.target instanceof Element && event.target.closest('.mapa-svg'))) return;
+  event.preventDefault();
+  event.stopPropagation();
+  clearClickGuard();
+}
+
+function clearClickGuard(): void {
+  window.removeEventListener('click', suppressClickOutsideMap, true);
+  if (clickGuardTimer !== null) clearTimeout(clickGuardTimer);
+  clickGuardTimer = null;
+}
+
+function guardNextClick(): void {
+  clearClickGuard();
+  window.addEventListener('click', suppressClickOutsideMap, true);
+  clickGuardTimer = setTimeout(clearClickGuard, 600);
+}
 
 function activeMap() {
   const svg = document.querySelector<SVGSVGElement>('#mapa-panel .mapa-svg');
@@ -70,10 +91,11 @@ function finishPointer(event: PointerEvent): void {
   if (!pointers.has(event.pointerId)) return;
   const point = { x: event.clientX, y: event.clientY };
   const active = activeMap();
-  if (active && event.type === 'pointerup' && pointers.size === 1 && down && !dragged && isTap(down, point)) {
-    const rect = active.svg.getBoundingClientRect();
+  if (active && event.type === 'pointerup' && pointers.size === 1 && down && downRect && !dragged && isTap(down, point)) {
+    const rect = downRect;
     if (rect.width > 0) {
       const world = screenToWorld(view, rect, point.x, point.y);
+      guardNextClick();
       active.select(pickRegion(map.regions, world.x, world.y, 22, rect.width / viewBoxOf(view).width));
     }
   }
@@ -83,6 +105,7 @@ function finishPointer(event: PointerEvent): void {
   gestureView = view;
   if (down) dragged = true;
   else {
+    downRect = null;
     window.removeEventListener('pointermove', movePointer);
     window.removeEventListener('pointerup', finishPointer);
     window.removeEventListener('pointercancel', finishPointer);
@@ -385,6 +408,7 @@ export function mountMapPanel(panel: HTMLElement, {
   const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.pointerType === 'touch') event.preventDefault();
     if (pointers.size === 0) {
       window.addEventListener('pointermove', movePointer);
       window.addEventListener('pointerup', finishPointer);
@@ -394,6 +418,7 @@ export function mountMapPanel(panel: HTMLElement, {
     pointers.set(event.pointerId, point);
     if (pointers.size === 1) {
       down = point;
+      downRect = svg.getBoundingClientRect();
       gestureView = view;
       dragged = false;
     } else {
