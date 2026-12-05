@@ -2,6 +2,8 @@ import { assumptions } from './config';
 import type { WorldState } from './types';
 import type { OblastId } from '../data/fields/schema';
 
+export const INITIAL_SEASON_YEAR = 2026;
+
 export function createInitialState(seed = 20260301, startOblastId: OblastId = 'UA-32'): WorldState {
   let value = seed >>> 0;
   value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
@@ -67,7 +69,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
       kind: 'DAILY_WORLD_UPDATE',
     }],
     nextScheduledEventSequence: 1,
-    seasonYear: 2026,
+    seasonYear: INITIAL_SEASON_YEAR,
     weather: deterministicWeather === 0 ? 'CLEAR' : 'RAIN',
     unlockedUiTabs: ['UI-01', 'UI-02', 'UI-03', 'UI-09', 'UI-12'],
     eventLog: ['Господарство створено: Лісостеп, 1 березня 2026 року.'],
