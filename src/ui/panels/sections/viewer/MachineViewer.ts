@@ -37,6 +37,7 @@ export function createMachineViewer(initialSpec: MachineModelSpec): MachineViewe
   </div><p>Ctrl + колесо — масштаб</p>`;
   const stage = element.querySelector<HTMLElement>('.machine-viewer-stage')!;
   const canvas = renderer.domElement;
+  canvas.dataset.viewerCanvas = '';
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', '3D огляд техніки');
