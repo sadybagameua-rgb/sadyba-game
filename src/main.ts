@@ -1,7 +1,7 @@
 import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
-import { deserializeSave, serializeSave, writeSaveAtomically } from './core/save';
+import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } from './core/save';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
@@ -29,9 +29,9 @@ import './ui/yard.css';
 import './ui/premium.css';
 import './ui/panels/polya/polya.css';
 
-const SAVE_KEY = 'sadyba.save.v36';
-const BACKUP_KEY = 'sadyba.save.v36.backup';
-const LEGACY_SAVE_KEYS = ['sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const SAVE_KEY = 'sadyba.save.v37';
+const BACKUP_KEY = 'sadyba.save.v37.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
@@ -118,14 +118,12 @@ function updateScene(): void {
 }
 
 async function loadGame(): Promise<void> {
-  const saved = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
-    .map((key) => localStorage.getItem(key)).find((value) => value !== null);
+  const saved = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
   if (!saved) return;
   try {
     state = await deserializeSave(saved);
   } catch {
-    const backup = localStorage.getItem(BACKUP_KEY) ?? LEGACY_BACKUP_KEYS
-      .map((key) => localStorage.getItem(key)).find((value) => value !== null);
+    const backup = readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS);
     if (!backup) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
@@ -148,8 +146,7 @@ function persist(): Promise<void> {
   saveQueue = saveQueue.then(async () => {
     try {
       const serialized = await serializeSave(snapshot);
-      const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
-        .map((key) => localStorage.getItem(key)).find((value) => value !== null);
+      const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
       writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
       saveError = '';
     } catch (error) {

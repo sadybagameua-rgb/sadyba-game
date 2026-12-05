@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
-import { deserializeSave, serializeSave, validateState, writeSaveAtomically } from './save';
+import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
 
 async function checksum(envelope: { state: unknown; checksumSha256: string }): Promise<string> {
   const payload = JSON.stringify({ ...envelope, checksumSha256: '' });
@@ -9,6 +9,29 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('мігрує v36 із попереднього ключа, не змінюючи оригінал у сховищі', async () => {
+    const state = createInitialState(42);
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown>;
+      checksumSha256: string;
+    };
+    envelope.state.schemaVersion = 36;
+    delete envelope.state.catalog;
+    envelope.checksumSha256 = await checksum(envelope);
+    const original = JSON.stringify(envelope);
+    const values = new Map<string, string>([['sadyba.save.v36', original]]);
+    const storage = { getItem: (key: string) => values.get(key) ?? null };
+    const saved = readStoredSave(storage, 'sadyba.save.v37', ['sadyba.save.v36']);
+
+    expect(saved).toBe(original);
+    expect(await deserializeSave(saved!)).toMatchObject({
+      schemaVersion: 37,
+      catalog: { worldSeed: 'sadyba-ua-v1:migration:42' },
+    });
+    expect(values.get('sadyba.save.v36')).toBe(original);
+    expect(values.has('sadyba.save.v37')).toBe(false);
+  });
+
   it('мігрує v36 до v37 з детермінованою конфігурацією каталогу', async () => {
     const state = createInitialState(42);
     state.scheduledEvents[0]!.eventId = 'CUSTOM-DAILY';

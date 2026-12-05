@@ -167,6 +167,15 @@ export interface SaveEnvelope {
   checksumSha256: string;
 }
 
+export function readStoredSave(
+  storage: Pick<Storage, 'getItem'>,
+  key: string,
+  legacyKeys: readonly string[],
+): string | null {
+  return storage.getItem(key) ?? legacyKeys
+    .map((legacyKey) => storage.getItem(legacyKey)).find((value) => value !== null) ?? null;
+}
+
 async function sha256(text: string): Promise<string> {
   if (typeof globalThis.crypto?.subtle === 'undefined') {
     throw new Error('CRYPTO_API_UNAVAILABLE');
