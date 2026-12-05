@@ -11,3 +11,11 @@ export function selectStartOblasts(): { id: string; name: string; fieldCount: nu
       b.name.replace(/^(м\. |АР )/, ''),
     ));
 }
+
+export function shouldShowStartScreen({ hasSave, hasBackup, saveDisabled }: {
+  hasSave: boolean;
+  hasBackup: boolean;
+  saveDisabled: boolean;
+}): boolean {
+  return !hasSave && !hasBackup && !saveDisabled;
+}
