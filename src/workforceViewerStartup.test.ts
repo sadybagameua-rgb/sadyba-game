@@ -132,7 +132,8 @@ describe('працівники й переглядач техніки', () => {
 
   it('переглядає моделі, зберігає canvas і показує ширину агрегата', async () => {
     const state = createStaffedState();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    // reducedMotion вимикає повільне автообертання в паузі, щоб кут після «0» був точним і на повільному раннері.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     try {
       await seed(page, state);
       await page.goto(`${url}#/tekhnika`);
