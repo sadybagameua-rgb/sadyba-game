@@ -78,8 +78,11 @@ describe('навігація v2 та налаштування', () => {
       await page.keyboard.press('End');
       expect(await page.locator('[data-route="dovidka"]').evaluate((el) => document.activeElement === el)).toBe(true);
       await page.keyboard.press('Home');
+      expect(await ready.evaluate((el) => document.activeElement === el)).toBe(true);
       await page.keyboard.press('ArrowRight');
       expect(await page.locator('[data-route="polya"]').evaluate((el) => document.activeElement === el)).toBe(true);
+      await page.keyboard.press('ArrowLeft');
+      expect(await ready.evaluate((el) => document.activeElement === el)).toBe(true);
       await soon.click();
       await page.locator('[data-section-stub="roslyny"]').waitFor();
       expect(new URL(page.url()).hash).toBe('#/roslyny');

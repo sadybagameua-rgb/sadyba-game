@@ -676,7 +676,13 @@ function render(): void {
             : -1;
     if (destinationIndex < 0) return;
     event.preventDefault();
-    buttons[destinationIndex]?.click();
+    const destination = buttons[destinationIndex];
+    if (!destination) return;
+    destination.focus();
+    if (window.location.hash !== `#/${destination.dataset.route}`) {
+      focusAfterRenderKey = destination.dataset.focusKey ?? null;
+    }
+    destination.click();
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="save"]')?.addEventListener('click', () => {
     issue({
