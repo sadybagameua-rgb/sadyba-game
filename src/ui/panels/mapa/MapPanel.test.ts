@@ -6,6 +6,7 @@ describe('мапа України', () => {
   it('показує всі одиниці з назвами та доступним вибором', () => {
     const html = renderMapPanel();
     expect(html.match(/data-region=/g)).toHaveLength(27);
+    expect(html.match(/data-label=/g)).toHaveLength(27);
     for (const region of ukraineOblasts.features) {
       expect(html).toContain(`aria-label="${region.name}"`);
       expect(html).toContain(`>${region.name}</text>`);
