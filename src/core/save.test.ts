@@ -38,10 +38,12 @@ describe('каталог у збереженні', () => {
     const state = createInitialState(42, 'UA-05');
     const restored = await deserializeSave(await serializeSave(state));
     expect(restored).toEqual(state);
-    const stateWithoutCatalog = { ...state, schemaVersion: 36, catalog: undefined };
+    const { catalog, ...withoutCatalog } = state;
+    const stateWithoutCatalog = { ...withoutCatalog, schemaVersion: 36 };
     const sizeDifference = JSON.stringify(state).length - JSON.stringify(stateWithoutCatalog).length;
     expect(sizeDifference).toBeGreaterThan(0);
     expect(sizeDifference).toBeLessThan(1024);
+    expect(sizeDifference).toBe(JSON.stringify(catalog).length + ',"catalog":'.length);
   });
 
   it('відхиляє зайві ключі в каталозі', () => {
@@ -64,5 +66,18 @@ describe('каталог у збереженні', () => {
     expect(() => writeSaveAtomically(storage, 'save', 'backup', 'replacement')).toThrow('QUOTA_EXCEEDED');
     expect(storage.getItem('save')).toBe('previous');
     expect(storage.getItem('backup')).toBe('previous');
+  });
+
+  it('не змінює основний сейв, якщо не вдалося записати резервну копію', () => {
+    const values = new Map<string, string>([['save', 'previous']]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === 'backup') throw new Error('QUOTA_EXCEEDED');
+        values.set(key, value);
+      },
+    };
+    expect(() => writeSaveAtomically(storage, 'save', 'backup', 'replacement')).toThrow('QUOTA_EXCEEDED');
+    expect(storage.getItem('save')).toBe('previous');
   });
 });

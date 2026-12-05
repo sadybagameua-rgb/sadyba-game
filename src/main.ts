@@ -1,7 +1,7 @@
 import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
-import { deserializeSave, serializeSave } from './core/save';
+import { deserializeSave, serializeSave, writeSaveAtomically } from './core/save';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
@@ -150,8 +150,7 @@ function persist(): Promise<void> {
       const serialized = await serializeSave(snapshot);
       const current = localStorage.getItem(SAVE_KEY) ?? LEGACY_SAVE_KEYS
         .map((key) => localStorage.getItem(key)).find((value) => value !== null);
-      if (current) localStorage.setItem(BACKUP_KEY, current);
-      localStorage.setItem(SAVE_KEY, serialized);
+      writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
       saveError = '';
     } catch (error) {
       saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
