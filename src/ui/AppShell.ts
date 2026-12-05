@@ -5,11 +5,14 @@ import { selectHudResources } from './selectors/hudResources';
 import { selectNewsTicker } from './selectors/newsTicker';
 import { APP_SECTIONS, getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
+import { renderSectionStub } from './components/SectionStub';
+import { SECTION_STATUS, selectNavigation, selectSectionStub } from './selectors/navigation';
 
 const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
   dvir: 'house',
   polya: 'sprout',
   tvaryny: 'paw',
+  roslyny: 'wheat',
   tekhnika: 'tractor',
   pratsivnyky: 'users',
   komora: 'warehouse',
@@ -29,7 +32,6 @@ export function renderAppShell(
   polyaOptions: PolyaPanelOptions = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
-  const section = APP_SECTIONS.find((item) => item.id === activeSection);
   const resources = selectHudResources(state);
   const latestNews = selectNewsTicker(state, 1)[0];
   const gameContent = activeSection === 'dvir'
@@ -42,7 +44,7 @@ export function renderAppShell(
         ? '<main id="section-panel" data-section="tekhnika" aria-busy="true"><h1>Техніка</h1><p>Завантаження…</p></main>'
       : activeSection === 'pratsivnyky'
         ? '<main id="section-panel" data-section="pratsivnyky" aria-busy="true"><h1>Працівники</h1><p>Завантаження…</p></main>'
-      : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
+      : renderSectionStub(selectSectionStub(activeSection)!, SECTION_STATUS[activeSection]);
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
 
   return `
@@ -50,7 +52,7 @@ export function renderAppShell(
     <div class="app-shell">
       <header class="app-hud" aria-label="Ігровий HUD">
         <div class="hud-topline">
-          <a class="app-brand" href="#/dvir" aria-label="САДИБА — Двір">${icon('house', 28)}<span>САДИБА</span></a>
+          <a class="app-brand" href="#/dvir" aria-label="САДИБА — Двір"${activeSection === 'dvir' ? ' aria-current="page"' : ''}>${icon('house', 28)}<span>САДИБА</span></a>
           <div class="hud-date-time">
             ${icon('clock', 20)}
             <time data-hud-datetime>${dateTime}</time>
@@ -73,9 +75,9 @@ export function renderAppShell(
       </div>
       <nav class="bottom-nav" aria-label="Розділи гри">
         <div class="bottom-nav-track">
-          ${APP_SECTIONS.map(({ id, label }) => `
-            <button type="button" class="nav-button${id === activeSection ? ' active' : ''}"
-              data-route="${id}" data-focus-key="route-${id}" aria-label="${label}"${id === activeSection ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span></button>
+          ${selectNavigation(window.location.hash).map(({ id, label, status, active, hint }) => `
+            <button type="button" class="nav-button${status === 'soon' ? ' is-soon' : ''}${active ? ' active' : ''}"
+              data-route="${id}" data-focus-key="route-${id}" data-section-status="${status}" aria-label="${label}"${hint ? ` title="${hint}"` : ''}${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span></button>
           `).join('')}
         </div>
       </nav>

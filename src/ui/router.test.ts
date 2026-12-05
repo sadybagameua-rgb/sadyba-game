@@ -11,6 +11,7 @@ describe('маршрути розділів', () => {
     expect(getSectionFromHash('#/polya')).toBe('polya');
     expect(getSectionFromHash('#/polya/robots')).toBe('polya');
     expect(getSectionFromHash('#/mapa')).toBe('mapa');
+    expect(getSectionFromHash('#/roslyny')).toBe('roslyny');
     expect(getSectionFromHash('#/pratsivnyky')).toBe('pratsivnyky');
     expect(getSectionFromHash('#/pratsivnyky/naimannia')).toBe('pratsivnyky');
   });

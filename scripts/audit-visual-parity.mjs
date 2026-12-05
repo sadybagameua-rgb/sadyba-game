@@ -56,7 +56,7 @@ async function screenshot(url, route, width, label, save = null) {
     });
     await page.addInitScript(() => { Date.now = () => 1_796_342_400_000; });
     if (save) {
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
     }
     await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
     if (save && await page.locator('[data-start-screen]').count()) {

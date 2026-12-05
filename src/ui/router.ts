@@ -2,6 +2,7 @@ export const APP_SECTIONS = [
   { id: 'dvir', label: 'Двір' },
   { id: 'polya', label: 'Поля' },
   { id: 'tvaryny', label: 'Тварини' },
+  { id: 'roslyny', label: 'Рослини' },
   { id: 'tekhnika', label: 'Техніка' },
   { id: 'pratsivnyky', label: 'Працівники' },
   { id: 'komora', label: 'Комора' },

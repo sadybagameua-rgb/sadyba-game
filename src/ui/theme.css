@@ -351,3 +351,7 @@
   --settings-dialog-width: 28rem;
   --settings-dialog-max-height: 80vh;
 }
+
+:root {
+  --nav-color-soon: #9da69a;
+}
