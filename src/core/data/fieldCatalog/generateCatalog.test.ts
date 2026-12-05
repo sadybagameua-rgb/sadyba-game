@@ -100,6 +100,23 @@ describe('каталог полів', () => {
     for (const field of catalog) expect(weights.get(field.oblastId)?.[field.soilZone]).toBeGreaterThan(0);
   });
 
+  it('розподіляє ґрунтові зони за вагами області в межах z ≤ 3', () => {
+    for (const oblast of fieldOblasts) {
+      const fields = catalog.filter((field) => field.oblastId === oblast.id);
+      for (const [zone, weight] of Object.entries(oblast.soilZones.weights)) {
+        const observed = fields.filter((field) => field.soilZone === zone).length;
+        const expected = fields.length * weight;
+        const standardDeviation = Math.sqrt(fields.length * weight * (1 - weight));
+        if (standardDeviation === 0) {
+          expect(observed, `${oblast.id} ${zone}`).toBe(expected);
+          continue;
+        }
+        const z = Math.abs(observed - expected) / standardDeviation;
+        expect(z, `${oblast.id} ${zone}: observed ${observed}, expected ${expected}`).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
   it('збігається із золотим знімком перших 20 полів трьох областей', () => {
     const golden = Object.fromEntries(['UA-05', 'UA-21', 'UA-65'].map((id) => [
       id, catalog.filter((field) => field.oblastId === id).slice(0, 20).map(
