@@ -1,6 +1,11 @@
 :root {
   --color-map-region: #537c4e;
   --color-map-hover: #82a77a;
+  --color-map-field-free: #d4e4a6;
+  --color-map-field-rented: #55c5d5;
+  --color-map-field-owned: #b797ed;
+  --color-map-field-busy: #ef806c;
+  --color-map-field-selected: #fff1bd;
   --color-map-border: #f3ebd3;
   --color-map-selected: #e8b54a;
   --color-map-river: #83c7df;
@@ -10,6 +15,10 @@
   --map-panel-max-width: 1200px;
   --map-target-size: 44px;
   --map-details-min-height: 104px;
+  --map-field-marker-small: 4px;
+  --map-field-marker-medium: 6px;
+  --map-field-marker-large: 8px;
+  --map-field-list-max-height: 24rem;
   --map-border-width: 1px;
   --map-focus-width: 2px;
   --map-focus-offset: 2px;

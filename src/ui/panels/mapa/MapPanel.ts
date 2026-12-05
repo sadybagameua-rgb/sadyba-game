@@ -7,6 +7,10 @@ import { renderCard } from '../../components/Card';
 import { formatFieldCount } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from '../../../core/parcels';
+import type { WorldState } from '../../../core/types';
+import type { Command } from '../../../core/types';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
@@ -22,6 +26,9 @@ let down: Point | null = null;
 let gestureView = view;
 let pinch: { view: MapView; points: PointPair } | null = null;
 let dragged = false;
+let getWorldState: (() => WorldState) | null = null;
+let issueCommand: ((command: Command) => boolean) | null = null;
+let displayedOblastId: string | null = null;
 let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
 
 function activeMap() {
@@ -85,7 +92,75 @@ function renderDetails(): string {
   return `<h2>${escapeHtml(details.name)}</h2><p>${fields}</p>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}`;
 }
 
-export function renderMapPanel(): string {
+interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
+
+function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
+  if (!state) return [];
+  const catalog = selectFieldCatalog(state);
+  const visibleIds = [...new Set([startOblastId, selectedOblastId].filter((id): id is string => !!id))];
+  const startParcelId = selectStartParcelId(catalog, startOblastId);
+  const markers: MapFieldMarker[] = [];
+  for (const field of catalog) {
+    if (!visibleIds.includes(field.oblastId)) continue;
+    const fieldMode = field.id === startParcelId ? 'busy' : state.catalog.parcels[field.id]?.mode ?? field.mode;
+    const [x, y] = map.project(field.anchor);
+    markers.push({ id: field.id, tier: field.tier, mode: fieldMode, x, y });
+  }
+  return markers;
+}
+
+function markerPath(markers: readonly MapFieldMarker[], radiusFor: (tier: string) => number, mode?: string, tier?: string): string {
+  return markers.filter((marker) => (!mode || marker.mode === mode) && (!tier || marker.tier === tier))
+    .map(({ x, y, tier: fieldTier }) => {
+      const radius = radiusFor(fieldTier);
+      return `M${(x - radius).toFixed(2)} ${y.toFixed(2)}a${radius.toFixed(2)} ${radius.toFixed(2)} 0 1 0 ${(2 * radius).toFixed(2)} 0a${radius.toFixed(2)} ${radius.toFixed(2)} 0 1 0 ${(-2 * radius).toFixed(2)} 0`;
+    }).join('');
+}
+
+function renderMarkerLayers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): string {
+  const markers = mapMarkers(state, startOblastId, selectedOblastId);
+  const radius = (): number => 1;
+  const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const paths = tiers.map((tier) =>
+    `<path data-field-tier="${tier}" d="${markerPath(markers, radius, undefined, tier)}"/>`).join('');
+  const modes = ['rented', 'owned', 'busy'];
+  const overlays = modes.map((mode) => {
+    const d = markerPath(markers, radius, mode);
+    return d ? `<path data-field-mode="${mode}" d="${d}"/>` : '';
+  }).join('');
+  return `<g class="mapa-fields" aria-hidden="true">${paths}${overlays}</g>`;
+}
+
+function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
+  const state = getWorldState?.();
+  if (!state || !startId) return;
+  const markers = mapMarkers(state, startId, displayedOblastId);
+  const radiusPixels = (tier: string): number => {
+    const token = tier === 'T1' || tier === 'T2' ? '--map-field-marker-small'
+      : tier === 'T3' || tier === 'T4' ? '--map-field-marker-medium' : '--map-field-marker-large';
+    return Number.parseFloat(getComputedStyle(svg).getPropertyValue(token));
+  };
+  const sizes = new Map(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((tier) => [tier, radiusPixels(tier) / pxPerUnit]));
+  const radiusFor = (tier: string): number => sizes.get(tier) ?? 1;
+  const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  for (const tier of tiers) {
+    const marker = svg.querySelector<SVGPathElement>(`[data-field-tier="${tier}"]`);
+    if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, undefined, tier));
+  }
+  for (const mode of ['rented', 'owned', 'busy']) {
+    const marker = svg.querySelector<SVGPathElement>(`[data-field-mode="${mode}"]`);
+    if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, mode));
+  }
+}
+
+export function renderMapPanel(options: {
+  state?: WorldState; startOblastId?: string; selectedOblastId?: string | null;
+} = {}): string {
+  const startOblastId = options.startOblastId ?? startId ?? 'UA-32';
+  const selectedOblastId = options.selectedOblastId === undefined
+    ? options.state ? null : displayedOblastId : options.selectedOblastId;
+  const catalog = options.state ? selectFieldCatalog(options.state) : [];
+  const fieldCount = (id: string): number => catalog.filter((field) => field.oblastId === id).length;
   const controls = [
     ['zoom-in', 'Збільшити', '+'], ['zoom-out', 'Зменшити', '−'],
     ['left', 'Ліворуч', '←'], ['right', 'Праворуч', '→'],
@@ -96,8 +171,8 @@ export function renderMapPanel(): string {
     content: content ?? '',
   })).join('');
   const regions = map.regions.map(({ id, name, path }) => `
-    <path class="mapa-region" data-region="${id}"${id === startId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
-      tabindex="0" role="button" aria-label="${escapeHtml(name)}${id === startId ? ', стартова область' : ''}" aria-pressed="${id === selectedId}"/>`).join('');
+    <path class="mapa-region" data-region="${id}"${id === startOblastId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
+      tabindex="0" role="button" aria-label="${escapeHtml(name)}, ${formatFieldCount(fieldCount(id))}${id === startOblastId ? ', стартова область' : ''}" aria-pressed="${id === selectedId}"/>`).join('');
   const labels = map.regions.map(({ id, name, label: [x, y] }) =>
     `<text data-label="${id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
   return `<h1>Мапа України</h1>${renderCard(`
@@ -105,24 +180,28 @@ export function renderMapPanel(): string {
     <div class="mapa-controls" aria-label="Огляд мапи">${controls}</div>
     <section class="mapa-details" aria-live="polite">${renderDetails()}</section>
     <svg class="mapa-svg" viewBox="0 0 1000 640" role="group" aria-label="Області України">
-      ${regions}<path class="mapa-river" d="${map.riverPath}"/>
+      ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
     <p class="mapa-legend">Стартова область — потовщена обводка</p>
     <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
     <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ id, name }) => `<li>${renderButton({
       className: 'mapa-name-item',
-      attributes: ` data-region-pick="${id}" aria-pressed="${id === selectedId}"`,
-      content: escapeHtml(name),
+      attributes: ` data-region-pick="${id}" aria-label="${escapeHtml(name)}, ${formatFieldCount(fieldCount(id))}" aria-pressed="${id === selectedId}"`,
+      content: `${escapeHtml(name)} · ${fieldCount(id)}`,
     })}</li>`).join('')}</ul>
   `, 'mapa-card')}`;
 }
 
-export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startOblastId: string }): void {
+export function mountMapPanel(panel: HTMLElement, {
+  startOblastId, getState, issue,
+}: { startOblastId: string; getState: () => WorldState; issue: (command: Command) => boolean }): void {
   resizeObserver?.disconnect();
   resizeObserver = null;
   startId = startOblastId;
-  panel.innerHTML = renderMapPanel();
+  getWorldState = getState;
+  issueCommand = issue;
+  panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const current = panel.querySelector<HTMLElement>('.mapa-details');
   if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
@@ -142,6 +221,7 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
         label.setAttribute('y', String(position.y));
       }
     });
+    updateFieldMarkers(svg, scale);
   };
   const updateView = (): void => {
     view = clampView(view);
@@ -157,6 +237,7 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
   }
   const select = (id: string | null): void => {
     selectedId = id;
+    displayedOblastId = id;
     panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.region === id)));
     panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>

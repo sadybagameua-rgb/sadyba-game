@@ -39,6 +39,16 @@
 .mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: var(--map-start-stroke-width); }
 .mapa-region:hover, .mapa-region:focus { fill: var(--color-map-hover); }
 .mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
+.mapa-fields { pointer-events: none; }
+.mapa-fields path {
+  fill: var(--color-map-field-free);
+  stroke: var(--color-map-label-halo);
+  stroke-width: var(--map-border-width);
+  vector-effect: non-scaling-stroke;
+}
+.mapa-fields [data-field-mode="rented"] { fill: var(--color-map-field-rented); }
+.mapa-fields [data-field-mode="owned"] { fill: var(--color-map-field-owned); }
+.mapa-fields [data-field-mode="busy"] { fill: var(--color-map-field-busy); }
 .mapa-river { fill: none; stroke: var(--color-map-river); stroke-width: var(--map-river-stroke-width); pointer-events: none; vector-effect: non-scaling-stroke; }
 .mapa-labels {
   fill: var(--color-map-label);
