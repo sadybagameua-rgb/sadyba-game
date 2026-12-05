@@ -5,6 +5,7 @@
   padding: var(--space-l);
   color: var(--text);
   pointer-events: auto;
+  overflow-anchor: none;
 }
 
 #mapa-panel h1 { font-family: var(--font-ui); color: var(--text); }

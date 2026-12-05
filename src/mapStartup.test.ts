@@ -245,6 +245,20 @@ describe('інтерактивна мапа', () => {
       await button.click();
       await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
+      const layout = await page.evaluate(() => {
+        const svg = document.querySelector<SVGSVGElement>('.mapa-svg');
+        const details = document.querySelector<HTMLElement>('.mapa-details');
+        if (!svg || !details) throw new Error('MAP_PANEL_MISSING');
+        return [...document.querySelectorAll<HTMLButtonElement>('[data-region-pick]')].map((item) => {
+          item.click();
+          return {
+            id: item.dataset.regionPick,
+            top: svg.getBoundingClientRect().top,
+            fits: details.scrollHeight <= details.clientHeight,
+          };
+        });
+      });
+      expect(layout.every((entry) => entry.top === topBefore && entry.fits)).toBe(true);
       await page.evaluate(() => {
         let clicks = 0;
         document.addEventListener('click', (event) => {

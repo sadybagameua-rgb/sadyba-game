@@ -81,7 +81,7 @@
 }
 
 @media (max-width: 760px) {
-  :root { --map-details-min-height: 264px; }
+  :root { --map-details-min-height: 300px; }
 }
 
 :root {
