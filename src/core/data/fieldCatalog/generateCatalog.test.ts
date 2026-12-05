@@ -103,8 +103,8 @@ describe('каталог полів', () => {
   it('збігається із золотим знімком перших 20 полів трьох областей', () => {
     const golden = Object.fromEntries(['UA-05', 'UA-21', 'UA-65'].map((id) => [
       id, catalog.filter((field) => field.oblastId === id).slice(0, 20).map(
-        ({ id, tier, areaHa, shapeTemplateId, rotationDeg, mirror, soilZone }) =>
-          ({ id, tier, areaHa, shapeTemplateId, rotationDeg, mirror, soilZone })),
+        ({ id, tier, areaHa, shapeTemplateId, rotationDeg, mirror, soilZone, anchor }) =>
+          ({ id, tier, areaHa, shapeTemplateId, rotationDeg, mirror, soilZone, anchor })),
     ]));
     expect(golden).toMatchSnapshot();
   });
