@@ -143,8 +143,10 @@ function persist(): Promise<void> {
   if (saveDisabled) return Promise.resolve();
   const snapshot = structuredClone(state);
   saveQueue = saveQueue.then(async () => {
+    if (saveDisabled) return;
     try {
       const serialized = await serializeSave(snapshot);
+      if (saveDisabled) return;
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
       writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
       saveError = '';
@@ -864,15 +866,27 @@ if (offline.error) {
   offlineSummary = offline.summary ?? '';
 }
 render();
-try {
-  const { selectFieldCatalog } = await import('./core/data/fieldCatalog/selectFieldCatalog');
-  selectFieldCatalog(state);
-} catch (error) {
-  console.error('Не вдалося відтворити каталог полів:', error);
-  saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
-  saveDisabled = true;
-  render();
-}
+void (async () => {
+  let catalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog');
+  try {
+    catalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog');
+  } catch {
+    try {
+      catalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog?retry');
+    } catch (error) {
+      console.warn('Не вдалося завантажити каталог полів після повторної спроби:', error);
+      return;
+    }
+  }
+  try {
+    catalogModule.selectFieldCatalog(state);
+  } catch (error) {
+    console.error('Не вдалося відтворити каталог полів:', error);
+    saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
+    saveDisabled = true;
+    render();
+  }
+})();
 if (!saveDisabled) void persist();
 
 window.setInterval(() => {
