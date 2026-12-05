@@ -1,0 +1,52 @@
+import counts from '../../data/fields/counts.json';
+import type { projectMap } from '../panels/mapa/projection';
+import { viewBoxOf, type MapView } from './mapView';
+
+type Region = ReturnType<typeof projectMap>['regions'][number];
+
+export function hitTestRegion(regions: readonly Region[], x: number, y: number): string | null {
+  const hits = regions.filter(({ bounds, polygons }) => {
+    if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY) return false;
+    let inside = false;
+    for (const polygon of polygons) for (const ring of polygon) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i]!;
+        const [xj, yj] = ring[j]!;
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    return inside;
+  });
+  hits.sort((a, b) => a.areaWorld - b.areaWorld);
+  return hits[0]?.id ?? null;
+}
+
+export function selectRegionDetails(id: string, startOblastId: string): { id: string; name: string; fieldCount: number; isStart: boolean } {
+  const entry = Object.entries(counts).find(([key]) => key === id)?.[1];
+  if (!entry) throw new Error(`MAP_REGION_UNKNOWN:${id}`);
+  return { id, name: entry.name, fieldCount: entry.totalFields, isStart: id === startOblastId };
+}
+
+export function layoutLabels(
+  regions: readonly Region[], view: MapView, pxPerUnit: number,
+  options: { fontPx: number; gapPx: number; startOblastId?: string; selectedId?: string | null },
+): string[] {
+  const box = viewBoxOf(view);
+  const occupied: { left: number; right: number; top: number; bottom: number }[] = [];
+  const result: string[] = [];
+  const priority = (region: Region): number =>
+    region.id === options.startOblastId ? 2 : region.id === options.selectedId ? 1 : 0;
+  const ordered = [...regions].sort((a, b) => priority(b) - priority(a) || b.areaWorld - a.areaWorld);
+  for (const region of ordered) {
+    const x = (region.label[0] - box.x) * pxPerUnit;
+    const y = (region.label[1] - box.y) * pxPerUnit;
+    const width = [...region.name].length * 0.6 * options.fontPx;
+    const candidate = { left: x - width / 2, right: x + width / 2, top: y - options.fontPx, bottom: y };
+    if (candidate.left < 0 || candidate.top < 0 || candidate.right > box.width * pxPerUnit || candidate.bottom > box.height * pxPerUnit) continue;
+    if (occupied.some((other) => candidate.left < other.right + options.gapPx && candidate.right + options.gapPx > other.left &&
+      candidate.top < other.bottom + options.gapPx && candidate.bottom + options.gapPx > other.top)) continue;
+    occupied.push(candidate);
+    result.push(region.id);
+  }
+  return result;
+}

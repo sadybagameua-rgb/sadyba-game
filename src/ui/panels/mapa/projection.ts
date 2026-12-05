@@ -43,11 +43,26 @@ export function projectMap(regions: readonly UkraineOblast[], riverLines: readon
       if (!largest) throw new Error(`MAP_GEOMETRY_EMPTY:${region.id}`);
       const xs = largest.map(([x]) => x);
       const ys = largest.map(([, y]) => y);
+      const polygons = region.polygons.map((polygon) => polygon.map((ring) => ring.map(point)));
+      const worldRings = polygons.flatMap((polygon) => polygon);
+      const allPoints = worldRings.flat();
+      const areaWorld = Math.max(...worldRings.map((ring) => Math.abs(ring.reduce((area, [x, y], index) => {
+        const next = ring[(index + 1) % ring.length]!;
+        return area + x * next[1] - next[0] * y;
+      }, 0)) / 2));
       return {
         id: region.id,
         name: region.name,
         path: rings.map((ring) => path(ring, true)).join(''),
         label: point([(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]),
+        polygons,
+        areaWorld,
+        bounds: {
+          minX: Math.min(...allPoints.map(([x]) => x)),
+          minY: Math.min(...allPoints.map(([, y]) => y)),
+          maxX: Math.max(...allPoints.map(([x]) => x)),
+          maxY: Math.max(...allPoints.map(([, y]) => y)),
+        },
       };
     }),
     riverPath: riverLines.map((line) => path(line.map(mercator), false)).join(''),
