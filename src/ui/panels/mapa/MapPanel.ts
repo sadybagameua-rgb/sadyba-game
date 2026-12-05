@@ -17,6 +17,66 @@ let selectedId: string | null = null;
 let view: MapView = fullView();
 let startId: string | null = null;
 let resizeObserver: ResizeObserver | null = null;
+const pointers = new Map<number, Point>();
+let down: Point | null = null;
+let gestureView = view;
+let pinch: { view: MapView; points: PointPair } | null = null;
+let dragged = false;
+let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
+
+function activeMap() {
+  const svg = document.querySelector<SVGSVGElement>('#mapa-panel .mapa-svg');
+  return mounted && svg === mounted.svg && svg.isConnected ? mounted : null;
+}
+
+function pointPair(): PointPair | null {
+  const points = [...pointers.values()];
+  return points[0] && points[1] ? [points[0], points[1]] : null;
+}
+
+function movePointer(event: PointerEvent): void {
+  if (!pointers.has(event.pointerId)) return;
+  const point = { x: event.clientX, y: event.clientY };
+  pointers.set(event.pointerId, point);
+  const active = activeMap();
+  if (!active) return;
+  const rect = active.svg.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  const points = pointPair();
+  if (pinch && points) {
+    view = pinchView(pinch, points, rect, rect.width / viewBoxOf(pinch.view).width);
+    active.updateView();
+  } else if (down && pointers.size === 1) {
+    if (!isTap(down, point)) dragged = true;
+    if (dragged) {
+      view = panByPixels(gestureView, point.x - down.x, point.y - down.y, rect.width / viewBoxOf(gestureView).width);
+      active.updateView();
+    }
+  }
+}
+
+function finishPointer(event: PointerEvent): void {
+  if (!pointers.has(event.pointerId)) return;
+  const point = { x: event.clientX, y: event.clientY };
+  const active = activeMap();
+  if (active && event.type === 'pointerup' && pointers.size === 1 && down && !dragged && isTap(down, point)) {
+    const rect = active.svg.getBoundingClientRect();
+    if (rect.width > 0) {
+      const world = screenToWorld(view, rect, point.x, point.y);
+      active.select(pickRegion(map.regions, world.x, world.y, 22, rect.width / viewBoxOf(view).width));
+    }
+  }
+  pointers.delete(event.pointerId);
+  pinch = null;
+  down = pointers.values().next().value ?? null;
+  gestureView = view;
+  if (down) dragged = true;
+  else {
+    window.removeEventListener('pointermove', movePointer);
+    window.removeEventListener('pointerup', finishPointer);
+    window.removeEventListener('pointercancel', finishPointer);
+  }
+}
 
 function renderDetails(): string {
   if (!selectedId) return 'Область не вибрано';
@@ -104,6 +164,7 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     current.innerHTML = renderDetails();
     updateLabels();
   };
+  mounted = { svg, updateView, select };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
@@ -115,17 +176,13 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     });
   });
   const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
-  const pointers = new Map<number, Point>();
-  let down: Point | null = null;
-  let gestureView = view;
-  let pinch: { view: MapView; points: PointPair } | null = null;
-  let dragged = false;
-  const pointPair = (): PointPair | null => {
-    const points = [...pointers.values()];
-    return points[0] && points[1] ? [points[0], points[1]] : null;
-  };
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (pointers.size === 0) {
+      window.addEventListener('pointermove', movePointer);
+      window.addEventListener('pointerup', finishPointer);
+      window.addEventListener('pointercancel', finishPointer);
+    }
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
     svg.setPointerCapture(event.pointerId);
@@ -139,39 +196,6 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
       dragged = true;
     }
   });
-  svg.addEventListener('pointermove', (event) => {
-    if (!pointers.has(event.pointerId)) return;
-    const point = { x: event.clientX, y: event.clientY };
-    pointers.set(event.pointerId, point);
-    const points = pointPair();
-    if (pinch && points) {
-      const initialScale = svg.getBoundingClientRect().width / viewBoxOf(pinch.view).width;
-      view = pinchView(pinch, points, svg.getBoundingClientRect(), initialScale);
-      updateView();
-    } else if (down && pointers.size === 1) {
-      if (!isTap(down, point)) dragged = true;
-      if (dragged) {
-        const scale = svg.getBoundingClientRect().width / viewBoxOf(gestureView).width;
-        view = panByPixels(gestureView, point.x - down.x, point.y - down.y, scale);
-        updateView();
-      }
-    }
-  });
-  const finishPointer = (event: PointerEvent): void => {
-    if (!pointers.has(event.pointerId)) return;
-    const point = { x: event.clientX, y: event.clientY };
-    if (event.type === 'pointerup' && pointers.size === 1 && down && !dragged && isTap(down, point)) {
-      const world = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y);
-      select(pickRegion(map.regions, world.x, world.y, 22, pxPerUnit()));
-    }
-    pointers.delete(event.pointerId);
-    pinch = null;
-    down = pointers.values().next().value ?? null;
-    gestureView = view;
-    if (down) dragged = true;
-  };
-  svg.addEventListener('pointerup', finishPointer);
-  svg.addEventListener('pointercancel', finishPointer);
   svg.addEventListener('wheel', (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();

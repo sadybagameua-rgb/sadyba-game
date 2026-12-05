@@ -106,4 +106,31 @@ describe('інтерактивна мапа', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally { await page.close(); }
   }, 30_000);
+
+  it('продовжує перетягування після повторного рендеру', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      const svg = page.locator('.mapa-svg');
+      await svg.waitFor();
+      const initialBox = await svg.getAttribute('viewBox');
+      await page.getByRole('button', { name: 'Збільшити' }).click();
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(initialBox);
+      await svg.scrollIntoViewIfNeeded();
+      const previous = await svg.elementHandle();
+      const bounds = await svg.boundingBox();
+      if (!previous || !bounds) throw new Error('MAP_BOUNDS_MISSING');
+      const zoomedBox = await svg.getAttribute('viewBox');
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await page.mouse.down();
+      await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+      await page.waitForFunction((element) => !element.isConnected, previous);
+      await expect.poll(() => svg.getAttribute('viewBox')).toBe(zoomedBox);
+      await page.mouse.move(bounds.x + bounds.width / 2 - 30, bounds.y + bounds.height / 2 - 20);
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(zoomedBox);
+      await page.mouse.up();
+    } finally { await page.close(); }
+  }, 30_000);
 });
