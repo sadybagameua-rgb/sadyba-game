@@ -133,4 +133,52 @@ describe('інтерактивна мапа', () => {
       await page.mouse.up();
     } finally { await page.close(); }
   }, 30_000);
+
+  it('показує деталі після вибору без прокручування на широкому екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor();
+      const point = await page.locator('.mapa-svg').evaluate((svg) => {
+        const bounds = svg.getBoundingClientRect();
+        const content = svg.closest('.app-content');
+        if (!content) throw new Error('MAP_CONTENT_MISSING');
+        const clip = content.getBoundingClientRect();
+        for (let y = Math.max(bounds.top, clip.top, 0) + 4; y < Math.min(bounds.bottom, clip.bottom, innerHeight) - 4; y += 8) {
+          for (let x = Math.max(bounds.left, clip.left, 0) + 4; x < Math.min(bounds.right, clip.right, innerWidth) - 4; x += 8) {
+            const element = document.elementFromPoint(x, y);
+            const id = element?.getAttribute('data-region');
+            if (id) return { x, y, id };
+          }
+        }
+        throw new Error('MAP_VISIBLE_REGION_MISSING');
+      });
+      expect(await page.locator('.app-content').evaluate((element) => element.scrollTop)).toBe(0);
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
+      expect(await page.locator('.app-content').evaluate((element) => element.scrollTop)).toBe(0);
+      const details = await page.locator('.mapa-details').evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, height: innerHeight };
+      });
+      expect(details.top).toBeGreaterThanOrEqual(0);
+      expect(details.bottom).toBeLessThanOrEqual(details.height);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('вибирає Львівську область зі списку на мобільному екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      const button = page.locator('[data-region-pick="UA-46"]');
+      await button.click();
+      await expect.poll(() => page.locator('.mapa-details').innerText()).toContain(counts['UA-46'].name);
+      expect(await button.getAttribute('aria-pressed')).toBe('true');
+      expect(await page.locator('[data-region="UA-46"]').getAttribute('aria-pressed')).toBe('true');
+    } finally { await page.close(); }
+  }, 30_000);
 });
