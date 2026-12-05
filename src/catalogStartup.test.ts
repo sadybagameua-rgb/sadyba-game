@@ -36,7 +36,7 @@ describe('запуск із відкладеним каталогом', () => {
       headless: true,
       args: ['--no-sandbox'],
     });
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await browser?.close();

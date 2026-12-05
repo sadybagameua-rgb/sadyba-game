@@ -49,7 +49,7 @@ export function renderTekhnikaPanel(
         ${selected.actions.to250.reason ? `<small id="fleet-reason-to250">${selected.actions.to250.reason}</small>` : ''}
         ${selected.actions.repair.reason ? `<small id="fleet-reason-repair">${selected.actions.repair.reason}</small>` : ''}
       </section>` : `
-      <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2><p>${!state.seasonComplete ? 'Спочатку заверште поточний сезон.' : ''} <a href="#/tekhnika/kupivlia">Перейти до купівлі</a></p></section>`;
+      <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2><p>${!state.seasonComplete ? 'Спочатку завершіть поточний сезон.' : ''} <a href="#/tekhnika/kupivlia">Перейти до купівлі</a></p></section>`;
     return `<section class="staff-panel"><header><h1>Техніка</h1><p>${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту</p><p>Спільний бак: ${fleet.tank.liters} / ${fleet.tank.capacityLiters} л</p></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div></section>`;
   }
   const groups = offers.map((group) => `

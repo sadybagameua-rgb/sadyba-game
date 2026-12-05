@@ -41,7 +41,7 @@ export function renderPratsivnykyPanel(
     ${renderCard(`
       <strong>${offer.name}</strong>
       <label>Розряд <select data-staff-grade="${offer.specialtyId}" aria-label="Розряд: ${offer.name}">${[1,2,3,4,5].map((grade) => `<option value="${grade}" ${(ui.grades[offer.specialtyId] ?? 3) === grade ? 'selected' : ''}>${grade}</option>`).join('')}</select></label>
-      <span data-staff-salary="${offer.specialtyId}">${formatMoney(offer.salaryByGrade[(ui.grades[offer.specialtyId] ?? 3) - 1]!)}\/міс.</span>
+      <span data-staff-salary="${offer.specialtyId}">${formatMoney(offer.salaryByGrade[(ui.grades[offer.specialtyId] ?? 3) - 1]!)}/міс.</span>
       ${renderButton({ className: 'staff-action', attributes: ` data-staff-hire="${offer.specialtyId}" ${offer.hire.enabled ? '' : 'disabled'} aria-describedby="hire-${offer.specialtyId}"`, content: offer.hired ? 'У штаті' : 'Найняти' })}
       ${offer.hire.reason ? `<small id="hire-${offer.specialtyId}">${offer.hire.reason}</small>` : ''}
     `, 'staff-offer-row', 'section', ` data-staff-offer="${offer.specialtyId}"`)}

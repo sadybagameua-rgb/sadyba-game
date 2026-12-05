@@ -5,8 +5,8 @@ import { renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
 import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPanel';
 import './sections.css';
 
-let tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null };
-let pratsivnykyUi: PratsivnykyUiState = { selectedWorkerId: null, confirmWorkerId: null, grades: {} };
+const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null };
+const pratsivnykyUi: PratsivnykyUiState = { selectedWorkerId: null, confirmWorkerId: null, grades: {} };
 let boundHost: HTMLElement | null = null;
 
 export function mountSectionPanel(host: HTMLElement, context: SectionPanelContext): void {
@@ -34,7 +34,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       pratsivnykyUi.grades[target.dataset.staffGrade] = grade as 1|2|3|4|5;
       const view = selectHireOffers(context.getState(), pratsivnykyUi.grades).find((offer) => offer.specialtyId === target.dataset.staffGrade);
       const salary = host.querySelector<HTMLElement>(`[data-staff-salary="${target.dataset.staffGrade}"]`);
-      if (salary && view) salary.textContent = `${new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH', maximumFractionDigits: 0 }).format(view.salaryByGrade[grade - 1]!)}\/міс.`;
+      if (salary && view) salary.textContent = `${new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH', maximumFractionDigits: 0 }).format(view.salaryByGrade[grade - 1]!)}/міс.`;
     });
     host.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;

@@ -43,7 +43,7 @@ describe('вибір стартової області', () => {
       executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
       headless: true, args: ['--no-sandbox'],
     });
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await browser?.close();
