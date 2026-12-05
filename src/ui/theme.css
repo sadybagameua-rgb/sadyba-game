@@ -6,6 +6,14 @@
   --color-map-label: #ffffff;
   --color-map-label-halo: #173320;
   --type-map-label: 12px;
+  --map-panel-max-width: 1200px;
+  --map-target-size: 44px;
+  --map-border-width: 1px;
+  --map-focus-width: 2px;
+  --map-focus-offset: 2px;
+  --map-start-stroke-width: 3px;
+  --map-river-stroke-width: 2px;
+  --map-label-halo-width: 3;
   --bg-0: #0b1d14;
   --bg-1: #12301f;
   --glass: rgba(14, 32, 22, 0.95);

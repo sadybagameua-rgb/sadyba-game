@@ -22,7 +22,7 @@ function renderDetails(): string {
   if (!selectedId) return 'Область не вибрано';
   const details = selectRegionDetails(selectedId, startId ?? '');
   const fields = details.fieldCount === 0 ? 'Полів немає' : formatFieldCount(details.fieldCount);
-  return `<h2>${escapeHtml(details.name)}</h2><p>${fields}</p>${details.isStart ? renderBadge('Стартова область', 'mapa-start-badge') : ''}`;
+  return `<h2>${escapeHtml(details.name)}</h2><p>${fields}</p>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}`;
 }
 
 export function renderMapPanel(): string {

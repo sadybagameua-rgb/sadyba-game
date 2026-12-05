@@ -1,5 +1,6 @@
 #mapa-panel {
-  max-width: 1200px;
+  max-width: var(--map-panel-max-width);
+  min-width: 0;
   margin: 0 auto;
   padding: var(--space-l);
   color: var(--text);
@@ -9,17 +10,17 @@
 #mapa-panel h1 { font-family: var(--font-ui); color: var(--text); }
 .mapa-card {
   padding: var(--space-l);
-  border: 1px solid var(--glass-border);
+  border: var(--map-border-width) solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass);
   box-shadow: var(--shadow);
 }
 .mapa-controls { display: flex; flex-wrap: wrap; gap: var(--space-s); }
 .mapa-control {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--map-target-size);
+  min-height: var(--map-target-size);
   padding: var(--space-s) var(--space-m);
-  border: 1px solid var(--glass-border);
+  border: var(--map-border-width) solid var(--glass-border);
   border-radius: var(--radius-m);
   background: var(--color-control-bg);
   color: var(--text);
@@ -27,19 +28,20 @@
   cursor: pointer;
 }
 .mapa-control:focus-visible, .mapa-region:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  outline: var(--map-focus-width) solid var(--gold);
+  outline-offset: var(--map-focus-offset);
 }
 .mapa-details { min-height: 1.5em; }
-.mapa-svg { display: block; width: 100%; height: auto; overflow: hidden; }
-.mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: 1; cursor: pointer; vector-effect: non-scaling-stroke; }
-.mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: 3; }
+.mapa-svg { display: block; width: 100%; height: auto; overflow: hidden; touch-action: pan-y; }
+.mapa-svg.is-zoomed { touch-action: none; cursor: grab; }
+.mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); cursor: pointer; vector-effect: non-scaling-stroke; }
+.mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: var(--map-start-stroke-width); }
 .mapa-region:hover, .mapa-region:focus, .mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
-.mapa-river { fill: none; stroke: var(--color-map-river); stroke-width: 2; pointer-events: none; vector-effect: non-scaling-stroke; }
+.mapa-river { fill: none; stroke: var(--color-map-river); stroke-width: var(--map-river-stroke-width); pointer-events: none; vector-effect: non-scaling-stroke; }
 .mapa-labels {
   fill: var(--color-map-label);
   stroke: var(--color-map-label-halo);
-  stroke-width: calc(3 * var(--mapa-label-unit, 1));
+  stroke-width: calc(var(--map-label-halo-width) * var(--mapa-label-unit, 1));
   paint-order: stroke;
   font-family: var(--font-ui);
   font-size: calc(var(--type-map-label) * var(--mapa-label-unit, 1));
