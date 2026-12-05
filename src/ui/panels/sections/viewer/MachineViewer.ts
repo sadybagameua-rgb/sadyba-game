@@ -19,9 +19,15 @@ export interface MachineViewerHandle {
 
 export function createMachineViewer(initialSpec: MachineModelSpec): MachineViewerHandle | { error: 'WEBGL_UNAVAILABLE' } {
   let renderer: THREE.WebGLRenderer;
+  const canvas = document.createElement('canvas');
+  let context: WebGL2RenderingContext | null = null;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: !window.matchMedia('(max-width: 760px)').matches });
+    const antialias = !window.matchMedia('(max-width: 760px)').matches;
+    context = canvas.getContext('webgl2', { antialias });
+    if (!context) return { error: 'WEBGL_UNAVAILABLE' };
+    renderer = new THREE.WebGLRenderer({ canvas, context, antialias });
   } catch (error) {
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
     console.warn('WebGL недоступний:', error);
     return { error: 'WEBGL_UNAVAILABLE' };
   }
@@ -36,7 +42,6 @@ export function createMachineViewer(initialSpec: MachineModelSpec): MachineViewe
     ${renderButton({ className: 'staff-action secondary', attributes: ' data-viewer-reset aria-label="Скинути огляд"', content: '0' })}
   </div><p>Ctrl + колесо — масштаб</p>`;
   const stage = element.querySelector<HTMLElement>('.machine-viewer-stage')!;
-  const canvas = renderer.domElement;
   canvas.dataset.viewerCanvas = '';
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'img');
