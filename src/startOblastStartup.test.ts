@@ -1,0 +1,145 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { createInitialState } from './core/initialState';
+import { serializeSave } from './core/save';
+import { selectFields } from './ui/selectors/fields';
+
+const key = 'sadyba.save.v37';
+let server: ViteDevServer;
+let browser: Browser;
+let url: string;
+
+async function savedState(page: Page) {
+  const text = await page.evaluate((saveKey) => localStorage.getItem(saveKey), key);
+  return text === null ? null : JSON.parse(text).state as ReturnType<typeof createInitialState>;
+}
+
+async function legacySave(version: 27 | 36): Promise<string> {
+  const envelope = JSON.parse(await serializeSave(createInitialState(42))) as {
+    state: Record<string, unknown>; checksumSha256: string;
+  };
+  envelope.state.schemaVersion = version;
+  delete envelope.state.catalog;
+  envelope.checksumSha256 = '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(envelope)));
+  envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return JSON.stringify(envelope);
+}
+
+describe('вибір стартової області', () => {
+  beforeAll(async () => {
+    server = await createServer({
+      configFile: 'vite.config.ts', logLevel: 'silent',
+      server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false },
+    });
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('VITE_ADDRESS_MISSING');
+    url = `http://127.0.0.1:${address.port}/sadyba-game/`;
+    browser = await chromium.launch({
+      executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+      headless: true, args: ['--no-sandbox'],
+    });
+  });
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  it('показує вибір без збереження і не записує його до вибору, навіть після перезавантаження', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${url}#/polya`);
+      await page.locator('[data-start-screen]').waitFor();
+      expect(await page.locator('[data-start-oblast]').count()).toBe(26);
+      expect(await page.locator('[data-start-oblast="UA-30"]').count()).toBe(0);
+      expect(await page.locator('[data-action="start-game"]').isDisabled()).toBe(true);
+      expect(await page.locator('.bottom-nav-track').count()).toBe(0);
+      expect(new URL(page.url()).hash).toBe('#/polya');
+      await page.waitForTimeout(2_000);
+      expect(await page.evaluate(() => localStorage.length)).toBe(0);
+      await page.reload();
+      await page.locator('[data-start-screen]').waitFor();
+      expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    } finally { await page.close(); }
+  }, 20_000);
+
+  it('зберігає вибір і прогрес без зміни початкової економіки', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(url);
+      await page.locator('[data-start-oblast="UA-05"]').click();
+      await page.locator('[data-action="start-game"]').click();
+      await expect.poll(() => savedState(page)).not.toBeNull();
+      const state = (await savedState(page))!;
+      const initial = createInitialState();
+      expect(state.schemaVersion).toBe(37);
+      expect(state.catalog.startOblastId).toBe('UA-05');
+      expect(state.catalog.worldSeed).toBe(initial.catalog.worldSeed);
+      expect(state.balance).toEqual(initial.balance);
+      expect(state.field).toEqual(initial.field);
+      expect(selectFields(state)[0]?.leaseCostUahPerSeason).toBe(selectFields(initial)[0]?.leaseCostUahPerSeason);
+      await page.locator('[data-action="pause"]').first().click();
+      await expect.poll(async () => (await savedState(page))?.isPaused).toBe(true);
+      await page.reload();
+      await page.locator('[data-action="pause"]').first().waitFor();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect((await savedState(page))?.catalog.startOblastId).toBe('UA-05');
+      expect((await savedState(page))?.isPaused).toBe(true);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('відкриває наявні та мігровані збереження, а також резервну копію', async () => {
+    const fixtures = [
+      [key, await serializeSave(createInitialState())],
+      ['sadyba.save.v36', await legacySave(36)],
+      ['sadyba.save.v27', await legacySave(27)],
+      ['sadyba.save.v27.backup', await legacySave(27)],
+    ] as const;
+    for (const [saveKey, value] of fixtures) {
+      const page = await browser.newPage();
+      try {
+        await page.addInitScript((data) => localStorage.setItem(data.key, data.value), { key: saveKey, value });
+        await page.goto(url);
+        await page.locator('[data-action="pause"]').first().waitFor();
+        expect(await page.locator('[data-start-screen]').count()).toBe(0);
+        await expect.poll(async () => (await savedState(page))?.catalog.startOblastId).toBe('UA-32');
+        expect((await savedState(page))?.schemaVersion).toBe(37);
+      } finally { await page.close(); }
+    }
+  }, 30_000);
+
+  it('не показує вибір і не перезаписує пошкоджений сейв', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.addInitScript((saveKey) => localStorage.setItem(saveKey, ''), key);
+      await page.goto(url);
+      await page.locator('.error').first().waitFor();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect(await page.evaluate((saveKey) => localStorage.getItem(saveKey), key)).toBe('');
+    } finally { await page.close(); }
+  });
+
+  it('доступний клавіатурою та має достатні цілі на вузькому екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await page.goto(url);
+      await page.locator('[data-start-screen]').waitFor();
+      expect(await page.locator('[data-start-oblast]').first().evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      const selected = page.locator('[data-start-oblast][aria-pressed="true"]');
+      expect(await selected.count()).toBe(1);
+      await page.keyboard.press('Tab');
+      expect(await page.locator('[data-action="start-game"]').evaluate((el) => el === document.activeElement)).toBe(true);
+      const boxes = await page.locator('[data-start-screen] button').evaluateAll((buttons) =>
+        buttons.map((button) => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
+      expect(boxes.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.keyboard.press('Space');
+      await expect.poll(() => savedState(page)).not.toBeNull();
+    } finally { await page.close(); }
+  });
+});

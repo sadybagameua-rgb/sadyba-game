@@ -237,6 +237,8 @@ function formatCalendarDate(date: string): string {
 function render(): void {
   const appRoot = getRoot();
   if (startChoicePending) {
+    const scene = document.querySelector<HTMLElement>('#scene-layer');
+    if (scene) scene.hidden = true;
     appRoot.innerHTML = renderStartOblastScreen();
     bindStartOblastScreen(appRoot, (id) => {
       state = createInitialState(state.seed, id);
