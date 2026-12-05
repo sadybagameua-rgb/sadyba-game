@@ -4,7 +4,6 @@ import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
 import { finalSettlementUah, salaryForGrade } from './core/staffing';
 import type { WorldState } from './core/types';
-import { formatMoney } from './ui/format';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -105,7 +104,10 @@ describe('працівники й переглядач техніки', () => {
       await page.goto(`${url}#/pratsivnyky`);
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       await page.locator('[data-staff-fire]').click();
-      expect(await page.locator('.staff-confirm').textContent()).toContain(formatMoney(settlement));
+      const confirmation = await page.locator('.staff-confirm').textContent();
+      const amount = confirmation?.match(/розрахунок\s+([\d\s\u00a0\u202f]+)\s*(?:грн|₴)/iu);
+      expect(amount).not.toBeNull();
+      expect(Number(amount![1]!.replace(/\s/gu, ''))).toBe(Math.round(settlement));
       await page.locator('[data-staff-confirm]').click();
       await expect.poll(async () => (await savedState(page))?.workers.some((item) => item.workerId === worker.workerId)).toBe(false);
       const after = (await savedState(page))!;
