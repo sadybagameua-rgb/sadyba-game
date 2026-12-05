@@ -36,4 +36,5 @@
 @media (max-width: 600px) {
   .start-options { grid-template-columns: minmax(0, 1fr); }
   .start-card { padding: var(--space-l); }
+  .start-submit { position: sticky; bottom: var(--space-m); width: 100%; z-index: 1; }
 }
