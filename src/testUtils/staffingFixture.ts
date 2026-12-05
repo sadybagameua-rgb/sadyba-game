@@ -1,4 +1,5 @@
 import { executeCommand } from '../core/engine';
+import { assumptions } from '../core/config';
 import { createInitialState } from '../core/initialState';
 import type { WorldState } from '../core/types';
 
@@ -15,7 +16,7 @@ export function createStaffedState(): WorldState {
     description: 'Тестова сума',
   });
   state.processedCommandKeys.push('TEST-GRANT');
-  state.balance.UAH = 20_000_000;
+  state.balance.UAH = assumptions.startBalanceUah + 20_000_000;
 
   for (const machineId of ['M-06', 'M-22', 'M-02'] as const) {
     const result = executeCommand(state, {
