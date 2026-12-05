@@ -410,3 +410,13 @@
 @media (max-width: 760px) {
   :root { --viewer-height: 16rem; }
 }
+
+:root {
+  --shell-ticker-height: 40px;
+  --shell-navigation-height: 64px;
+  --section-bottom-clearance: calc(var(--shell-ticker-height) + var(--shell-navigation-height) + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 900px) {
+  :root { --shell-ticker-height: 36px; }
+}

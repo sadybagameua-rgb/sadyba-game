@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
 import { finalSettlementUah, salaryForGrade } from './core/staffing';
@@ -25,6 +25,20 @@ async function seed(page: Page, state: WorldState, running = false): Promise<voi
 async function savedState(page: Page): Promise<WorldState | null> {
   const value = await page.evaluate((saveKey) => localStorage.getItem(saveKey), key);
   return value ? JSON.parse(value).state as WorldState : null;
+}
+
+async function expectClearOfBottomPanels(target: Locator): Promise<void> {
+  await target.scrollIntoViewIfNeeded();
+  await expect.poll(() => target.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const content = element.closest('.app-content')!.getBoundingClientRect();
+    const ticker = document.querySelector('.news-ticker')!.getBoundingClientRect();
+    const navigation = document.querySelector('.bottom-nav')!.getBoundingClientRect();
+    const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    return bounds.top >= content.top && bounds.bottom <= content.bottom
+      && bounds.bottom <= ticker.top && bounds.bottom <= navigation.top
+      && !!hit && (hit === element || element.contains(hit));
+  })).toBe(true);
 }
 
 describe('працівники й переглядач техніки', () => {
@@ -131,6 +145,7 @@ describe('працівники й переглядач техніки', () => {
         await canvas.evaluate((el) => { (el as HTMLElement).dataset.testMark = '1'; });
         await expect.poll(() => viewer.getAttribute('data-viewer-azimuth')).not.toBeNull();
         const initial = await viewer.getAttribute('data-viewer-azimuth');
+        await canvas.scrollIntoViewIfNeeded();
         const box = (await canvas.boundingBox())!;
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2); await page.mouse.up();
@@ -166,6 +181,37 @@ describe('працівники й переглядач техніки', () => {
       expect(await page.locator('canvas[data-viewer-canvas]').count()).toBe(0);
     } finally { await page.close(); }
   }, 30_000);
+
+  it.each([{ width: 1280, height: 800 }, { width: 390, height: 844 }])(
+    'залишає картку й 3D доступними над нижніми панелями при $width px',
+    async (viewport) => {
+      const state = createStaffedState();
+      const worker = state.workers.find((item) => item.specialtyId === 'S-04')!;
+      worker.fatiguePct = 85;
+      const page = await browser.newPage({ viewport, hasTouch: viewport.width === 390 });
+      try {
+        await seed(page, state);
+        await page.goto(`${url}#/pratsivnyky`);
+        await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
+        const card = page.locator('.staff-detail-card');
+        for (const target of [
+          card.locator('[role="progressbar"]'),
+          card.locator('.staff-badge').filter({ hasText: 'Виснажений' }),
+          card.locator('[data-staff-train]'),
+          card.locator('[data-staff-fire]'),
+        ]) await expectClearOfBottomPanels(target);
+        await page.goto(`${url}#/tekhnika`);
+        await page.locator('[data-viewer-toggle]').click();
+        const viewer = page.locator('[data-viewer-mode]');
+        await viewer.waitFor();
+        await expectClearOfBottomPanels(
+          await viewer.getAttribute('data-viewer-mode') === 'webgl'
+            ? viewer.locator('canvas[data-viewer-canvas]')
+            : viewer.locator('svg'),
+        );
+      } finally { await page.close(); }
+    }, 30_000,
+  );
 
   it('показує силует без WebGL', async () => {
     const fallbackBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-3d-apis'] });
