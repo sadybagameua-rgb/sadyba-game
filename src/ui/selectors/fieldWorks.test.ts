@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../../testUtils/workerFixture';
 import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
@@ -25,7 +26,7 @@ function ready(): WorldState {
 function ownCombine(): WorldState {
   const state = ready();
   state.machines = [{ unitId: 'combine', modelId: 'M-06', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 }];
-  state.workers = [{ workerId: 'worker', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 0 }];
+  state.workers = [makeWorker({ workerId: 'worker', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 0 })];
   return state;
 }
 

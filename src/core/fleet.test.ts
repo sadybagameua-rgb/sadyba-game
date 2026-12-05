@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../testUtils/workerFixture';
 import { machineryCatalog, getMachine } from '../data/catalog';
 import { createInitialState } from './initialState';
 import { busyMachineUnitIds, busyWorkerIds, canHitch, checkBuyMachine, impliedWorkSpeedKph, machineKind } from './fleet';
@@ -44,8 +45,8 @@ describe('fleet core', () => {
       { unitId: 'M-22-01', modelId: 'M-22', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 },
     ];
     state.workers = [
-      { workerId: 'WORKER-S-02-1', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 },
-      { workerId: 'WORKER-S-04-1', specialtyId: 'S-04', grade: 3, monthlySalaryUah: 24000 },
+      makeWorker({ workerId: 'WORKER-S-02-1', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 }),
+      makeWorker({ workerId: 'WORKER-S-04-1', specialtyId: 'S-04', grade: 3, monthlySalaryUah: 24000 }),
     ];
     state.activeTask = {
       taskId: 'harvest', kind: 'HARVEST', targetFieldId: 'FIELD-01', durationMinutes: 2880,

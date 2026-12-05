@@ -52,6 +52,17 @@ export const assumptions = {
   harvestDurationGameMinutes: 2_880,
   soilSamplingDurationGameMinutes: 720,
   sowingDurationGameMinutes: 1_440,
+  // Source: КЗпП України ст. 50 — нормальна тривалість робочого часу до 40 год на тиждень (8 год × 5 діб).
+  shiftNormHours: 8,
+  // ASSUMPTION: повна зміна додає 60 % втоми; джерела немає.
+  fatiguePctPerNormShift: 60,
+  // ASSUMPTION: щодобовий відпочинок знімає 40 % втоми.
+  fatigueRecoveryPctPerDay: 40,
+  // ASSUMPTION: нова операція недоступна при втомі від 80 %.
+  fatigueBlockPct: 80,
+  // ASSUMPTION: навчання триває 14 діб і коштує місячний оклад нового розряду.
+  trainingDurationDays: 14,
+  trainingCostSalaryMonths: 1,
 } as const;
 
 export const visualAssumptions = {

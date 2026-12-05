@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../../testUtils/workerFixture';
 import { createInitialState } from '../../core/initialState';
 import type { FieldTask, WorldState } from '../../core/types';
 import { getMachine } from '../../data/catalog';
@@ -7,7 +8,7 @@ import { selectFieldMachines } from './fieldMachines';
 function fixture(): WorldState {
   const state = createInitialState();
   state.machines.push({ unitId: 'unit', modelId: 'M-06', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
-  state.workers.push({ workerId: 'worker-s02', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 });
+  state.workers.push(makeWorker({ workerId: 'worker-s02', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 }));
   state.activeTask = {
     taskId: 'task', kind: 'HARVEST', targetFieldId: 'FIELD-01',
     durationMinutes: 100, remainingMinutes: 42, machineUnitId: 'unit',

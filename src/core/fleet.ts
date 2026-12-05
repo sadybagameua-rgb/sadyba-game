@@ -28,7 +28,7 @@ export function busyMachineUnitIds(state: WorldState): Set<string> {
 }
 
 export function busyWorkerIds(state: WorldState): Set<string> {
-  const busy = new Set<string>();
+  const busy = new Set(state.workers.filter((worker) => worker.training !== null).map((worker) => worker.workerId));
   if (!state.activeTask) return busy;
   if (state.activeTask.kind === 'DELIVERY') {
     const worker = state.workers.find((item) => item.specialtyId === 'S-04');

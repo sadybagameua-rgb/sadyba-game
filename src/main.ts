@@ -33,9 +33,9 @@ import './ui/yard.css';
 import './ui/premium.css';
 import './ui/panels/polya/polya.css';
 
-const SAVE_KEY = 'sadyba.save.v37';
-const BACKUP_KEY = 'sadyba.save.v37.backup';
-const LEGACY_SAVE_KEYS = ['sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const SAVE_KEY = 'sadyba.save.v38';
+const BACKUP_KEY = 'sadyba.save.v38.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
@@ -338,7 +338,7 @@ function render(): void {
         <section class="panel goal-panel">
           <div class="panel-heading"><div><p class="eyebrow">ВАША ГОЛОВНА ЗАДАЧА</p><h2>${goal.title}</h2></div><span class="step-badge">${state.field.leased ? state.field.soilAnalyzed ? state.field.cropId ? '03' : '02' : '02' : '01'} / 04</span></div>
           <p class="panel-copy">${goal.description}</p>
-          ${state.activeTask ? `<div class="progress-track"><span style="width:${activeTaskProgressPct}%"></span></div><div class="progress-meta"><span>Поточна операція</span><span>${activeTaskProgressPct.toFixed(1)}%</span></div>` : state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Сезонний цикл</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
+          ${state.activeTask ? `<div class="progress-track"><span style="width:${activeTaskProgressPct}%"></span></div><div class="progress-meta"><span>Поточна операція</span><span>${activeTaskProgressPct.toFixed(1)}%</span></div>` : state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Ріст культури</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
           ${!state.field.cropId && state.field.soilAnalyzed ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
           ${goal.command ? `<button class="primary-button" data-action="goal" ${goal.disabled ? 'disabled' : ''}>${goal.action}<span aria-hidden="true">→</span></button>` : `<button class="primary-button" disabled>${goal.action}</button>`}
           <div class="goal-hint"><span class="hint-icon">i</span><span>${state.field.leased ? 'Можна спостерігати за господарством: час рухається в реальному масштабі, як у специфікації.' : 'Почніть із невеликого орендованого поля. Земля, техніка та інші системи відкриються поступово.'}</span></div>

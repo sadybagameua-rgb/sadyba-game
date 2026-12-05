@@ -1,7 +1,8 @@
 import { assumptions } from '../../core/config';
+import { operatorBlockCode } from '../../core/staffing';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop, getMachine, type CropDefinition } from '../../data/catalog';
-import { CONTRACTOR_LABEL, HARVEST_COMBINE_MODEL_ID, findOwnHarvestCombine } from '../fieldConstants';
+import { COMBINE_OPERATOR_SPECIALTY_ID, CONTRACTOR_LABEL, HARVEST_COMBINE_MODEL_ID, findOwnHarvestCombine } from '../fieldConstants';
 
 export type FieldWorkType = 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SOW_CROP' | 'HARVEST_FIELD';
 type FieldCommand = Extract<Command, { commandType: FieldWorkType }>;
@@ -100,6 +101,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
           : harvestCrop && (monthDay < harvestCrop.harvestWindow.start || monthDay > harvestCrop.harvestWindow.end) ? 'OUTSIDE_HARVEST_WINDOW'
             : state.activeTask ? 'ACTIVE_TASK_EXISTS'
               : state.weather === 'RAIN' ? 'WEATHER_BLOCKED'
+                : definition && operatorBlockCode(state, COMBINE_OPERATOR_SPECIALTY_ID) ? operatorBlockCode(state, COMBINE_OPERATOR_SPECIALTY_ID)
                 : requiredFuelLiters !== null && state.fuelStockLiters + 1e-9 < requiredFuelLiters ? 'INSUFFICIENT_FUEL_STOCK'
                   : state.balance.UAH < harvestCost ? 'INSUFFICIENT_FUNDS' : null,
       {

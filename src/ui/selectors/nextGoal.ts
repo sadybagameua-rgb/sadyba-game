@@ -1,4 +1,5 @@
 import { assumptions } from '../../core/config';
+import { operatorBlockCode } from '../../core/staffing';
 import type { Command, WorldState } from '../../core/types';
 import {
   getCrop,
@@ -102,7 +103,7 @@ export function selectNextGoal(state: WorldState, selectedCropId: FieldCropId = 
         title: 'Зберіть урожай власною технікою',
         description: `Комбайн ${HARVEST_COMBINE_MODEL_ID} потребує ${requiredFuel.toFixed(1)} л дизеля; на складі ${state.fuelStockLiters.toFixed(1)} л.`,
         action: 'Почати комбайнування',
-        disabled: state.weather === 'RAIN' || state.fuelStockLiters < requiredFuel,
+        disabled: state.weather === 'RAIN' || operatorBlockCode(state, 'S-02') !== null || state.fuelStockLiters < requiredFuel,
         command: { commandKey: `harvest-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
       };
     }

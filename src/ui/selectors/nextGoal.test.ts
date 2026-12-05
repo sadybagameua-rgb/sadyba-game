@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../../testUtils/workerFixture';
 import { createInitialState } from '../../core/initialState';
 import { assumptions } from '../../core/config';
 import { selectNextGoal } from './nextGoal';
@@ -52,7 +53,7 @@ describe('селектор наступної цілі', () => {
       expect(selectNextGoal(state).command?.commandType).toBe('BUY_MACHINE');
       state.machines.push({ unitId: 'M-01-01', modelId: 'M-01', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
       expect(selectNextGoal(state).command?.commandType).toBe('HIRE_WORKER');
-      state.workers.push({ workerId: 'W-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 });
+      state.workers.push(makeWorker({ workerId: 'W-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }));
       expect(selectNextGoal(state).command?.commandType).toBe('SOW_CROP');
     });
   });
