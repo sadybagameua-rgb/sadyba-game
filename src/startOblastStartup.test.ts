@@ -82,7 +82,7 @@ describe('вибір стартової області', () => {
       expect(state.catalog.worldSeed).toBe(initial.catalog.worldSeed);
       expect(state.balance).toEqual(initial.balance);
       expect(state.field).toEqual(initial.field);
-      expect(selectFields(state)[0]?.leaseCostUahPerSeason).toBe(selectFields(initial)[0]?.leaseCostUahPerSeason);
+      expect(selectFields(state)[0]?.leaseCostUahPerYear).toBe(selectFields(initial)[0]?.leaseCostUahPerYear);
       await page.locator('[data-action="pause"]').first().click();
       await expect.poll(async () => (await savedState(page))?.isPaused).toBe(true);
       await page.reload();

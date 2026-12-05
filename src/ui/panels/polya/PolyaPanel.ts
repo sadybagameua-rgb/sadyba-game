@@ -167,7 +167,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
           <h2>Ділянка</h2>
           <dl>${renderStateRows([
     ['Площа', `${formatArea(field.areaHa)} га`],
-    ['Оренда за сезон', formatMoney(field.leaseCostUahPerSeason)],
+    ['Оренда за рік', formatMoney(field.leaseCostUahPerYear)],
     ['Статус оренди', field.leased ? 'Орендовано' : 'Не орендовано'],
     ['Аналіз ґрунту', field.soilAnalyzed ? 'Проведено' : 'Не проведено'],
   ])}</dl>

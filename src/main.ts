@@ -311,7 +311,7 @@ function render(): void {
   const legacyScreen = `
     <div class="yard-screen legacy-screen">
       <section class="welcome">
-        <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком пройдіть перший сезон: від оренди землі до продажу врожаю.</p></div>
+        <div><p class="eyebrow">ЛІСОСТЕП · НАВЧАЛЬНЕ ГОСПОДАРСТВО</p><h1>Ваша садиба починається тут.</h1><p class="welcome-copy">Крок за кроком виростіть перший урожай: від оренди землі до продажу врожаю.</p></div>
         <div class="date-card"><span>СЬОГОДНІ</span>                <strong>${formatDate(state)}</strong><small data-clock>${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}</small></div>
       </section>
       <section class="panel farm-statistics" aria-labelledby="farm-statistics-title">
@@ -328,7 +328,7 @@ function render(): void {
       </section>
       <section class="metrics" aria-label="Стан господарства">
         <article class="metric-card"><span>КАСА</span><strong>${currency(state.balance.UAH)}</strong><small class="${state.payrollArrearsUah > 0 ? 'negative' : 'positive'}">${state.payrollArrearsUah > 0 ? `Борг зарплати ${currency(state.payrollArrearsUah)}` : 'UAH · без боргів'}</small></article>
-        <article class="metric-card"><span>ПОЛЕ</span><strong>${state.field.areaHa} га</strong><small>${state.field.leased ? 'Орендоване на сезон' : 'Ще не орендоване'}</small></article>
+        <article class="metric-card"><span>ПОЛЕ</span><strong>${state.field.areaHa} га</strong><small>${state.field.leased ? 'Орендоване на рік' : 'Ще не орендоване'}</small></article>
         <article class="metric-card"><span>КУЛЬТУРА</span><strong class="metric-crop">${fieldCrop}</strong><small>${state.field.stage === 'READY' ? 'Готова до збирання' : activeTaskText}</small></article>
         <article class="metric-card"><span>ПОГОДА</span><strong class="weather">${state.weather === 'RAIN' ? 'Дощ' : 'Ясно'}</strong><small>Вологість ґрунту ${state.field.moisturePct}%</small></article>
       </section>
@@ -337,21 +337,20 @@ function render(): void {
           <div class="panel-heading"><div><p class="eyebrow">ВАША ГОЛОВНА ЗАДАЧА</p><h2>${goal.title}</h2></div><span class="step-badge">${state.field.leased ? state.field.soilAnalyzed ? state.field.cropId ? '03' : '02' : '02' : '01'} / 04</span></div>
           <p class="panel-copy">${goal.description}</p>
           ${state.activeTask ? `<div class="progress-track"><span style="width:${activeTaskProgressPct}%"></span></div><div class="progress-meta"><span>Поточна операція</span><span>${activeTaskProgressPct.toFixed(1)}%</span></div>` : state.field.cropId && state.field.stage === 'GROWING' ? `<div class="progress-track"><span style="width:${state.field.progressPct}%"></span></div><div class="progress-meta"><span>Сезонний цикл</span><span>${state.field.progressPct.toFixed(1)}%</span></div>` : ''}
-          ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
+          ${!state.field.cropId && state.field.soilAnalyzed ? `<label class="crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь · SKU-02</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя · SKU-05</option></select></label>` : ''}
           ${goal.command ? `<button class="primary-button" data-action="goal" ${goal.disabled ? 'disabled' : ''}>${goal.action}<span aria-hidden="true">→</span></button>` : `<button class="primary-button" disabled>${goal.action}</button>`}
           <div class="goal-hint"><span class="hint-icon">i</span><span>${state.field.leased ? 'Можна спостерігати за господарством: час рухається в реальному масштабі, як у специфікації.' : 'Почніть із невеликого орендованого поля. Земля, техніка та інші системи відкриються поступово.'}</span></div>
         </section>
       </div>
       <section class="panel plan-panel">
-        <div class="panel-heading"><div><p class="eyebrow">ПЛАН ПЕРШОГО СЕЗОНУ</p><h2>Чотири кроки до врожаю</h2></div><span class="plan-count">${state.field.cropId ? state.field.stage === 'READY' ? '4 з 4' : state.field.stage === 'GROWING' ? '3 з 4' : '2 з 4' : state.field.soilAnalyzed ? '2 з 4' : state.field.leased ? '1 з 4' : '0 з 4'}</span></div>
+        <div class="panel-heading"><div><p class="eyebrow">ПЛАН ПЕРШОГО ВРОЖАЮ</p><h2>Чотири кроки до врожаю</h2></div><span class="plan-count">${state.field.cropId ? state.field.stage === 'READY' ? '4 з 4' : state.field.stage === 'GROWING' ? '3 з 4' : '2 з 4' : state.field.soilAnalyzed ? '2 з 4' : state.field.leased ? '1 з 4' : '0 з 4'}</span></div>
         <div class="steps">
-          <div class="plan-step ${state.field.leased ? 'done' : 'current'}"><span class="step-number">${state.field.leased ? '✓' : '01'}</span><div><strong>Оренда поля</strong><small>${state.field.leased ? '20 гектарів у роботі' : 'Земля для першого сезону'}</small></div></div>
+          <div class="plan-step ${state.field.leased ? 'done' : 'current'}"><span class="step-number">${state.field.leased ? '✓' : '01'}</span><div><strong>Оренда поля</strong><small>${state.field.leased ? '20 гектарів у роботі' : 'Земля для першого врожаю'}</small></div></div>
           <div class="plan-step ${state.field.soilAnalyzed ? 'done' : state.field.leased ? 'current' : ''}"><span class="step-number">${state.field.soilAnalyzed ? '✓' : '02'}</span><div><strong>Аналіз ґрунту</strong><small>${state.field.soilAnalyzed ? 'Результати записані' : 'Перевірте поле перед посівом'}</small></div></div>
           <div class="plan-step ${state.field.cropId ? 'done' : state.field.soilAnalyzed ? 'current' : ''}"><span class="step-number">${state.field.cropId ? '✓' : '03'}</span><div><strong>Посів і догляд</strong><small>${state.field.cropId ? `${fieldCrop} · ${state.field.stage === 'READY' ? 'готова' : 'росте'}` : 'Ярий ячмінь або соя'}</small></div></div>
           <div class="plan-step ${state.batches.length ? 'done' : state.field.stage === 'READY' ? 'current' : ''}"><span class="step-number">${state.batches.length ? '✓' : '04'}</span><div><strong>Урожай і продаж</strong><small>${state.batches.length ? `${state.batches.reduce((sum, batch) => sum + batch.quantityTons, 0).toFixed(1)} т на складі` : 'Збут на місцевому ринку'}</small></div></div>
         </div>
       </section>
-      ${state.seasonComplete ? `
         <section class="panel assets-panel">
           <div class="panel-heading"><div><p class="eyebrow">НОВИЙ ЕТАП · ТЕХНІКА Й ПЕРСОНАЛ</p><h2>Керуйте власною командою</h2></div><span class="inventory-count">${state.machines.length} машин · ${state.workers.length} працівників</span></div>
           ${state.payrollArrearsUah > 0 ? `<p class="error">Заборгованість із зарплати: ${currency(state.payrollArrearsUah)}. Продаж продукції надалі спрямує кошти на її погашення.</p>` : ''}
@@ -366,8 +365,7 @@ function render(): void {
               return `<div class="asset-row"><div><strong>${specialty.name}</strong><small data-salary-preview="${specialty.id}">${worker ? `Розряд ${worker.grade} · ${currency(worker.monthlySalaryUah)}/міс.` : `Розряд 3 · ${currency(salary)}/міс.`}</small></div>${worker ? '' : `<select data-grade="${specialty.id}" aria-label="Розряд: ${specialty.name}">${[1, 2, 3, 4, 5].map((grade) => `<option value="${grade}" ${grade === 3 ? 'selected' : ''}>${grade} розряд</option>`).join('')}</select>`}<button class="sell-button" data-hire-worker="${specialty.id}" ${worker ? 'disabled' : ''}>${worker ? 'У штаті' : 'Найняти'}</button></div>`;
             }).join('')}</div>
           </div>
-        </section>` : ''}
-      ${state.seasonComplete ? `
+        </section>
         <section class="panel animal-panel">
           <div class="panel-heading"><div><p class="eyebrow">НОВИЙ НАПРЯМ · ПТАХІВНИЦТВО</p><h2>Кури-несучки</h2></div><span class="inventory-count">${state.animals.reduce((sum, herd) => sum + herd.heads, 0)} / ${getInfrastructure('INF-11').capacityHeads.toLocaleString('uk-UA')} голів</span></div>
           ${!state.poultryHouseOwned ? `<div class="animal-action"><div><strong>Збудуйте пташник</strong><small>INF-11 · місткість ${getInfrastructure('INF-11').capacityHeads.toLocaleString('uk-UA')} голів · ${currency(getInfrastructure('INF-11').priceUah)}</small></div><button class="sell-button" data-build-poultry ${state.balance.UAH < getInfrastructure('INF-11').priceUah ? 'disabled' : ''}>Збудувати</button></div>` : `
@@ -378,8 +376,7 @@ function render(): void {
               <button class="sell-button" data-buy-water="${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters)}" ${state.animals.length === 0 || state.waterStockCubicMeters >= assumptions.waterStoreCapacityCubicMeters || state.balance.UAH < Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters) * getResource('SKU-59').priceUah ? 'disabled' : ''}>Купити воду · до ${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters).toFixed(1)} м³</button>
             </div>
             <div class="egg-list"><h3>Яйця на складі · FIFO</h3>${state.eggBatches.length ? state.eggBatches.map((batch) => `<div class="batch-row"><div><strong>SKU-64 · харчові яйця</strong><small>Придатні до ${formatCalendarDate(new Date(Date.UTC(2026, 2, 1) + batch.expiresAtMinute * 60_000).toISOString().slice(0, 10))}</small></div><strong>${batch.quantityThousands.toFixed(3)} тис.</strong><button class="sell-button" data-sell-eggs="${batch.batchId}">Продати</button></div>`).join('') : '<p class="empty-state">Після щоденного годування придатні кури нестимуть яйця.</p>'}</div>`}
-        </section>` : ''}
-      ${state.seasonComplete || state.processingPlantOwned || state.processedBatches.length ? `
+        </section>
         <section class="panel processing-panel">
           <div class="panel-heading"><div><p class="eyebrow">НОВИЙ НАПРЯМ · ПЕРЕРОБКА</p><h2>Соя → олія та шрот</h2></div><span class="inventory-count">${state.processingPlantOwned ? 'ЛІНІЮ ВСТАНОВЛЕНО' : 'ПОТРІБНО ІНВЕСТУВАТИ'}</span></div>
           ${!state.processingPlantOwned ? `<div class="animal-action"><div><strong>${processingRecipe.name}</strong><small>Потужність ${processingRecipe.capacityTonsPerGameDay} т/добу · ${currency(processingRecipe.plantPriceUah)}</small></div><button class="sell-button" data-build-processing ${state.balance.UAH < processingRecipe.plantPriceUah ? 'disabled' : ''}>Встановити лінію</button></div>` : `
@@ -394,12 +391,11 @@ function render(): void {
                 return `<div class="batch-row"><div><strong>${product.name}</strong><small>${product.skuCode} · ${currency(product.priceUahPerTon)}/т</small></div><strong>${batch.quantityTons.toFixed(3)} т</strong><button class="sell-button" data-sell-processed="${batch.batchId}">Продати</button></div>`;
               }).join('') || '<p class="empty-state">Готова продукція з’явиться після переробки сої.</p>'}</div>
             </div>`}
-        </section>` : ''}
-      ${state.seasonComplete || state.developmentStage > 1 || state.activeTask?.kind === 'DELIVERY' ? `
+        </section>
         <section class="panel development-panel">
           <div class="panel-heading"><div><p class="eyebrow">РОЗВИТОК ГОСПОДАРСТВА</p><h2>Рівень ${state.developmentStage} · ${stageName}</h2></div><span class="inventory-count">${state.deliveredTonsTotal.toFixed(1)} т доставлено</span></div>
           <p class="panel-copy">Відкриті регіони: ${state.unlockedRegions.map((regionId) => getRegion(regionId).name).join(' · ')}</p>
-          ${nextStage ? `<div class="animal-action"><div><strong>Наступний рівень · ${nextStage.name}</strong><small>Потрібно доставити ${nextStage.requiredDeliveredTons} т · вартість ${currency(nextStage.upgradeCostUah)}</small></div><button class="sell-button" data-upgrade-stage="${nextStage.stage}" ${!state.seasonComplete || state.deliveredTonsTotal < nextStage.requiredDeliveredTons || state.balance.UAH < nextStage.upgradeCostUah ? 'disabled' : ''}>Розвинути</button></div>` : '<p class="panel-copy">Досягнуто найвищого рівня розвитку.</p>'}
+          ${nextStage ? `<div class="animal-action"><div><strong>Наступний рівень · ${nextStage.name}</strong><small>Потрібно доставити ${nextStage.requiredDeliveredTons} т · вартість ${currency(nextStage.upgradeCostUah)}</small></div><button class="sell-button" data-upgrade-stage="${nextStage.stage}" ${state.deliveredTonsTotal < nextStage.requiredDeliveredTons || state.balance.UAH < nextStage.upgradeCostUah ? 'disabled' : ''}>Розвинути</button></div>` : '<p class="panel-copy">Досягнуто найвищого рівня розвитку.</p>'}
           ${state.developmentStage < route.requiredDevelopmentStage
             ? `<p class="empty-state">Маршрут до ${routeDestination.name} відкриється на рівні ${route.requiredDevelopmentStage}.</p>`
             : `<div class="route-card"><div><strong>Маршрут до ${routeDestination.name}</strong><small>${route.distanceKmOneWay} км в один бік · ${routeFuelLiters.toFixed(1)} л дизеля (${currency(routeFuelCost)} за каталогом) · запас ${state.fuelStockLiters.toFixed(1)} л</small></div>${state.activeTask?.kind === 'DELIVERY' ? `<span class="inventory-count">У дорозі · ${state.activeTask.quantityTons.toFixed(3)} т</span>` : !freightTruck ? '<span class="panel-copy">Потрібна справна вантажівка M-22.</span>' : !driverHired ? '<span class="panel-copy">Потрібен водій S-04.</span>' : '<span class="panel-copy">Готовий до відправлення.</span>'}</div>
@@ -409,7 +405,7 @@ function render(): void {
               const crop = getCrop(batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08');
               return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${availableTons.toFixed(3)} т вільно · до ${truckPayloadTons} т за рейс</small></div><strong>${currency(crop.basePriceUahPerTon * route.marketPriceMultiplier)}/т у пункті призначення</strong><button class="sell-button" data-deliver="${batch.batchId}" data-deliver-quantity="${quantity}" ${!freightTruck || !driverHired || state.activeTask || state.fuelStockLiters < routeFuelLiters ? 'disabled' : ''}>Відправити ${quantity.toFixed(3)} т</button></div>`;
             }).join('') || '<p class="empty-state">Немає вільного зерна для доставки.</p>'}`}
-        </section>` : ''}
+        </section>
       <section class="bottom-grid">
         <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.filter((batch) => batch.quantityTons > 0).length} партій</span></div>
           <div class="asset-row"><div><strong>Дизельне пальне · SKU-55</strong><small>${state.fuelStockLiters.toFixed(1)} / ${assumptions.fuelStoreCapacityLiters} л · ${currency(getResource('SKU-55').priceUah)}/л</small></div><button class="sell-button" data-buy-fuel="${fuelPurchaseLiters}" ${fuelPurchaseLiters <= 0 || state.balance.UAH < fuelPurchaseCost ? 'disabled' : ''}>${fuelPurchaseLiters > 0 ? `Закупити ${fuelPurchaseLiters.toFixed(3)} л · ${currency(fuelPurchaseCost)}` : 'Бак заповнений'}</button></div>
@@ -452,7 +448,7 @@ function render(): void {
           <article class="goal-card" aria-labelledby="goal-title">
             <p class="yard-kicker">ВАШ НАСТУПНИЙ КРОК</p><h3 id="goal-title">${goal.title}</h3>
             <p>${goal.description}</p>
-            ${!state.field.cropId && state.field.soilAnalyzed && !state.seasonComplete ? `<label class="premium-crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя</option></select></label>` : ''}
+            ${!state.field.cropId && state.field.soilAnalyzed ? `<label class="premium-crop-picker">Культура для посіву<select data-crop-choice aria-label="Культура для посіву"><option value="C-03" ${selectedCropId === 'C-03' ? 'selected' : ''}>Ярий ячмінь</option><option value="C-08" ${selectedCropId === 'C-08' ? 'selected' : ''}>Соя</option></select></label>` : ''}
             <button type="button" class="primary-button goal-action" data-action="goal" data-focus-key="goal-action" ${goal.disabled || !goal.command ? 'disabled aria-disabled="true"' : ''}>${goal.action}<span aria-hidden="true">→</span></button>
             ${goal.disabled ? '<p class="goal-unavailable">Дія зараз недоступна: перевірте умови, кошти, погоду та поточні роботи.</p>' : ''}
           </article>

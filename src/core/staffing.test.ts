@@ -31,7 +31,6 @@ describe('staffing core', () => {
 
   it('не створює розрахунок на перше число і перевіряє борг та зайнятість', () => {
     const state = createInitialState();
-    state.seasonComplete = true;
     state.workers = [{ workerId: 'WORKER-S-01-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }];
     const worker = state.workers[0]!;
     expect(finalSettlementUah(state, worker)).toBe(0);

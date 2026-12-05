@@ -132,7 +132,7 @@ describe('каркас панелі «Поля»', () => {
 
     expect(panel).toContain('До оренди');
     expect(panel).toContain('<dt>Статус оренди</dt>\n      <dd>Не орендовано</dd>');
-    expect(panel).toContain(`<dt>Оренда за сезон</dt>\n      <dd>${formatMoney(state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah)}</dd>`);
+    expect(panel).toContain(`<dt>Оренда за рік</dt>\n      <dd>${formatMoney(state.field.areaHa * assumptions.leaseCostPerHaPerYearUah)}</dd>`);
     expect(panel).toContain('<dt>Аналіз ґрунту</dt>\n      <dd>Не проведено</dd>');
     expect(panel).toContain('<dt>Гумус</dt>\n      <dd>—</dd>');
     expect(panel).toContain('<dt>N</dt>\n      <dd>—</dd>');

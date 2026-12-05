@@ -59,7 +59,6 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     processedTonsToday: 0,
     processingDay: null,
     payrollArrearsUah: 0,
-    seasonComplete: false,
     activeTask: null,
     scheduledEvents: [{
       eventId: 'EVENT-0-DAILY-1440',

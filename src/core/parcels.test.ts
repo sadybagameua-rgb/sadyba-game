@@ -27,7 +27,7 @@ describe('ділянки каталогу', () => {
     const state = createInitialState();
     expect(['T1', 'T2', 'T3'].every((tier) => isTierUnlocked(state, tier as 'T1' | 'T2' | 'T3'))).toBe(true);
     expect(isTierUnlocked(state, 'T4')).toBe(false);
-    state.seasonComplete = true;
+    state.field.previousCropId = 'C-03';
     expect(isTierUnlocked(state, 'T4')).toBe(true);
     expect(isTierUnlocked(state, 'T5')).toBe(false);
     state.developmentStage = 2;

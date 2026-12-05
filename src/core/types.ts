@@ -175,7 +175,6 @@ export interface WorldState {
   processedTonsToday: number;
   processingDay: string | null;
   payrollArrearsUah: number;
-  seasonComplete: boolean;
   activeTask: ActiveTask | null;
   scheduledEvents: ScheduledSimulationEvent[];
   nextScheduledEventSequence: number;
@@ -197,7 +196,6 @@ export type Command =
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: 'FIELD-01'; cropId: 'C-03' | 'C-08' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'START_NEXT_SEASON'; payload: { year: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SERVICE_MACHINE'; payload: { unitId: string; serviceType: 'TO250' | 'REPAIR' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_FUEL'; payload: { liters: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUILD_POULTRY_HOUSE'; payload: { infrastructureId: 'INF-11' }; issuedAtGameMinute: number }

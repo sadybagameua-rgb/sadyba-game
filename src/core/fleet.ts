@@ -54,7 +54,6 @@ export function canHitch(tractor: MachineDefinition, implement: MachineDefinitio
 }
 
 export function checkBuyMachine(state: WorldState, machineId: MachineId): string | null {
-  if (!state.seasonComplete) return 'FEATURE_LOCKED';
   const machine = getMachine(machineId);
   if (state.balance.UAH < machine.priceUah) return 'INSUFFICIENT_FUNDS';
   return null;

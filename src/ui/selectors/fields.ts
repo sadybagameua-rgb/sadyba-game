@@ -21,7 +21,7 @@ export interface FieldViewModel {
   fieldId: Field['fieldId'];
   areaHa: number;
   leased: boolean;
-  leaseCostUahPerSeason: number;
+  leaseCostUahPerYear: number;
   soilAnalyzed: boolean;
   humusPct: number | null;
   moisturePct: number | null;
@@ -49,7 +49,7 @@ function selectField(field: Field, activeTask: ActiveTask | null): FieldViewMode
     fieldId: field.fieldId,
     areaHa: field.areaHa,
     leased: field.leased,
-    leaseCostUahPerSeason: field.areaHa * assumptions.leaseCostPerHaPerSeasonUah,
+    leaseCostUahPerYear: field.areaHa * assumptions.leaseCostPerHaPerYearUah,
     soilAnalyzed: field.soilAnalyzed,
     humusPct: field.soilAnalyzed ? field.humusPct : null,
     moisturePct: field.soilAnalyzed ? field.moisturePct : null,

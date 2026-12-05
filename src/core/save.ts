@@ -73,7 +73,6 @@ const stateSchema = z.object({
   processedTonsToday: z.number().nonnegative(),
   processingDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   payrollArrearsUah: z.number().nonnegative(),
-  seasonComplete: z.boolean(),
   scheduledEvents: z.array(z.discriminatedUnion('kind', [
     z.object({
       eventId: z.string().min(1), dueGameMinute: z.number().int().nonnegative(),
@@ -126,7 +125,6 @@ const legacyStateSchema = stateSchema.extend({
   field: stateSchema.shape.field.extend({ growthRemainingMinutes: z.number().nonnegative().optional() }),
   workers: stateSchema.shape.workers.optional(),
   payrollArrearsUah: stateSchema.shape.payrollArrearsUah.optional(),
-  seasonComplete: stateSchema.shape.seasonComplete.optional(),
   machines: z.array(z.object({
     unitId: z.string(), modelId: z.enum(machineIds as [typeof machineIds[number], ...typeof machineIds]),
     conditionPct: z.number().min(0).max(100), engineHours: z.number().nonnegative(),
@@ -376,7 +374,6 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     processedTonsToday: legacy.data.processedTonsToday ?? 0,
     processingDay: legacy.data.processingDay ?? null,
     payrollArrearsUah: legacy.data.payrollArrearsUah ?? 0,
-    seasonComplete: legacy.data.seasonComplete ?? false,
     scheduledEvents: migratedEvents,
     nextScheduledEventSequence: legacy.data.activeTask ? 2 : 1,
   };

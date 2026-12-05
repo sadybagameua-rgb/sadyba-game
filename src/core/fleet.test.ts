@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { machineryCatalog, getMachine } from '../data/catalog';
 import { createInitialState } from './initialState';
-import { busyMachineUnitIds, busyWorkerIds, canHitch, machineKind } from './fleet';
+import { busyMachineUnitIds, busyWorkerIds, canHitch, checkBuyMachine, machineKind } from './fleet';
+import { checkHireWorker } from './staffing';
+import { executeCommand } from './engine';
 
 describe('fleet core', () => {
+  it('узгоджує найм і купівлю з рушієм без сезонного шлюзу', () => {
+    for (const balance of [0, 1_450_000, 10_000_000]) {
+      const state = createInitialState();
+      state.balance.UAH = balance;
+      const buy = executeCommand(state, { commandKey: 'buy', commandType: 'BUY_MACHINE', payload: { machineId: 'M-01' }, issuedAtGameMinute: state.gameMinute });
+      const hire = executeCommand(state, { commandKey: 'hire', commandType: 'HIRE_WORKER', payload: { specialtyId: 'S-01', grade: 3 }, issuedAtGameMinute: state.gameMinute });
+      expect(buy.code).toBe(checkBuyMachine(state, 'M-01') ?? 'OK');
+      expect(hire.code).toBe(checkHireWorker(state, 'S-01', 3) ?? 'OK');
+    }
+  });
   it('розподіляє всі 30 машин за видами', () => {
     const counts = { tractor: 0, harvester: 0, implement: 0, truck: 0, loader: 0, other: 0 };
     for (const machine of machineryCatalog) counts[machineKind(machine)] += 1;

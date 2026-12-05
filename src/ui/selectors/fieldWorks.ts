@@ -46,7 +46,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
     fuelLiters = operationHours * definition.fuelLitersPerHour;
   }
   const requiredFuelLiters = fuelLiters === null ? null : Number(fuelLiters.toFixed(3));
-  const rentCost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerSeasonUah;
+  const rentCost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
   const costPerHa = crop.seedRateKgPerHa * crop.seedPriceUahPerTon / 1000;
   const seedCost = costPerHa * field.areaHa;
   const harvestCost = definition ? 0 : assumptions.contractorCostPerHaUah * field.areaHa;

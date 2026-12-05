@@ -20,7 +20,7 @@ export function isTierUnlocked(state: WorldState, tier: TierId): boolean {
   switch (PARCEL_TIER_RULES[tier].unlock) {
     case 'start': return true;
     case 'progress-1':
-      return state.seasonComplete || state.field.previousCropId !== null || state.seasonYear > INITIAL_SEASON_YEAR;
+      return state.field.previousCropId !== null || state.seasonYear > INITIAL_SEASON_YEAR;
     case 'progress-2': return state.developmentStage >= 2;
     case 'progress-3': return state.developmentStage >= 3;
     case 'progress-4': return false;

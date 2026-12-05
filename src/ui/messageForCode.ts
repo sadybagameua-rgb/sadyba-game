@@ -22,7 +22,6 @@ export function messageForCode(code: string): string {
     TRUCK_PAYLOAD_EXCEEDED: 'Кількість вантажу перевищує місткість вантажівки.',
     DELIVERY_MILESTONE_REQUIRED: 'Спершу доставте потрібний обсяг продукції.',
     INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
-    FEATURE_LOCKED: 'Спочатку завершіть поточний сезон.',
     MACHINE_NOT_FOUND: 'Такої одиниці техніки немає.',
     MACHINE_BUSY: 'Машина зайнята поточною операцією.',
     TO250_NOT_DUE: 'Регламентне ТО-250 ще не настало.',

@@ -8,8 +8,8 @@ export const assumptions = {
   // ASSUMPTION: starting soil data is illustrative until a soil analysis completes.
   initialHumusPct: 3.2,
   initialMoisturePct: 32,
-  // ASSUMPTION: illustrative season costs; replace with owner-approved values.
-  leaseCostPerHaPerSeasonUah: 18_000,
+  // ASSUMPTION: колишня ставка за сезон; вартість за рік не змінена.
+  leaseCostPerHaPerYearUah: 18_000,
   soilAnalysisCostUah: 4_000,
   contractorCostPerHaUah: 3_500,
   // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.

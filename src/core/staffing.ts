@@ -8,7 +8,6 @@ export function salaryForGrade(specialtyId: SpecialtyId, grade: 1 | 2 | 3 | 4 | 
 }
 
 export function checkHireWorker(state: WorldState, specialtyId: SpecialtyId, grade: number): string | null {
-  if (!state.seasonComplete) return 'FEATURE_LOCKED';
   if (state.workers.some((worker) => worker.specialtyId === specialtyId)) return 'SPECIALTY_ALREADY_STAFFED';
   if (!Number.isInteger(grade) || grade < 1 || grade > 5) return 'INVALID_GRADE';
   return null;
