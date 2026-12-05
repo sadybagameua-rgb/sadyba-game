@@ -16,8 +16,10 @@ describe('відтворення каталогу із сейва', () => {
     expect(after[0]?.mode).toBe('rented');
     expect(after[0]?.fieldId).toBe('FIELD-01');
     expect(initial[0]?.mode).toBe('free');
-    after[0]!.areaHa = -1;
-    expect(selectFieldCatalog(restored)[0]?.areaHa).toBeGreaterThan(0);
+    expect(Object.isFrozen(after)).toBe(true);
+    expect(Object.isFrozen(after[0])).toBe(true);
+    expect(selectFieldCatalog(restored)).toBe(after);
+    expect(() => { after[0]!.areaHa = -1; }).toThrow();
   });
 
   it('відхиляє дельту невідомої ділянки', () => {
