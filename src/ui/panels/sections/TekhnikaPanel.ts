@@ -2,7 +2,7 @@ import type { FleetUnitView, MachineOfferView } from '../../selectors/fleet';
 import type { MachineId, WorldState } from '../../../core/types';
 import { icon } from '../../icons';
 import { formatMoney } from '../../format';
-import { renderBadge, renderButton, renderCard, renderProgress } from '../../components';
+import { renderBadge, renderButton, renderCard, renderPortrait, renderProgress } from '../../components';
 
 export interface TekhnikaUiState {
   selectedUnitId: string | null;
@@ -31,7 +31,7 @@ export function renderTekhnikaPanel(
       ${renderBadge(unit.statusText, `staff-badge status-${unit.status}`)}
       <span>Стан ${unit.conditionPct} %</span>
       ${renderProgress({ className: 'staff-progress', label: `Стан ${unit.name}`, value: unit.conditionPct, text: `${unit.engineHours} мотогод.`, fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}
-    `, 'staff-list-item', 'section', ` data-fleet-unit="${unit.unitId}" data-focus-key="fleet-${unit.unitId}"`)).join('');
+    `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-fleet-unit="${unit.unitId}" data-focus-key="fleet-${unit.unitId}"`)).join('');
     const card = selected ? `
       <section class="staff-detail-card">
         <div class="staff-silhouette">${icon('tractor', 48)}</div>
@@ -40,7 +40,7 @@ export function renderTekhnikaPanel(
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
         <p>Стан: ${selected.conditionPct} % · мотогодини: ${selected.engineHours}</p>
         <p>ТО-250: ${selected.hoursSinceTo250} / 250 м.г.</p>
-        ${selected.operator ? `<p>Оператор: ${selected.operator.label}</p>` : `<p>Немає: найміть спеціальність «${selected.operatorNeeded}» <a href="#/pratsivnyky/naimannia">Наймання</a></p>`}
+        ${selected.operator ? `<div class="staff-operator">${renderPortrait(selected.operator.portrait, { label: selected.operator.fullName, size: 'sm' })}<p>Оператор: ${selected.operator.label}</p></div>${selected.operator.blockText ? renderBadge(selected.operator.blockText, 'staff-badge fatigue-exhausted') : ''}` : `<p>Немає: найміть спеціальність «${selected.operatorNeeded}» <a href="#/pratsivnyky/naimannia">Наймання</a></p>`}
         <p><strong>Використання в грі</strong><br>${selected.simulatedUse ?? 'Поки без операцій у грі (DEC-008)'}</p>
         <p><strong>Агрегатування</strong><br>${selected.hitch.note || (selected.hitch.compatible.length ? `Парк: ${selected.hitch.compatible.join(', ')}` : '—')}</p>
         ${ui.confirm?.kind === 'service' && ui.confirm.unitId === selected.unitId ? renderConfirmService(ui.confirm) : ''}

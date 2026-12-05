@@ -35,4 +35,15 @@
 .staff-arrears { color: var(--red); font-weight: 700; }
 .staff-empty { align-content: center; text-align: center; }
 .staff-panel button:focus-visible, .staff-panel a:focus-visible, .staff-panel select:focus-visible { outline: 3px solid var(--gold-strong); outline-offset: 2px; }
+.portrait { display: block; flex: none; border-radius: var(--portrait-radius); }
+.portrait-sm { width: var(--portrait-size-sm); height: var(--portrait-size-sm); }
+.portrait-md { width: var(--portrait-size-md); height: var(--portrait-size-md); }
+.portrait-lg { width: var(--portrait-size-lg); height: var(--portrait-size-lg); }
+.staff-operator { display: flex; align-items: center; gap: var(--staff-card-gap); min-width: 0; }
+.staff-operator p { min-width: 0; overflow-wrap: anywhere; }
+.staff-badge.fatigue-rested, .staff-progress-fill.fatigue-rested { background: var(--color-fatigue-rested); color: var(--bg-0); }
+.staff-badge.fatigue-tired, .staff-progress-fill.fatigue-tired { background: var(--color-fatigue-tired); color: var(--bg-0); }
+.staff-badge.fatigue-exhausted, .staff-progress-fill.fatigue-exhausted { background: var(--color-fatigue-exhausted); color: var(--bg-0); }
+.staff-list-item:focus-visible { outline: var(--map-focus-width) solid var(--gold-strong); outline-offset: var(--map-focus-offset); }
+.staff-notice { color: var(--text); padding: var(--space-m); }
 @media (max-width: 47.5em) { .staff-panel { padding: var(--space-m); } .staff-layout { grid-template-columns: 1fr; } .staff-list { max-height: 16rem; } .staff-offer-row { grid-template-columns: 1fr; } }

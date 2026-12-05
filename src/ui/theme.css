@@ -385,3 +385,9 @@
   --portrait-size-lg: 112px;
   --portrait-radius: 12px;
 }
+
+:root {
+  --color-fatigue-rested: #91c78c;
+  --color-fatigue-tired: #e8c66c;
+  --color-fatigue-exhausted: #ef9a8b;
+}

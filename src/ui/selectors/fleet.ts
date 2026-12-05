@@ -12,7 +12,7 @@ export interface FleetUnitView {
   unitId: string; modelId: MachineId; name: string; kind: MachineKind; kindLabel: string;
   status: 'working' | 'delivery' | 'broken' | 'idle'; statusText: string;
   conditionPct: number; engineHours: number; hoursSinceTo250: number; to250Due: boolean;
-  operator: { workerId: string; label: string; fullName: string; portrait: PortraitSpec; blockCode: string | null } | null; operatorNeeded: string;
+  operator: { workerId: string; label: string; fullName: string; portrait: PortraitSpec; blockCode: string | null; blockText: string | null } | null; operatorNeeded: string;
   simulatedUse: string | null;
   facts: { label: string; value: string }[];
   hitch: { compatible: string[]; note: string };
@@ -64,6 +64,8 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
     const kind = machineKind(def);
     const worker = workers.get(def.specialtyId as SpecialtyId);
     const identity = worker ? identities.get(worker.workerId) : null;
+    const blockCode = workerBlockCode(worker);
+    const blockText = blockCode === 'WORKER_TRAINING' ? 'Оператор на навчанні' : blockCode === 'WORKER_EXHAUSTED' ? 'Оператор виснажений' : null;
     let status: FleetUnitView['status'] = busy.has(unit.unitId) ? 'working' : 'idle';
     let statusText = 'Вільна';
     if (unit.conditionPct <= 10) { status = 'broken'; statusText = 'Потрібен ремонт'; }
@@ -86,7 +88,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
       unitId: unit.unitId, modelId: unit.modelId, name: def.name, kind, kindLabel: kindLabel(kind),
       status, statusText, conditionPct: unit.conditionPct, engineHours: unit.engineHours,
       hoursSinceTo250: unit.hoursSinceTo250, to250Due: unit.hoursSinceTo250 >= 250,
-      operator: worker && identity ? { workerId: worker.workerId, ...identity, label: `${identity.fullName} · ${getSpecialty(worker.specialtyId).name} · розряд ${worker.grade}`, blockCode: workerBlockCode(worker) } : null,
+      operator: worker && identity ? { workerId: worker.workerId, ...identity, label: `${identity.fullName} · ${getSpecialty(worker.specialtyId).name} · розряд ${worker.grade}`, blockCode, blockText } : null,
       operatorNeeded: '', simulatedUse,
       facts: factsFor(unit.modelId), hitch,
       actions: {
