@@ -44,6 +44,10 @@
   --type-panel-title: 20px;
   --type-body: 14px;
   --type-logo: 22px;
+  --start-content-width: 960px;
+  --start-target-size: 44px;
+  --start-focus-width: 3px;
+  --start-focus-offset: 2px;
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
 }

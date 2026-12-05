@@ -3,6 +3,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
+import { getFreePort } from './testUtils/freePort';
 
 const saveKey = 'sadyba.save.v37';
 const catalogRoute = /\/(?:src\/core\/data\/fieldCatalog\/selectFieldCatalog\.ts|assets\/selectFieldCatalog-[^/]+\.js)(?:\?.*)?$/;
@@ -19,10 +20,11 @@ describe('запуск із відкладеним каталогом', () => {
     if (process.env.CATALOG_TEST_URL) {
       appUrl = `${process.env.CATALOG_TEST_URL}#/dovidka`;
     } else {
+      const port = await getFreePort();
       server = await createServer({
         configFile: 'vite.config.ts',
         logLevel: 'silent',
-        server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false },
+        server: { host: '127.0.0.1', port, strictPort: true, hmr: false },
       });
       await server.listen();
       const address = server.httpServer?.address();
@@ -44,6 +46,9 @@ describe('запуск із відкладеним каталогом', () => {
   it('після двох помилок імпорту зберігає гру без банера', async () => {
     const page = await browser.newPage();
     try {
+      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+        key: saveKey, value: await serializeSave(createInitialState()),
+      });
       let attempts = 0;
       const warnings: string[] = [];
       page.on('console', (message) => {
@@ -69,6 +74,9 @@ describe('запуск із відкладеним каталогом', () => {
   it('повторно завантажує каталог після однієї помилки', async () => {
     const page = await browser.newPage();
     try {
+      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+        key: saveKey, value: await serializeSave(createInitialState()),
+      });
       let attempts = 0;
       let retryUrl = '';
       await page.route(catalogRoute, async (route) => {
@@ -121,6 +129,8 @@ describe('запуск із відкладеним каталогом', () => {
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
     try {
+      const initialSave = await serializeSave(createInitialState());
+      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
       let requested = false;
       await page.addInitScript(() => {
         const intervals: number[] = [];
@@ -139,7 +149,7 @@ describe('запуск із відкладеним каталогом', () => {
       });
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => requested).toBe(true);
-      await expect.poll(() => savedState(page)).not.toBeNull();
+      await expect.poll(() => savedState(page)).not.toBe(initialSave);
       expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000, 6_000]));
     } finally {
       release();

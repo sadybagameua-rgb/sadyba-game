@@ -19,6 +19,9 @@ import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import { selectNextGoal } from './ui/selectors/nextGoal';
 import { selectNewsTicker } from './ui/selectors/newsTicker';
+import { shouldShowStartScreen } from './ui/selectors/startOblasts';
+import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
+import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import './style.css';
@@ -45,6 +48,7 @@ let notice = '';
 let offlineSummary = '';
 let saveError = '';
 let saveDisabled = false;
+let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
@@ -116,17 +120,19 @@ function updateScene(): void {
   }).finally(() => { sceneLoading = null; });
 }
 
-async function loadGame(): Promise<void> {
+async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   const saved = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
-  if (!saved) return;
+  const backup = readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS);
+  const presence = { hasSave: saved !== null, hasBackup: backup !== null };
+  if (saved === null && backup === null) return presence;
   try {
+    if (saved === null) throw new Error('SAVE_MISSING');
     state = await deserializeSave(saved);
   } catch {
-    const backup = readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS);
-    if (!backup) {
+    if (backup === null) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
       saveDisabled = true;
-      return;
+      return presence;
     }
     try {
       state = await deserializeSave(backup);
@@ -137,10 +143,11 @@ async function loadGame(): Promise<void> {
       saveDisabled = true;
     }
   }
+  return presence;
 }
 
 function persist(): Promise<void> {
-  if (saveDisabled) return Promise.resolve();
+  if (saveDisabled || startChoicePending) return Promise.resolve();
   const snapshot = structuredClone(state);
   saveQueue = saveQueue.then(async () => {
     if (saveDisabled) return;
@@ -229,6 +236,17 @@ function formatCalendarDate(date: string): string {
 
 function render(): void {
   const appRoot = getRoot();
+  if (startChoicePending) {
+    const scene = document.querySelector<HTMLElement>('#scene-layer');
+    if (scene) scene.hidden = true;
+    appRoot.innerHTML = renderStartOblastScreen();
+    bindStartOblastScreen(appRoot, (id) => {
+      state = createInitialState(state.seed, id);
+      startChoicePending = false;
+      startGame();
+    });
+    return;
+  }
   if (window.location.hash !== '#/polya') fieldMachinesOpenId = null;
   const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
   const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
@@ -851,21 +869,29 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-await loadGame();
+function startGame(): void {
+  normalizeInitialRoute();
+  const offline = advanceOfflineTime(state, Date.now());
+  if (offline.error) {
+    saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
+  } else {
+    state = offline.state;
+    offlineSummary = offline.summary ?? '';
+  }
+  render();
+  if (!saveDisabled) void persist();
+  startGameTimer();
+}
+
+const savePresence = await loadGame();
+startChoicePending = shouldShowStartScreen({ ...savePresence, saveDisabled });
 const mobileQuality = window.matchMedia('(max-width: 760px)');
 mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
 });
 window.addEventListener('hashchange', render);
-normalizeInitialRoute();
-const offline = advanceOfflineTime(state, Date.now());
-if (offline.error) {
-  saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
-} else {
-  state = offline.state;
-  offlineSummary = offline.summary ?? '';
-}
-render();
+if (startChoicePending) render();
+else startGame();
 void (async () => {
   let catalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog');
   try {
@@ -887,8 +913,6 @@ void (async () => {
     render();
   }
 })();
-if (!saveDisabled) void persist();
-
 window.setInterval(() => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || tickerPaused || tickerItems.length < 2) return;
   tickerIndex = (tickerIndex + 1) % tickerItems.length;
@@ -907,27 +931,29 @@ window.setInterval(() => {
   }
 }, 6_000);
 
-window.setInterval(() => {
-  if (state.isPaused) return;
-  const previousDate = state.calendarDate;
-  const previousStage = state.field.stage;
-  const previousTaskId = state.activeTask?.taskId ?? null;
-  const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
-  const previousMinute = state.gameMinute;
-  if (!syncClock(Date.now())) {
-    render();
-    return;
-  }
-  if (state.gameMinute === previousMinute) return;
-  void persist();
-  const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
-  const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
-  const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
-  if (clock) {
-    clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
-  }
-  if (hudDateTime) hudDateTime.textContent = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
-  const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
-    || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
-  if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
-}, 1_000);
+function startGameTimer(): void {
+  window.setInterval(() => {
+    if (state.isPaused) return;
+    const previousDate = state.calendarDate;
+    const previousStage = state.field.stage;
+    const previousTaskId = state.activeTask?.taskId ?? null;
+    const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
+    const previousMinute = state.gameMinute;
+    if (!syncClock(Date.now())) {
+      render();
+      return;
+    }
+    if (state.gameMinute === previousMinute) return;
+    void persist();
+    const clock = getRoot().querySelector<HTMLElement>('[data-clock]');
+    const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
+    const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
+    if (clock) {
+      clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
+    }
+    if (hudDateTime) hudDateTime.textContent = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+    const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
+      || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
+    if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
+  }, 1_000);
+}

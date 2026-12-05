@@ -1,10 +1,11 @@
-/* global process, console, fetch, URL, document, Image, getComputedStyle */
+/* global process, console, fetch, URL, document, Image, getComputedStyle, localStorage */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { createServer } from 'vite';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const baseRef = process.env.UI_VISUAL_BASE || 'origin/main';
@@ -35,7 +36,14 @@ async function preview(directory, port) {
   throw new Error(`Preview did not become ready: ${errors}`);
 }
 
-async function screenshot(url, route, width, label) {
+async function enterGame(page) {
+  if (await page.locator('[data-start-screen]').isVisible()) {
+    await page.locator('[data-start-oblast="UA-32"]').click();
+    await page.locator('[data-action="start-game"]').click();
+  }
+}
+
+async function screenshot(url, route, width, label, save = null) {
   const page = await browser.newPage({
     viewport: { width, height: width === 390 ? 844 : 800 },
     reducedMotion: 'reduce',
@@ -47,7 +55,18 @@ async function screenshot(url, route, width, label) {
       if (message.type() === 'error') errors.push(message.text());
     });
     await page.addInitScript(() => { Date.now = () => 1_796_342_400_000; });
+    if (save) {
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+    }
     await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
+    if (save && await page.locator('[data-start-screen]').count()) {
+      throw new Error(`${label} ${route} ${width}: seeded save showed start screen`);
+    }
+    if (!save && label === 'branch' && route === '#/') {
+      await page.locator('[data-start-screen]').waitFor();
+      await page.screenshot({ path: join(output, `start-choice-${width}.png`), fullPage: true, animations: 'disabled' });
+    }
+    await enterGame(page);
     await page.locator('.app-shell').waitFor();
     if (route === '#/') {
       await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
@@ -96,6 +115,19 @@ try {
     '--config', join(reference, 'vite.config.ts'),
   ], { cwd: reference, stdio: 'pipe' });
   const [mainUrl, branchUrl] = await Promise.all([preview(reference, 4181), preview(root, 4182)]);
+  const moduleServer = await createServer({
+    configFile: false, root, appType: 'custom',
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true },
+  });
+  let save;
+  try {
+    const { createInitialState } = await moduleServer.ssrLoadModule('/src/core/initialState.ts');
+    const { serializeSave } = await moduleServer.ssrLoadModule('/src/core/save.ts');
+    save = await serializeSave(createInitialState());
+  } finally {
+    await moduleServer.close();
+  }
   browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
     headless: true,
@@ -104,9 +136,13 @@ try {
   const comparator = await browser.newPage();
   const results = [];
   for (const width of [1280, 390]) {
-    for (const route of ['#/', '#/polya', '#/dovidka']) {
-      const main = await screenshot(mainUrl, route, width, 'main');
-      const branch = await screenshot(branchUrl, route, width, 'branch');
+    for (const { route, seeded } of [
+      { route: '#/', seeded: false }, { route: '#/polya', seeded: false },
+      { route: '#/dovidka', seeded: false }, { route: '#/', seeded: true },
+    ]) {
+      const suffix = seeded ? '-saved' : '';
+      const main = await screenshot(mainUrl, route, width, `main${suffix}`, seeded ? save : null);
+      const branch = await screenshot(branchUrl, route, width, `branch${suffix}`, seeded ? save : null);
       const changedPixels = await comparator.evaluate(async ([mainImage, branchImage]) => {
         async function pixels(base64) {
           const image = new Image();
@@ -130,7 +166,7 @@ try {
         }
         return changed;
       }, [main.image.toString('base64'), branch.image.toString('base64')]);
-      results.push({ route, width, changedPixels, tolerance: 0 });
+      results.push({ route, width, seeded, changedPixels, tolerance: 0 });
       if (changedPixels) {
         await writeFile(join(output, `styles-${width}-${route.slice(2) || 'yard'}.json`),
           JSON.stringify({ main: main.styles, branch: branch.styles }, null, 2));

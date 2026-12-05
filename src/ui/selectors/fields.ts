@@ -84,3 +84,7 @@ function selectField(field: Field, activeTask: ActiveTask | null): FieldViewMode
 export function selectFields(state: WorldState): FieldViewModel[] {
   return [selectField(state.field, state.activeTask)];
 }
+
+export function selectFieldOblastId(state: WorldState): WorldState['catalog']['startOblastId'] {
+  return state.catalog.startOblastId;
+}
