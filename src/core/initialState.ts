@@ -1,14 +1,21 @@
 import { assumptions } from './config';
 import type { WorldState } from './types';
+import type { OblastId } from '../data/fields/schema';
 
-export function createInitialState(seed = 20260301): WorldState {
+export function createInitialState(seed = 20260301, startOblastId: OblastId = 'UA-32'): WorldState {
   let value = seed >>> 0;
   value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
   value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
   const deterministicWeather = (value ^ (value >>> 16)) & 1;
 
   return {
-    schemaVersion: 36,
+    schemaVersion: 37,
+    catalog: {
+      generatorVersion: 'fieldgen-2',
+      worldSeed: `sadyba-ua-v1:${seed}`,
+      startOblastId,
+      parcels: {},
+    },
     regionId: 'R-01',
     unlockedRegions: ['R-01'],
     developmentStage: 1,

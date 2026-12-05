@@ -48,12 +48,17 @@ export function generateCatalog(worldSeed: string, geo: readonly UkraineOblast[]
           const x = bounds.minX + random() * width;
           const y = bounds.minY + random() * height;
           if (!contains(x, y)) continue;
-          anchor = [x, y];
+          const rounded: [number, number] = [Number(x.toFixed(4)), Number(y.toFixed(4))];
           const distance = minDistance * (attempt >= 40 ? 0.5 : 1);
-          if (placed.every(([px, py]) => (x - px) ** 2 + (y - py) ** 2 >= distance ** 2)) break;
+          if (placed.every(([px, py]) => (x - px) ** 2 + (y - py) ** 2 >= distance ** 2)
+            && contains(...rounded)) {
+            anchor = rounded;
+            break;
+          }
+          anchor = contains(...rounded) ? rounded : anchor;
         }
         if (!anchor) throw new Error(`FIELD_CATALOG_ANCHOR_FAILED:${region.id}`);
-        placed.push(anchor);
+        placed.push([Number(anchor[0].toFixed(12)), Number(anchor[1].toFixed(12))]);
         const roll = random();
         let cumulative = 0;
         let soilZone = zones.at(-1)?.[0];

@@ -6,7 +6,7 @@ import oblastData from './oblasts.json';
 
 export const tierIdSchema = z.enum(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']);
 export const soilZoneSchema = z.enum(['P', 'LS', 'SA', 'SB', 'SS', 'K', 'KR']);
-const oblastIdSchema = z.string().regex(/^UA-\d{2}$/);
+export const oblastIdSchema = z.string().regex(/^UA-\d{2}$/);
 const cropSchema = z.object({
   wheat: z.number().min(0).max(1), barley: z.number().min(0).max(1),
   corn: z.number().min(0).max(1), sunflower: z.number().min(0).max(1),
@@ -70,6 +70,7 @@ export type RefValue = z.infer<typeof refValueSchema>;
 export type FieldInstance = z.infer<typeof fieldInstanceSchema>;
 export type TierId = z.infer<typeof tierIdSchema>;
 export type SoilZone = z.infer<typeof soilZoneSchema>;
+export type OblastId = z.infer<typeof oblastIdSchema>;
 export const fieldTiers = z.array(fieldTierSchema).length(7).parse(tierData.tiers);
 export const fieldTemplates = z.array(fieldTemplateSchema).length(34).parse(templateData.shapeTemplates);
 export const oblastCounts = z.record(oblastIdSchema, oblastCountsSchema).parse(countData);

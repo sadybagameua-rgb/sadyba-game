@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState } from './initialState';
+import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
+
+async function checksum(envelope: { state: unknown; checksumSha256: string }): Promise<string> {
+  const payload = JSON.stringify({ ...envelope, checksumSha256: '' });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+describe('каталог у збереженні', () => {
+  it('мігрує v36 із попереднього ключа, не змінюючи оригінал у сховищі', async () => {
+    const state = createInitialState(42);
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown>;
+      checksumSha256: string;
+    };
+    envelope.state.schemaVersion = 36;
+    delete envelope.state.catalog;
+    envelope.checksumSha256 = await checksum(envelope);
+    const original = JSON.stringify(envelope);
+    const values = new Map<string, string>([['sadyba.save.v36', original]]);
+    const storage = { getItem: (key: string) => values.get(key) ?? null };
+    const saved = readStoredSave(storage, 'sadyba.save.v37', ['sadyba.save.v36']);
+
+    expect(saved).toBe(original);
+    expect(await deserializeSave(saved!)).toMatchObject({
+      schemaVersion: 37,
+      catalog: { worldSeed: 'sadyba-ua-v1:migration:42' },
+    });
+    expect(values.get('sadyba.save.v36')).toBe(original);
+    expect(values.has('sadyba.save.v37')).toBe(false);
+  });
+
+  it('мігрує v36 до v37 з детермінованою конфігурацією каталогу', async () => {
+    const state = createInitialState(42);
+    state.scheduledEvents[0]!.eventId = 'CUSTOM-DAILY';
+    state.scheduledEvents[0]!.sequence = 7;
+    state.nextScheduledEventSequence = 8;
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown> & { field: Record<string, unknown> };
+      checksumSha256: string;
+    };
+    envelope.state.schemaVersion = 36;
+    delete envelope.state.catalog;
+    envelope.checksumSha256 = await checksum(envelope);
+
+    const migrated = await deserializeSave(JSON.stringify(envelope));
+    expect(migrated.schemaVersion).toBe(37);
+    expect(migrated.scheduledEvents).toEqual(state.scheduledEvents);
+    expect(migrated.nextScheduledEventSequence).toBe(8);
+    expect(migrated.catalog).toEqual({
+      generatorVersion: 'fieldgen-2',
+      worldSeed: 'sadyba-ua-v1:migration:42',
+      startOblastId: 'UA-32',
+      parcels: {},
+    });
+  });
+
+  it('зберігає конфігурацію в round-trip, не каталог геометрії', async () => {
+    const state = createInitialState(42, 'UA-05');
+    const restored = await deserializeSave(await serializeSave(state));
+    expect(restored).toEqual(state);
+    const { catalog, ...withoutCatalog } = state;
+    const stateWithoutCatalog = { ...withoutCatalog, schemaVersion: 36 };
+    const sizeDifference = JSON.stringify(state).length - JSON.stringify(stateWithoutCatalog).length;
+    expect(sizeDifference).toBeGreaterThan(0);
+    expect(sizeDifference).toBeLessThan(1024);
+    expect(sizeDifference).toBe(JSON.stringify(catalog).length + ',"catalog":'.length);
+  });
+
+  it('відхиляє зайві ключі в каталозі', () => {
+    const state = createInitialState();
+    expect(validateState({ ...state, catalog: { ...state.catalog, availability: {} } })).toBe(false);
+    expect(validateState({ ...state, catalog: { ...state.catalog, parcels: {
+      'UA-05-F0001': { mode: 'rented', since: 0, locked: true },
+    } } })).toBe(false);
+  });
+
+  it('не змінює попередній сейв, якщо запис нового завершується помилкою', () => {
+    const values = new Map<string, string>([['save', 'previous']]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === 'save' && value === 'replacement') throw new Error('QUOTA_EXCEEDED');
+        values.set(key, value);
+      },
+    };
+    expect(() => writeSaveAtomically(storage, 'save', 'backup', 'replacement')).toThrow('QUOTA_EXCEEDED');
+    expect(storage.getItem('save')).toBe('previous');
+    expect(storage.getItem('backup')).toBe('previous');
+  });
+
+  it('не змінює основний сейв, якщо не вдалося записати резервну копію', () => {
+    const values = new Map<string, string>([['save', 'previous']]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === 'backup') throw new Error('QUOTA_EXCEEDED');
+        values.set(key, value);
+      },
+    };
+    expect(() => writeSaveAtomically(storage, 'save', 'backup', 'replacement')).toThrow('QUOTA_EXCEEDED');
+    expect(storage.getItem('save')).toBe('previous');
+  });
+});
