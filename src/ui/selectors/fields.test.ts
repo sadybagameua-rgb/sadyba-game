@@ -4,7 +4,7 @@ import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop } from '../../data/catalog';
-import { selectFields } from './fields';
+import { selectFieldOblastId, selectFields } from './fields';
 
 function run(state: WorldState, command: Command): WorldState {
   const result = executeCommand(state, command);
@@ -67,6 +67,10 @@ function readyField(): WorldState {
 }
 
 describe('селектор полів', () => {
+  it('похідно визначає область початкового поля', () => {
+    expect(selectFieldOblastId(createInitialState(42, 'UA-05'))).toBe('UA-05');
+    expect(selectFieldOblastId(createInitialState())).toBe('UA-32');
+  });
   it('повертає лише наявне поле до оренди й ховає непроаналізовані показники ґрунту', () => {
     const state = createInitialState();
     const field = selectFields(state)[0];
