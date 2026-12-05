@@ -17,13 +17,13 @@ let browser: Browser;
 let url: string;
 const regions = projectMap(ukraineOblasts.features, []).regions;
 
-async function clickRegion(page: Page, id: string): Promise<void> {
+function regionPoint(id: string, accepts: (x: number, y: number) => boolean = () => true): { x: number; y: number } {
   const region = regions.find((item) => item.id === id);
   if (!region) throw new Error(`MAP_REGION_UNKNOWN:${id}`);
   const candidates: { x: number; y: number; distance: number }[] = [];
   for (let x = region.bounds.minX; x <= region.bounds.maxX; x += 2) {
     for (let y = region.bounds.minY; y <= region.bounds.maxY; y += 2) {
-      if (hitTestRegion(regions, x, y) === id) {
+      if (accepts(x, y) && hitTestRegion(regions, x, y) === id) {
         candidates.push({ x, y, distance: Math.hypot(x - region.label[0], y - region.label[1]) });
       }
     }
@@ -31,6 +31,11 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   candidates.sort((a, b) => a.distance - b.distance);
   const point = candidates[0];
   if (!point) throw new Error(`MAP_REGION_NO_POINT:${id}`);
+  return point;
+}
+
+async function clickRegion(page: Page, id: string): Promise<void> {
+  const point = regionPoint(id);
   const svg = page.locator('.mapa-svg');
   await svg.scrollIntoViewIfNeeded();
   const screen = await svg.evaluate((element, world) => {
@@ -285,10 +290,15 @@ describe('інтерактивна мапа', () => {
         document.documentElement.dataset.regionClicks = '0';
       });
       for (const id of ['UA-43', 'UA-40', 'UA-05']) {
-        const region = regions.find((item) => item.id === id)!;
-        const world = id === 'UA-40'
-          ? { x: (region.bounds.minX + region.bounds.maxX) / 2, y: (region.bounds.minY + region.bounds.maxY) / 2 }
-          : { x: region.label[0], y: region.label[1] };
+        const sevastopol = regions.find((item) => item.id === 'UA-40')!;
+        const centerX = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2;
+        const centerY = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
+        const scale = await svg.evaluate((element) => {
+          const map = element as SVGSVGElement;
+          return map.getBoundingClientRect().width / map.viewBox.baseVal.width;
+        });
+        const world = regionPoint(id, (x, y) =>
+          id !== 'UA-43' || Math.hypot(x - centerX, y - centerY) * scale >= 44);
         const screen = await svg.evaluate((element, point) => {
           const map = element as SVGSVGElement;
           const content = map.closest<HTMLElement>('.app-content');
