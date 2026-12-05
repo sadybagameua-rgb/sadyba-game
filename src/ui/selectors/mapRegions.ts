@@ -29,9 +29,11 @@ export function pickRegion(regions: readonly Region[], x: number, y: number, tol
     (region.bounds.maxX - region.bounds.minX) * pxPerUnit < 44 &&
     (region.bounds.maxY - region.bounds.minY) * pxPerUnit < 44;
   const exact = regions.find((region) => region.id === hit);
-  if (exact && isSmall(exact)) return hit;
   const nearby = regions.filter((region) => {
     if (!isSmall(region)) return false;
+    if (region.id === hit) return false;
+    if (exact && !(region.bounds.minX >= exact.bounds.minX && region.bounds.maxX <= exact.bounds.maxX &&
+      region.bounds.minY >= exact.bounds.minY && region.bounds.maxY <= exact.bounds.maxY)) return false;
     const dx = Math.max(region.bounds.minX - x, 0, x - region.bounds.maxX) * pxPerUnit;
     const dy = Math.max(region.bounds.minY - y, 0, y - region.bounds.maxY) * pxPerUnit;
     return Math.hypot(dx, dy) <= tolerancePx;

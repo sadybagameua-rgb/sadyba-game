@@ -169,12 +169,12 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
     });
-    panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
-      element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));
     element.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
     });
   });
+  panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+    element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));
   const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;

@@ -78,6 +78,18 @@ describe('селектори областей мапи', () => {
     expect(pickRegion(regions, largeX, largeY, 22, scale)).toBe('UA-05');
   });
 
+  it('обирає Севастополь поряд із Кримом, але зберігає вибір центру Криму', () => {
+    const sevastopol = regions.find(({ id }) => id === 'UA-40')!;
+    const crimea = regions.find(({ id }) => id === 'UA-43')!;
+    const scale = 342 / 1000;
+    const x = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2 + 10 / scale;
+    const y = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
+    expect(hitTestRegion(regions, x, y)).toBe('UA-43');
+    expect(pickRegion(regions, x, y, 22, scale)).toBe('UA-40');
+    expect(hitTestRegion(regions, ...crimea.label)).toBe('UA-43');
+    expect(pickRegion(regions, ...crimea.label, 22, scale)).toBe('UA-43');
+  });
+
   it.each([342, 960])('розміщує підписи без накладень на ширині %i', (width) => {
     const fontPx = 12;
     const scale = width / 1000;
