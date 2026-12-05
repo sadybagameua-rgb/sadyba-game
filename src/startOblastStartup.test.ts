@@ -93,6 +93,23 @@ describe('вибір стартової області', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('зберігає вибір при повторному рендері після зміни маршруту', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(url);
+      await page.locator('[data-start-oblast="UA-46"]').click();
+      const previousScreen = await page.locator('[data-start-screen]').elementHandle();
+      await page.evaluate(() => { window.location.hash = '#/polya'; });
+      await page.waitForFunction((screen) => !screen?.isConnected, previousScreen);
+      const selected = page.locator('[data-start-oblast="UA-46"]');
+      expect(await selected.getAttribute('aria-pressed')).toBe('true');
+      expect(await selected.evaluate((element) => element === document.activeElement)).toBe(true);
+      expect(await page.locator('[data-action="start-game"]').isEnabled()).toBe(true);
+      await page.locator('[data-action="start-game"]').click();
+      await expect.poll(async () => (await savedState(page))?.catalog.startOblastId).toBe('UA-46');
+    } finally { await page.close(); }
+  });
+
   it('відкриває наявні та мігровані збереження, а також резервну копію', async () => {
     const fixtures = [
       [key, await serializeSave(createInitialState())],
