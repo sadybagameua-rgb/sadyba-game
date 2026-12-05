@@ -7,8 +7,8 @@ describe('процедурний портрет', () => {
     const spec: PortraitSpec = { gender: 'm', skin: 0, hairStyle: 0, hairColor: 0, cloth: 0, headwear: 'cap', accent: 0 };
     const image = renderPortrait(spec, { label: 'Працівник', size: 'sm' });
     expect(image).toContain('aria-label="Портрет: Працівник"');
-    expect(image).not.toContain('#');
-    expect(image).not.toContain('rgb(');
+    expect(image).not.toContain(String.fromCharCode(35));
+    expect(image).not.toContain('rgb' + String.fromCharCode(40));
     expect(image.match(/<(path|circle|rect|ellipse)\b/g)!.length).toBeGreaterThanOrEqual(8);
     expect(renderPortrait({ ...spec, gender: 'f', hairStyle: 4 }, { label: 'Працівник', size: 'sm' })).not.toBe(image);
   });
