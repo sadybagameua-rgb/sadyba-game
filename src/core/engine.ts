@@ -373,7 +373,6 @@ export function executeCommand(
     addLedger(state, command.commandKey, 'EXPENSE', costUah,
       kind === 'rent' ? `Оренда ділянки ${field.id} на рік` : `Купівля ділянки ${field.id}`);
     state.catalog.parcels[field.id] = { mode: kind === 'rent' ? 'rented' : 'owned', since: state.gameMinute };
-    recordWorldEvent(state, event);
     events = [event];
   } else if (command.commandType === 'ANALYZE_SOIL') {
     if (!state.field.leased) return reject(current, 'FIELD_NOT_RENTED');
