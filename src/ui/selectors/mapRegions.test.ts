@@ -2,10 +2,30 @@ import { describe, expect, it } from 'vitest';
 import counts from '../../data/fields/counts.json';
 import { ukraineOblasts } from '../../data/geo/schema';
 import { projectMap } from '../panels/mapa/projection';
-import { fullView } from './mapView';
-import { hitTestRegion, layoutLabels, selectRegionDetails } from './mapRegions';
+import { fullView, viewBoxOf, type MapView } from './mapView';
+import { hitTestRegion, layoutLabels, pointInRegion, selectRegionDetails } from './mapRegions';
 
 const regions = projectMap(ukraineOblasts.features, []).regions;
+
+function expectValidLabels(labels: Map<string, { x: number; y: number }>, view: MapView, scale: number): void {
+  const box = viewBoxOf(view);
+  const rectangles = [...labels].map(([id, point]) => {
+    const region = regions.find((item) => item.id === id)!;
+    expect(pointInRegion(region, point.x, point.y)).toBe(true);
+    const x = (point.x - box.x) * scale;
+    const y = (point.y - box.y) * scale;
+    const halfWidth = [...region.name].length * 0.6 * 12 / 2;
+    const rect = { left: x - halfWidth, right: x + halfWidth, top: y - 1.1 * 12, bottom: y + 0.3 * 12 };
+    expect(rect.left).toBeGreaterThanOrEqual(0);
+    expect(rect.top).toBeGreaterThanOrEqual(0);
+    expect(rect.right).toBeLessThanOrEqual(box.width * scale);
+    expect(rect.bottom).toBeLessThanOrEqual(box.height * scale);
+    return rect;
+  });
+  for (const [i, a] of rectangles.entries()) for (const b of rectangles.slice(i + 1)) {
+    expect(a.left >= b.right + 2 || b.left >= a.right + 2 || a.top >= b.bottom + 2 || b.top >= a.bottom + 2).toBe(true);
+  }
+}
 
 describe('селектори областей мапи', () => {
   it('розрізняє Київ, Київщину і море', () => {
@@ -49,27 +69,25 @@ describe('селектори областей мапи', () => {
     const fontPx = 12;
     const scale = width / 1000;
     const visible = layoutLabels(regions, fullView(), scale, { fontPx, gapPx: 2, startOblastId: 'UA-05' });
-    expect(visible).toContain('UA-05');
-    const chosen = regions.filter(({ id }) => visible.includes(id));
-    for (const [i, a] of chosen.entries()) for (const b of chosen.slice(i + 1)) {
-      const horizontal = Math.abs(a.label[0] - b.label[0]) * scale;
-      const vertical = Math.abs(a.label[1] - b.label[1]) * scale;
-      expect(horizontal >= (a.name.length + b.name.length) * 0.3 * fontPx + 2 || vertical >= fontPx + 2).toBe(true);
-    }
+    expect(visible.has('UA-05')).toBe(true);
+    expectValidLabels(visible, fullView(), scale);
   });
 
-  it('показує більше близьких підписів при збільшенні', () => {
-    const first = regions[0]!;
-    const second = regions[1]!;
-    const nearby = [
-      { ...first, name: 'А', label: [495, 320] as const },
-      { ...second, name: 'Б', label: [505, 320] as const },
-    ];
-    const options = { fontPx: 12, gapPx: 2, startOblastId: first.id };
-    const scale = 342 / 1000;
-    const initial = layoutLabels(nearby, fullView(), scale, options);
-    const zoomed = layoutLabels(nearby, { zoom: 4, cx: 500, cy: 320 }, scale * 4, options);
-    expect(initial).toContain(first.id);
-    expect(zoomed.length).toBeGreaterThan(initial.length);
+  it('підписує більшість значно видимих областей при zoom 4', () => {
+    const view = { zoom: 4, cx: 500, cy: 320 };
+    const box = viewBoxOf(view);
+    const visibleArea = new Map<string, number>();
+    for (const region of regions) {
+      let samples = 0;
+      for (let y = 0; y < 100; y++) for (let x = 0; x < 100; x++) {
+        if (pointInRegion(region, box.x + (x + 0.5) * box.width / 100, box.y + (y + 0.5) * box.height / 100)) samples++;
+      }
+      if (samples >= 400) visibleArea.set(region.id, samples);
+    }
+    expect(visibleArea.size).toBeGreaterThan(0);
+    const labels = layoutLabels(regions, view, 960 / box.width, { fontPx: 12, gapPx: 2, startOblastId: 'UA-05' });
+    expect([...visibleArea.keys()].filter((id) => labels.has(id)).length / visibleArea.size).toBeGreaterThanOrEqual(0.6);
+    if (visibleArea.has('UA-05')) expect(labels.has('UA-05')).toBe(true);
+    expectValidLabels(labels, view, 960 / box.width);
   });
 });

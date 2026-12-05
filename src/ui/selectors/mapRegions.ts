@@ -4,19 +4,21 @@ import { viewBoxOf, type MapView } from './mapView';
 
 type Region = ReturnType<typeof projectMap>['regions'][number];
 
-export function hitTestRegion(regions: readonly Region[], x: number, y: number): string | null {
-  const hits = regions.filter(({ bounds, polygons }) => {
-    if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY) return false;
-    let inside = false;
-    for (const polygon of polygons) for (const ring of polygon) {
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i]!;
-        const [xj, yj] = ring[j]!;
-        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
-      }
+export function pointInRegion({ bounds, polygons }: Region, x: number, y: number): boolean {
+  if (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY) return false;
+  let inside = false;
+  for (const polygon of polygons) for (const ring of polygon) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i]!;
+      const [xj, yj] = ring[j]!;
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
     }
-    return inside;
-  });
+  }
+  return inside;
+}
+
+export function hitTestRegion(regions: readonly Region[], x: number, y: number): string | null {
+  const hits = regions.filter((region) => pointInRegion(region, x, y));
   hits.sort((a, b) => a.areaWorld - b.areaWorld);
   return hits[0]?.id ?? null;
 }
@@ -30,23 +32,43 @@ export function selectRegionDetails(id: string, startOblastId: string): { id: st
 export function layoutLabels(
   regions: readonly Region[], view: MapView, pxPerUnit: number,
   options: { fontPx: number; gapPx: number; startOblastId?: string; selectedId?: string | null },
-): string[] {
+): Map<string, { x: number; y: number }> {
   const box = viewBoxOf(view);
   const occupied: { left: number; right: number; top: number; bottom: number }[] = [];
-  const result: string[] = [];
+  const result = new Map<string, { x: number; y: number }>();
   const priority = (region: Region): number =>
     region.id === options.startOblastId ? 2 : region.id === options.selectedId ? 1 : 0;
   const ordered = [...regions].sort((a, b) => priority(b) - priority(a) || b.areaWorld - a.areaWorld);
   for (const region of ordered) {
-    const x = (region.label[0] - box.x) * pxPerUnit;
-    const y = (region.label[1] - box.y) * pxPerUnit;
+    const left = Math.max(box.x, region.bounds.minX);
+    const right = Math.min(box.x + box.width, region.bounds.maxX);
+    const top = Math.max(box.y, region.bounds.minY);
+    const bottom = Math.min(box.y + box.height, region.bounds.maxY);
+    if (left >= right || top >= bottom) continue;
+    const center = { x: (left + right) / 2, y: (top + bottom) / 2 };
+    let anchor: { x: number; y: number } | null = pointInRegion(region, center.x, center.y) ? center : null;
+    if (!anchor) {
+      let nearest = Infinity;
+      for (let row = 0; row < 7; row++) for (let col = 0; col < 7; col++) {
+        const x = left + (col + 0.5) * (right - left) / 7;
+        const y = top + (row + 0.5) * (bottom - top) / 7;
+        const distance = (x - center.x) ** 2 + (y - center.y) ** 2;
+        if (distance < nearest && pointInRegion(region, x, y)) {
+          nearest = distance;
+          anchor = { x, y };
+        }
+      }
+    }
+    if (!anchor) continue;
+    const x = (anchor.x - box.x) * pxPerUnit;
+    const y = (anchor.y - box.y) * pxPerUnit;
     const width = [...region.name].length * 0.6 * options.fontPx;
-    const candidate = { left: x - width / 2, right: x + width / 2, top: y - options.fontPx, bottom: y };
+    const candidate = { left: x - width / 2, right: x + width / 2, top: y - 1.1 * options.fontPx, bottom: y + 0.3 * options.fontPx };
     if (candidate.left < 0 || candidate.top < 0 || candidate.right > box.width * pxPerUnit || candidate.bottom > box.height * pxPerUnit) continue;
     if (occupied.some((other) => candidate.left < other.right + options.gapPx && candidate.right + options.gapPx > other.left &&
       candidate.top < other.bottom + options.gapPx && candidate.bottom + options.gapPx > other.top)) continue;
     occupied.push(candidate);
-    result.push(region.id);
+    result.set(region.id, anchor);
   }
   return result;
 }

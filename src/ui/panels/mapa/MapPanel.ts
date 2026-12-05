@@ -66,12 +66,18 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     const scale = svg.getBoundingClientRect().width / viewBoxOf(view).width;
     if (scale <= 0) return;
     const fontPx = Number.parseFloat(getComputedStyle(svg).getPropertyValue('--type-map-label'));
-    const visible = new Set(layoutLabels(map.regions, view, scale, {
+    const visible = layoutLabels(map.regions, view, scale, {
       fontPx, gapPx: 2, startOblastId: startId ?? undefined, selectedId,
-    }));
+    });
     svg.style.setProperty('--mapa-label-unit', String(1 / scale));
-    svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) =>
-      label.toggleAttribute('hidden', !visible.has(label.dataset.label ?? '')));
+    svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) => {
+      const position = visible.get(label.dataset.label ?? '');
+      label.toggleAttribute('hidden', !position);
+      if (position) {
+        label.setAttribute('x', String(position.x));
+        label.setAttribute('y', String(position.y));
+      }
+    });
   };
   const updateView = (): void => {
     view = clampView(view);
