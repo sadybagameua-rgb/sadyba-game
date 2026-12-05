@@ -4,9 +4,10 @@ import dnipro from '../../../data/geo/dnipro.json';
 import { renderButton } from '../../components/Button';
 import { renderBadge } from '../../components/Badge';
 import { renderCard } from '../../components/Card';
-import { formatFieldCount } from '../../format';
+import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from '../../../core/parcels';
 import type { WorldState } from '../../../core/types';
@@ -29,6 +30,8 @@ let dragged = false;
 let getWorldState: (() => WorldState) | null = null;
 let issueCommand: ((command: Command) => boolean) | null = null;
 let displayedOblastId: string | null = null;
+let selectedFieldId: string | null = null;
+let fieldSort: FieldSort = 'tier';
 let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
 
 function activeMap() {
@@ -88,8 +91,34 @@ function finishPointer(event: PointerEvent): void {
 function renderDetails(): string {
   if (!selectedId) return 'Область не вибрано';
   const details = selectRegionDetails(selectedId, startId ?? '');
-  const fields = details.fieldCount === 0 ? 'Полів немає' : formatFieldCount(details.fieldCount);
-  return `<h2>${escapeHtml(details.name)}</h2><p>${fields}</p>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}`;
+  const state = getWorldState?.();
+  if (!state) return 'Каталог полів ще завантажується.';
+  const catalog = selectFieldCatalog(state);
+  const summary = selectOblastFieldSummary(state, catalog, selectedId);
+  const refs = selectOblastLandRefs(selectedId);
+  const rows = selectOblastFields(state, catalog, selectedId, fieldSort);
+  const modeName: Record<string, string> = {
+    free: 'Вільна', rented: 'В оренді', owned: 'Власна', busy: 'FIELD-01',
+  };
+  const sortButtons: [FieldSort, string][] = [
+    ['tier', 'За тиром'], ['area', 'За площею'], ['price', 'За ціною'],
+  ];
+  const list = rows.length ? `
+    <div class="mapa-field-sort" aria-label="Сортування полів">${sortButtons.map(([sort, label]) => renderButton({
+      className: 'mapa-control mapa-field-sort-button',
+      attributes: ` data-field-sort="${sort}" aria-pressed="${fieldSort === sort}"`,
+      content: label,
+    })).join('')}</div>
+    <ul class="mapa-field-list" aria-label="Поля області">${rows.map((row) => `<li>${renderButton({
+      className: `mapa-field-item${row.id === selectedFieldId ? ' is-selected' : ''}`,
+      attributes: ` data-field-pick="${row.id}" aria-pressed="${row.id === selectedFieldId}"`,
+      content: `<span>${row.id} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
+    })}</li>`).join('')}</ul>
+  ` : '<p>Полів немає</p>';
+  return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}
+    <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
+    <p>Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)}; ${escapeHtml(refs.price.source)}, ${escapeHtml(refs.price.asOf)})</p>
+    <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)}; ${escapeHtml(refs.rent.source)}, ${escapeHtml(refs.rent.asOf)})</p>${list}`;
 }
 
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
@@ -128,7 +157,7 @@ function renderMarkerLayers(state: WorldState | undefined, startOblastId: string
     const d = markerPath(markers, radius, mode);
     return d ? `<path data-field-mode="${mode}" d="${d}"/>` : '';
   }).join('');
-  return `<g class="mapa-fields" aria-hidden="true">${paths}${overlays}</g>`;
+  return `<g class="mapa-fields" aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
 }
 
 function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
@@ -151,6 +180,10 @@ function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
     const marker = svg.querySelector<SVGPathElement>(`[data-field-mode="${mode}"]`);
     if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, mode));
   }
+  const selectedMarker = svg.querySelector<SVGPathElement>('[data-field-selected]');
+  const selected = markers.find(({ id }) => id === selectedFieldId);
+  if (selectedMarker) selectedMarker.setAttribute('d', selected
+    ? markerPath([selected], (tier) => (sizes.get(tier) ?? 1) * 1.5) : '');
 }
 
 export function renderMapPanel(options: {
@@ -236,6 +269,7 @@ export function mountMapPanel(panel: HTMLElement, {
     resizeObserver.observe(svg);
   }
   const select = (id: string | null): void => {
+    if (displayedOblastId !== id) selectedFieldId = null;
     selectedId = id;
     displayedOblastId = id;
     panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
@@ -243,8 +277,27 @@ export function mountMapPanel(panel: HTMLElement, {
     panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
     current.innerHTML = renderDetails();
+    bindFieldControls();
     updateLabels();
   };
+  const bindFieldControls = (): void => {
+    current.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const sort = button.dataset.fieldSort;
+        if (sort !== 'tier' && sort !== 'area' && sort !== 'price') return;
+        fieldSort = sort;
+        current.innerHTML = renderDetails();
+        bindFieldControls();
+      }));
+    current.querySelectorAll<HTMLButtonElement>('[data-field-pick]').forEach((button) =>
+      button.addEventListener('click', () => {
+        selectedFieldId = button.dataset.fieldPick ?? null;
+        current.innerHTML = renderDetails();
+        bindFieldControls();
+        updateLabels();
+      }));
+  };
+  bindFieldControls();
   mounted = { svg, updateView, select };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {

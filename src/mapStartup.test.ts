@@ -181,4 +181,41 @@ describe('інтерактивна мапа', () => {
       expect(await page.locator('[data-region="UA-46"]').getAttribute('aria-pressed')).toBe('true');
     } finally { await page.close(); }
   }, 30_000);
+
+  it('показує перелік полів і деталі області без прокручування на широкому екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      const svg = page.locator('.mapa-svg');
+      await svg.waitFor();
+      const point = await svg.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const left = Math.max(bounds.left, 0);
+        const right = Math.min(bounds.right, innerWidth);
+        const top = Math.max(bounds.top, 0);
+        const bottom = Math.min(bounds.bottom, innerHeight);
+        for (let y = top + 2; y < bottom - 2; y += 6) for (let x = left + 2; x < right - 2; x += 6) {
+          const region = document.elementFromPoint(x, y)?.closest<SVGPathElement>('[data-region="UA-05"]');
+          if (region) return { x, y, id: region.dataset.region! };
+        }
+        throw new Error('MAP_VISIBLE_REGION_MISSING');
+      });
+      await page.mouse.click(point.x, point.y);
+      const details = page.locator('.mapa-details');
+      await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
+      await expect.poll(() => details.locator('[data-field-pick]').count()).toBe(89);
+      expect(await details.innerText()).toContain('довідкове');
+      const firstBefore = await details.locator('[data-field-pick]').first().getAttribute('data-field-pick');
+      await details.getByRole('button', { name: 'За площею' }).click();
+      await expect.poll(() => details.locator('[data-field-pick]').first().getAttribute('data-field-pick')).not.toBe(firstBefore);
+      const bounds = await details.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, height: innerHeight };
+      });
+      expect(bounds.top).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+    } finally { await page.close(); }
+  }, 30_000);
 });
