@@ -32,6 +32,14 @@ export function messageForCode(code: string): string {
     WORKER_NOT_FOUND: 'Такого працівника немає.',
     WORKER_BUSY: 'Працівник зайнятий поточною операцією.',
     PAYROLL_ARREARS_OUTSTANDING: 'Спочатку погасіть заборгованість із зарплати.',
+    FIELD_CATALOG_NOT_READY: 'Каталог полів ще завантажується.',
+    PARCEL_NOT_FOUND: 'Ділянку не знайдено в каталозі.',
+    PARCEL_BUSY: 'Тут ваше навчальне поле FIELD-01.',
+    PARCEL_ALREADY_RENTED: 'Ця ділянка вже орендована.',
+    PARCEL_ALREADY_OWNED: 'Ця ділянка вже ваша.',
+    TIER_LOCKED: 'Цей тир полів відкриється пізніше за прогресом.',
+    TIER_BUY_LATER: 'Такі масиви поки лише в оренду.',
+    PARCEL_PRICE_MISSING: 'Для цієї ділянки немає довідкової ціни.',
   };
   return messages[code] ?? `Дію не виконано (${code}).`;
 }

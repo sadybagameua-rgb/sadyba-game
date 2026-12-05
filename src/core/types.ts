@@ -191,6 +191,8 @@ export type Command =
   | { commandKey: string; commandType: 'TOGGLE_PAUSE'; payload: { isPaused: boolean }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SET_TIME_SCALE'; payload: { timeScale: TimeScale }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'RENT_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUY_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ANALYZE_SOIL'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: 'FIELD-01'; cropId: 'C-03' | 'C-08' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }

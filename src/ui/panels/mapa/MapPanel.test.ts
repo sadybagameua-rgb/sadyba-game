@@ -1,16 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { renderMapPanel } from './MapPanel';
 import { ukraineOblasts } from '../../../data/geo/schema';
+import { createInitialState } from '../../../core/initialState';
+import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
 
 describe('мапа України', () => {
   it('показує всі одиниці з назвами та доступним вибором', () => {
     const html = renderMapPanel();
     expect(html.match(/data-region=/g)).toHaveLength(27);
+    expect(html.match(/data-label=/g)).toHaveLength(27);
+    expect(html.match(/data-region-pick=/g)).toHaveLength(27);
     for (const region of ukraineOblasts.features) {
-      expect(html).toContain(`aria-label="${region.name}"`);
+      expect(html).toContain(`aria-label="${region.name},`);
       expect(html).toContain(`>${region.name}</text>`);
     }
     expect(html).toContain('class="mapa-river"');
     expect(html).toContain('data-map-control="reset"');
+  });
+
+  it('показує сім шарів маркерів для стартової та вибраної області', () => {
+    const state = createInitialState(42, 'UA-05');
+    const catalog = selectFieldCatalog(state);
+    const countMarkerPoints = (html: string): number =>
+      [...html.matchAll(/data-field-tier="T[1-7]" d="([^"]*)"/g)]
+        .reduce((sum, match) => sum + (match[1]?.match(/M/g)?.length ?? 0), 0);
+    const startOnly = renderMapPanel({ state, startOblastId: 'UA-05' });
+    expect(startOnly.match(/data-field-tier=/g)).toHaveLength(7);
+    expect(countMarkerPoints(startOnly)).toBe(catalog.filter(({ oblastId }) => oblastId === 'UA-05').length);
+    const selected = renderMapPanel({ state, startOblastId: 'UA-05', selectedOblastId: 'UA-46' });
+    expect(countMarkerPoints(selected)).toBe(catalog.filter(({ oblastId }) => oblastId === 'UA-05' || oblastId === 'UA-46').length);
+    expect(selected).toContain('Вінницька · 89');
   });
 });

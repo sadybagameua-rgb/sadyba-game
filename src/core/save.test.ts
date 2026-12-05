@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
 import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
+import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 
 async function checksum(envelope: { state: unknown; checksumSha256: string }): Promise<string> {
   const payload = JSON.stringify({ ...envelope, checksumSha256: '' });
@@ -67,6 +68,22 @@ describe('каталог у збереженні', () => {
     expect(sizeDifference).toBeGreaterThan(0);
     expect(sizeDifference).toBeLessThan(1024);
     expect(sizeDifference).toBe(JSON.stringify(catalog).length + ',"catalog":'.length);
+  });
+
+  it('зберігає орендовані й власні ділянки без зміни режимів каталогу', async () => {
+    const state = createInitialState(42, 'UA-05');
+    const catalog = selectFieldCatalog(state);
+    const t1 = catalog.filter((field) => field.oblastId === 'UA-05' && field.tier === 'T1');
+    const rented = t1[0]!;
+    const owned = t1[1]!;
+    state.catalog.parcels[rented.id] = { mode: 'rented', since: state.gameMinute };
+    state.catalog.parcels[owned.id] = { mode: 'owned', since: state.gameMinute + 15 };
+
+    const restored = await deserializeSave(await serializeSave(state));
+    expect(restored.catalog.parcels).toEqual(state.catalog.parcels);
+    const restoredCatalog = selectFieldCatalog(restored);
+    expect(restoredCatalog.find(({ id }) => id === rented.id)?.mode).toBe('rented');
+    expect(restoredCatalog.find(({ id }) => id === owned.id)?.mode).toBe('owned');
   });
 
   it('відхиляє зайві ключі в каталозі', () => {

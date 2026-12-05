@@ -7,6 +7,8 @@ import {
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
 import { TIME_SCALES } from './types';
+import { checkParcelAction } from './parcels';
+import type { FieldInstance } from '../data/fields/schema';
 import type {
   ActiveTask, Batch, Command, CommandResult, LedgerEntry, ScheduledDailyWorldUpdateEvent,
   ScheduledTaskCompletionEvent, WorldState,
@@ -294,7 +296,9 @@ function expireEggs(state: WorldState): string[] {
   return [`Зіпсувалися яйця: ${expired.reduce((sum, batch) => sum + batch.quantityThousands, 0).toFixed(3)} тис. шт.`];
 }
 
-export function executeCommand(current: WorldState, command: Command): CommandResult {
+export function executeCommand(
+  current: WorldState, command: Command, context: { catalog?: readonly FieldInstance[] } = {},
+): CommandResult {
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, stateDiff: {}, events: [] };
   }
@@ -333,6 +337,13 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
         if (state.field.growthRemainingMinutes === 0) state.field.stage = 'READY';
       }
       state.calendarDate = dateForMinute(state.gameMinute);
+      for (const [parcelId, parcel] of Object.entries(state.catalog.parcels)) {
+        if (parcel.mode !== 'rented' || parcel.since + assumptions.parcelRentTermGameMinutes > state.gameMinute) continue;
+        delete state.catalog.parcels[parcelId];
+        const event = `Строк оренди ділянки ${parcelId} завершився.`;
+        events.push(event);
+        recordWorldEvent(state, event);
+      }
       for (const event of expireEggs(state)) {
         events.push(event);
         recordWorldEvent(state, event);
@@ -353,6 +364,18 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     state.field.leased = true;
     addLedger(state, command.commandKey, 'EXPENSE', cost, 'Оренда поля на сезон');
     events = ['Поле FIELD-01 орендовано на сезон.'];
+  } else if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
+    const kind = command.commandType === 'RENT_PARCEL' ? 'rent' : 'buy';
+    const checked = checkParcelAction(current, context.catalog, command.payload.parcelId, kind);
+    if (!checked.ok) return reject(current, checked.code);
+    const { field, costUah } = checked;
+    const event = kind === 'rent'
+      ? `Ділянку ${field.id} орендовано на рік за ${costUah} UAH.`
+      : `Ділянку ${field.id} придбано за ${costUah} UAH.`;
+    addLedger(state, command.commandKey, 'EXPENSE', costUah,
+      kind === 'rent' ? `Оренда ділянки ${field.id} на рік` : `Купівля ділянки ${field.id}`);
+    state.catalog.parcels[field.id] = { mode: kind === 'rent' ? 'rented' : 'owned', since: state.gameMinute };
+    events = [event];
   } else if (command.commandType === 'ANALYZE_SOIL') {
     if (!state.field.leased) return reject(current, 'FIELD_NOT_RENTED');
     if (state.field.soilAnalyzed) return reject(current, 'SOIL_ALREADY_ANALYZED');

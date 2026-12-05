@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
 import { createInitialState } from './initialState';
+import { selectStartParcelId } from './parcels';
+import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { deserializeSave, serializeSave, validateState } from './save';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
 import {
@@ -9,8 +11,11 @@ import {
   processingRecipeCatalog, resourceCatalog, specialtyIds, staffCatalog,
 } from '../data/catalog';
 
-function run(state: ReturnType<typeof createInitialState>, command: Parameters<typeof executeCommand>[1]) {
-  const result = executeCommand(state, command);
+function run(
+  state: ReturnType<typeof createInitialState>, command: Parameters<typeof executeCommand>[1],
+  context?: Parameters<typeof executeCommand>[2],
+) {
+  const result = executeCommand(state, command, context);
   if (!result.ok) throw new Error(result.code);
   return result.state;
 }
@@ -40,6 +45,72 @@ async function checksumForEnvelope(envelope: { checksumSha256: string }) {
 }
 
 describe('ядро SADYBA', () => {
+  it('орендує й купує ділянки каталогу за довідковою ціною та перевіряє блокування', () => {
+    let state = createInitialState(42, 'UA-05');
+    let catalog = selectFieldCatalog(state);
+    const t1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1')!;
+    const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
+    const t6 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T6')!;
+    const startId = selectStartParcelId(catalog, 'UA-05')!;
+    const rent = {
+      commandKey: 'PARCEL-RENT-T1', commandType: 'RENT_PARCEL' as const,
+      payload: { parcelId: t1.id }, issuedAtGameMinute: state.gameMinute,
+    };
+    const amount = t1.rentRef!.totalUahYear!;
+
+    expect(executeCommand(state, rent).code).toBe('FIELD_CATALOG_NOT_READY');
+    expect(executeCommand(state, {
+      ...rent, commandKey: 'PARCEL-RENT-BUSY', payload: { parcelId: startId },
+    }, { catalog }).code).toBe('PARCEL_BUSY');
+    expect(executeCommand(state, rent, { catalog }).code).toBe('OK');
+    state = run(state, rent, { catalog });
+    expect(state.balance.UAH).toBe(assumptions.startBalanceUah - amount);
+    expect(state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount, description: `Оренда ділянки ${t1.id} на рік` });
+    expect(state.catalog.parcels[t1.id]).toEqual({ mode: 'rented', since: state.gameMinute });
+    expect(state.eventLog.filter((entry) => entry.includes(t1.id))).toHaveLength(1);
+    expect(executeCommand(state, rent, { catalog }).code).toBe('IDEMPOTENT');
+
+    const t4Rent = { ...rent, commandKey: 'PARCEL-RENT-T4', payload: { parcelId: t4.id } };
+    expect(executeCommand(state, t4Rent, { catalog }).code).toBe('TIER_LOCKED');
+    const t6Buy = { ...rent, commandKey: 'PARCEL-BUY-T6', commandType: 'BUY_PARCEL' as const, payload: { parcelId: t6.id } };
+    state.developmentStage = 3;
+    catalog = selectFieldCatalog(state);
+    expect(executeCommand(state, t6Buy, { catalog }).code).toBe('TIER_BUY_LATER');
+    expect(executeCommand(state, { ...rent, commandKey: 'PARCEL-RENT-T6', payload: { parcelId: t6.id } }, { catalog }).ok).toBe(true);
+
+    const buy = { ...rent, commandKey: 'PARCEL-BUY-RENTED', commandType: 'BUY_PARCEL' as const };
+    const purchased = run(state, buy, { catalog });
+    expect(purchased.catalog.parcels[t1.id]).toEqual({ mode: 'owned', since: state.gameMinute });
+    expect(purchased.balance.UAH).toBe(state.balance.UAH - t1.priceRef!.totalUah!);
+
+    const poor = structuredClone(state);
+    poor.balance.UAH = 0;
+    const poorField = selectFieldCatalog(poor).find((field) =>
+      field.oblastId === 'UA-05' && field.tier === 'T1' && field.id !== t1.id)!;
+    expect(executeCommand(poor, {
+      ...rent, commandKey: 'PARCEL-POOR', payload: { parcelId: poorField.id },
+    }, { catalog: selectFieldCatalog(poor) }).code)
+      .toBe('INSUFFICIENT_FUNDS');
+    const paused = structuredClone(state);
+    paused.isPaused = true;
+    expect(executeCommand(paused, { ...rent, commandKey: 'PARCEL-PAUSED' }, { catalog: selectFieldCatalog(paused) }).code)
+      .toBe('GAME_PAUSED');
+  });
+
+  it('завершує лише оренду після ігрового року', () => {
+    let state = createInitialState(42, 'UA-05');
+    const catalog = selectFieldCatalog(state);
+    const fields = catalog.filter((field) => field.oblastId === 'UA-05' && field.tier === 'T1');
+    const rented = fields[0]!;
+    const owned = fields[1]!;
+    state.catalog.parcels[rented.id] = { mode: 'rented', since: state.gameMinute };
+    state.catalog.parcels[owned.id] = { mode: 'owned', since: state.gameMinute };
+    state = advance(state, assumptions.parcelRentTermGameMinutes);
+    expect(state.catalog.parcels[rented.id]).toBeUndefined();
+    expect(state.catalog.parcels[owned.id]?.mode).toBe('owned');
+    expect(state.eventLog.at(-1)).toContain(`Строк оренди ділянки ${rented.id} завершився.`);
+  });
+
   it('обробляє чергу подій у детермінованому порядку та відхиляє дублікати', () => {
     const later = { eventId: 'EVENT-B', dueGameMinute: 60, priority: 1 as const, sequence: 2, kind: 'TASK_COMPLETION' as const, taskId: 'TASK-B' };
     const task = { eventId: 'EVENT-C', dueGameMinute: 30, priority: 1 as const, sequence: 3, kind: 'TASK_COMPLETION' as const, taskId: 'TASK-C' };
