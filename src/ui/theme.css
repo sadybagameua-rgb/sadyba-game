@@ -14,7 +14,7 @@
   --type-map-label: 12px;
   --map-panel-max-width: 1200px;
   --map-target-size: 44px;
-  --map-details-min-height: 104px;
+  --map-details-min-height: 184px;
   --map-field-marker-small: 4px;
   --map-field-marker-medium: 6px;
   --map-field-marker-large: 8px;
@@ -78,6 +78,10 @@
     --type-hud-value: 16px;
     --type-panel-title: 18px;
   }
+}
+
+@media (max-width: 760px) {
+  :root { --map-details-min-height: 264px; }
 }
 
 :root {

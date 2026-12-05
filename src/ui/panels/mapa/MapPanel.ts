@@ -97,6 +97,17 @@ function renderDetails(): string {
   const catalog = selectFieldCatalog(state);
   const summary = selectOblastFieldSummary(state, catalog, selectedId);
   const refs = selectOblastLandRefs(selectedId);
+  return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? `<div class="mapa-start-badge-row">${renderBadge('Стартова область', 'pause-badge mapa-start-badge')}</div>` : ''}
+    <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
+    <p title="${escapeHtml(`${refs.price.source}, ${refs.price.asOf}`)}">Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
+    <p title="${escapeHtml(`${refs.rent.source}, ${refs.rent.asOf}`)}">Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>`;
+}
+
+function renderFieldsPanel(): string {
+  if (!selectedId) return '';
+  const state = getWorldState?.();
+  if (!state) return 'Каталог полів ще завантажується.';
+  const catalog = selectFieldCatalog(state);
   const rows = selectOblastFields(state, catalog, selectedId, fieldSort);
   const selectedField = catalog.find((field) => field.id === selectedFieldId);
   const selectedRow = rows.find((row) => row.id === selectedFieldId);
@@ -140,14 +151,11 @@ function renderDetails(): string {
       <h3>${selectedField.id}</h3>
       <p>${escapeHtml(selectedRow.tierName)} · ${selectedRow.areaHa.toFixed(1)} га · ${selectedMode}</p>
       <p>≈ ціна ${selectedRow.priceTotalUah === null ? '—' : formatMoney(selectedRow.priceTotalUah)} · оренда/рік ${selectedRow.rentTotalUahYear === null ? '—' : formatMoney(selectedRow.rentTotalUahYear)} (${escapeHtml(selectedRow.refLabel)})</p>
-      ${actionButton('rent', 'Орендувати на рік', actions.rent)}
-      ${actionButton('buy', 'Купити', actions.buy)}
+      <div class="mapa-parcel-actions">${actionButton('rent', 'Орендувати на рік', actions.rent)}
+      ${actionButton('buy', 'Купити', actions.buy)}</div>
     </section>`;
   })() : '';
-  return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}
-    <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
-    <p>Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)}; ${escapeHtml(refs.price.source)}, ${escapeHtml(refs.price.asOf)})</p>
-    <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)}; ${escapeHtml(refs.rent.source)}, ${escapeHtml(refs.rent.asOf)})</p>${parcelCard}${list}`;
+  return `${parcelCard}${list}`;
 }
 
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
@@ -245,6 +253,7 @@ export function renderMapPanel(options: {
       ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
+    <section class="mapa-fields-panel" aria-label="Поля області">${renderFieldsPanel()}</section>
     <p class="mapa-legend">Стартова область — потовщена обводка</p>
     <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
     <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ id, name }) => `<li>${renderButton({
@@ -266,7 +275,8 @@ export function mountMapPanel(panel: HTMLElement, {
   panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const current = panel.querySelector<HTMLElement>('.mapa-details');
-  if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
+  const fieldsPanel = panel.querySelector<HTMLElement>('.mapa-fields-panel');
+  if (!svg || !current || !fieldsPanel) throw new Error('MAP_PANEL_MISSING');
   const updateLabels = (): void => {
     const scale = svg.getBoundingClientRect().width / viewBoxOf(view).width;
     if (scale <= 0) return;
@@ -306,35 +316,36 @@ export function mountMapPanel(panel: HTMLElement, {
     panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
     current.innerHTML = renderDetails();
+    fieldsPanel.innerHTML = renderFieldsPanel();
     bindFieldControls();
     updateLabels();
   };
   const bindFieldControls = (): void => {
-    current.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
       button.addEventListener('click', () => {
         const sort = button.dataset.fieldSort;
         if (sort !== 'tier' && sort !== 'area' && sort !== 'price') return;
         fieldSort = sort;
-        current.innerHTML = renderDetails();
+        fieldsPanel.innerHTML = renderFieldsPanel();
         bindFieldControls();
       }));
-    current.querySelectorAll<HTMLButtonElement>('[data-field-pick]').forEach((button) =>
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-pick]').forEach((button) =>
       button.addEventListener('click', () => {
         selectedFieldId = button.dataset.fieldPick ?? null;
-        current.innerHTML = renderDetails();
+        fieldsPanel.innerHTML = renderFieldsPanel();
         bindFieldControls();
         updateLabels();
       }));
-    current.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
       button.addEventListener('click', () => {
         const kind = button.dataset.parcelAction;
         if ((kind !== 'rent' && kind !== 'buy') || !selectedFieldId) return;
         pendingParcelAction = { kind, id: selectedFieldId };
-        current.innerHTML = renderDetails();
+        fieldsPanel.innerHTML = renderFieldsPanel();
         bindFieldControls();
-        current.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus();
+        fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus();
       }));
-    current.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
+    fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
       if (!pendingParcelAction || !getWorldState || !issueCommand) return;
       const pending = pendingParcelAction;
       const state = getWorldState();
@@ -346,18 +357,18 @@ export function mountMapPanel(panel: HTMLElement, {
         issuedAtGameMinute: state.gameMinute,
       });
     });
-    current.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => {
+    fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => {
       pendingParcelAction = null;
-      current.innerHTML = renderDetails();
+      fieldsPanel.innerHTML = renderFieldsPanel();
       bindFieldControls();
     });
   };
   bindFieldControls();
-  current.addEventListener('keydown', (event) => {
+  fieldsPanel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !pendingParcelAction) return;
     event.preventDefault();
     pendingParcelAction = null;
-    current.innerHTML = renderDetails();
+    fieldsPanel.innerHTML = renderFieldsPanel();
     bindFieldControls();
   });
   mounted = { svg, updateView, select };
