@@ -76,13 +76,13 @@ describe('навігація v2 та налаштування', () => {
       expect(await soon.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
       await ready.focus();
       await page.keyboard.press('End');
-      expect(await page.locator('[data-route="dovidka"]').evaluate((el) => document.activeElement === el)).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('dovidka');
       await page.keyboard.press('Home');
-      expect(await ready.evaluate((el) => document.activeElement === el)).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('mapa');
       await page.keyboard.press('ArrowRight');
-      expect(await page.locator('[data-route="polya"]').evaluate((el) => document.activeElement === el)).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('polya');
       await page.keyboard.press('ArrowLeft');
-      expect(await ready.evaluate((el) => document.activeElement === el)).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('mapa');
       await soon.click();
       await page.locator('[data-section-stub="roslyny"]').waitFor();
       expect(new URL(page.url()).hash).toBe('#/roslyny');

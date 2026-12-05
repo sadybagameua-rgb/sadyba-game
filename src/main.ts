@@ -79,11 +79,15 @@ function updateMap(): void {
   if (!panel) return;
   mapModule ??= import('./ui/panels/mapa/MapPanel');
   void mapModule.then(({ mountMapPanel }) => {
-    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') mountMapPanel(panel, {
-      startOblastId: state.catalog.startOblastId,
-      getState: () => state,
-      issue,
-    });
+    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') {
+      const focusedRoute = getRoot().querySelector<HTMLElement>('.bottom-nav-track [data-route]:focus');
+      mountMapPanel(panel, {
+        startOblastId: state.catalog.startOblastId,
+        getState: () => state,
+        issue,
+      });
+      focusedRoute?.focus({ preventScroll: true });
+    }
   }).catch((error: unknown) => {
     console.error('Не вдалося завантажити мапу:', error);
     if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
@@ -504,14 +508,17 @@ function render(): void {
     }
   });
   const focusKeyToRestore = focusAfterRenderKey ?? previousFocusKey;
-  focusAfterRenderKey = null;
   const nextFocus = focusKeyToRestore
     ? [...focusableElements].find((element) => element.dataset.focusKey === focusKeyToRestore)
     : undefined;
   const fallbackFocus = focusKeyToRestore === 'field-machines-open'
     ? appRoot.querySelector<HTMLElement>('.polya-field-area[aria-selected="true"]')
     : null;
-  if (nextFocus ?? fallbackFocus) (nextFocus ?? fallbackFocus)?.focus({ preventScroll: true });
+  const focusTarget = nextFocus ?? fallbackFocus;
+  focusTarget?.focus({ preventScroll: true });
+  if (!focusKeyToRestore?.startsWith('route-') && focusTarget && document.activeElement === focusTarget) {
+    focusAfterRenderKey = null;
+  }
   const content = appRoot.querySelector<HTMLElement>('.app-content');
   if (content) content.scrollTop = contentScrollTop;
   const drawerContent = appRoot.querySelector<HTMLElement>('.estate-content');
@@ -871,6 +878,17 @@ function render(): void {
   });
 
   updateScene();
+  const renderedShell = appRoot.querySelector('.app-shell');
+  queueMicrotask(() => {
+    if (!renderedShell?.isConnected || !focusKeyToRestore?.startsWith('route-')
+      || (focusAfterRenderKey && focusAfterRenderKey !== focusKeyToRestore)) return;
+    const nextFocus = [...appRoot.querySelectorAll<HTMLElement>('[data-focus-key]')]
+      .find((element) => element.dataset.focusKey === focusKeyToRestore);
+    nextFocus?.focus({ preventScroll: true });
+    if (nextFocus && document.activeElement === nextFocus && focusAfterRenderKey === focusKeyToRestore) {
+      focusAfterRenderKey = null;
+    }
+  });
 }
 
 document.addEventListener('keydown', (event) => {
