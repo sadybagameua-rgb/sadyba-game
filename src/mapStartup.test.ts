@@ -35,8 +35,18 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   await svg.scrollIntoViewIfNeeded();
   const screen = await svg.evaluate((element, world) => {
     const map = element as SVGSVGElement;
-    const matrix = map.getScreenCTM();
-    if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    const content = map.closest<HTMLElement>('.app-content');
+    let matrix = map.getScreenCTM();
+    if (!content || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    const point = new DOMPoint(world.x, world.y).matrixTransform(matrix);
+    const clip = content.getBoundingClientRect();
+    const top = Math.max(clip.top, 0);
+    const bottom = Math.min(clip.bottom, innerHeight);
+    if (point.y < top || point.y >= bottom) {
+      content.scrollTop += point.y - (top + bottom) / 2;
+      matrix = map.getScreenCTM();
+      if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    }
     return new DOMPoint(world.x, world.y).matrixTransform(matrix).toJSON() as { x: number; y: number };
   }, point);
   await page.mouse.click(screen.x, screen.y);
@@ -201,12 +211,15 @@ describe('інтерактивна мапа', () => {
       const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
       const point = await svg.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
+        const content = element.closest('.app-content');
+        if (!content) throw new Error('MAP_CONTENT_MISSING');
+        const clip = content.getBoundingClientRect();
         const left = Math.max(bounds.left, 0);
         const right = Math.min(bounds.right, innerWidth);
-        const top = Math.max(bounds.top, 0);
-        const bottom = Math.min(bounds.bottom, innerHeight);
+        const top = Math.max(bounds.top, clip.top, 0);
+        const bottom = Math.min(bounds.bottom, clip.bottom, innerHeight);
         for (let y = top + 2; y < bottom - 2; y += 6) for (let x = left + 2; x < right - 2; x += 6) {
-          const region = document.elementFromPoint(x, y)?.closest<SVGPathElement>('[data-region="UA-05"]');
+          const region = document.elementFromPoint(x, y)?.closest<SVGPathElement>('[data-region]');
           if (region) return { x, y, id: region.dataset.region! };
         }
         throw new Error('MAP_VISIBLE_REGION_MISSING');
@@ -218,7 +231,6 @@ describe('інтерактивна мапа', () => {
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
       expect(topBefore).toBeGreaterThanOrEqual(0);
       expect(topBefore).toBeLessThanOrEqual(800);
-      await expect.poll(() => fields.locator('[data-field-pick]').count()).toBe(89);
       expect(await details.innerText()).toContain('довідкове');
       const bounds = await details.evaluate((element) => {
         const rect = element.getBoundingClientRect();
@@ -226,6 +238,8 @@ describe('інтерактивна мапа', () => {
       });
       expect(bounds.top).toBeGreaterThanOrEqual(0);
       expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+      if (point.id !== 'UA-05') await clickRegion(page, 'UA-05');
+      await expect.poll(() => fields.locator('[data-field-pick]').count()).toBe(89);
       const firstBefore = await fields.locator('[data-field-pick]').first().getAttribute('data-field-pick');
       await fields.getByRole('button', { name: 'За площею' }).click();
       await expect.poll(() => fields.locator('[data-field-pick]').first().getAttribute('data-field-pick')).not.toBe(firstBefore);
