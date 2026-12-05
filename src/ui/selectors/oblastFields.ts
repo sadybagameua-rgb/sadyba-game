@@ -25,8 +25,15 @@ export interface OblastFieldSummary {
   byTier: Record<TierId, number>;
 }
 
-export interface LandReference {
+export interface PriceLandReference {
   uahPerHa: number;
+  source: string;
+  asOf: string;
+  label: string;
+}
+
+export interface RentLandReference {
+  uahPerHaYear: number;
   source: string;
   asOf: string;
   label: string;
@@ -104,16 +111,24 @@ export function selectFieldMarkers(
   return markers;
 }
 
-export function selectOblastLandRefs(oblastId: string): { price: LandReference; rent: LandReference } {
+export function selectOblastLandRefs(oblastId: string): { price: PriceLandReference; rent: RentLandReference } {
   const oblast = fieldOblasts.find((item) => item.id === oblastId);
   if (!oblast) throw new Error(`FIELD_OBLAST_UNKNOWN:${oblastId}`);
-  const ref = (value: typeof oblast.price): LandReference => ({
-    uahPerHa: value.value,
-    source: value.source,
-    asOf: value.asOf,
-    label: value.neighborName
-      ? `довідкове, за сусідньою областю: ${value.neighborName}`
-      : 'довідкове',
-  });
-  return { price: ref(oblast.price), rent: ref(oblast.rent) };
+  const refLabel = (value: typeof oblast.price): string => value.neighborName
+    ? `довідкове, за сусідньою областю: ${value.neighborName}`
+    : 'довідкове';
+  return {
+    price: {
+      uahPerHa: oblast.price.value,
+      source: oblast.price.source,
+      asOf: oblast.price.asOf,
+      label: refLabel(oblast.price),
+    },
+    rent: {
+      uahPerHaYear: oblast.rent.value,
+      source: oblast.rent.source,
+      asOf: oblast.rent.asOf,
+      label: refLabel(oblast.rent),
+    },
+  };
 }
