@@ -141,6 +141,40 @@ describe('вибір стартової області', () => {
     } finally { await page.close(); }
   });
 
+  it('залишає кнопку видимою, коли список областей прокручено до кінця', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    try {
+      await page.goto(url);
+      await page.locator('[data-start-screen]').waitFor();
+      const start = page.locator('[data-action="start-game"]');
+      const initial = await start.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+      });
+      expect(initial.top).toBeGreaterThanOrEqual(0);
+      expect(initial.bottom).toBeLessThanOrEqual(initial.height);
+
+      await page.locator('.start-options').evaluate((list) => { list.scrollTop = list.scrollHeight; });
+      const bounds = await page.evaluate(() => {
+        const list = document.querySelector<HTMLElement>('.start-options')!;
+        const last = list.querySelectorAll<HTMLElement>('[data-start-oblast]');
+        const option = last[last.length - 1]!.getBoundingClientRect();
+        const listRect = list.getBoundingClientRect();
+        const button = document.querySelector<HTMLElement>('[data-action="start-game"]')!.getBoundingClientRect();
+        return {
+          optionTop: option.top, optionBottom: option.bottom,
+          listTop: listRect.top, listBottom: listRect.bottom,
+          buttonTop: button.top, buttonBottom: button.bottom, height: window.innerHeight,
+        };
+      });
+      expect(bounds.optionTop).toBeGreaterThanOrEqual(Math.max(0, bounds.listTop));
+      expect(bounds.optionBottom).toBeLessThanOrEqual(bounds.listBottom);
+      expect(bounds.optionBottom).toBeLessThanOrEqual(bounds.buttonTop);
+      expect(bounds.buttonTop).toBeGreaterThanOrEqual(0);
+      expect(bounds.buttonBottom).toBeLessThanOrEqual(bounds.height);
+    } finally { await page.close(); }
+  });
+
   it('доступний клавіатурою та має достатні цілі на вузькому екрані', async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {

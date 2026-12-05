@@ -34,7 +34,16 @@
   outline-offset: var(--start-focus-offset);
 }
 @media (max-width: 600px) {
-  .start-options { grid-template-columns: minmax(0, 1fr); }
-  .start-card { padding: var(--space-l); }
-  .start-submit { position: sticky; bottom: var(--space-m); width: 100%; z-index: 1; }
+  .start-screen {
+    min-height: 100dvh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .start-card { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-l); }
+  .start-card h1, .start-card p { flex-shrink: 0; }
+  .start-options { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; overflow-y: auto; }
+  .start-submit { position: static; width: 100%; flex-shrink: 0; }
 }
