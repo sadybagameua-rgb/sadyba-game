@@ -30,6 +30,13 @@ async function waitForPreview() {
   throw new Error(`Preview did not start: ${previewError}`);
 }
 
+async function enterGame(page) {
+  if (await page.locator('[data-start-screen]').isVisible()) {
+    await page.locator('[data-start-oblast="UA-32"]').click();
+    await page.locator('[data-action="start-game"]').click();
+  }
+}
+
 let browser;
 try {
   await waitForPreview();
@@ -63,6 +70,26 @@ try {
       };
     });
     await page.goto(url, { waitUntil: 'networkidle' });
+    const startChecks = await page.evaluate(() => {
+      const screen = document.querySelector('[data-start-screen]');
+      if (!screen) return { startOptions: false, startOverflow: false, startTargets: false };
+      const buttons = [...screen.querySelectorAll('button')];
+      return {
+        startOptions: screen.querySelectorAll('[data-start-oblast]').length === 26
+          && !screen.querySelector('[data-start-oblast="UA-30"]')
+          && screen.querySelector('[data-action="start-game"]').disabled,
+        startOverflow: document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth,
+        startTargets: buttons.every((button) => {
+          const rect = button.getBoundingClientRect();
+          return rect.width >= 44 && rect.height >= 44;
+        }),
+      };
+    });
+    await enterGame(page);
+    await page.waitForFunction(() => {
+      const save = localStorage.getItem('sadyba.save.v37');
+      return save && JSON.parse(save).state.catalog.startOblastId === 'UA-32';
+    });
     await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
     const hudFits = await page.evaluate(() => {
       return [document.documentElement, ...document.querySelectorAll('.app-hud, .hud-topline')]
@@ -248,6 +275,8 @@ try {
         .every((element) => element.scrollWidth <= element.clientWidth + 1));
     if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `mapa-${width}.png`) });
     const checks = {
+      ...startChecks,
+      startSave: true,
       offlineSummary,
       hudOverflow: hudFits && offlineHudFits,
       overflow: !metrics.overflow,
