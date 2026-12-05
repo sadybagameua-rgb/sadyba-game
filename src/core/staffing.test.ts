@@ -74,6 +74,7 @@ describe('staffing core', () => {
     const service = executeCommand(state, { commandKey: 'service-busy', commandType: 'SERVICE_MACHINE', payload: { unitId: 'M-06-01', serviceType: 'REPAIR' }, issuedAtGameMinute: state.gameMinute });
     expect(service.code).toBe('MACHINE_BUSY');
 
+    state.activeTask = null;
     const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
     const fired = executeCommand(state, { commandKey: 'fire-payroll', commandType: 'FIRE_WORKER', payload: { workerId: worker.workerId }, issuedAtGameMinute: state.gameMinute });
     const advanced = executeCommand(fired.state, { commandKey: 'advance-april', commandType: 'ADVANCE_TIME', payload: { minutes: 24_480 }, issuedAtGameMinute: fired.state.gameMinute });

@@ -18,7 +18,7 @@ describe('селектор парку', () => {
     const state = createStaffedState();
     const fleet = selectFleet(state);
     expect(fleet.units.find((item) => item.unitId === 'M-06-01')?.operator?.workerId).toBe('WORKER-S-02-1');
-    expect(fleet.units.find((item) => item.unitId === 'M-02-01')?.operator?.workerId).toBe('WORKER-S-01-1');
+    expect(fleet.units.find((item) => item.unitId === 'M-02-01')?.operator?.workerId).toBe('WORKER-S-01-3');
     expect(fleet.units.find((item) => item.unitId === 'M-06-01')?.actions.repair.reason).toBe(messageForCode('MACHINE_REPAIR_NOT_NEEDED'));
     expect(selectFleet(state).units.find((item) => item.unitId === 'M-22-01')?.facts).toEqual(expect.arrayContaining([
       { label: 'Пальне', value: '24 л/100 км' }, { label: 'Вантаж', value: '20 т' },
