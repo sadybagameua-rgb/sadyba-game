@@ -34,8 +34,10 @@ export function pickRegion(regions: readonly Region[], x: number, y: number, tol
     if (region.id === hit) return false;
     if (exact && !(region.bounds.minX >= exact.bounds.minX && region.bounds.maxX <= exact.bounds.maxX &&
       region.bounds.minY >= exact.bounds.minY && region.bounds.maxY <= exact.bounds.maxY)) return false;
-    const dx = Math.max(region.bounds.minX - x, 0, x - region.bounds.maxX) * pxPerUnit;
-    const dy = Math.max(region.bounds.minY - y, 0, y - region.bounds.maxY) * pxPerUnit;
+    const dx = (exact ? x - (region.bounds.minX + region.bounds.maxX) / 2
+      : Math.max(region.bounds.minX - x, 0, x - region.bounds.maxX)) * pxPerUnit;
+    const dy = (exact ? y - (region.bounds.minY + region.bounds.maxY) / 2
+      : Math.max(region.bounds.minY - y, 0, y - region.bounds.maxY)) * pxPerUnit;
     return Math.hypot(dx, dy) <= tolerancePx;
   });
   nearby.sort((a, b) => a.areaWorld - b.areaWorld);
