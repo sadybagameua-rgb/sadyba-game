@@ -344,3 +344,10 @@
   --color-status-delivery: #83c7df;
   --staff-card-gap: 16px;
 }
+
+:root {
+  --settings-target-size: 44px;
+  --settings-border-width: 1px;
+  --settings-dialog-width: 28rem;
+  --settings-dialog-max-height: 80vh;
+}

@@ -56,6 +56,7 @@ export function renderAppShell(
             <time data-hud-datetime>${dateTime}</time>
           </div>
           <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span></button>
+          <button type="button" class="hud-settings" data-action="open-settings" data-focus-key="settings-open" aria-label="Налаштування">${icon('settings', 20)}</button>
         </div>
         <div class="hud-resource-row" aria-label="Ресурси господарства">
           <div class="hud-chip cash-chip" aria-label="Каса: ${formatMoney(resources.cashUah)}">${icon('coin', 20)}<span><strong data-hud-money>${formatMoney(resources.cashUah)}</strong><small>КАСА</small><small class="cash-delta" data-cash-delta aria-hidden="true"></small></span></div>

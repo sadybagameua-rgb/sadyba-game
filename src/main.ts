@@ -24,6 +24,7 @@ import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
+import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import './style.css';
 import './ui/theme.css';
@@ -55,6 +56,7 @@ let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
 let estateDrawerOpen = false;
 let journalOpen = false;
+let settingsOpen = false;
 let journalReturnFocusKey = 'journal-open';
 let drawerReturnFocusKey = 'estate-open';
 let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
@@ -480,11 +482,12 @@ function render(): void {
     </section>
   `;
   appRoot.innerHTML = renderAppShell(state, gameScreen, overlays
-    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId,
+    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : '')
+    + (settingsOpen ? renderSettingsDialog() : ''), selectedFieldId,
   { selectedCropId, notice, saveError });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId) {
+  if (fieldMachinesOpenId || settingsOpen) {
     appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
       .forEach((element) => { element.inert = true; });
   }
@@ -603,6 +606,16 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
     button.addEventListener('click', () => {
       issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-action="open-settings"]')?.addEventListener('click', () => {
+      settingsOpen = true;
+      focusAfterRenderKey = 'settings-close';
+      render();
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-action="close-settings"]')?.addEventListener('click', () => {
+      settingsOpen = false;
+      focusAfterRenderKey = 'settings-open';
+      render();
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="open-estate"]')?.addEventListener('click', () => {
@@ -841,6 +854,12 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (settingsOpen) {
+      settingsOpen = false;
+      focusAfterRenderKey = 'settings-open';
+      render();
+      return;
+    }
     if (journalOpen) {
       journalOpen = false;
       focusAfterRenderKey = journalReturnFocusKey;
@@ -855,9 +874,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
-  if (event.key !== 'Tab' || (!journalOpen && !estateDrawerOpen)) return;
+  if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !estateDrawerOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    journalOpen ? '.journal-dialog' : '.estate-dialog',
+    settingsOpen ? '.settings-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
