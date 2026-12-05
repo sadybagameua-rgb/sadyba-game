@@ -37,7 +37,8 @@
 .mapa-svg.is-zoomed { touch-action: none; cursor: grab; }
 .mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); cursor: pointer; vector-effect: non-scaling-stroke; }
 .mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: var(--map-start-stroke-width); }
-.mapa-region:hover, .mapa-region:focus, .mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
+.mapa-region:hover, .mapa-region:focus { fill: var(--color-map-hover); }
+.mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
 .mapa-river { fill: none; stroke: var(--color-map-river); stroke-width: var(--map-river-stroke-width); pointer-events: none; vector-effect: non-scaling-stroke; }
 .mapa-labels {
   fill: var(--color-map-label);
