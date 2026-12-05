@@ -44,17 +44,17 @@ describe('селектор наступної цілі', () => {
       commandType: 'SOW_CROP',
       payload: { cropId: 'C-08' },
     });
+  });
 
-    it('після продажу пропонує розвиток і повторну сівбу', () => {
-      const state = createInitialState();
-      state.field.leased = true;
-      state.field.soilAnalyzed = true;
-      state.field.previousCropId = 'C-03';
-      expect(selectNextGoal(state).command?.commandType).toBe('BUY_MACHINE');
-      state.machines.push({ unitId: 'M-01-01', modelId: 'M-01', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
-      expect(selectNextGoal(state).command?.commandType).toBe('HIRE_WORKER');
-      state.workers.push(makeWorker({ workerId: 'W-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }));
-      expect(selectNextGoal(state).command?.commandType).toBe('SOW_CROP');
-    });
+  it('після продажу пропонує розвиток і повторну сівбу', () => {
+    const state = createInitialState();
+    state.field.leased = true;
+    state.field.soilAnalyzed = true;
+    state.field.previousCropId = 'C-03';
+    expect(selectNextGoal(state).command?.commandType).toBe('BUY_MACHINE');
+    state.machines.push({ unitId: 'M-01-01', modelId: 'M-01', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
+    expect(selectNextGoal(state).command?.commandType).toBe('HIRE_WORKER');
+    state.workers.push(makeWorker({ workerId: 'W-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }));
+    expect(selectNextGoal(state).command?.commandType).toBe('SOW_CROP');
   });
 });
