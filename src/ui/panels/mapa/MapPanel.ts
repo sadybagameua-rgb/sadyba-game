@@ -34,6 +34,8 @@ let displayedOblastId: string | null = null;
 let selectedFieldId: string | null = null;
 let fieldSort: FieldSort = 'tier';
 let pendingParcelAction: { kind: 'rent' | 'buy'; id: string } | null = null;
+type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: string } | null };
+let pendingFieldsPanelState: FieldsPanelState | null = null;
 let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -181,6 +183,26 @@ function renderFieldsPanel(): string {
   return `${parcelCard}${list}`;
 }
 
+function captureFieldsPanel(panel: HTMLElement): FieldsPanelState {
+  const active = document.activeElement;
+  const attributes = ['data-field-pick', 'data-field-sort', 'data-parcel-action', 'data-parcel-confirm'];
+  const attribute = active instanceof HTMLElement && panel.contains(active)
+    ? attributes.find((name) => active.hasAttribute(name)) : undefined;
+  return {
+    scrollTop: panel.querySelector<HTMLElement>('.mapa-field-list')?.scrollTop ?? 0,
+    focus: attribute && active instanceof HTMLElement ? { attribute, value: active.getAttribute(attribute) ?? '' } : null,
+  };
+}
+
+function restoreFieldsPanel(panel: HTMLElement, state: FieldsPanelState): void {
+  const list = panel.querySelector<HTMLElement>('.mapa-field-list');
+  if (list) list.scrollTop = state.scrollTop;
+  if (state.focus) {
+    const { attribute, value } = state.focus;
+    panel.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
 
 function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
@@ -300,6 +322,10 @@ export function mountMapPanel(panel: HTMLElement, {
   const current = panel.querySelector<HTMLElement>('.mapa-details');
   const fieldsPanel = panel.querySelector<HTMLElement>('.mapa-fields-panel');
   if (!svg || !current || !fieldsPanel) throw new Error('MAP_PANEL_MISSING');
+  if (pendingFieldsPanelState) {
+    restoreFieldsPanel(fieldsPanel, pendingFieldsPanelState);
+    pendingFieldsPanelState = null;
+  }
   const updateLabels = (): void => {
     const scale = svg.getBoundingClientRect().width / viewBoxOf(view).width;
     if (scale <= 0) return;
@@ -339,9 +365,14 @@ export function mountMapPanel(panel: HTMLElement, {
     panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
     current.innerHTML = renderDetails();
+    refreshFieldsPanel();
+    updateLabels();
+  };
+  const refreshFieldsPanel = (): void => {
+    const previous = captureFieldsPanel(fieldsPanel);
     fieldsPanel.innerHTML = renderFieldsPanel();
     bindFieldControls();
-    updateLabels();
+    restoreFieldsPanel(fieldsPanel, previous);
   };
   const bindFieldControls = (): void => {
     fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
@@ -349,14 +380,12 @@ export function mountMapPanel(panel: HTMLElement, {
         const sort = button.dataset.fieldSort;
         if (sort !== 'tier' && sort !== 'area' && sort !== 'price') return;
         fieldSort = sort;
-        fieldsPanel.innerHTML = renderFieldsPanel();
-        bindFieldControls();
+        refreshFieldsPanel();
       }));
     fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-pick]').forEach((button) =>
       button.addEventListener('click', () => {
         selectedFieldId = button.dataset.fieldPick ?? null;
-        fieldsPanel.innerHTML = renderFieldsPanel();
-        bindFieldControls();
+        refreshFieldsPanel();
         updateLabels();
       }));
     fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
@@ -364,15 +393,15 @@ export function mountMapPanel(panel: HTMLElement, {
         const kind = button.dataset.parcelAction;
         if ((kind !== 'rent' && kind !== 'buy') || !selectedFieldId) return;
         pendingParcelAction = { kind, id: selectedFieldId };
-        fieldsPanel.innerHTML = renderFieldsPanel();
-        bindFieldControls();
-        fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus();
+        refreshFieldsPanel();
+        fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus({ preventScroll: true });
       }));
     fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
       if (!pendingParcelAction || !getWorldState || !issueCommand) return;
       const pending = pendingParcelAction;
       const state = getWorldState();
       pendingParcelAction = null;
+      pendingFieldsPanelState = captureFieldsPanel(fieldsPanel);
       issueCommand({
         commandKey: `parcel-${pending.kind}-${pending.id}-${state.gameMinute}`,
         commandType: pending.kind === 'rent' ? 'RENT_PARCEL' : 'BUY_PARCEL',
@@ -382,8 +411,7 @@ export function mountMapPanel(panel: HTMLElement, {
     });
     fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => {
       pendingParcelAction = null;
-      fieldsPanel.innerHTML = renderFieldsPanel();
-      bindFieldControls();
+      refreshFieldsPanel();
     });
   };
   bindFieldControls();
@@ -391,8 +419,7 @@ export function mountMapPanel(panel: HTMLElement, {
     if (event.key !== 'Escape' || !pendingParcelAction) return;
     event.preventDefault();
     pendingParcelAction = null;
-    fieldsPanel.innerHTML = renderFieldsPanel();
-    bindFieldControls();
+    refreshFieldsPanel();
   });
   mounted = { svg, updateView, select };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
