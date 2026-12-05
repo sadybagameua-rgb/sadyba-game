@@ -292,7 +292,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v36 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v37 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -316,7 +316,10 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
+    expect(restored.catalog.startOblastId).toBe('UA-32');
+    expect(restored.catalog.worldSeed).toBe(`sadyba-ua-v1:migration:${state.seed}`);
+    expect(restored.catalog.parcels).toEqual({});
     expect(restored.machines).toEqual([]);
     expect(restored.workers).toEqual([]);
     expect(restored.fuelStockLiters).toBe(0);
@@ -329,7 +332,7 @@ describe('ядро SADYBA', () => {
     expect(restored.processedBatches).toEqual([]);
   });
 
-  it('мігрує збереження v28 до v36 із порожнім пташиним господарством', async () => {
+  it('мігрує збереження v28 до v37 із порожнім пташиним господарством', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 28;
@@ -348,12 +351,12 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.animals).toEqual([]);
     expect(restored.feedStockKg).toBe(0);
   });
 
-  it('мігрує збереження v29 до v36 без втрати тваринницького стану', async () => {
+  it('мігрує збереження v29 до v37 без втрати тваринницького стану', async () => {
     const state = createInitialState();
     state.poultryHouseOwned = true;
     state.animals.push({ batchId: 'HEN-V29', animalId: 'A-07', heads: 50, healthPct: 96, ageDays: 150 });
@@ -374,13 +377,13 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.animals).toEqual(state.animals);
     expect(restored.eggBatches).toEqual(state.eggBatches);
     expect(restored.processingPlantOwned).toBe(false);
   });
 
-  it('мігрує v30 до v36 і зберігає активну доставку з резервом вантажу та подією', async () => {
+  it('мігрує v30 до v37 і зберігає активну доставку з резервом вантажу та подією', async () => {
     const original = createInitialState();
     const legacyEnvelope = JSON.parse(await serializeSave(original));
     legacyEnvelope.state.schemaVersion = 30;
@@ -392,7 +395,7 @@ describe('ядро SADYBA', () => {
     const legacyDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(legacyPayload));
     legacyEnvelope.checksumSha256 = [...new Uint8Array(legacyDigest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
     const migrated = await deserializeSave(JSON.stringify(legacyEnvelope));
-    expect(migrated.schemaVersion).toBe(36);
+    expect(migrated.schemaVersion).toBe(37);
     expect(migrated.unlockedRegions).toEqual(['R-01']);
     expect(migrated.developmentStage).toBe(1);
     expect(migrated.deliveredTonsTotal).toBe(0);
@@ -442,7 +445,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.timeScale).toBe(1);
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
@@ -475,7 +478,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = await checksumForEnvelope(envelope);
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.timeScale).toBe(5);
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
@@ -500,13 +503,13 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = await checksumForEnvelope(envelope);
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.fuelStockLiters).toBe(0);
     expect(restored.fuelMovements).toEqual([]);
     expect(restored.activeTask).toEqual(state.activeTask);
   });
 
-  it('мігрує v30 до v36 із початковими регіоном і стадією розвитку', async () => {
+  it('мігрує v30 до v37 із початковими регіоном і стадією розвитку', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 30;
@@ -519,7 +522,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(36);
+    expect(restored.schemaVersion).toBe(37);
     expect(restored.unlockedRegions).toEqual(['R-01']);
     expect(restored.developmentStage).toBe(1);
     expect(restored.deliveredTonsTotal).toBe(0);

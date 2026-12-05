@@ -1,3 +1,5 @@
+import type { CatalogState } from './data/fieldCatalog/catalogState';
+
 export type Currency = 'UAH' | 'EUR' | 'USD';
 export type MachineId =
   | 'M-01' | 'M-02' | 'M-03' | 'M-04' | 'M-05' | 'M-06' | 'M-07' | 'M-08' | 'M-09' | 'M-10'
@@ -143,7 +145,8 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 36;
+  schemaVersion: 37;
+  catalog: CatalogState;
   regionId: 'R-01';
   unlockedRegions: RegionId[];
   developmentStage: 1 | 2 | 3;
@@ -215,3 +218,4 @@ export interface CommandResult {
   stateDiff: Partial<WorldState>;
   events: string[];
 }
+

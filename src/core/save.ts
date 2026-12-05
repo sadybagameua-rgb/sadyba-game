@@ -5,9 +5,11 @@ import {
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
 import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
+import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 
 const stateSchema = z.object({
-  schemaVersion: z.literal(36),
+  schemaVersion: z.literal(37),
+  catalog: catalogStateSchema,
   regionId: z.literal('R-01'),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])),
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
@@ -111,6 +113,7 @@ const legacyStateSchema = stateSchema.extend({
   schemaVersion: z.union([
     z.literal(27), z.literal(28), z.literal(29), z.literal(30), z.literal(31), z.literal(32), z.literal(33), z.literal(34), z.literal(35),
   ]),
+  catalog: z.unknown().optional(),
   fuelStockLiters: stateSchema.shape.fuelStockLiters.optional(),
   fuelMovements: stateSchema.shape.fuelMovements.optional(),
   activeTask: legacyActiveTaskSchema,
@@ -148,6 +151,16 @@ const legacyStateSchema = stateSchema.extend({
   processedTonsToday: z.number().nonnegative().optional(),
   processingDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
+const version36Schema = stateSchema.omit({ catalog: true }).extend({ schemaVersion: z.literal(36) });
+
+function migratedCatalog(seed: number): WorldState['catalog'] {
+  return {
+    generatorVersion: 'fieldgen-2',
+    worldSeed: `sadyba-ua-v1:migration:${seed}`,
+    startOblastId: 'UA-32',
+    parcels: {},
+  };
+}
 
 export interface SaveEnvelope {
   state: WorldState;
@@ -252,6 +265,22 @@ export async function serializeSave(state: WorldState): Promise<string> {
   return JSON.stringify(envelope);
 }
 
+export interface SaveStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export function writeSaveAtomically(
+  storage: SaveStorage,
+  saveKey: string,
+  backupKey: string,
+  serialized: string,
+  previousSave = storage.getItem(saveKey),
+): void {
+  if (previousSave !== null) storage.setItem(backupKey, previousSave);
+  storage.setItem(saveKey, serialized);
+}
+
 export async function deserializeSave(text: string): Promise<WorldState> {
   const parsedEnvelope = z.object({ state: z.unknown(), checksumSha256: z.string() }).safeParse(JSON.parse(text));
   if (!parsedEnvelope.success) throw new Error('SAVE_VALIDATION_FAILED');
@@ -264,6 +293,16 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   if (current.success) {
     if (!validateState(current.data)) throw new Error('SAVE_VALIDATION_FAILED');
     return current.data;
+  }
+  const version36 = version36Schema.safeParse(envelope.state);
+  if (version36.success) {
+    const migrated: WorldState = {
+      ...version36.data,
+      schemaVersion: 37,
+      catalog: migratedCatalog(version36.data.seed),
+    };
+    if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
   }
   const legacy = legacyStateSchema.safeParse(envelope.state);
   if (!legacy.success) throw new Error('SAVE_VALIDATION_FAILED');
@@ -299,7 +338,8 @@ export async function deserializeSave(text: string): Promise<WorldState> {
           : Math.ceil(legacyTask.operationHours * 60);
   const migrated: WorldState = {
     ...legacy.data,
-    schemaVersion: 36,
+    schemaVersion: 37,
+    catalog: migratedCatalog(legacy.data.seed),
     timeScale: legacy.data.timeScale ?? 1,
     fuelStockLiters: legacy.data.fuelStockLiters ?? 0,
     fuelMovements: legacy.data.fuelMovements ?? [],
