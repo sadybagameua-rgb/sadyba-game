@@ -1,5 +1,5 @@
 import { assumptions } from '../../core/config';
-import { busyMachineUnitIds, checkBuyMachine, checkServiceMachine, machineKind, operatorFor, canHitch, serviceCostUah } from '../../core/fleet';
+import { busyMachineUnitIds, checkBuyMachine, checkServiceMachine, impliedWorkSpeedKph, machineKind, operatorFor, canHitch, serviceCostUah } from '../../core/fleet';
 import type { MachineKind } from '../../core/fleet';
 import type { MachineId, SpecialtyId, WorldState } from '../../core/types';
 import { getMachine, getSpecialty, machineryCatalog } from '../../data/catalog';
@@ -26,6 +26,11 @@ function factsFor(modelId: MachineId) {
   const facts: { label: string; value: string }[] = [];
   if (def.powerHp !== undefined) facts.push({ label: 'Потужність', value: `${def.powerHp} к.с.` });
   if (def.workRateHaPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateHaPerHour} га/год` });
+  if (def.workingWidthM !== undefined) {
+    facts.push({ label: 'Ширина захвату', value: `${def.workingWidthM.toLocaleString('uk-UA')} м` });
+    const speed = impliedWorkSpeedKph(def);
+    if (speed !== null) facts.push({ label: 'Робоча швидкість (виведена)', value: `${speed.toLocaleString('uk-UA')} км/год` });
+  }
   if (def.workRateTonsPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateTonsPerHour} т/год` });
   if (def.workRateCubicMetersPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateCubicMetersPerHour} м³/год` });
   if (def.fuelLitersPerHour !== undefined) facts.push({ label: 'Пальне', value: `${def.fuelLitersPerHour} л/год` });

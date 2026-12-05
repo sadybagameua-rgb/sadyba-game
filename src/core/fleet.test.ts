@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { machineryCatalog, getMachine } from '../data/catalog';
 import { createInitialState } from './initialState';
-import { busyMachineUnitIds, busyWorkerIds, canHitch, checkBuyMachine, machineKind } from './fleet';
+import { busyMachineUnitIds, busyWorkerIds, canHitch, checkBuyMachine, impliedWorkSpeedKph, machineKind } from './fleet';
 import { checkHireWorker } from './staffing';
 import { executeCommand } from './engine';
 
 describe('fleet core', () => {
+  it('виводить швидкість лише за відомою шириною й продуктивністю', () => {
+    expect(impliedWorkSpeedKph(getMachine('M-13'))).toBe(9.2);
+    expect(impliedWorkSpeedKph(getMachine('M-14'))).toBe(8);
+    expect(impliedWorkSpeedKph(getMachine('M-15'))).toBe(8);
+    expect(impliedWorkSpeedKph(getMachine('M-17'))).toBe(4.6);
+    expect(impliedWorkSpeedKph(getMachine('M-11'))).toBeNull();
+    expect(impliedWorkSpeedKph(getMachine('M-02'))).toBeNull();
+  });
   it('узгоджує найм і купівлю з рушієм без сезонного шлюзу', () => {
     for (const balance of [0, 1_450_000, 10_000_000]) {
       const state = createInitialState();

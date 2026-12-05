@@ -46,6 +46,7 @@ const machineSchema = z.object({
   priceUah: z.number().positive(),
   powerHp: z.number().positive().optional(),
   workRateHaPerHour: z.number().positive().optional(),
+  workingWidthM: z.number().positive().optional(),
   workRateTonsPerHour: z.number().positive().optional(),
   workRateCubicMetersPerHour: z.number().positive().optional(),
   fuelLitersPerHour: z.number().positive().optional(),

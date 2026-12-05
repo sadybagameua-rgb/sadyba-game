@@ -6,6 +6,15 @@ import { messageForCode } from '../messageForCode';
 import { selectFleet, selectMachineOffers } from './fleet';
 
 describe('селектор парку', () => {
+  it('показує ширину й виведену швидкість лише за наявності даних', () => {
+    const offers = selectMachineOffers(createInitialState()).flatMap((group) => group.offers);
+    expect(offers.find((offer) => offer.machineId === 'M-13')?.facts).toEqual(expect.arrayContaining([
+      { label: 'Ширина захвату', value: '6 м' },
+      { label: 'Робоча швидкість (виведена)', value: '9,2 км/год' },
+    ]));
+    expect(offers.find((offer) => offer.machineId === 'M-11')?.facts.some((fact) =>
+      fact.label === 'Ширина захвату' || fact.label === 'Робоча швидкість (виведена)')).toBe(false);
+  });
   it('має 6 груп і 30 пропозицій з доступністю за коштами', () => {
     const fresh = createInitialState();
     const groups = selectMachineOffers(fresh);

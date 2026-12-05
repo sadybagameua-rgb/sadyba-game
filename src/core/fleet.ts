@@ -5,6 +5,11 @@ import type { MachineId, Worker, WorldState } from './types';
 
 export type MachineKind = 'tractor' | 'harvester' | 'implement' | 'truck' | 'loader' | 'other';
 
+export function impliedWorkSpeedKph(def: MachineDefinition): number | null {
+  if (def.workingWidthM === undefined || def.workRateHaPerHour === undefined) return null;
+  return Math.round(def.workRateHaPerHour * 100 / def.workingWidthM) / 10;
+}
+
 export function machineKind(def: MachineDefinition): MachineKind {
   if (def.powerHp !== undefined) return 'tractor';
   if (def.tractorPowerHpMin !== undefined) return 'implement';
