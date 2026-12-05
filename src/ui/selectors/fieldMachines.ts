@@ -1,11 +1,11 @@
-import type { FieldTask, WorldState } from '../../core/types';
-import { getMachine } from '../../data/catalog';
+import type { FieldTask, SpecialtyId, WorldState } from '../../core/types';
+import { getMachine, getSpecialty } from '../../data/catalog';
 import { taskDone } from './taskProgress';
 
 export interface FieldMachineCard {
   machineUnitId: string;
   modelName: string | null;
-  operator: null;
+  operator: string | null;
   fuelPct: null;
   action: FieldTask['kind'];
   completedHa: number;
@@ -20,10 +20,17 @@ export function selectFieldMachines(state: WorldState, fieldId: string): FieldMa
     || state.field.fieldId !== fieldId || !task.machineUnitId) return [];
   const machine = state.machines.find((item) => item.unitId === task.machineUnitId);
   const done = taskDone(task);
+  const machineName = machine ? getMachine(machine.modelId).name : null;
+  const operator = machine ? (() => {
+    const specialtyId = getMachine(machine.modelId).specialtyId as SpecialtyId;
+    const worker = state.workers.find((item) => item.specialtyId === specialtyId);
+    if (!worker) return null;
+    return `${getSpecialty(specialtyId).name} · розряд ${worker.grade}`;
+  })() : null;
   return [{
     machineUnitId: task.machineUnitId,
-    modelName: machine ? getMachine(machine.modelId).name : null,
-    operator: null,
+    modelName: machineName,
+    operator,
     fuelPct: null,
     action: task.kind,
     completedHa: state.field.areaHa * done,

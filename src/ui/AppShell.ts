@@ -11,6 +11,7 @@ const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
   polya: 'sprout',
   tvaryny: 'paw',
   tekhnika: 'tractor',
+  pratsivnyky: 'users',
   komora: 'warehouse',
   bazar: 'store',
   budivli: 'hammer',
@@ -37,6 +38,10 @@ export function renderAppShell(
       ? renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions)
       : activeSection === 'mapa'
         ? '<main id="mapa-panel"><h1>Мапа України</h1><p>Завантаження мапи…</p></main>'
+      : activeSection === 'tekhnika'
+        ? '<main id="section-panel" data-section="tekhnika" aria-busy="true"><h1>Техніка</h1><p>Завантаження…</p></main>'
+      : activeSection === 'pratsivnyky'
+        ? '<main id="section-panel" data-section="pratsivnyky" aria-busy="true"><h1>Працівники</h1><p>Завантаження…</p></main>'
       : `<main class="section-placeholder"><p class="eyebrow">РОЗДІЛ</p><h1>${section?.label ?? 'Двір'}</h1><p>Панель розділу буде додана пізніше.</p></main>`;
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
 

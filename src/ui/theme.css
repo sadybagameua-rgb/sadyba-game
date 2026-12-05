@@ -332,3 +332,15 @@
   --type-legacy-label: 8px;
   --type-legacy-caption: 9px;
 }
+
+:root {
+  --staff-target-size: 44px;
+  --staff-list-width: 18rem;
+  --staff-list-max-height: 28rem;
+  --staff-avatar-size: 3rem;
+  --color-status-working: #75a266;
+  --color-status-idle: #d7ddcf;
+  --color-status-broken: #ad5140;
+  --color-status-delivery: #83c7df;
+  --staff-card-gap: 16px;
+}

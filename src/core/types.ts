@@ -211,6 +211,7 @@ export type Command =
   | { commandKey: string; commandType: 'UPGRADE_DEVELOPMENT_STAGE'; payload: { stage: 2 | 3 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_MACHINE'; payload: { machineId: MachineId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HIRE_WORKER'; payload: { specialtyId: SpecialtyId; grade: 1 | 2 | 3 | 4 | 5 }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'FIRE_WORKER'; payload: { workerId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SAVE_STATE'; payload: { slotId: 'main' }; issuedAtGameMinute: number };
 
 export interface CommandResult {

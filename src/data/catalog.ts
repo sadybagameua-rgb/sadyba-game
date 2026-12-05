@@ -44,6 +44,7 @@ const machineSchema = z.object({
   id: z.enum(machineIds as [MachineId, ...MachineId[]]),
   name: z.string().min(1),
   priceUah: z.number().positive(),
+  powerHp: z.number().positive().optional(),
   workRateHaPerHour: z.number().positive().optional(),
   workRateTonsPerHour: z.number().positive().optional(),
   workRateCubicMetersPerHour: z.number().positive().optional(),
@@ -146,6 +147,7 @@ export const processingRecipeCatalog = z.array(processingRecipeSchema).parse(pro
 export const regionCatalog = z.array(regionSchema).parse(regionData);
 export const routeCatalog = z.array(routeSchema).parse(routeData);
 export const developmentStageCatalog = z.array(developmentStageSchema).parse(developmentStageData);
+export type MachineDefinition = (typeof machineryCatalog)[number];
 
 function assertCatalogIntegrity(): void {
   const machineCatalogIds = machineryCatalog.map((item) => item.id);

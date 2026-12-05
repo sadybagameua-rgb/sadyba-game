@@ -3,6 +3,7 @@ const iconPaths: Record<string, string> = {
   sprout: '<path d="M12 22v-9"/><path d="M12 13c-5 0-8-3-8-8 5 0 8 3 8 8Z"/><path d="M12 16c0-5 3-8 8-8 0 5-3 8-8 8Z"/>',
   paw: '<circle cx="7.5" cy="8" r="2"/><circle cx="16.5" cy="8" r="2"/><circle cx="4.5" cy="13" r="2"/><circle cx="19.5" cy="13" r="2"/><path d="M12 12c-3 0-6 4-6 7 0 2 2 3 4 2l2-1 2 1c2 1 4 0 4-2 0-3-3-7-6-7Z"/>',
   tractor: '<path d="M3 16h13l2 3H7a4 4 0 0 1-4-3Z"/><path d="M7 16V9h6l2 7M10 9V6h4l2 3"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="3"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   warehouse: '<path d="m3 10 9-7 9 7v11H3z"/><path d="M7 21v-7h10v7M7 10h10"/>',
   store: '<path d="M4 10v10h16V10"/><path d="M3 10 5 4h14l2 6a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2Z"/><path d="M9 20v-6h6v6"/>',
   hammer: '<path d="m14 7 3-3 4 4-3 3"/><path d="m16 9-8 8"/><path d="M5 19 3 21"/>',
