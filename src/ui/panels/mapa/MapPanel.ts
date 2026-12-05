@@ -7,7 +7,7 @@ import { renderCard } from '../../components/Card';
 import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
-import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, type FieldSort } from '../../selectors/oblastFields';
+import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from '../../../core/parcels';
 import type { WorldState } from '../../../core/types';
@@ -32,6 +32,7 @@ let issueCommand: ((command: Command) => boolean) | null = null;
 let displayedOblastId: string | null = null;
 let selectedFieldId: string | null = null;
 let fieldSort: FieldSort = 'tier';
+let pendingParcelAction: { kind: 'rent' | 'buy'; id: string } | null = null;
 let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
 
 function activeMap() {
@@ -97,6 +98,8 @@ function renderDetails(): string {
   const summary = selectOblastFieldSummary(state, catalog, selectedId);
   const refs = selectOblastLandRefs(selectedId);
   const rows = selectOblastFields(state, catalog, selectedId, fieldSort);
+  const selectedField = catalog.find((field) => field.id === selectedFieldId);
+  const selectedRow = rows.find((row) => row.id === selectedFieldId);
   const modeName: Record<string, string> = {
     free: 'Вільна', rented: 'В оренді', owned: 'Власна', busy: 'FIELD-01',
   };
@@ -115,10 +118,36 @@ function renderDetails(): string {
       content: `<span>${row.id} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
     })}</li>`).join('')}</ul>
   ` : '<p>Полів немає</p>';
+  const parcelCard = selectedField && selectedRow ? (() => {
+    const actions = selectParcelActions(state, catalog, selectedField.id);
+    const selectedMode = modeName[selectedRow.mode];
+    if (pendingParcelAction?.id === selectedField.id) {
+      const action = pendingParcelAction.kind === 'rent' ? actions.rent : actions.buy;
+      const balanceAfter = pendingParcelAction.kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
+      return `<section class="mapa-parcel-confirm" aria-live="polite">
+        <p>${pendingParcelAction.kind === 'rent' ? 'Оренда' : 'Купівля'} ${selectedField.id}: ${action.costUah === null ? '—' : formatMoney(action.costUah)} · залишок після: ${balanceAfter === null ? '—' : formatMoney(balanceAfter)}</p>
+        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-confirm', content: 'Підтвердити' })}
+        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-cancel', content: 'Скасувати' })}
+      </section>`;
+    }
+    const actionButton = (kind: 'rent' | 'buy', label: string, action: typeof actions.rent): string =>
+      `<div class="mapa-parcel-action">${renderButton({
+        className: 'mapa-control',
+        attributes: ` data-parcel-action="${kind}"${action.enabled ? '' : ' disabled'}`,
+        content: label,
+      })}${action.reason ? `<p>${escapeHtml(action.reason)}</p>` : ''}</div>`;
+    return `<section class="mapa-parcel-card" aria-label="Вибрана ділянка">
+      <h3>${selectedField.id}</h3>
+      <p>${escapeHtml(selectedRow.tierName)} · ${selectedRow.areaHa.toFixed(1)} га · ${selectedMode}</p>
+      <p>≈ ціна ${selectedRow.priceTotalUah === null ? '—' : formatMoney(selectedRow.priceTotalUah)} · оренда/рік ${selectedRow.rentTotalUahYear === null ? '—' : formatMoney(selectedRow.rentTotalUahYear)} (${escapeHtml(selectedRow.refLabel)})</p>
+      ${actionButton('rent', 'Орендувати на рік', actions.rent)}
+      ${actionButton('buy', 'Купити', actions.buy)}
+    </section>`;
+  })() : '';
   return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? renderBadge('Стартова область', 'pause-badge mapa-start-badge') : ''}
     <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
     <p>Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)}; ${escapeHtml(refs.price.source)}, ${escapeHtml(refs.price.asOf)})</p>
-    <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)}; ${escapeHtml(refs.rent.source)}, ${escapeHtml(refs.rent.asOf)})</p>${list}`;
+    <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)}; ${escapeHtml(refs.rent.source)}, ${escapeHtml(refs.rent.asOf)})</p>${parcelCard}${list}`;
 }
 
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
@@ -296,8 +325,41 @@ export function mountMapPanel(panel: HTMLElement, {
         bindFieldControls();
         updateLabels();
       }));
+    current.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const kind = button.dataset.parcelAction;
+        if ((kind !== 'rent' && kind !== 'buy') || !selectedFieldId) return;
+        pendingParcelAction = { kind, id: selectedFieldId };
+        current.innerHTML = renderDetails();
+        bindFieldControls();
+        current.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus();
+      }));
+    current.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
+      if (!pendingParcelAction || !getWorldState || !issueCommand) return;
+      const pending = pendingParcelAction;
+      const state = getWorldState();
+      pendingParcelAction = null;
+      issueCommand({
+        commandKey: `parcel-${pending.kind}-${pending.id}-${state.gameMinute}`,
+        commandType: pending.kind === 'rent' ? 'RENT_PARCEL' : 'BUY_PARCEL',
+        payload: { parcelId: pending.id },
+        issuedAtGameMinute: state.gameMinute,
+      });
+    });
+    current.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => {
+      pendingParcelAction = null;
+      current.innerHTML = renderDetails();
+      bindFieldControls();
+    });
   };
   bindFieldControls();
+  current.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !pendingParcelAction) return;
+    event.preventDefault();
+    pendingParcelAction = null;
+    current.innerHTML = renderDetails();
+    bindFieldControls();
+  });
   mounted = { svg, updateView, select };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {

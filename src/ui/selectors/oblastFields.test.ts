@@ -6,8 +6,9 @@ import { createInitialState } from '../../core/initialState';
 import { selectFieldCatalog } from '../../core/data/fieldCatalog/selectFieldCatalog';
 import { projectMap } from '../panels/mapa/projection';
 import {
-  selectFieldMarkers, selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs,
+  selectFieldMarkers, selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions,
 } from './oblastFields';
+import { selectStartParcelId } from '../../core/parcels';
 
 const state = createInitialState(42, 'UA-05');
 const catalog = selectFieldCatalog(state);
@@ -59,5 +60,18 @@ describe('поля областей', () => {
     expect(selectOblastLandRefs('UA-05').price.label).toBe('довідкове');
     expect(selectOblastLandRefs('UA-07').rent.label).toBe('довідкове, за сусідньою областю: Рівненська');
     expect(selectOblastLandRefs('UA-30').price.uahPerHa).toBeGreaterThan(0);
+  });
+
+  it('показує доступність оренди й купівлі та зрозумілу причину блокування', () => {
+    const freeT1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1')!;
+    const startId = selectStartParcelId(catalog, 'UA-05')!;
+    const startActions = selectParcelActions(state, catalog, startId);
+    expect(startActions.rent.enabled).toBe(false);
+    expect(startActions.rent.reason).toContain('навчальне поле');
+    const actions = selectParcelActions(state, catalog, freeT1.id);
+    expect(actions.rent).toMatchObject({ enabled: true, reason: '', costUah: freeT1.rentRef?.totalUahYear });
+    expect(actions.balanceAfterRent).toBe(state.balance.UAH - freeT1.rentRef!.totalUahYear!);
+    const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
+    expect(selectParcelActions(state, catalog, t4.id).rent.reason).toContain('відкриється пізніше');
   });
 });

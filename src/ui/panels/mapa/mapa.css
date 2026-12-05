@@ -52,6 +52,19 @@
 }
 .mapa-field-item:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: var(--map-focus-offset); }
 .mapa-field-item.is-selected { border-color: var(--color-map-field-selected); }
+.mapa-parcel-card, .mapa-parcel-confirm {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-s);
+  margin: var(--space-s) 0;
+  padding: var(--space-m);
+  border: var(--map-border-width) solid var(--glass-border);
+  border-radius: var(--radius-m);
+}
+.mapa-parcel-card h3, .mapa-parcel-card p, .mapa-parcel-confirm p { margin: 0; overflow-wrap: anywhere; }
+.mapa-parcel-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+.mapa-parcel-action p { margin: 0; color: var(--text-dim); }
+.mapa-parcel-confirm { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--map-confirm-min-width)), 1fr)); align-items: center; }
 .mapa-svg { display: block; width: 100%; height: auto; overflow: hidden; touch-action: pan-y; }
 .mapa-svg.is-zoomed { touch-action: none; cursor: grab; }
 .mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); cursor: pointer; vector-effect: non-scaling-stroke; }

@@ -7,8 +7,11 @@ import counts from './data/fields/counts.json';
 import { ukraineOblasts } from './data/geo/schema';
 import { getFreePort } from './testUtils/freePort';
 import { formatFieldCount } from './ui/format';
+import { formatMoney } from './ui/format';
 import { projectMap } from './ui/panels/mapa/projection';
 import { hitTestRegion } from './ui/selectors/mapRegions';
+import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from './core/parcels';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -38,6 +41,11 @@ async function clickRegion(page: Page, id: string): Promise<void> {
     return new DOMPoint(world.x, world.y).matrixTransform(matrix).toJSON() as { x: number; y: number };
   }, point);
   await page.mouse.click(screen.x, screen.y);
+}
+
+async function savedState(page: Page): Promise<ReturnType<typeof createInitialState> | null> {
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v37'));
+  return text === null ? null : JSON.parse(text).state as ReturnType<typeof createInitialState>;
 }
 
 describe('інтерактивна мапа', () => {
@@ -74,7 +82,7 @@ describe('інтерактивна мапа', () => {
       const initialBox = await svg.getAttribute('viewBox');
       expect(await page.locator('[data-start="true"]').count()).toBe(1);
       expect(await page.locator('[data-region="UA-05"]').getAttribute('data-start')).toBe('true');
-      expect(await page.locator('[data-region="UA-05"]').getAttribute('aria-label')).toBe(`${counts['UA-05'].name}, стартова область`);
+      expect(await page.locator('[data-region="UA-05"]').getAttribute('aria-label')).toContain(`${counts['UA-05'].name}, ${formatFieldCount(counts['UA-05'].totalFields)}`);
       await clickRegion(page, 'UA-05');
       await expect.poll(() => details.innerText()).toContain(counts['UA-05'].name);
       expect(await details.innerText()).toContain(formatFieldCount(counts['UA-05'].totalFields));
@@ -218,4 +226,62 @@ describe('інтерактивна мапа', () => {
       expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
     } finally { await page.close(); }
   }, 30_000);
+
+  it.each([390, 1280])('орендує каталогове поле та зберігає дельту на viewport %i', async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: width === 1280 ? 800 : 844 } });
+    try {
+      const initial = createInitialState(42, 'UA-05');
+      const catalog = selectFieldCatalog(initial);
+      const startParcelId = selectStartParcelId(catalog, 'UA-05')!;
+      const firstT1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1')!;
+      const cancelT1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1' && field.id !== firstT1.id)!;
+      const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
+      const rentCost = firstT1.rentRef!.totalUahYear!;
+      await page.addInitScript(async (value) => localStorage.setItem('sadyba.save.v37', value), await serializeSave(initial));
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor();
+      if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
+      else await clickRegion(page, 'UA-05');
+      const details = page.locator('.mapa-details');
+      const startRow = details.locator(`[data-field-pick="${startParcelId}"]`);
+      await expect.poll(() => startRow.count()).toBe(1);
+      expect(await startRow.innerText()).toContain('FIELD-01');
+      await startRow.click();
+      expect(await details.locator('[data-parcel-action]').evaluateAll((buttons) =>
+        buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
+
+      const t4Row = details.locator(`[data-field-pick="${t4.id}"]`);
+      await t4Row.click();
+      expect(await details.locator('[data-parcel-action="rent"]').isDisabled()).toBe(true);
+      expect(await details.innerText()).toContain('відкриється пізніше');
+
+      const cancelRow = details.locator(`[data-field-pick="${cancelT1.id}"]`);
+      await cancelRow.click();
+      const balanceBeforeCancel = await page.locator('[data-hud-money]').innerText();
+      await details.locator('[data-parcel-action="rent"]').click();
+      await details.locator('[data-parcel-cancel]').click();
+      expect(await page.locator('[data-hud-money]').innerText()).toBe(balanceBeforeCancel);
+      expect((await savedState(page))?.catalog.parcels[cancelT1.id]).toBeUndefined();
+
+      const rentRow = details.locator(`[data-field-pick="${firstT1.id}"]`);
+      await rentRow.click();
+      await details.locator('[data-parcel-action="rent"]').click();
+      await expect.poll(() => details.locator('[data-parcel-confirm]').count()).toBe(1);
+      await details.locator('[data-parcel-confirm]').click();
+      await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
+      await expect.poll(() => page.locator('[data-hud-money]').innerText()).toBe(formatMoney(initial.balance.UAH - rentCost));
+      await expect.poll(() => details.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (width <= 760) {
+        expect(await details.locator('[data-parcel-action]').evaluateAll((buttons) =>
+          buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
+      }
+
+      await page.reload();
+      if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
+      else await clickRegion(page, 'UA-05');
+      await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
+      await expect.poll(() => page.locator(`.mapa-details [data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
+    } finally { await page.close(); }
+  }, 45_000);
 });

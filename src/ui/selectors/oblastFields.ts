@@ -1,7 +1,8 @@
 import { fieldOblasts, fieldTiers } from '../../data/fields/schema';
 import type { FieldInstance, RefValue, TierId } from '../../data/fields/schema';
 import type { WorldState } from '../../core/types';
-import { parcelMode, selectStartParcelId, type ParcelMode } from '../../core/parcels';
+import { checkParcelAction, parcelMode, quoteParcel, selectStartParcelId, type ParcelMode } from '../../core/parcels';
+import { messageForCode } from '../messageForCode';
 
 export type FieldSort = 'tier' | 'area' | 'price';
 
@@ -130,5 +131,34 @@ export function selectOblastLandRefs(oblastId: string): { price: PriceLandRefere
       asOf: oblast.rent.asOf,
       label: refLabel(oblast.rent),
     },
+  };
+}
+
+export function selectParcelActions(
+  state: WorldState, catalog: readonly FieldInstance[], parcelId: string,
+): {
+  rent: { costUah: number | null; enabled: boolean; reason: string };
+  buy: { costUah: number | null; enabled: boolean; reason: string };
+  balanceAfterRent: number | null;
+  balanceAfterBuy: number | null;
+} {
+  const rentCheck = checkParcelAction(state, catalog, parcelId, 'rent');
+  const buyCheck = checkParcelAction(state, catalog, parcelId, 'buy');
+  const field = catalog.find((item) => item.id === parcelId);
+  const rentCost = field ? quoteParcel(field, 'rent') : null;
+  const buyCost = field ? quoteParcel(field, 'buy') : null;
+  return {
+    rent: {
+      costUah: rentCost,
+      enabled: rentCheck.ok,
+      reason: rentCheck.ok ? '' : messageForCode(rentCheck.code),
+    },
+    buy: {
+      costUah: buyCost,
+      enabled: buyCheck.ok,
+      reason: buyCheck.ok ? '' : messageForCode(buyCheck.code),
+    },
+    balanceAfterRent: rentCheck.ok ? state.balance.UAH - rentCheck.costUah : null,
+    balanceAfterBuy: buyCheck.ok ? state.balance.UAH - buyCheck.costUah : null,
   };
 }
