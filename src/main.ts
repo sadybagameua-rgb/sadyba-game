@@ -2,7 +2,6 @@ import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } from './core/save';
-import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
 import {
@@ -851,13 +850,6 @@ document.addEventListener('keydown', (event) => {
 });
 
 await loadGame();
-try {
-  selectFieldCatalog(state);
-} catch (error) {
-  console.error('Не вдалося відтворити каталог полів:', error);
-  saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
-  saveDisabled = true;
-}
 const mobileQuality = window.matchMedia('(max-width: 760px)');
 mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
@@ -872,6 +864,15 @@ if (offline.error) {
   offlineSummary = offline.summary ?? '';
 }
 render();
+try {
+  const { selectFieldCatalog } = await import('./core/data/fieldCatalog/selectFieldCatalog');
+  selectFieldCatalog(state);
+} catch (error) {
+  console.error('Не вдалося відтворити каталог полів:', error);
+  saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
+  saveDisabled = true;
+  render();
+}
 if (!saveDisabled) void persist();
 
 window.setInterval(() => {
