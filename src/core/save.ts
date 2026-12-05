@@ -328,14 +328,16 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   }
   const version37 = stateSchemaV37.safeParse(envelope.state);
   if (version37.success) {
-    const { seasonComplete: _ignored, ...rest } = version37.data;
+    const rest: Omit<typeof version37.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version37.data };
+    delete rest.seasonComplete;
     const migrated: WorldState = { ...rest, schemaVersion: 38, workers: rest.workers.map(migrateWorkerV37) };
     if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
     return migrated;
   }
   const version36 = version36Schema.safeParse(envelope.state);
   if (version36.success) {
-    const { seasonComplete: _ignored, ...rest } = version36.data;
+    const rest: Omit<typeof version36.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version36.data };
+    delete rest.seasonComplete;
     const migrated: WorldState = {
       ...rest,
       schemaVersion: 38,
@@ -368,7 +370,8 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     migratedEvents = enqueueEvent(migratedEvents, taskEvent);
   }
   const legacyTask = legacy.data.activeTask;
-  const { seasonComplete: _ignored, ...legacyRest } = legacy.data;
+  const legacyRest: Omit<typeof legacy.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...legacy.data };
+  delete legacyRest.seasonComplete;
   const taskDurationMinutes = legacyTask === null ? null : legacyTask.kind === 'DELIVERY'
     ? Math.ceil(legacyTask.operationHours * 60)
     : legacyTask.kind === 'SOIL_ANALYSIS'
