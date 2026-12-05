@@ -36,6 +36,7 @@ export function projectMap(regions: readonly UkraineOblast[], riverLines: readon
   }).join('') + (closed ? 'Z' : '');
 
   return {
+    project: (lonLat: [number, number]): [number, number] => point(mercator(lonLat)),
     regions: projected.map((region) => {
       const rings = region.polygons.flatMap((polygon) => polygon);
       const largest = region.polygons.map((polygon) => polygon[0]).filter((ring): ring is Point[] => !!ring)
