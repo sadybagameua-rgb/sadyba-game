@@ -63,10 +63,10 @@ describe('ділянки каталогу', () => {
     expect(checkParcelAction(state, catalog, normal.id, 'buy')).toEqual({ ok: false, code: 'PARCEL_ALREADY_OWNED' });
 
     delete state.catalog.parcels[normal.id];
-    const withoutPrice = { ...normal, priceRef: null } satisfies FieldInstance;
-    expect(checkParcelAction(state, [withoutPrice], normal.id, 'buy')).toEqual({ ok: false, code: 'PARCEL_PRICE_MISSING' });
-    const withoutRent = { ...normal, rentRef: null } satisfies FieldInstance;
-    expect(checkParcelAction(state, [withoutRent], normal.id, 'rent')).toEqual({ ok: false, code: 'PARCEL_PRICE_MISSING' });
+    const withoutPrice = catalog.map((field) => field.id === normal.id ? { ...field, priceRef: null } : field) satisfies FieldInstance[];
+    expect(checkParcelAction(state, withoutPrice, normal.id, 'buy')).toEqual({ ok: false, code: 'PARCEL_PRICE_MISSING' });
+    const withoutRent = catalog.map((field) => field.id === normal.id ? { ...field, rentRef: null } : field) satisfies FieldInstance[];
+    expect(checkParcelAction(state, withoutRent, normal.id, 'rent')).toEqual({ ok: false, code: 'PARCEL_PRICE_MISSING' });
     state.balance.UAH = 0;
     expect(checkParcelAction(state, catalog, normal.id, 'rent')).toEqual({ ok: false, code: 'INSUFFICIENT_FUNDS' });
     state.balance.UAH = assumptions.startBalanceUah;

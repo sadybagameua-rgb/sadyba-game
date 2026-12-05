@@ -84,7 +84,11 @@ describe('ядро SADYBA', () => {
 
     const poor = structuredClone(state);
     poor.balance.UAH = 0;
-    expect(executeCommand(poor, { ...rent, commandKey: 'PARCEL-POOR' }, { catalog: selectFieldCatalog(poor) }).code)
+    const poorField = selectFieldCatalog(poor).find((field) =>
+      field.oblastId === 'UA-05' && field.tier === 'T1' && field.id !== t1.id)!;
+    expect(executeCommand(poor, {
+      ...rent, commandKey: 'PARCEL-POOR', payload: { parcelId: poorField.id },
+    }, { catalog: selectFieldCatalog(poor) }).code)
       .toBe('INSUFFICIENT_FUNDS');
     const paused = structuredClone(state);
     paused.isPaused = true;

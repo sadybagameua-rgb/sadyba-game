@@ -381,7 +381,6 @@ export function mountMapPanel(panel: HTMLElement, {
     }
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
-    svg.setPointerCapture(event.pointerId);
     if (pointers.size === 1) {
       down = point;
       gestureView = view;

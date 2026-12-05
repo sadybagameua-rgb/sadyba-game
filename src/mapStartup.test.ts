@@ -237,7 +237,7 @@ describe('інтерактивна мапа', () => {
       const cancelT1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1' && field.id !== firstT1.id)!;
       const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
       const rentCost = firstT1.rentRef!.totalUahYear!;
-      await page.addInitScript(async (value) => localStorage.setItem('sadyba.save.v37', value), await serializeSave(initial));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), await serializeSave(initial));
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
