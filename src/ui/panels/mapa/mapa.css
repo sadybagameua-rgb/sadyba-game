@@ -35,10 +35,12 @@
 .mapa-details h2, .mapa-details p { margin: 0 0 var(--space-s); }
 .mapa-field-sort { display: flex; flex-wrap: wrap; gap: var(--space-s); }
 .mapa-field-sort-button { flex: 1 1 auto; }
-.mapa-field-list { display: grid; gap: var(--space-s); max-height: var(--map-field-list-max-height); overflow-y: auto; padding: 0; list-style: none; }
+.mapa-field-list { display: grid; min-width: 0; gap: var(--space-s); max-height: var(--map-field-list-max-height); overflow-y: auto; padding: 0; list-style: none; }
+.mapa-field-list li { min-width: 0; }
 .mapa-field-item {
   display: grid;
   width: 100%;
+  min-width: 0;
   min-height: var(--map-target-size);
   gap: var(--space-xxs);
   padding: var(--space-s);
@@ -48,6 +50,7 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .mapa-field-item:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: var(--map-focus-offset); }

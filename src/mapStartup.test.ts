@@ -272,10 +272,8 @@ describe('інтерактивна мапа', () => {
       await expect.poll(() => page.locator('[data-hud-money]').innerText()).toBe(formatMoney(initial.balance.UAH - rentCost));
       await expect.poll(() => details.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      if (width <= 760) {
-        expect(await details.locator('[data-parcel-action]').evaluateAll((buttons) =>
-          buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
-      }
+      expect(await page.locator('.mapa-control, .mapa-name-item, .mapa-field-item').evaluateAll((buttons) =>
+        buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
 
       await page.reload();
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
