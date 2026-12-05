@@ -22,6 +22,14 @@ export function messageForCode(code: string): string {
     TRUCK_PAYLOAD_EXCEEDED: 'Кількість вантажу перевищує місткість вантажівки.',
     DELIVERY_MILESTONE_REQUIRED: 'Спершу доставте потрібний обсяг продукції.',
     INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
+    FIELD_CATALOG_NOT_READY: 'Каталог полів ще завантажується.',
+    PARCEL_NOT_FOUND: 'Ділянку не знайдено в каталозі.',
+    PARCEL_BUSY: 'Тут ваше навчальне поле FIELD-01.',
+    PARCEL_ALREADY_RENTED: 'Ця ділянка вже орендована.',
+    PARCEL_ALREADY_OWNED: 'Ця ділянка вже ваша.',
+    TIER_LOCKED: 'Цей тир полів відкриється пізніше за прогресом.',
+    TIER_BUY_LATER: 'Такі масиви поки лише в оренду.',
+    PARCEL_PRICE_MISSING: 'Для цієї ділянки немає довідкової ціни.',
   };
   return messages[code] ?? `Дію не виконано (${code}).`;
 }

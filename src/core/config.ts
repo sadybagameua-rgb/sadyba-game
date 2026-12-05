@@ -3,6 +3,8 @@ export const assumptions = {
   gameMinutesPerRealSecond: 1.2,
   // ASSUMPTION: the scenario starts with a single leaseable teaching field.
   initialFieldAreaHa: 20,
+  // ASSUMPTION: catalog parcel lease term is one game year (rent references are per year).
+  parcelRentTermGameMinutes: 365 * 24 * 60,
   // ASSUMPTION: starting soil data is illustrative until a soil analysis completes.
   initialHumusPct: 3.2,
   initialMoisturePct: 32,

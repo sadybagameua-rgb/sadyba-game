@@ -2,19 +2,284 @@ import { z } from 'zod';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import dnipro from '../../../data/geo/dnipro.json';
 import { renderButton } from '../../components/Button';
+import { renderBadge } from '../../components/Badge';
 import { renderCard } from '../../components/Card';
+import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
+import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
+import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from '../../../core/parcels';
+import type { WorldState } from '../../../core/types';
+import type { Command } from '../../../core/types';
+import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
 
 const lines = z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).parse(dnipro.lines);
 const map = projectMap(ukraineOblasts.features, lines);
 let selectedId: string | null = null;
-let zoom = 1;
-let centerX = 500;
-let centerY = 320;
+let view: MapView = fullView();
+let startId: string | null = null;
+let resizeObserver: ResizeObserver | null = null;
+const pointers = new Map<number, Point>();
+let down: Point | null = null;
+let downRect: DOMRect | null = null;
+let gestureView = view;
+let pinch: { view: MapView; points: PointPair } | null = null;
+let dragged = false;
+let getWorldState: (() => WorldState) | null = null;
+let issueCommand: ((command: Command) => boolean) | null = null;
+let displayedOblastId: string | null = null;
+let selectedFieldId: string | null = null;
+let fieldSort: FieldSort = 'tier';
+let pendingParcelAction: { kind: 'rent' | 'buy'; id: string } | null = null;
+type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: string } | null };
+let pendingFieldsPanelState: FieldsPanelState | null = null;
+let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
+let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 
-export function renderMapPanel(): string {
+function suppressClickOutsideMap(event: MouseEvent): void {
+  if (event.detail === 0) return;
+  if (event.target instanceof Element && event.target.closest('.mapa-svg')) {
+    clearClickGuard();
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  clearClickGuard();
+}
+
+function clearClickGuard(): void {
+  window.removeEventListener('click', suppressClickOutsideMap, true);
+  if (clickGuardTimer !== null) clearTimeout(clickGuardTimer);
+  clickGuardTimer = null;
+}
+
+function guardNextClick(): void {
+  clearClickGuard();
+  window.addEventListener('click', suppressClickOutsideMap, true);
+  clickGuardTimer = setTimeout(clearClickGuard, 600);
+}
+
+function activeMap() {
+  const svg = document.querySelector<SVGSVGElement>('#mapa-panel .mapa-svg');
+  return mounted && svg === mounted.svg && svg.isConnected ? mounted : null;
+}
+
+function pointPair(): PointPair | null {
+  const points = [...pointers.values()];
+  return points[0] && points[1] ? [points[0], points[1]] : null;
+}
+
+function movePointer(event: PointerEvent): void {
+  if (!pointers.has(event.pointerId)) return;
+  const point = { x: event.clientX, y: event.clientY };
+  pointers.set(event.pointerId, point);
+  const active = activeMap();
+  if (!active) return;
+  const rect = active.svg.getBoundingClientRect();
+  if (rect.width <= 0) return;
+  const points = pointPair();
+  if (pinch && points) {
+    view = pinchView(pinch, points, rect, rect.width / viewBoxOf(pinch.view).width);
+    active.updateView();
+  } else if (down && pointers.size === 1) {
+    if (!isTap(down, point)) dragged = true;
+    if (dragged) {
+      view = panByPixels(gestureView, point.x - down.x, point.y - down.y, rect.width / viewBoxOf(gestureView).width);
+      active.updateView();
+    }
+  }
+}
+
+function finishPointer(event: PointerEvent): void {
+  if (!pointers.has(event.pointerId)) return;
+  const point = { x: event.clientX, y: event.clientY };
+  const active = activeMap();
+  if (active && event.type === 'pointerup' && pointers.size === 1 && down && downRect && !dragged && isTap(down, point)) {
+    const rect = downRect;
+    if (rect.width > 0) {
+      const world = screenToWorld(view, rect, point.x, point.y);
+      guardNextClick();
+      active.select(pickRegion(map.regions, world.x, world.y, 22, rect.width / viewBoxOf(view).width));
+    }
+  }
+  pointers.delete(event.pointerId);
+  pinch = null;
+  down = pointers.values().next().value ?? null;
+  gestureView = view;
+  if (down) dragged = true;
+  else {
+    downRect = null;
+    window.removeEventListener('pointermove', movePointer);
+    window.removeEventListener('pointerup', finishPointer);
+    window.removeEventListener('pointercancel', finishPointer);
+  }
+}
+
+function renderDetails(): string {
+  if (!selectedId) return 'Область не вибрано';
+  const details = selectRegionDetails(selectedId, startId ?? '');
+  const state = getWorldState?.();
+  if (!state) return 'Каталог полів ще завантажується.';
+  const catalog = selectFieldCatalog(state);
+  const summary = selectOblastFieldSummary(state, catalog, selectedId);
+  const refs = selectOblastLandRefs(selectedId);
+  return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? `<div class="mapa-start-badge-row">${renderBadge('Стартова область', 'pause-badge mapa-start-badge')}</div>` : ''}
+    <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
+    <p title="${escapeHtml(`${refs.price.source}, ${refs.price.asOf}`)}">Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
+    <p title="${escapeHtml(`${refs.rent.source}, ${refs.rent.asOf}`)}">Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>`;
+}
+
+function renderFieldsPanel(): string {
+  if (!selectedId) return '';
+  const state = getWorldState?.();
+  if (!state) return 'Каталог полів ще завантажується.';
+  const catalog = selectFieldCatalog(state);
+  const rows = selectOblastFields(state, catalog, selectedId, fieldSort);
+  const selectedField = catalog.find((field) => field.id === selectedFieldId);
+  const selectedRow = rows.find((row) => row.id === selectedFieldId);
+  const modeName: Record<string, string> = {
+    free: 'Вільна', rented: 'В оренді', owned: 'Власна', busy: 'FIELD-01',
+  };
+  const sortButtons: [FieldSort, string][] = [
+    ['tier', 'За тиром'], ['area', 'За площею'], ['price', 'За ціною'],
+  ];
+  const list = rows.length ? `
+    <div class="mapa-field-sort" aria-label="Сортування полів">${sortButtons.map(([sort, label]) => renderButton({
+      className: 'mapa-control mapa-field-sort-button',
+      attributes: ` data-field-sort="${sort}" aria-pressed="${fieldSort === sort}"`,
+      content: label,
+    })).join('')}</div>
+    <ul class="mapa-field-list" aria-label="Поля області">${rows.map((row) => `<li>${renderButton({
+      className: `mapa-field-item${row.id === selectedFieldId ? ' is-selected' : ''}`,
+      attributes: ` data-field-pick="${row.id}" aria-pressed="${row.id === selectedFieldId}"`,
+      content: `<span>${row.id} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
+    })}</li>`).join('')}</ul>
+  ` : '<p>Полів немає</p>';
+  const parcelCard = selectedField && selectedRow ? (() => {
+    const actions = selectParcelActions(state, catalog, selectedField.id);
+    const selectedMode = modeName[selectedRow.mode];
+    if (pendingParcelAction?.id === selectedField.id) {
+      const action = pendingParcelAction.kind === 'rent' ? actions.rent : actions.buy;
+      const balanceAfter = pendingParcelAction.kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
+      return `<section class="mapa-parcel-confirm" aria-live="polite">
+        <p>${pendingParcelAction.kind === 'rent' ? 'Оренда' : 'Купівля'} ${selectedField.id}: ${action.costUah === null ? '—' : formatMoney(action.costUah)} · залишок після: ${balanceAfter === null ? '—' : formatMoney(balanceAfter)}</p>
+        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-confirm', content: 'Підтвердити' })}
+        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-cancel', content: 'Скасувати' })}
+      </section>`;
+    }
+    const actionButton = (kind: 'rent' | 'buy', label: string, action: typeof actions.rent): string =>
+      `<div class="mapa-parcel-action">${renderButton({
+        className: 'mapa-control',
+        attributes: ` data-parcel-action="${kind}"${action.enabled ? '' : ' disabled'}`,
+        content: label,
+      })}${action.reason ? `<p>${escapeHtml(action.reason)}</p>` : ''}</div>`;
+    return `<section class="mapa-parcel-card" aria-label="Вибрана ділянка">
+      <h3>${selectedField.id}</h3>
+      <p>${escapeHtml(selectedRow.tierName)} · ${selectedRow.areaHa.toFixed(1)} га · ${selectedMode}</p>
+      <p>≈ ціна ${selectedRow.priceTotalUah === null ? '—' : formatMoney(selectedRow.priceTotalUah)} · оренда/рік ${selectedRow.rentTotalUahYear === null ? '—' : formatMoney(selectedRow.rentTotalUahYear)} (${escapeHtml(selectedRow.refLabel)})</p>
+      <div class="mapa-parcel-actions">${actionButton('rent', 'Орендувати на рік', actions.rent)}
+      ${actionButton('buy', 'Купити', actions.buy)}</div>
+    </section>`;
+  })() : '';
+  return `${parcelCard}${list}`;
+}
+
+function captureFieldsPanel(panel: HTMLElement): FieldsPanelState {
+  const active = document.activeElement;
+  const attributes = ['data-field-pick', 'data-field-sort', 'data-parcel-action', 'data-parcel-confirm'];
+  const attribute = active instanceof HTMLElement && panel.contains(active)
+    ? attributes.find((name) => active.hasAttribute(name)) : undefined;
+  return {
+    scrollTop: panel.querySelector<HTMLElement>('.mapa-field-list')?.scrollTop ?? 0,
+    focus: attribute && active instanceof HTMLElement ? { attribute, value: active.getAttribute(attribute) ?? '' } : null,
+  };
+}
+
+function restoreFieldsPanel(panel: HTMLElement, state: FieldsPanelState): void {
+  const list = panel.querySelector<HTMLElement>('.mapa-field-list');
+  if (list) list.scrollTop = state.scrollTop;
+  if (state.focus) {
+    const { attribute, value } = state.focus;
+    panel.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
+
+function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
+  if (!state) return [];
+  const catalog = selectFieldCatalog(state);
+  const visibleIds = [...new Set([startOblastId, selectedOblastId].filter((id): id is string => !!id))];
+  const startParcelId = selectStartParcelId(catalog, startOblastId);
+  const markers: MapFieldMarker[] = [];
+  for (const field of catalog) {
+    if (!visibleIds.includes(field.oblastId)) continue;
+    const fieldMode = field.id === startParcelId ? 'busy' : state.catalog.parcels[field.id]?.mode ?? field.mode;
+    const [x, y] = map.project(field.anchor);
+    markers.push({ id: field.id, tier: field.tier, mode: fieldMode, x, y });
+  }
+  return markers;
+}
+
+function markerPath(markers: readonly MapFieldMarker[], radiusFor: (tier: string) => number, mode?: string, tier?: string): string {
+  return markers.filter((marker) => (!mode || marker.mode === mode) && (!tier || marker.tier === tier))
+    .map(({ x, y, tier: fieldTier }) => {
+      const radius = radiusFor(fieldTier);
+      return `M${(x - radius).toFixed(2)} ${y.toFixed(2)}a${radius.toFixed(2)} ${radius.toFixed(2)} 0 1 0 ${(2 * radius).toFixed(2)} 0a${radius.toFixed(2)} ${radius.toFixed(2)} 0 1 0 ${(-2 * radius).toFixed(2)} 0`;
+    }).join('');
+}
+
+function renderMarkerLayers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): string {
+  const markers = mapMarkers(state, startOblastId, selectedOblastId);
+  const radius = (): number => 1;
+  const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const paths = tiers.map((tier) =>
+    `<path data-field-tier="${tier}" d="${markerPath(markers, radius, undefined, tier)}"/>`).join('');
+  const modes = ['rented', 'owned', 'busy'];
+  const overlays = modes.map((mode) => {
+    const d = markerPath(markers, radius, mode);
+    return d ? `<path data-field-mode="${mode}" d="${d}"/>` : '';
+  }).join('');
+  return `<g class="mapa-fields" aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
+}
+
+function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
+  const state = getWorldState?.();
+  if (!state || !startId) return;
+  const markers = mapMarkers(state, startId, displayedOblastId);
+  const radiusPixels = (tier: string): number => {
+    const token = tier === 'T1' || tier === 'T2' ? '--map-field-marker-small'
+      : tier === 'T3' || tier === 'T4' ? '--map-field-marker-medium' : '--map-field-marker-large';
+    return Number.parseFloat(getComputedStyle(svg).getPropertyValue(token));
+  };
+  const sizes = new Map(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((tier) => [tier, radiusPixels(tier) / pxPerUnit]));
+  const radiusFor = (tier: string): number => sizes.get(tier) ?? 1;
+  const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  for (const tier of tiers) {
+    const marker = svg.querySelector<SVGPathElement>(`[data-field-tier="${tier}"]`);
+    if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, undefined, tier));
+  }
+  for (const mode of ['rented', 'owned', 'busy']) {
+    const marker = svg.querySelector<SVGPathElement>(`[data-field-mode="${mode}"]`);
+    if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, mode));
+  }
+  const selectedMarker = svg.querySelector<SVGPathElement>('[data-field-selected]');
+  const selected = markers.find(({ id }) => id === selectedFieldId);
+  if (selectedMarker) selectedMarker.setAttribute('d', selected
+    ? markerPath([selected], (tier) => (sizes.get(tier) ?? 1) * 1.5) : '');
+}
+
+export function renderMapPanel(options: {
+  state?: WorldState; startOblastId?: string; selectedOblastId?: string | null;
+} = {}): string {
+  const startOblastId = options.startOblastId ?? startId ?? 'UA-32';
+  const selectedOblastId = options.selectedOblastId === undefined
+    ? options.state ? null : displayedOblastId : options.selectedOblastId;
+  const catalog = options.state ? selectFieldCatalog(options.state) : [];
+  const fieldCount = (id: string): number => catalog.filter((field) => field.oblastId === id).length;
   const controls = [
     ['zoom-in', 'Збільшити', '+'], ['zoom-out', 'Зменшити', '−'],
     ['left', 'Ліворуч', '←'], ['right', 'Праворуч', '→'],
@@ -25,67 +290,206 @@ export function renderMapPanel(): string {
     content: content ?? '',
   })).join('');
   const regions = map.regions.map(({ id, name, path }) => `
-    <path class="mapa-region" data-region="${id}" d="${path}" fill-rule="evenodd"
-      tabindex="0" role="button" aria-label="${escapeHtml(name)}" aria-pressed="${id === selectedId}"/>`).join('');
-  const labels = map.regions.map(({ name, label: [x, y] }) =>
-    `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
+    <path class="mapa-region" data-region="${id}"${id === startOblastId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
+      tabindex="0" role="button" aria-label="${escapeHtml(name)}, ${formatFieldCount(fieldCount(id))}${id === startOblastId ? ', стартова область' : ''}" aria-pressed="${id === selectedId}"/>`).join('');
+  const labels = map.regions.map(({ id, name, label: [x, y] }) =>
+    `<text data-label="${id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
   return `<h1>Мапа України</h1>${renderCard(`
     <p>Огляд областей України. Виберіть область на мапі.</p>
     <div class="mapa-controls" aria-label="Огляд мапи">${controls}</div>
-    <p class="mapa-current" aria-live="polite">${escapeHtml(map.regions.find((region) => region.id === selectedId)?.name ?? 'Область не вибрано')}</p>
+    <section class="mapa-details" aria-live="polite">${renderDetails()}</section>
     <svg class="mapa-svg" viewBox="0 0 1000 640" role="group" aria-label="Області України">
-      ${regions}<path class="mapa-river" d="${map.riverPath}"/>
+      ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
-    <p class="mapa-caption">Дніпро · Natural Earth</p>
-    <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ name }) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
+    <section class="mapa-fields-panel" aria-label="Поля області">${renderFieldsPanel()}</section>
+    <p class="mapa-legend">Стартова область — потовщена обводка</p>
+    <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
+    <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ id, name }) => `<li>${renderButton({
+      className: 'mapa-name-item',
+      attributes: ` data-region-pick="${id}" aria-label="${escapeHtml(name)}, ${formatFieldCount(fieldCount(id))}" aria-pressed="${id === selectedId}"`,
+      content: `${escapeHtml(name)} · ${fieldCount(id)}`,
+    })}</li>`).join('')}</ul>
   `, 'mapa-card')}`;
 }
 
-export function mountMapPanel(panel: HTMLElement): void {
-  panel.innerHTML = renderMapPanel();
+export function mountMapPanel(panel: HTMLElement, {
+  startOblastId, getState, issue,
+}: { startOblastId: string; getState: () => WorldState; issue: (command: Command) => boolean }): void {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  startId = startOblastId;
+  getWorldState = getState;
+  issueCommand = issue;
+  panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
-  const current = panel.querySelector<HTMLElement>('.mapa-current');
-  if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
+  const current = panel.querySelector<HTMLElement>('.mapa-details');
+  const fieldsPanel = panel.querySelector<HTMLElement>('.mapa-fields-panel');
+  if (!svg || !current || !fieldsPanel) throw new Error('MAP_PANEL_MISSING');
+  if (pendingFieldsPanelState) {
+    restoreFieldsPanel(fieldsPanel, pendingFieldsPanelState);
+    pendingFieldsPanelState = null;
+  }
+  const updateLabels = (): void => {
+    const scale = svg.getBoundingClientRect().width / viewBoxOf(view).width;
+    if (scale <= 0) return;
+    const fontPx = Number.parseFloat(getComputedStyle(svg).getPropertyValue('--type-map-label'));
+    const visible = layoutLabels(map.regions, view, scale, {
+      fontPx, gapPx: 2, startOblastId: startId ?? undefined, selectedId,
+    });
+    svg.style.setProperty('--mapa-label-unit', String(1 / scale));
+    svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) => {
+      const position = visible.get(label.dataset.label ?? '');
+      label.toggleAttribute('hidden', !position);
+      if (position) {
+        label.setAttribute('x', String(position.x));
+        label.setAttribute('y', String(position.y));
+      }
+    });
+    updateFieldMarkers(svg, scale);
+  };
   const updateView = (): void => {
-    const width = 1000 / zoom;
-    const height = 640 / zoom;
-    svg.setAttribute('viewBox', `${centerX - width / 2} ${centerY - height / 2} ${width} ${height}`);
+    view = clampView(view);
+    const box = viewBoxOf(view);
+    svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
+    svg.classList.toggle('is-zoomed', view.zoom > 1);
+    updateLabels();
   };
   updateView();
-  const selectedName = (): string => map.regions.find((region) => region.id === selectedId)?.name ?? 'Область не вибрано';
-  panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
-    const name = element.getAttribute('aria-label') ?? '';
-    const select = (): void => {
-      selectedId = element.dataset.region ?? null;
-      panel.querySelectorAll('[data-region]').forEach((region) =>
-        region.setAttribute('aria-pressed', String(region === element)));
-      current.textContent = name;
-    };
-    element.addEventListener('click', select);
-    element.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(updateLabels);
+    resizeObserver.observe(svg);
+  }
+  const select = (id: string | null): void => {
+    if (displayedOblastId !== id) selectedFieldId = null;
+    selectedId = id;
+    displayedOblastId = id;
+    panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.region === id)));
+    panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
+    current.innerHTML = renderDetails();
+    refreshFieldsPanel();
+    updateLabels();
+  };
+  const refreshFieldsPanel = (): void => {
+    const previous = captureFieldsPanel(fieldsPanel);
+    fieldsPanel.innerHTML = renderFieldsPanel();
+    bindFieldControls();
+    restoreFieldsPanel(fieldsPanel, previous);
+  };
+  const bindFieldControls = (): void => {
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const sort = button.dataset.fieldSort;
+        if (sort !== 'tier' && sort !== 'area' && sort !== 'price') return;
+        fieldSort = sort;
+        refreshFieldsPanel();
+      }));
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-field-pick]').forEach((button) =>
+      button.addEventListener('click', () => {
+        selectedFieldId = button.dataset.fieldPick ?? null;
+        refreshFieldsPanel();
+        updateLabels();
+      }));
+    fieldsPanel.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const kind = button.dataset.parcelAction;
+        if ((kind !== 'rent' && kind !== 'buy') || !selectedFieldId) return;
+        pendingParcelAction = { kind, id: selectedFieldId };
+        refreshFieldsPanel();
+        fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus({ preventScroll: true });
+      }));
+    fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
+      if (!pendingParcelAction || !getWorldState || !issueCommand) return;
+      const pending = pendingParcelAction;
+      const state = getWorldState();
+      pendingParcelAction = null;
+      pendingFieldsPanelState = captureFieldsPanel(fieldsPanel);
+      issueCommand({
+        commandKey: `parcel-${pending.kind}-${pending.id}-${state.gameMinute}`,
+        commandType: pending.kind === 'rent' ? 'RENT_PARCEL' : 'BUY_PARCEL',
+        payload: { parcelId: pending.id },
+        issuedAtGameMinute: state.gameMinute,
+      });
     });
-    element.addEventListener('mouseenter', () => { current.textContent = name; });
-    element.addEventListener('mouseleave', () => { current.textContent = selectedName(); });
-    element.addEventListener('focus', () => { current.textContent = name; });
-    element.addEventListener('blur', () => { current.textContent = selectedName(); });
+    fieldsPanel.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => {
+      pendingParcelAction = null;
+      refreshFieldsPanel();
+    });
+  };
+  bindFieldControls();
+  fieldsPanel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !pendingParcelAction) return;
+    event.preventDefault();
+    pendingParcelAction = null;
+    refreshFieldsPanel();
+  });
+  mounted = { svg, updateView, select };
+  panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
+    element.addEventListener('click', (event) => {
+      if (event.detail === 0) select(element.dataset.region ?? null);
+    });
+    element.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
+    });
+  });
+  panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+    element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));
+  const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
+  svg.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    if (pointers.size === 0) {
+      window.addEventListener('pointermove', movePointer);
+      window.addEventListener('pointerup', finishPointer);
+      window.addEventListener('pointercancel', finishPointer);
+    }
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    if (pointers.size === 1) {
+      down = point;
+      downRect = svg.getBoundingClientRect();
+      gestureView = view;
+      dragged = false;
+    } else {
+      const points = pointPair();
+      if (points) pinch = { view, points };
+      dragged = true;
+    }
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const anchor = screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY);
+    view = zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor);
+    updateView();
+  }, { passive: false });
+  const action = (name: string): void => {
+    const scale = pxPerUnit();
+    const step = 120 * scale / view.zoom;
+    switch (name) {
+      case 'zoom-in': view = zoomAt(view, 1.5, { x: view.cx, y: view.cy }); break;
+      case 'zoom-out': view = zoomAt(view, 1 / 1.5, { x: view.cx, y: view.cy }); break;
+      case 'left': view = panByPixels(view, step, 0, scale); break;
+      case 'right': view = panByPixels(view, -step, 0, scale); break;
+      case 'up': view = panByPixels(view, 0, step, scale); break;
+      case 'down': view = panByPixels(view, 0, -step, scale); break;
+      case 'reset': view = fullView(); break;
+      case 'clear': select(null); break;
+    }
+    updateView();
+  };
+  svg.addEventListener('keydown', (event) => {
+    const keys: Record<string, string> = {
+      '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', ArrowLeft: 'left', ArrowRight: 'right',
+      ArrowUp: 'up', ArrowDown: 'down', '0': 'reset', Home: 'reset', Escape: 'clear',
+    };
+    const name = keys[event.key];
+    if (name) { event.preventDefault(); action(name); }
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-map-control]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const step = 120 / zoom;
-      switch (button.dataset.mapControl) {
-        case 'zoom-in': zoom = Math.min(4, zoom * 1.5); break;
-        case 'zoom-out': zoom = Math.max(1, zoom / 1.5); break;
-        case 'left': centerX -= step; break;
-        case 'right': centerX += step; break;
-        case 'up': centerY -= step; break;
-        case 'down': centerY += step; break;
-        case 'reset': zoom = 1; centerX = 500; centerY = 320; break;
-      }
-      centerX = Math.max(0, Math.min(1000, centerX));
-      centerY = Math.max(0, Math.min(640, centerY));
-      updateView();
-    });
+    button.addEventListener('click', () => action(button.dataset.mapControl ?? ''));
   });
 }
