@@ -95,6 +95,7 @@ describe('інтерактивна мапа', () => {
       await page.getByRole('button', { name: 'Збільшити' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(initialBox);
       const zoomedBox = await svg.getAttribute('viewBox');
+      await svg.scrollIntoViewIfNeeded();
       const bounds = await svg.boundingBox();
       if (!bounds) throw new Error('MAP_BOUNDS_MISSING');
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);

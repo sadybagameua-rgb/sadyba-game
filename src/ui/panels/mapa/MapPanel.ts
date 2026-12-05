@@ -457,6 +457,7 @@ export function mountMapPanel(panel: HTMLElement, {
       if (points) pinch = { view, points };
       dragged = true;
     }
+    svg.setPointerCapture(event.pointerId);
   });
   svg.addEventListener('wheel', (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
