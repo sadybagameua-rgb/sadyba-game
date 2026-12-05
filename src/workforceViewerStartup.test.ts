@@ -13,8 +13,8 @@ let server: ViteDevServer;
 let browser: Browser;
 let url: string;
 
-async function seed(page: Page, state: WorldState): Promise<void> {
-  state.isPaused = true;
+async function seed(page: Page, state: WorldState, running = false): Promise<void> {
+  state.isPaused = !running;
   const value = await serializeSave(state);
   await page.addInitScript((data) => {
     if (!sessionStorage.getItem('test-seeded')) {
@@ -69,7 +69,7 @@ describe('працівники й переглядач техніки', () => {
     const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
     const page = await browser.newPage();
     try {
-      await seed(page, state);
+      await seed(page, state, true);
       await page.goto(`${url}#/pratsivnyky`);
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       const train = page.locator('[data-staff-train]');
@@ -101,7 +101,7 @@ describe('працівники й переглядач техніки', () => {
     const settlement = finalSettlementUah(state, worker);
     const page = await browser.newPage();
     try {
-      await seed(page, state);
+      await seed(page, state, true);
       await page.goto(`${url}#/pratsivnyky`);
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       await page.locator('[data-staff-fire]').click();
