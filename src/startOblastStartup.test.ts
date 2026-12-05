@@ -4,6 +4,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
 import { selectFields } from './ui/selectors/fields';
+import { getFreePort } from './testUtils/freePort';
 
 const key = 'sadyba.save.v37';
 let server: ViteDevServer;
@@ -29,9 +30,10 @@ async function legacySave(version: 27 | 36): Promise<string> {
 
 describe('вибір стартової області', () => {
   beforeAll(async () => {
+    const port = await getFreePort();
     server = await createServer({
       configFile: 'vite.config.ts', logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false },
+      server: { host: '127.0.0.1', port, strictPort: true, hmr: false },
     });
     await server.listen();
     const address = server.httpServer?.address();

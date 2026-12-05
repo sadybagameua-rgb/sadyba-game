@@ -3,6 +3,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
+import { getFreePort } from './testUtils/freePort';
 
 const saveKey = 'sadyba.save.v37';
 const catalogRoute = /\/(?:src\/core\/data\/fieldCatalog\/selectFieldCatalog\.ts|assets\/selectFieldCatalog-[^/]+\.js)(?:\?.*)?$/;
@@ -19,10 +20,11 @@ describe('запуск із відкладеним каталогом', () => {
     if (process.env.CATALOG_TEST_URL) {
       appUrl = `${process.env.CATALOG_TEST_URL}#/dovidka`;
     } else {
+      const port = await getFreePort();
       server = await createServer({
         configFile: 'vite.config.ts',
         logLevel: 'silent',
-        server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false },
+        server: { host: '127.0.0.1', port, strictPort: true, hmr: false },
       });
       await server.listen();
       const address = server.httpServer?.address();
