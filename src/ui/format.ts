@@ -21,6 +21,15 @@ export function formatLiters(liters: number): string {
   return `${oneDecimalFormatter.format(liters)} л`;
 }
 
+export function formatFieldCount(count: number): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  const noun = lastTwo >= 11 && lastTwo <= 14 ? 'полів'
+    : last === 1 ? 'поле'
+      : last >= 2 && last <= 4 ? 'поля' : 'полів';
+  return `${count} ${noun}`;
+}
+
 export function formatGameDateTime(date: string, minuteOfDay: number): string {
   const [year, month, day] = date.split('-').map(Number);
   const normalized = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1) + minuteOfDay * 60_000);
