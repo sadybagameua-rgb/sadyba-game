@@ -40,7 +40,11 @@ let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string |
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 
 function suppressClickOutsideMap(event: MouseEvent): void {
-  if (event.detail === 0 || (event.target instanceof Element && event.target.closest('.mapa-svg'))) return;
+  if (event.detail === 0) return;
+  if (event.target instanceof Element && event.target.closest('.mapa-svg')) {
+    clearClickGuard();
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
   clearClickGuard();
@@ -435,7 +439,7 @@ export function mountMapPanel(panel: HTMLElement, {
   const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (event.pointerType === 'touch') event.preventDefault();
+    event.preventDefault();
     if (pointers.size === 0) {
       window.addEventListener('pointermove', movePointer);
       window.addEventListener('pointerup', finishPointer);

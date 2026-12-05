@@ -35,8 +35,8 @@ describe('поля областей', () => {
       || (tierIndex.get(tierRows[index - 1]!.tier) ?? 0) <= (tierIndex.get(row.tier) ?? 0))).toBe(true);
     const areaRows = selectOblastFields(state, catalog, 'UA-05', 'area');
     expect(areaRows.every((row, index) => index === 0 || areaRows[index - 1]!.areaHa >= row.areaHa)).toBe(true);
-    const lastFieldId = catalog.filter(({ oblastId }) => oblastId === 'UA-05').at(-1)!.id;
-    const withMissingPrice = catalog.map((field) => field.id === lastFieldId ? { ...field, priceRef: null } : field);
+    const lastFieldIds = catalog.filter(({ oblastId }) => oblastId === 'UA-05').slice(-2).map(({ id }) => id);
+    const withMissingPrice = catalog.map((field) => lastFieldIds.includes(field.id) ? { ...field, priceRef: null } : field);
     const priceRows = selectOblastFields(state, withMissingPrice, 'UA-05', 'price');
     const priced = priceRows.filter(({ priceTotalUah }) => priceTotalUah !== null);
     expect(priced.every((row, index) => index === 0 || priced[index - 1]!.priceTotalUah! <= row.priceTotalUah!)).toBe(true);

@@ -7,7 +7,6 @@ import counts from './data/fields/counts.json';
 import { ukraineOblasts } from './data/geo/schema';
 import { getFreePort } from './testUtils/freePort';
 import { formatFieldCount } from './ui/format';
-import { formatMoney } from './ui/format';
 import { projectMap } from './ui/panels/mapa/projection';
 import { hitTestRegion } from './ui/selectors/mapRegions';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
@@ -198,6 +197,7 @@ describe('інтерактивна мапа', () => {
       await page.goto(`${url}#/mapa`);
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
+      const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
       const point = await svg.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         const left = Math.max(bounds.left, 0);
@@ -212,18 +212,100 @@ describe('інтерактивна мапа', () => {
       });
       await page.mouse.click(point.x, point.y);
       const details = page.locator('.mapa-details');
+      const fields = page.locator('.mapa-fields-panel');
       await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
-      await expect.poll(() => details.locator('[data-field-pick]').count()).toBe(89);
+      expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
+      expect(topBefore).toBeGreaterThanOrEqual(0);
+      expect(topBefore).toBeLessThanOrEqual(800);
+      await expect.poll(() => fields.locator('[data-field-pick]').count()).toBe(89);
       expect(await details.innerText()).toContain('довідкове');
-      const firstBefore = await details.locator('[data-field-pick]').first().getAttribute('data-field-pick');
-      await details.getByRole('button', { name: 'За площею' }).click();
-      await expect.poll(() => details.locator('[data-field-pick]').first().getAttribute('data-field-pick')).not.toBe(firstBefore);
       const bounds = await details.evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: innerHeight };
       });
       expect(bounds.top).toBeGreaterThanOrEqual(0);
       expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+      const firstBefore = await fields.locator('[data-field-pick]').first().getAttribute('data-field-pick');
+      await fields.getByRole('button', { name: 'За площею' }).click();
+      await expect.poll(() => fields.locator('[data-field-pick]').first().getAttribute('data-field-pick')).not.toBe(firstBefore);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('обирає області дотиком без зміщення мапи та хибних кліків', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      const svg = page.locator('.mapa-svg');
+      await svg.waitFor();
+      const button = page.locator('[data-region-pick="UA-05"]');
+      await button.scrollIntoViewIfNeeded();
+      const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
+      await button.click();
+      await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
+      expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
+      await page.evaluate(() => {
+        let clicks = 0;
+        document.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('[data-region-pick]')) {
+            clicks++;
+            document.documentElement.dataset.regionClicks = String(clicks);
+          }
+        }, true);
+        document.documentElement.dataset.regionClicks = '0';
+      });
+      for (const id of ['UA-43', 'UA-40', 'UA-05']) {
+        const region = regions.find((item) => item.id === id)!;
+        const world = id === 'UA-40'
+          ? { x: (region.bounds.minX + region.bounds.maxX) / 2, y: (region.bounds.minY + region.bounds.maxY) / 2 }
+          : { x: region.label[0], y: region.label[1] };
+        const screen = await svg.evaluate((element, point) => {
+          const map = element as SVGSVGElement;
+          const content = map.closest<HTMLElement>('.app-content');
+          const matrix = map.getScreenCTM();
+          if (!content || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+          const location = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+          const clip = content.getBoundingClientRect();
+          content.scrollTop += location.y - (clip.top + clip.bottom) / 2;
+          const updated = map.getScreenCTM();
+          if (!updated) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+          const result = new DOMPoint(point.x, point.y).matrixTransform(updated);
+          return { x: result.x, y: result.y };
+        }, world);
+        await page.touchscreen.tap(screen.x, screen.y);
+        await expect.poll(() => page.locator(`[data-region="${id}"]`).getAttribute('aria-pressed')).toBe('true');
+        expect(await page.locator('[data-region][aria-pressed="true"]').count()).toBe(1);
+        expect(await page.evaluate(() => document.documentElement.dataset.regionClicks)).toBe('0');
+      }
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('зберігає прокрутку списку полів і фокус вибраного рядка', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), save);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor();
+      await clickRegion(page, 'UA-05');
+      const list = page.locator('.mapa-field-list');
+      await list.scrollIntoViewIfNeeded();
+      const id = await list.evaluate((element) => {
+        element.scrollTop = 600;
+        const bounds = element.getBoundingClientRect();
+        const button = [...element.querySelectorAll<HTMLButtonElement>('[data-field-pick]')]
+          .find((item) => {
+            const rect = item.getBoundingClientRect();
+            return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+          });
+        if (!button?.dataset.fieldPick) throw new Error('VISIBLE_FIELD_MISSING');
+        return button.dataset.fieldPick;
+      });
+      const row = list.locator(`[data-field-pick="${id}"]`);
+      await row.click();
+      expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      expect(await row.evaluate((element) => document.activeElement === element)).toBe(true);
     } finally { await page.close(); }
   }, 30_000);
 
@@ -242,35 +324,36 @@ describe('інтерактивна мапа', () => {
       await page.locator('.mapa-svg').waitFor();
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
       else await clickRegion(page, 'UA-05');
-      const details = page.locator('.mapa-details');
-      const startRow = details.locator(`[data-field-pick="${startParcelId}"]`);
+      const fields = page.locator('.mapa-fields-panel');
+      const startRow = fields.locator(`[data-field-pick="${startParcelId}"]`);
       await expect.poll(() => startRow.count()).toBe(1);
       expect(await startRow.innerText()).toContain('FIELD-01');
       await startRow.click();
-      expect(await details.locator('[data-parcel-action]').evaluateAll((buttons) =>
+      expect(await fields.locator('[data-parcel-action]').evaluateAll((buttons) =>
         buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
 
-      const t4Row = details.locator(`[data-field-pick="${t4.id}"]`);
+      const t4Row = fields.locator(`[data-field-pick="${t4.id}"]`);
       await t4Row.click();
-      expect(await details.locator('[data-parcel-action="rent"]').isDisabled()).toBe(true);
-      expect(await details.innerText()).toContain('відкриється пізніше');
+      expect(await fields.locator('[data-parcel-action="rent"]').isDisabled()).toBe(true);
+      expect(await fields.innerText()).toContain('відкриється пізніше');
 
-      const cancelRow = details.locator(`[data-field-pick="${cancelT1.id}"]`);
+      const cancelRow = fields.locator(`[data-field-pick="${cancelT1.id}"]`);
       await cancelRow.click();
-      const balanceBeforeCancel = await page.locator('[data-hud-money]').innerText();
-      await details.locator('[data-parcel-action="rent"]').click();
-      await details.locator('[data-parcel-cancel]').click();
-      expect(await page.locator('[data-hud-money]').innerText()).toBe(balanceBeforeCancel);
+      const balanceBeforeCancel = (await savedState(page))?.balance.UAH;
+      await fields.locator('[data-parcel-action="rent"]').click();
+      await fields.locator('[data-parcel-cancel]').click();
+      expect((await savedState(page))?.balance.UAH).toBe(balanceBeforeCancel);
       expect((await savedState(page))?.catalog.parcels[cancelT1.id]).toBeUndefined();
 
-      const rentRow = details.locator(`[data-field-pick="${firstT1.id}"]`);
+      const rentRow = fields.locator(`[data-field-pick="${firstT1.id}"]`);
       await rentRow.click();
-      await details.locator('[data-parcel-action="rent"]').click();
-      await expect.poll(() => details.locator('[data-parcel-confirm]').count()).toBe(1);
-      await details.locator('[data-parcel-confirm]').click();
+      await fields.locator('[data-parcel-action="rent"]').click();
+      await expect.poll(() => fields.locator('[data-parcel-confirm]').count()).toBe(1);
+      await fields.locator('[data-parcel-confirm]').dblclick();
       await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
-      await expect.poll(() => page.locator('[data-hud-money]').innerText()).toBe(formatMoney(initial.balance.UAH - rentCost));
-      await expect.poll(() => details.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
+      await expect.poll(async () => (await savedState(page))?.balance.UAH).toBe(initial.balance.UAH - rentCost);
+      expect((await savedState(page))?.ledger.filter((entry) => entry.description.includes(firstT1.id))).toHaveLength(1);
+      await expect.poll(() => fields.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await page.locator('.mapa-control, .mapa-name-item, .mapa-field-item').evaluateAll((buttons) =>
         buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
@@ -279,7 +362,7 @@ describe('інтерактивна мапа', () => {
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
       else await clickRegion(page, 'UA-05');
       await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
-      await expect.poll(() => page.locator(`.mapa-details [data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
+      await expect.poll(() => page.locator(`.mapa-fields-panel [data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
     } finally { await page.close(); }
   }, 45_000);
 });
