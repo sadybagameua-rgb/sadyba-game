@@ -6,7 +6,7 @@ import { renderBadge } from '../../components/Badge';
 import { renderCard } from '../../components/Card';
 import { formatFieldCount } from '../../format';
 import { escapeHtml } from '../../html';
-import { hitTestRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { hitTestRegion, layoutLabels, selectRegionDetails } from '../../selectors/mapRegions';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
@@ -16,6 +16,7 @@ const map = projectMap(ukraineOblasts.features, lines);
 let selectedId: string | null = null;
 let view: MapView = fullView();
 let startId: string | null = null;
+let resizeObserver: ResizeObserver | null = null;
 
 function renderDetails(): string {
   if (!selectedId) return 'Область не вибрано';
@@ -37,8 +38,8 @@ export function renderMapPanel(): string {
   const regions = map.regions.map(({ id, name, path }) => `
     <path class="mapa-region" data-region="${id}"${id === startId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
       tabindex="0" role="button" aria-label="${escapeHtml(name)}${id === startId ? ', стартова область' : ''}" aria-pressed="${id === selectedId}"/>`).join('');
-  const labels = map.regions.map(({ name, label: [x, y] }) =>
-    `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
+  const labels = map.regions.map(({ id, name, label: [x, y] }) =>
+    `<text data-label="${id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
   return `<h1>Мапа України</h1>${renderCard(`
     <p>Огляд областей України. Виберіть область на мапі.</p>
     <div class="mapa-controls" aria-label="Огляд мапи">${controls}</div>
@@ -54,23 +55,42 @@ export function renderMapPanel(): string {
 }
 
 export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startOblastId: string }): void {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   startId = startOblastId;
   panel.innerHTML = renderMapPanel();
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const current = panel.querySelector<HTMLElement>('.mapa-details');
   if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
+  const updateLabels = (): void => {
+    const scale = svg.getBoundingClientRect().width / viewBoxOf(view).width;
+    if (scale <= 0) return;
+    const fontPx = Number.parseFloat(getComputedStyle(svg).getPropertyValue('--type-map-label'));
+    const visible = new Set(layoutLabels(map.regions, view, scale, {
+      fontPx, gapPx: 2, startOblastId: startId ?? undefined, selectedId,
+    }));
+    svg.style.setProperty('--mapa-label-unit', String(1 / scale));
+    svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) =>
+      label.toggleAttribute('hidden', !visible.has(label.dataset.label ?? '')));
+  };
   const updateView = (): void => {
     view = clampView(view);
     const box = viewBoxOf(view);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     svg.classList.toggle('is-zoomed', view.zoom > 1);
+    updateLabels();
   };
   updateView();
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(updateLabels);
+    resizeObserver.observe(svg);
+  }
   const select = (id: string | null): void => {
     selectedId = id;
     panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.region === id)));
     current.innerHTML = renderDetails();
+    updateLabels();
   };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {
