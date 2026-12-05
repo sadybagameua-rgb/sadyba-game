@@ -391,3 +391,20 @@
   --color-fatigue-tired: #e8c66c;
   --color-fatigue-exhausted: #ef9a8b;
 }
+
+:root {
+  --machine-color-body: #4a8f55;
+  --machine-color-cab: #42684b;
+  --machine-color-glass: #9dc8d2;
+  --machine-color-wheel: #242d28;
+  --machine-color-accent: #d7ad52;
+  --machine-color-implement: #a45b40;
+  --machine-color-ground: #8c997b;
+  --machine-color-background: #d8e3d2;
+  --viewer-height: 18rem;
+  --viewer-control-size: 44px;
+}
+
+@media (max-width: 760px) {
+  :root { --viewer-height: 16rem; }
+}
