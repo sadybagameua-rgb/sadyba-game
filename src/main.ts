@@ -68,6 +68,7 @@ let sceneLayer: SceneLayer | null = null;
 let sceneLoading: Promise<void> | null = null;
 let sceneFailed = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
+let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 
 function updateMap(): void {
   const panel = document.querySelector<HTMLElement>('#mapa-panel');
@@ -183,7 +184,9 @@ function issue(command: Command, refresh = true, save = true): boolean {
     if (refresh) render();
     return false;
   }
-  const result = executeCommand(state, command);
+  const result = executeCommand(state, command, {
+    catalog: fieldCatalogModule?.selectFieldCatalog(state),
+  });
   if (result.ok) {
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
@@ -893,19 +896,20 @@ window.addEventListener('hashchange', render);
 if (startChoicePending) render();
 else startGame();
 void (async () => {
-  let catalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog');
   try {
-    catalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog');
+    fieldCatalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog');
   } catch {
     try {
-      catalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog?retry');
+      fieldCatalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog?retry');
     } catch (error) {
       console.warn('Не вдалося завантажити каталог полів після повторної спроби:', error);
       return;
     }
   }
   try {
-    catalogModule.selectFieldCatalog(state);
+    const loadedCatalogModule = fieldCatalogModule;
+    if (!loadedCatalogModule) throw new Error('FIELD_CATALOG_MODULE_MISSING');
+    loadedCatalogModule.selectFieldCatalog(state);
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);
     saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
