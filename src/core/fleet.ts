@@ -1,9 +1,14 @@
 import { getMachine } from '../data/catalog';
 import type { MachineDefinition } from '../data/catalog';
 import { assumptions } from './config';
-import type { MachineId, Worker, WorldState } from './types';
+import type { MachineId, OwnedMachine, Worker, WorldState } from './types';
 
 export type MachineKind = 'tractor' | 'harvester' | 'implement' | 'truck' | 'loader' | 'other';
+
+export function impliedWorkSpeedKph(def: MachineDefinition): number | null {
+  if (def.workingWidthM === undefined || def.workRateHaPerHour === undefined) return null;
+  return Math.round(def.workRateHaPerHour * 100 / def.workingWidthM) / 10;
+}
 
 export function machineKind(def: MachineDefinition): MachineKind {
   if (def.powerHp !== undefined) return 'tractor';
@@ -23,7 +28,7 @@ export function busyMachineUnitIds(state: WorldState): Set<string> {
 }
 
 export function busyWorkerIds(state: WorldState): Set<string> {
-  const busy = new Set<string>();
+  const busy = new Set(state.workers.filter((worker) => worker.training !== null).map((worker) => worker.workerId));
   if (!state.activeTask) return busy;
   if (state.activeTask.kind === 'DELIVERY') {
     const worker = state.workers.find((item) => item.specialtyId === 'S-04');
@@ -54,7 +59,6 @@ export function canHitch(tractor: MachineDefinition, implement: MachineDefinitio
 }
 
 export function checkBuyMachine(state: WorldState, machineId: MachineId): string | null {
-  if (!state.seasonComplete) return 'FEATURE_LOCKED';
   const machine = getMachine(machineId);
   if (state.balance.UAH < machine.priceUah) return 'INSUFFICIENT_FUNDS';
   return null;
@@ -62,14 +66,18 @@ export function checkBuyMachine(state: WorldState, machineId: MachineId): string
 
 export function checkServiceMachine(state: WorldState, unitId: string, serviceType: 'TO250' | 'REPAIR'): string | null {
   const machine = state.machines.find((item) => item.unitId === unitId);
+  return checkServiceMachineFor(machine, busyMachineUnitIds(state).has(unitId), state.balance.UAH, serviceType);
+}
+
+export function checkServiceMachineFor(machine: OwnedMachine | undefined, busy: boolean, balanceUah: number, serviceType: 'TO250' | 'REPAIR'): string | null {
   if (!machine) return 'MACHINE_NOT_FOUND';
-  if (busyMachineUnitIds(state).has(unitId)) return 'MACHINE_BUSY';
+  if (busy) return 'MACHINE_BUSY';
   if (serviceType === 'TO250') {
     if (machine.hoursSinceTo250 < 250) return 'TO250_NOT_DUE';
   } else if (machine.conditionPct >= 100) {
     return 'MACHINE_REPAIR_NOT_NEEDED';
   }
-  if (state.balance.UAH < serviceCostUah(serviceType)) return 'INSUFFICIENT_FUNDS';
+  if (balanceUah < serviceCostUah(serviceType)) return 'INSUFFICIENT_FUNDS';
   return null;
 }
 

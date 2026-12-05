@@ -14,7 +14,10 @@ let loading: Promise<void> | null = null;
 
 export function mountSectionPanels(context: SectionPanelContext): void {
   const host = context.root.querySelector<HTMLElement>('#section-panel');
-  if (!host) return;
+  if (!host) {
+    loadedModule?.releaseSectionPanels();
+    return;
+  }
   if (loadedModule) {
     loadedModule.mountSectionPanel(host, context);
     return;

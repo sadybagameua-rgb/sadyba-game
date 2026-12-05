@@ -29,7 +29,7 @@ export function selectFieldHistory(state: WorldState, fieldId: string): FieldHis
   const ledger: FieldHistoryEntry[] = state.ledger.filter((entry) => {
     if (entry.currency !== 'UAH') return false;
     const sale = /^Продаж партії (.+)$/.exec(entry.description);
-    return /^Оренда поля на сезон(?: \d+)?$/.test(entry.description)
+    return /^Оренда поля на (?:сезон|рік)(?: \d+)?$/.test(entry.description)
       || entry.description === 'Аналіз ґрунту'
       || /^Посів (C-03|C-08)$/.test(entry.description)
       || entry.description === 'Підрядник на жнива'

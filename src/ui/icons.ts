@@ -23,6 +23,8 @@ const iconPaths: Record<string, string> = {
   news: '<path d="M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
   checks: '<path d="m3 6 2 2 4-4m3 2h9M3 13l2 2 4-4m3 2h9M3 20l2 2 4-4m3 2h9"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  heart: '<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0L12 5.9l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"/>',
+  settings: '<path d="m9.7 3-.5 2a8 8 0 0 0-1.6.9l-2-.6-2.3 4 1.5 1.5v2l-1.5 1.5 2.3 4 2-.6a8 8 0 0 0 1.6.9l.5 2h4.6l.5-2a8 8 0 0 0 1.6-.9l2 .6 2.3-4-1.5-1.5v-2l1.5-1.5-2.3-4-2 .6a8 8 0 0 0-1.6-.9l-.5-2Z"/><circle cx="12" cy="12" r="3"/>',
 };
 
 export type IconName = keyof typeof iconPaths;

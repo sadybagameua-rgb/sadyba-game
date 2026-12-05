@@ -23,7 +23,7 @@ describe('історія поля', () => {
     state = run(state, { commandKey: 'time', commandType: 'ADVANCE_TIME', payload: { minutes: 1440 }, issuedAtGameMinute: 420 });
     const before = structuredClone(state);
     const history = selectFieldHistory(state, 'FIELD-01');
-    expect(history.filter((entry) => entry.source === 'ledger').map((entry) => entry.text)).toEqual(['Оренда поля на сезон', 'Аналіз ґрунту']);
+    expect(history.filter((entry) => entry.source === 'ledger').map((entry) => entry.text)).toEqual(['Оренда поля на рік', 'Аналіз ґрунту']);
     expect(history.at(-1)?.text).toBe('Завдання завершено: SOIL_ANALYSIS.');
     expect(history.at(-1)?.gameMinute).toBe(420 + 720);
     expect(history.some((entry) => entry.text.startsWith('Добове'))).toBe(false);

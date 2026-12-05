@@ -1,6 +1,8 @@
 import type { FieldTask, SpecialtyId, WorldState } from '../../core/types';
 import { getMachine, getSpecialty } from '../../data/catalog';
 import { taskDone } from './taskProgress';
+import { activeFieldMachineTask } from '../fieldConstants';
+import { workerIdentity } from './workerIdentity';
 
 export interface FieldMachineCard {
   machineUnitId: string;
@@ -15,9 +17,8 @@ export interface FieldMachineCard {
 }
 
 export function selectFieldMachines(state: WorldState, fieldId: string): FieldMachineCard[] {
-  const task = state.activeTask;
-  if (!task || task.kind === 'DELIVERY' || task.targetFieldId !== fieldId
-    || state.field.fieldId !== fieldId || !task.machineUnitId) return [];
+  const task = activeFieldMachineTask(state, fieldId);
+  if (!task || !task.machineUnitId) return [];
   const machine = state.machines.find((item) => item.unitId === task.machineUnitId);
   const done = taskDone(task);
   const machineName = machine ? getMachine(machine.modelId).name : null;
@@ -25,7 +26,7 @@ export function selectFieldMachines(state: WorldState, fieldId: string): FieldMa
     const specialtyId = getMachine(machine.modelId).specialtyId as SpecialtyId;
     const worker = state.workers.find((item) => item.specialtyId === specialtyId);
     if (!worker) return null;
-    return `${getSpecialty(specialtyId).name} · розряд ${worker.grade}`;
+    return `${workerIdentity(state.seed, worker).fullName} · ${getSpecialty(specialtyId).name} · розряд ${worker.grade}`;
   })() : null;
   return [{
     machineUnitId: task.machineUnitId,

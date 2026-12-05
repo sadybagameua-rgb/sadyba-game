@@ -1,6 +1,7 @@
 import { assumptions } from './config';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
-import { checkFireWorker, checkHireWorker, finalSettlementUah, salaryForGrade } from './staffing';
+import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
+import { dateForGameMinute } from './calendar';
 import {
   getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
@@ -11,7 +12,7 @@ import { checkParcelAction } from './parcels';
 import type { FieldInstance } from '../data/fields/schema';
 import type {
   ActiveTask, Batch, Command, CommandResult, LedgerEntry, ScheduledDailyWorldUpdateEvent,
-  ScheduledTaskCompletionEvent, WorldState,
+  ScheduledTaskCompletionEvent, SpecialtyId, WorldState,
 } from './types';
 
 function cloneState(state: WorldState): WorldState {
@@ -67,10 +68,10 @@ function settlePayrollArrears(state: WorldState, commandKey: string): string | n
 }
 
 function completeSeasonIfCropsCleared(state: WorldState, events: string[]): void {
-  if (state.seasonComplete || !state.field.previousCropId || !state.batches.every((batch) => batch.quantityTons === 0)) return;
-  state.seasonComplete = true;
+  if (!state.field.previousCropId || !state.batches.every((batch) => batch.quantityTons === 0)) return;
+  if (state.unlockedUiTabs.includes('UI-04') && state.unlockedUiTabs.includes('UI-10')) return;
   state.unlockedUiTabs = [...new Set([...state.unlockedUiTabs, 'UI-04', 'UI-10'])];
-  events.push('Урожай сезону реалізовано або перероблено. Сезон завершено.');
+  events.push('Урожай реалізовано або перероблено.');
 }
 
 function processPayroll(state: WorldState, previousDate: string): string | null {
@@ -120,6 +121,7 @@ function completeActiveTask(state: WorldState): void {
     truck.engineHours = Number((truck.engineHours + task.operationHours).toFixed(2));
     truck.hoursSinceTo250 = Number((truck.hoursSinceTo250 + task.operationHours).toFixed(2));
     truck.conditionPct = Math.max(10, Number((truck.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+    creditOperatorHours(state, 'S-04', task.operationHours);
     const payrollEvent = settlePayrollArrears(state, incomeKey);
     recordWorldEvent(state, `Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
     if (payrollEvent) recordWorldEvent(state, payrollEvent);
@@ -154,6 +156,7 @@ function completeActiveTask(state: WorldState): void {
     if (task.machineUnitId && task.operationHours !== undefined) {
       const machine = state.machines.find((item) => item.unitId === task.machineUnitId);
       if (machine) {
+        creditOperatorHours(state, getMachine(machine.modelId).specialtyId as SpecialtyId, task.operationHours);
         machine.engineHours = Number((machine.engineHours + task.operationHours).toFixed(2));
         machine.hoursSinceTo250 = Number((machine.hoursSinceTo250 + task.operationHours).toFixed(2));
         machine.conditionPct = Math.max(10, Number((machine.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
@@ -211,6 +214,10 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
         events.push(animalEvent);
         recordWorldEvent(state, animalEvent);
       }
+      for (const workersEvent of processWorkersDay(state)) {
+        events.push(workersEvent);
+        recordWorldEvent(state, workersEvent);
+      }
       const payrollEvent = processPayroll(state, previousDate);
       if (payrollEvent) {
         events.push(payrollEvent);
@@ -228,8 +235,7 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
 }
 
 function dateForMinute(gameMinute: number): string {
-  const date = new Date(Date.UTC(2026, 2, 1) + gameMinute * 60_000);
-  return date.toISOString().slice(0, 10);
+  return dateForGameMinute(gameMinute);
 }
 
 function isWithinSowingWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
@@ -359,11 +365,11 @@ export function executeCommand(
     events = [`Швидкість симуляції: ${state.timeScale}x.`];
   } else if (command.commandType === 'RENT_FIELD') {
     if (state.field.leased) return reject(current, 'FIELD_ALREADY_RENTED');
-    const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerSeasonUah;
+    const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.leased = true;
-    addLedger(state, command.commandKey, 'EXPENSE', cost, 'Оренда поля на сезон');
-    events = ['Поле FIELD-01 орендовано на сезон.'];
+    addLedger(state, command.commandKey, 'EXPENSE', cost, 'Оренда поля на рік');
+    events = ['Поле FIELD-01 орендовано на рік.'];
   } else if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
     const kind = command.commandType === 'RENT_PARCEL' ? 'rent' : 'buy';
     const checked = checkParcelAction(current, context.catalog, command.payload.parcelId, kind);
@@ -421,6 +427,10 @@ export function executeCommand(
     const combine = state.machines.find((machine) =>
       machine.modelId === 'M-06' && machine.conditionPct > 10
       && state.workers.some((worker) => worker.specialtyId === 'S-02'));
+    if (combine) {
+      const block = operatorBlockCode(state, 'S-02');
+      if (block) return reject(current, block);
+    }
     const combineDefinition = combine ? getMachine('M-06') : null;
     let operationHours = 0;
     let fuelLiters = 0;
@@ -455,26 +465,6 @@ export function executeCommand(
     events = [combine
       ? `Комбайнування власним М-06 розпочато. Пальне: ${fuelLiters.toFixed(1)} л.`
       : 'Комбайнування підрядником розпочато.'];
-  } else if (command.commandType === 'START_NEXT_SEASON') {
-    if (!state.seasonComplete) return reject(current, 'SEASON_NOT_COMPLETE');
-    const currentYear = Number(state.calendarDate.slice(0, 4));
-    if (command.payload.year !== currentYear || currentYear <= state.seasonYear) return reject(current, 'INVALID_SEASON_YEAR');
-    if (state.calendarDate.slice(5) < '03-01' || state.calendarDate.slice(5) > '04-20') return reject(current, 'OUTSIDE_SEASON_START_WINDOW');
-    const rent = state.field.areaHa * assumptions.leaseCostPerHaPerSeasonUah;
-    if (state.balance.UAH < rent) return reject(current, 'INSUFFICIENT_FUNDS');
-    addLedger(state, command.commandKey, 'EXPENSE', rent, `Оренда поля на сезон ${currentYear}`);
-    state.seasonYear = currentYear;
-    state.seasonComplete = false;
-    state.field.leased = true;
-    state.field.soilAnalyzed = false;
-    state.field.cropId = null;
-    state.field.stage = 'FALLOW';
-    state.field.progressPct = 0;
-    state.field.growthRemainingMinutes = 0;
-    state.field.previousCropId = null;
-    state.field.moisturePct = assumptions.initialMoisturePct;
-    state.activeTask = null;
-    events = [`Почато сезон ${currentYear}: договір оренди продовжено.`];
   } else if (command.commandType === 'BUY_FUEL') {
     if (!Number.isFinite(command.payload.liters)) return reject(current, 'INVALID_QUANTITY');
     const liters = Number(command.payload.liters.toFixed(3));
@@ -504,7 +494,6 @@ export function executeCommand(
       events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
     }
   } else if (command.commandType === 'UPGRADE_DEVELOPMENT_STAGE') {
-    if (!state.seasonComplete) return reject(current, 'SEASON_NOT_COMPLETE');
     if (command.payload.stage !== state.developmentStage + 1) return reject(current, 'INVALID_DEVELOPMENT_STAGE');
     const stage = getDevelopmentStage(command.payload.stage);
     if (state.deliveredTonsTotal < stage.requiredDeliveredTons) return reject(current, 'DELIVERY_MILESTONE_REQUIRED');
@@ -521,6 +510,8 @@ export function executeCommand(
     const truck = state.machines.find((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
     if (!truck) return reject(current, 'FREIGHT_TRUCK_REQUIRED');
     if (!state.workers.some((worker) => worker.specialtyId === 'S-04')) return reject(current, 'DRIVER_REQUIRED');
+    const operatorBlock = operatorBlockCode(state, 'S-04');
+    if (operatorBlock) return reject(current, operatorBlock);
     const truckDefinition = getMachine('M-22');
     if (truckDefinition.payloadTons === undefined || truckDefinition.fuelLitersPer100Km === undefined) {
       throw new Error('M22_ROUTE_PARAMETERS_MISSING');
@@ -592,6 +583,10 @@ export function executeCommand(
       specialtyId: specialty.id,
       grade: command.payload.grade,
       monthlySalaryUah: salaryForGrade(specialty.id, command.payload.grade),
+      hiredAtMinute: state.gameMinute,
+      workedHours: 0,
+      fatiguePct: 0,
+      training: null,
     });
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
   } else if (command.commandType === 'FIRE_WORKER') {
@@ -605,8 +600,18 @@ export function executeCommand(
     }
     state.workers = state.workers.filter((item) => item.workerId !== worker.workerId);
     events = [`Звільнено: ${specialty.name}; розрахунок ${settlement} UAH.`];
+  } else if (command.commandType === 'TRAIN_WORKER') {
+    const code = checkTrainWorker(state, command.payload.workerId);
+    if (code) return reject(current, code);
+    const worker = state.workers.find((item) => item.workerId === command.payload.workerId)!;
+    const specialty = getSpecialty(worker.specialtyId);
+    const cost = trainingCostUah(worker);
+    if (cost === null) throw new Error('TRAINING_COST_MISSING');
+    const targetGrade = (worker.grade + 1) as 2 | 3 | 4 | 5;
+    worker.training = { targetGrade, untilMinute: trainingEndMinute(state.gameMinute) };
+    addLedger(state, command.commandKey, 'EXPENSE', cost, `Навчання · ${specialty.name}`);
+    events = [`Навчання розпочато: ${specialty.name} → розряд ${targetGrade}, до ${dateForGameMinute(worker.training.untilMinute)}.`];
   } else if (command.commandType === 'BUILD_POULTRY_HOUSE') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     if (state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_ALREADY_OWNED');
     const building = getInfrastructure(command.payload.infrastructureId);
     if (state.balance.UAH < building.priceUah) return reject(current, 'INSUFFICIENT_FUNDS');
@@ -614,7 +619,6 @@ export function executeCommand(
     addLedger(state, command.commandKey, 'EXPENSE', building.priceUah, `Будівництво: ${building.name}`);
     events = [`Збудовано ${building.name}.`];
   } else if (command.commandType === 'BUY_LAYERS') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     if (!state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_REQUIRED');
     const building = getInfrastructure('INF-11');
     const currentHeads = state.animals.reduce((sum, herd) => sum + herd.heads, 0);
@@ -632,7 +636,6 @@ export function executeCommand(
     addLedger(state, command.commandKey, 'EXPENSE', price, `Придбання курей-несучок · ${command.payload.heads} гол.`);
     events = [`Придбано ${command.payload.heads} курей-несучок.`];
   } else if (command.commandType === 'BUY_ANIMAL_RESOURCE') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     if (!state.poultryHouseOwned || state.animals.length === 0) return reject(current, 'ANIMALS_REQUIRED');
     if (!Number.isFinite(command.payload.quantity) || command.payload.quantity <= 0) return reject(current, 'INVALID_QUANTITY');
     const resource = getResource(command.payload.skuCode);
@@ -662,7 +665,6 @@ export function executeCommand(
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
     if (payrollEvent) events.push(payrollEvent);
   } else if (command.commandType === 'BUILD_PROCESSING_PLANT') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     if (state.processingPlantOwned) return reject(current, 'PROCESSING_PLANT_ALREADY_OWNED');
     const recipe = getProcessingRecipe(command.payload.recipeId);
     if (state.balance.UAH < recipe.plantPriceUah) return reject(current, 'INSUFFICIENT_FUNDS');

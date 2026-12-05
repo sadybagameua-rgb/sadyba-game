@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../testUtils/workerFixture';
 import { executeCommand } from './engine';
 import { finalSettlementUah, nextPayrollDate, salaryForGrade, checkFireWorker } from './staffing';
 import { createInitialState } from './initialState';
@@ -31,8 +32,7 @@ describe('staffing core', () => {
 
   it('не створює розрахунок на перше число і перевіряє борг та зайнятість', () => {
     const state = createInitialState();
-    state.seasonComplete = true;
-    state.workers = [{ workerId: 'WORKER-S-01-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }];
+    state.workers = [makeWorker({ workerId: 'WORKER-S-01-1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 })];
     const worker = state.workers[0]!;
     expect(finalSettlementUah(state, worker)).toBe(0);
     expect(checkFireWorker(state, worker.workerId)).toBeNull();
@@ -42,8 +42,8 @@ describe('staffing core', () => {
 
     const busy = createInitialState();
     busy.workers = [
-      { workerId: 'WORKER-S-02-1', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 },
-      { workerId: 'WORKER-S-04-1', specialtyId: 'S-04', grade: 3, monthlySalaryUah: 24000 },
+      makeWorker({ workerId: 'WORKER-S-02-1', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 24000 }),
+      makeWorker({ workerId: 'WORKER-S-04-1', specialtyId: 'S-04', grade: 3, monthlySalaryUah: 24000 }),
     ];
     busy.machines = [
       { unitId: 'M-06-01', modelId: 'M-06', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 },

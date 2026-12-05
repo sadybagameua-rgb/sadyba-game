@@ -1,11 +1,13 @@
 import type { HireOfferView, StaffMemberView } from '../../selectors/staff';
 import type { WorldState } from '../../../core/types';
 import { formatMoney } from '../../format';
-import { renderBadge, renderButton, renderCard } from '../../components';
+import { renderBadge, renderButton, renderCard, renderPortrait, renderProgress } from '../../components';
+import { assumptions } from '../../../core/config';
 
 export interface PratsivnykyUiState {
   selectedWorkerId: string | null;
   confirmWorkerId: string | null;
+  confirmTrainWorkerId: string | null;
   grades: Partial<Record<string, 1|2|3|4|5>>;
 }
 
@@ -14,24 +16,34 @@ export function renderPratsivnykyPanel(
   offers: HireOfferView[],
   state: WorldState,
   ui: PratsivnykyUiState,
+  hash: string = window.location.hash,
 ): string {
-  const hiring = window.location.hash === '#/pratsivnyky/naimannia';
+  const hiring = hash === '#/pratsivnyky/naimannia';
   const tabs = `<nav class="staff-tabs" aria-label="Розділи працівників"><a class="staff-tab" href="#/pratsivnyky" ${!hiring ? 'aria-current="page"' : ''}>Штат (${staff.members.length})</a><a class="staff-tab" href="#/pratsivnyky/naimannia" ${hiring ? 'aria-current="page"' : ''}>Наймання</a></nav>`;
   if (!hiring) {
     if (ui.selectedWorkerId && !staff.members.some((member) => member.workerId === ui.selectedWorkerId)) ui.selectedWorkerId = staff.members[0]?.workerId ?? null;
     const selected = staff.members.find((member) => member.workerId === ui.selectedWorkerId) ?? staff.members[0];
     const list = staff.members.map((member) => renderCard(`
-      <span class="staff-avatar">${member.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase()}</span>
-      <strong>${member.name}</strong><small>Розряд ${member.grade}</small><span>${formatMoney(member.monthlySalaryUah)}/міс.</span>
+      ${renderPortrait(member.portrait, { label: member.fullName, size: 'sm' })}
+      <strong>${member.fullName}</strong><small>${member.name} · розряд ${member.grade}</small><span>${formatMoney(member.monthlySalaryUah)}/міс.</span>
       ${renderBadge(member.busy ? member.assignment : 'Вільний', member.busy ? 'staff-badge status-working' : 'staff-badge status-idle')}
-    `, 'staff-list-item', 'section', ` data-staff-member="${member.workerId}" data-focus-key="staff-${member.workerId}"`)).join('');
+    `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-staff-member="${member.workerId}" data-focus-key="staff-${member.workerId}"`)).join('');
     const card = selected ? `
       <section class="staff-detail-card">
-        <span class="staff-avatar large">${selected.name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase()}</span>
-        <h2>${selected.name}</h2><p>Розряд ${selected.grade} · ${formatMoney(selected.monthlySalaryUah)}/міс.</p>
+        ${renderPortrait(selected.portrait, { label: selected.fullName, size: 'lg' })}
+        <h2>${selected.fullName}</h2><p>${selected.name} · розряд ${selected.grade} · ${formatMoney(selected.monthlySalaryUah)}/міс.</p>
+        <p>У штаті з ${selected.hiredOn}</p><p>Відпрацьовано: ${selected.workedHours.toLocaleString('uk-UA')} год</p>
+        <p>Втома: ${selected.fatiguePct.toLocaleString('uk-UA')} %</p>
+        ${renderProgress({ className: 'staff-progress', label: 'Втома', value: selected.fatiguePct, text: '', fillClass: `staff-progress-fill fatigue-${selected.fatigue}`, labelClass: 'staff-progress-label' })}
+        ${renderBadge(selected.fatigueText, `staff-badge fatigue-${selected.fatigue}`)}
+        <p>Норма зміни: ${assumptions.shiftNormHours} год (КЗпП ст. 50)</p>
         <p>Поточне завдання: ${selected.assignment}</p>
+        ${selected.training ? `<p>Навчання: розряд ${selected.grade} → ${selected.training.targetGrade}, до ${selected.training.untilDate} (ще ${selected.training.remainingDays} діб)</p>` : ''}
         <h3>Керує технікою</h3><div>${selected.machines.map((machine) => `<p><a href="#/tekhnika">${machine.name}</a> · у парку: ${machine.ownedCount}</p>`).join('')}</div>
-        ${ui.confirmWorkerId === selected.workerId ? `<div class="staff-confirm" role="alert"><p>Звільнити ${selected.name}: розрахунок ${formatMoney(selected.fire.settlementUah)} · залишок після: ${formatMoney(state.balance.UAH - selected.fire.settlementUah)}</p>${renderButton({ className: 'staff-action', attributes: ' data-staff-confirm', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-staff-cancel', content: 'Скасувати' })}</div>` : ''}
+        ${ui.confirmTrainWorkerId === selected.workerId ? `<div class="staff-confirm" role="alert"><p>Навчати ${selected.fullName}: ${formatMoney(selected.train.costUah)} · залишок після: ${formatMoney(state.balance.UAH - selected.train.costUah)}</p>${renderButton({ className: 'staff-action', attributes: ' data-staff-train-confirm', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-staff-train-cancel', content: 'Скасувати' })}</div>` : ''}
+        ${renderButton({ className: 'staff-action', attributes: ` data-staff-train="${selected.workerId}" data-focus-key="train-${selected.workerId}" ${selected.train.enabled ? '' : 'disabled aria-disabled="true"'} aria-describedby="train-reason-${selected.workerId}"`, content: selected.train.targetGrade === null ? 'Навчати · найвищий розряд' : `Навчати → розряд ${selected.train.targetGrade} · ${formatMoney(selected.train.costUah)}` })}
+        ${selected.train.reason ? `<small id="train-reason-${selected.workerId}">${selected.train.reason}</small>` : ''}
+        ${ui.confirmWorkerId === selected.workerId ? `<div class="staff-confirm" role="alert"><p>Звільнити ${selected.fullName}: розрахунок ${formatMoney(selected.fire.settlementUah)} · залишок після: ${formatMoney(state.balance.UAH - selected.fire.settlementUah)}</p>${renderButton({ className: 'staff-action', attributes: ' data-staff-confirm', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-staff-cancel', content: 'Скасувати' })}</div>` : ''}
         ${renderButton({ className: 'staff-action danger', attributes: ` data-staff-fire="${selected.workerId}" ${selected.fire.enabled ? '' : 'disabled'} aria-describedby="fire-${selected.workerId}"`, content: 'Звільнити' })}
         ${selected.fire.reason ? `<small id="fire-${selected.workerId}">${selected.fire.reason}</small>` : ''}
       </section>` : `<section class="staff-detail-card staff-empty"><h2>У штаті поки нікого.</h2><p><a href="#/pratsivnyky/naimannia">Перейти до наймання</a></p></section>`;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createStaffedState } from '../../testUtils/staffingFixture';
 import { finalSettlementUah } from '../../core/staffing';
 import { selectStaff, selectHireOffers } from './staff';
+import { executeCommand } from '../../core/engine';
 
 describe('селектор персоналу', () => {
   it('підсумовує фонд, зарплату й наступну виплату', () => {
@@ -26,5 +27,35 @@ describe('селектор персоналу', () => {
 
   it('наступна виплата переходить через рік', () => {
     expect(selectStaff(createStaffedState()).nextPayrollDate).toBe('2026-04-01');
+  });
+
+  it('показує ідентичність, досвід і стан навчання', () => {
+    let state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
+    let member = selectStaff(state).members.find((item) => item.workerId === worker.workerId)!;
+    expect(member.fullName.split(' ')).toHaveLength(2);
+    expect(member.portrait).toBeDefined();
+    expect(member.hiredOn).toBe('2026-03-01');
+    expect(member.workedHours).toBe(0);
+    expect(member.train).toMatchObject({ enabled: true, costUah: 26160, targetGrade: 4 });
+    const trained = executeCommand(state, { commandKey: 'train', commandType: 'TRAIN_WORKER', payload: { workerId: worker.workerId }, issuedAtGameMinute: state.gameMinute });
+    state = trained.state;
+    member = selectStaff(state).members.find((item) => item.workerId === worker.workerId)!;
+    expect(member.training?.remainingDays).toBe(14);
+    expect(member.assignment).toContain('На навчанні до');
+    expect(member.train.enabled).toBe(false);
+    expect(member.fire.enabled).toBe(false);
+    expect(member.train.reason).toContain('навчанні');
+    state.workers.find((item) => item.workerId === worker.workerId)!.fatiguePct = 85;
+    expect(selectStaff(state).members.find((item) => item.workerId === worker.workerId)?.fatigue).toBe('exhausted');
+  });
+
+  it('блокує навчання найвищого розряду', () => {
+    const state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
+    worker.grade = 5;
+    const member = selectStaff(state).members.find((item) => item.workerId === worker.workerId)!;
+    expect(member.train.enabled).toBe(false);
+    expect(member.train.reason).toContain('найвищого розряду');
   });
 });

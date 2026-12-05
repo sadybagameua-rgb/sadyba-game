@@ -11,7 +11,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
   const deterministicWeather = (value ^ (value >>> 16)) & 1;
 
   return {
-    schemaVersion: 37,
+    schemaVersion: 38,
     catalog: {
       generatorVersion: 'fieldgen-2',
       worldSeed: `sadyba-ua-v1:${seed}`,
@@ -59,7 +59,6 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     processedTonsToday: 0,
     processingDay: null,
     payrollArrearsUah: 0,
-    seasonComplete: false,
     activeTask: null,
     scheduledEvents: [{
       eventId: 'EVENT-0-DAILY-1440',

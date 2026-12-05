@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
 import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
+import { makeWorker } from '../testUtils/workerFixture';
 
 async function checksum(envelope: { state: unknown; checksumSha256: string }): Promise<string> {
   const payload = JSON.stringify({ ...envelope, checksumSha256: '' });
@@ -10,6 +11,47 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it.each([37, 36, 35])('мігрує працівників v%i та відкидає прапорець сезону', async (version) => {
+    const state = createInitialState();
+    state.workers = [
+      makeWorker({ workerId: 'w1', specialtyId: 'S-01', grade: 3, monthlySalaryUah: 24000 }),
+      makeWorker({ workerId: 'w2', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 34000 }),
+    ];
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown> & { workers: Record<string, unknown>[] }; checksumSha256: string;
+    };
+    envelope.state.schemaVersion = version;
+    envelope.state.seasonComplete = true;
+    for (const worker of envelope.state.workers) {
+      delete worker.hiredAtMinute;
+      delete worker.workedHours;
+      delete worker.fatiguePct;
+      delete worker.training;
+    }
+    if (version !== 37) delete envelope.state.catalog;
+    envelope.checksumSha256 = await checksum(envelope);
+    const text = JSON.stringify(envelope);
+    const storage = { getItem: (key: string) => key === 'sadyba.save.v37' ? text : null };
+    const migrated = await deserializeSave(readStoredSave(storage, 'sadyba.save.v38', ['sadyba.save.v37'])!);
+    expect(migrated.schemaVersion).toBe(38);
+    expect(migrated).not.toHaveProperty('seasonComplete');
+    expect(migrated.workers).toHaveLength(2);
+    expect(migrated.workers.every((worker) => worker.hiredAtMinute === 0 && worker.workedHours === 0 && worker.fatiguePct === 0 && worker.training === null)).toBe(true);
+    expect(storage.getItem('sadyba.save.v37')).toBe(text);
+  });
+
+  it('зберігає навчання і відхиляє некоректний стан працівника', async () => {
+    const state = createInitialState();
+    const worker = makeWorker({ workerId: 'w1', specialtyId: 'S-01', fatiguePct: 45, training: { targetGrade: 4, untilMinute: 1440 } });
+    state.workers = [worker];
+    expect(await deserializeSave(await serializeSave(state))).toEqual(state);
+    expect(validateState({ ...state, workers: [{ ...worker, fatiguePct: 120 }] })).toBe(false);
+    expect(validateState({ ...state, workers: [{ ...worker, hiredAtMinute: state.gameMinute + 1 }] })).toBe(false);
+    expect(validateState({ ...state, workers: [{ ...worker, training: { targetGrade: 5, untilMinute: 1440 } }] })).toBe(false);
+    expect(validateState({ ...state, workers: [{ ...worker, training: { targetGrade: 4, untilMinute: 0 } }] })).toBe(false);
+    expect(validateState({ ...state, workers: [worker, { ...worker, workerId: 'w2' }] })).toBe(false);
+    expect(validateState({ ...state, workers: [worker, { ...worker, specialtyId: 'S-02' }] })).toBe(false);
+  });
   it('мігрує v36 із попереднього ключа, не змінюючи оригінал у сховищі', async () => {
     const state = createInitialState(42);
     const envelope = JSON.parse(await serializeSave(state)) as {
@@ -22,18 +64,18 @@ describe('каталог у збереженні', () => {
     const original = JSON.stringify(envelope);
     const values = new Map<string, string>([['sadyba.save.v36', original]]);
     const storage = { getItem: (key: string) => values.get(key) ?? null };
-    const saved = readStoredSave(storage, 'sadyba.save.v37', ['sadyba.save.v36']);
+    const saved = readStoredSave(storage, 'sadyba.save.v38', ['sadyba.save.v37', 'sadyba.save.v36']);
 
     expect(saved).toBe(original);
     expect(await deserializeSave(saved!)).toMatchObject({
-      schemaVersion: 37,
+      schemaVersion: 38,
       catalog: { worldSeed: 'sadyba-ua-v1:migration:42' },
     });
     expect(values.get('sadyba.save.v36')).toBe(original);
-    expect(values.has('sadyba.save.v37')).toBe(false);
+    expect(values.has('sadyba.save.v38')).toBe(false);
   });
 
-  it('мігрує v36 до v37 з детермінованою конфігурацією каталогу', async () => {
+  it('мігрує v36 до v38 з детермінованою конфігурацією каталогу', async () => {
     const state = createInitialState(42);
     state.scheduledEvents[0]!.eventId = 'CUSTOM-DAILY';
     state.scheduledEvents[0]!.sequence = 7;
@@ -47,7 +89,7 @@ describe('каталог у збереженні', () => {
     envelope.checksumSha256 = await checksum(envelope);
 
     const migrated = await deserializeSave(JSON.stringify(envelope));
-    expect(migrated.schemaVersion).toBe(37);
+    expect(migrated.schemaVersion).toBe(38);
     expect(migrated.scheduledEvents).toEqual(state.scheduledEvents);
     expect(migrated.nextScheduledEventSequence).toBe(8);
     expect(migrated.catalog).toEqual({

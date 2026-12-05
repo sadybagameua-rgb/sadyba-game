@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeWorker } from '../../testUtils/workerFixture';
 import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
@@ -32,7 +33,7 @@ function ready(cropId: CropId, date = HARVEST_DATE[cropId]): WorldState {
 function ownCombine(cropId: CropId, conditionPct = 100): WorldState {
   const state = ready(cropId);
   state.machines = [{ unitId: 'combine', modelId: 'M-06', conditionPct, engineHours: 0, hoursSinceTo250: 0 }];
-  state.workers = [{ workerId: 'worker', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 0 }];
+  state.workers = [makeWorker({ workerId: 'worker', specialtyId: 'S-02', grade: 3, monthlySalaryUah: 0 })];
   return state;
 }
 
@@ -65,6 +66,8 @@ const states: Array<[string, (cropId: CropId) => WorldState]> = [
   ['READY у дощ', (cropId) => { const s = ready(cropId); s.weather = 'RAIN'; return s; }],
   ['власний M-06 без пального', (cropId) => ownCombine(cropId)],
   ['власний M-06 з пальним', (cropId) => { const s = ownCombine(cropId); s.fuelStockLiters = 2000; return s; }],
+  ['комбайнер виснажений', (cropId) => { const s = ownCombine(cropId); s.fuelStockLiters = 2000; s.workers[0]!.fatiguePct = 90; return s; }],
+  ['комбайнер на навчанні', (cropId) => { const s = ownCombine(cropId); s.fuelStockLiters = 2000; s.workers[0]!.training = { targetGrade: 4, untilMinute: 1440 }; return s; }],
   ['власний M-06 без оператора', (cropId) => { const s = ownCombine(cropId); s.workers = []; return s; }],
   ['власний M-06 зі станом 10 %', (cropId) => ownCombine(cropId, 10)],
 ];
@@ -120,7 +123,7 @@ describe('паритет робіт поля з executeCommand ядра', () => 
     expect([...codes].sort()).toEqual([
       'ACTIVE_TASK_EXISTS', 'CROP_NOT_READY', 'FIELD_ALREADY_RENTED', 'FIELD_NOT_AVAILABLE', 'FIELD_NOT_RENTED',
       'GAME_PAUSED', 'INSUFFICIENT_FUEL_STOCK', 'INSUFFICIENT_FUNDS', 'NO_CROP', 'OUTSIDE_HARVEST_WINDOW',
-      'OUTSIDE_SOWING_WINDOW', 'SOIL_ALREADY_ANALYZED', 'SOIL_NOT_ANALYZED', 'WEATHER_BLOCKED',
+      'OUTSIDE_SOWING_WINDOW', 'SOIL_ALREADY_ANALYZED', 'SOIL_NOT_ANALYZED', 'WEATHER_BLOCKED', 'WORKER_EXHAUSTED', 'WORKER_TRAINING',
     ]);
   });
 });

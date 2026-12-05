@@ -6,12 +6,24 @@ import { messageForCode } from '../messageForCode';
 import { selectFleet, selectMachineOffers } from './fleet';
 
 describe('селектор парку', () => {
-  it('має 6 груп і 30 пропозицій; замкнена купівля на свіжому стані', () => {
+  it('показує ширину й виведену швидкість лише за наявності даних', () => {
+    const offers = selectMachineOffers(createInitialState()).flatMap((group) => group.offers);
+    expect(offers.find((offer) => offer.machineId === 'M-13')?.facts).toEqual(expect.arrayContaining([
+      { label: 'Ширина захвату', value: '6 м' },
+      { label: 'Робоча швидкість (виведена)', value: '9,2 км/год' },
+    ]));
+    expect(offers.find((offer) => offer.machineId === 'M-11')?.facts.some((fact) =>
+      fact.label === 'Ширина захвату' || fact.label === 'Робоча швидкість (виведена)')).toBe(false);
+  });
+  it('має 6 груп і 30 пропозицій з доступністю за коштами', () => {
     const fresh = createInitialState();
     const groups = selectMachineOffers(fresh);
     expect(groups).toHaveLength(6);
     expect(groups.reduce((sum, group) => sum + group.offers.length, 0)).toBe(30);
-    expect(groups.flatMap((group) => group.offers).every((offer) => !offer.buy.enabled && offer.buy.reason === messageForCode('FEATURE_LOCKED'))).toBe(true);
+    for (const offer of groups.flatMap((group) => group.offers)) {
+      expect(offer.buy.enabled).toBe(offer.priceUah <= fresh.balance.UAH);
+      expect(offer.buy.reason).toBe(offer.priceUah <= fresh.balance.UAH ? null : messageForCode('INSUFFICIENT_FUNDS'));
+    }
   });
 
   it('показує операторів, ремонт, факти й агрегатування', () => {

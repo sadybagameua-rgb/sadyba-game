@@ -5,7 +5,6 @@ import type { WorldState } from '../core/types';
 
 export function createStaffedState(): WorldState {
   let state = createInitialState(42, 'UA-05');
-  state.seasonComplete = true;
   state.field.previousCropId = 'C-03';
   state.ledger.push({
     key: 'TEST-GRANT',

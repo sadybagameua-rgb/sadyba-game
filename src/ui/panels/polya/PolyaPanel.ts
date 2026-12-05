@@ -1,9 +1,8 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
-import { isFieldCropId } from '../../fieldConstants';
+import { activeFieldMachineTask, isFieldCropId } from '../../fieldConstants';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
-import { selectFieldMachines } from '../../selectors/fieldMachines';
 import { renderFieldPlan } from './renderFieldPlan';
 import { renderFieldProgress } from './renderFieldProgress';
 import { renderFieldWorks } from './renderFieldWorks';
@@ -118,7 +117,7 @@ function renderRotationStrip(field: FieldViewModel): string {
 }
 
 function renderMapCrop(field: FieldViewModel, state: WorldState): string {
-  const count = selectFieldMachines(state, field.fieldId).length;
+  const count = activeFieldMachineTask(state, field.fieldId) ? 1 : 0;
   return `<section class="polya-map-crop">
     <h2>Культура</h2>
     <p>${field.crop?.name ?? '—'}</p>
@@ -167,7 +166,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
           <h2>Ділянка</h2>
           <dl>${renderStateRows([
     ['Площа', `${formatArea(field.areaHa)} га`],
-    ['Оренда за сезон', formatMoney(field.leaseCostUahPerSeason)],
+    ['Оренда за рік', formatMoney(field.leaseCostUahPerYear)],
     ['Статус оренди', field.leased ? 'Орендовано' : 'Не орендовано'],
     ['Аналіз ґрунту', field.soilAnalyzed ? 'Проведено' : 'Не проведено'],
   ])}</dl>

@@ -5,7 +5,7 @@ import { serializeSave } from './core/save';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
-const key = 'sadyba.save.v37';
+const key = 'sadyba.save.v38';
 let server: ViteDevServer;
 let browser: Browser;
 let url: string;

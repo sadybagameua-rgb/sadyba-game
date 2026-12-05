@@ -1,6 +1,5 @@
 import type { Command, WorldState } from '../../../core/types';
-import { isFieldCropId, type FieldCropId } from '../../fieldConstants';
-import { selectFieldMachines } from '../../selectors/fieldMachines';
+import { activeFieldMachineTask, isFieldCropId, type FieldCropId } from '../../fieldConstants';
 import { selectFieldWorks } from '../../selectors/fieldWorks';
 
 interface PolyaPanelBindings {
@@ -71,7 +70,7 @@ export function bindPolyaPanel({
   });
 
   root.querySelector<HTMLButtonElement>('[data-action="open-field-machines"]')?.addEventListener('click', () => {
-    if (selectFieldMachines(state, fieldId).length === 0) return;
+    if (!activeFieldMachineTask(state, fieldId)) return;
     onMachineDialog(fieldId);
   });
   root.querySelector<HTMLButtonElement>('[data-action="close-field-machines"]')?.addEventListener('click', () => {

@@ -6,7 +6,7 @@ import { serializeSave } from './core/save';
 import { selectFields } from './ui/selectors/fields';
 import { getFreePort } from './testUtils/freePort';
 
-const key = 'sadyba.save.v37';
+const key = 'sadyba.save.v38';
 let server: ViteDevServer;
 let browser: Browser;
 let url: string;
@@ -77,12 +77,12 @@ describe('вибір стартової області', () => {
       await expect.poll(() => savedState(page)).not.toBeNull();
       const state = (await savedState(page))!;
       const initial = createInitialState();
-      expect(state.schemaVersion).toBe(37);
+      expect(state.schemaVersion).toBe(38);
       expect(state.catalog.startOblastId).toBe('UA-05');
       expect(state.catalog.worldSeed).toBe(initial.catalog.worldSeed);
       expect(state.balance).toEqual(initial.balance);
       expect(state.field).toEqual(initial.field);
-      expect(selectFields(state)[0]?.leaseCostUahPerSeason).toBe(selectFields(initial)[0]?.leaseCostUahPerSeason);
+      expect(selectFields(state)[0]?.leaseCostUahPerYear).toBe(selectFields(initial)[0]?.leaseCostUahPerYear);
       await page.locator('[data-action="pause"]').first().click();
       await expect.poll(async () => (await savedState(page))?.isPaused).toBe(true);
       await page.reload();
@@ -125,7 +125,7 @@ describe('вибір стартової області', () => {
         await page.locator('[data-action="pause"]').first().waitFor();
         expect(await page.locator('[data-start-screen]').count()).toBe(0);
         await expect.poll(async () => (await savedState(page))?.catalog.startOblastId).toBe('UA-32');
-        expect((await savedState(page))?.schemaVersion).toBe(37);
+        expect((await savedState(page))?.schemaVersion).toBe(38);
       } finally { await page.close(); }
     }
   }, 30_000);

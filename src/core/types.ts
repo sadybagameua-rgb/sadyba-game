@@ -115,11 +115,20 @@ export interface OwnedMachine {
   hoursSinceTo250: number;
 }
 
+export interface WorkerTraining {
+  targetGrade: 2 | 3 | 4 | 5;
+  untilMinute: number;
+}
+
 export interface Worker {
   workerId: string;
   specialtyId: SpecialtyId;
   grade: 1 | 2 | 3 | 4 | 5;
   monthlySalaryUah: number;
+  hiredAtMinute: number;
+  workedHours: number;
+  fatiguePct: number;
+  training: WorkerTraining | null;
 }
 
 export interface HerdBatch {
@@ -145,7 +154,7 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 37;
+  schemaVersion: 38;
   catalog: CatalogState;
   regionId: 'R-01';
   unlockedRegions: RegionId[];
@@ -175,7 +184,6 @@ export interface WorldState {
   processedTonsToday: number;
   processingDay: string | null;
   payrollArrearsUah: number;
-  seasonComplete: boolean;
   activeTask: ActiveTask | null;
   scheduledEvents: ScheduledSimulationEvent[];
   nextScheduledEventSequence: number;
@@ -197,7 +205,6 @@ export type Command =
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: 'FIELD-01'; cropId: 'C-03' | 'C-08' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'START_NEXT_SEASON'; payload: { year: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SERVICE_MACHINE'; payload: { unitId: string; serviceType: 'TO250' | 'REPAIR' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_FUEL'; payload: { liters: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUILD_POULTRY_HOUSE'; payload: { infrastructureId: 'INF-11' }; issuedAtGameMinute: number }
@@ -212,6 +219,7 @@ export type Command =
   | { commandKey: string; commandType: 'BUY_MACHINE'; payload: { machineId: MachineId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HIRE_WORKER'; payload: { specialtyId: SpecialtyId; grade: 1 | 2 | 3 | 4 | 5 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'FIRE_WORKER'; payload: { workerId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'TRAIN_WORKER'; payload: { workerId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SAVE_STATE'; payload: { slotId: 'main' }; issuedAtGameMinute: number };
 
 export interface CommandResult {
