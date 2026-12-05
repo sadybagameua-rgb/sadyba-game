@@ -24,6 +24,7 @@ import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
+import { mountSectionPanels } from './ui/panels/lazySections';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
@@ -479,6 +480,7 @@ function render(): void {
     + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : ''), selectedFieldId,
   { selectedCropId, notice, saveError });
   updateMap();
+  mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
   if (fieldMachinesOpenId) {
     appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
       .forEach((element) => { element.inert = true; });
@@ -823,7 +825,7 @@ function render(): void {
         return;
       }
       issue({
-        commandKey: `hire-${specialty.id}`,
+        commandKey: `hire-${specialty.id}-${state.gameMinute}`,
         commandType: 'HIRE_WORKER',
         payload: { specialtyId: specialty.id, grade },
         issuedAtGameMinute: state.gameMinute,
