@@ -1,0 +1,212 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { serializeSave } from './core/save';
+import { finalSettlementUah, salaryForGrade } from './core/staffing';
+import type { WorldState } from './core/types';
+import { formatMoney } from './ui/format';
+import { createStaffedState } from './testUtils/staffingFixture';
+import { getFreePort } from './testUtils/freePort';
+
+const key = 'sadyba.save.v38';
+let server: ViteDevServer;
+let browser: Browser;
+let url: string;
+
+async function seed(page: Page, state: WorldState): Promise<void> {
+  state.isPaused = true;
+  const value = await serializeSave(state);
+  await page.addInitScript((data) => {
+    if (!sessionStorage.getItem('test-seeded')) {
+      localStorage.setItem(data.key, data.value);
+      sessionStorage.setItem('test-seeded', '1');
+    }
+  }, { key, value });
+}
+async function savedState(page: Page): Promise<WorldState | null> {
+  const value = await page.evaluate((saveKey) => localStorage.getItem(saveKey), key);
+  return value ? JSON.parse(value).state as WorldState : null;
+}
+
+describe('працівники й переглядач техніки', () => {
+  beforeAll(async () => {
+    const port = await getFreePort();
+    server = await createServer({ configFile: 'vite.config.ts', logLevel: 'silent', server: { host: '127.0.0.1', port, strictPort: true, hmr: false } });
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('VITE_ADDRESS_MISSING');
+    url = `http://127.0.0.1:${address.port}/sadyba-game/`;
+    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+  }, 60_000);
+  afterAll(async () => { await browser?.close(); await server?.close(); });
+
+  it('показує портрети, втому та не завантажує зображення', async () => {
+    const state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-04')!;
+    worker.fatiguePct = 85;
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const images: string[] = [];
+    page.on('request', (request) => { if (request.resourceType() === 'image' || /\.(png|jpe?g|webp)(?:[?#]|$)/i.test(request.url())) images.push(request.url()); });
+    try {
+      await seed(page, state);
+      await page.goto(`${url}#/pratsivnyky`);
+      await expect.poll(() => page.locator('[data-staff-member]').count()).toBe(3);
+      for (const row of await page.locator('[data-staff-member]').all()) {
+        expect(await row.locator('svg.portrait').getAttribute('aria-label')).toMatch(/^Портрет: .+/);
+        expect((await row.locator('strong').textContent())?.trim().split(/\s+/).length).toBeGreaterThanOrEqual(2);
+      }
+      await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
+      expect(await page.locator('.staff-detail-card').textContent()).toContain('У штаті з');
+      expect(await page.locator('.staff-detail-card').textContent()).toContain('Відпрацьовано');
+      expect(await page.locator('.staff-detail-card').textContent()).toContain('Виснажений');
+      expect(await page.locator('.staff-detail-card [role="progressbar"]').getAttribute('aria-valuenow')).toBe('85');
+      expect(images).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('скасовує і підтверджує навчання лише один раз', async () => {
+    const state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
+    const page = await browser.newPage();
+    try {
+      await seed(page, state);
+      await page.goto(`${url}#/pratsivnyky`);
+      await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
+      const train = page.locator('[data-staff-train]');
+      await train.click();
+      await page.locator('[data-staff-train-cancel]').click();
+      expect((await savedState(page))!.balance.UAH).toBe(state.balance.UAH);
+      await train.click();
+      await page.keyboard.press('Escape');
+      expect(await train.evaluate((el) => document.activeElement === el)).toBe(true);
+      expect(await page.locator('[data-staff-train-confirm]').count()).toBe(0);
+      await train.click();
+      await page.locator('[data-staff-train-confirm]').dblclick();
+      await expect.poll(async () => (await savedState(page))?.workers.find((item) => item.workerId === worker.workerId)?.training?.targetGrade).toBe(4);
+      const after = (await savedState(page))!;
+      expect(after.workers.find((item) => item.workerId === worker.workerId)!.training!.untilMinute % 1440).toBe(0);
+      expect(after.balance.UAH).toBe(state.balance.UAH - salaryForGrade('S-01', 4));
+      expect(after.ledger.length).toBe(state.ledger.length + 1);
+      expect(await page.locator('.staff-detail-card').textContent()).toContain('На навчанні до');
+      expect(await page.locator('[data-staff-fire]').isDisabled()).toBe(true);
+      expect(await train.isDisabled()).toBe(true);
+      expect(await page.locator('.staff-detail-card').textContent()).toContain('навчан');
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('розраховує звільнення з дати найму', async () => {
+    const state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
+    worker.hiredAtMinute = state.gameMinute - 7 * 1440;
+    const settlement = finalSettlementUah(state, worker);
+    const page = await browser.newPage();
+    try {
+      await seed(page, state);
+      await page.goto(`${url}#/pratsivnyky`);
+      await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
+      await page.locator('[data-staff-fire]').click();
+      expect(await page.locator('.staff-confirm').textContent()).toContain(formatMoney(settlement));
+      await page.locator('[data-staff-confirm]').click();
+      await expect.poll(async () => (await savedState(page))?.workers.some((item) => item.workerId === worker.workerId)).toBe(false);
+      const after = (await savedState(page))!;
+      expect(after.balance.UAH).toBe(state.balance.UAH - settlement);
+      expect(after.ledger.at(-1)?.amount).toBe(settlement);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('переглядає моделі, зберігає canvas і показує ширину агрегата', async () => {
+    const state = createStaffedState();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await seed(page, state);
+      await page.goto(`${url}#/tekhnika`);
+      await page.locator('[data-fleet-unit="M-06-01"]').click();
+      await page.locator('[data-viewer-toggle]').click();
+      const viewer = page.locator('[data-viewer-mode]');
+      await expect.poll(() => viewer.getAttribute('data-viewer-mode')).toMatch(/^(webgl|fallback)$/);
+      if (await viewer.getAttribute('data-viewer-mode') === 'webgl') {
+        const canvas = viewer.locator('canvas[data-viewer-canvas]');
+        await canvas.evaluate((el) => { (el as HTMLElement).dataset.testMark = '1'; });
+        await expect.poll(() => viewer.getAttribute('data-viewer-azimuth')).not.toBeNull();
+        const initial = await viewer.getAttribute('data-viewer-azimuth');
+        const box = (await canvas.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2); await page.mouse.up();
+        await expect.poll(() => viewer.getAttribute('data-viewer-azimuth')).not.toBe(initial);
+        const dragged = await viewer.getAttribute('data-viewer-azimuth');
+        await viewer.locator('[data-viewer-rotate="right"]').click();
+        await expect.poll(() => viewer.getAttribute('data-viewer-azimuth')).not.toBe(dragged);
+        await viewer.locator('[data-viewer-reset]').click();
+        await expect.poll(() => viewer.getAttribute('data-viewer-azimuth')).toBe(initial);
+        await canvas.scrollIntoViewIfNeeded();
+        const canvasBox = (await canvas.boundingBox())!;
+        await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
+        const scrollBefore = await page.evaluate(() => ({ page: window.scrollY, content: document.querySelector('.app-content')!.scrollTop }));
+        await page.keyboard.down('Control');
+        await page.mouse.wheel(0, 100);
+        await page.keyboard.up('Control');
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore.page);
+        expect(await page.locator('.app-content').evaluate((el) => el.scrollTop)).toBe(scrollBefore.content);
+        await page.mouse.wheel(0, 100);
+        await expect.poll(() => page.locator('.app-content').evaluate((el) => el.scrollTop)).toBeGreaterThan(scrollBefore.content);
+        await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+        expect(await page.locator('canvas[data-viewer-canvas]').getAttribute('data-test-mark')).toBe('1');
+        await page.locator('[data-fleet-unit="M-22-01"]').click();
+        await expect.poll(() => viewer.getAttribute('data-viewer-model')).toBe('M-22');
+      }
+      await page.goto(`${url}#/tekhnika/kupivlia`);
+      await page.locator('[data-fleet-offer="M-13"]').waitFor();
+      expect(await page.locator('[data-fleet-offer="M-13"]').textContent()).toContain('Ширина захвату');
+      expect(await page.locator('[data-fleet-offer="M-13"]').textContent()).toContain('9,2 км/год');
+      expect(await page.locator('[data-fleet-offer="M-11"]').textContent()).not.toContain('Ширина захвату');
+      expect(await page.locator('canvas[data-viewer-canvas]').count()).toBe(0);
+      await page.goto(`${url}#/mapa`);
+      expect(await page.locator('canvas[data-viewer-canvas]').count()).toBe(0);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('показує силует без WebGL', async () => {
+    const fallbackBrowser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-3d-apis'] });
+    const page = await fallbackBrowser.newPage();
+    const errors: string[] = [];
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    try {
+      await seed(page, createStaffedState());
+      await page.goto(`${url}#/tekhnika`);
+      await page.locator('[data-viewer-toggle]').click();
+      const fallback = page.locator('[data-viewer-mode="fallback"]');
+      await fallback.waitFor();
+      expect(await fallback.textContent()).toContain('3D недоступний');
+      expect(await fallback.locator('svg').count()).toBe(1);
+      expect(await page.locator('[data-viewer-rotate]').count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await fallbackBrowser.close(); }
+  }, 30_000);
+
+  it('вміщується на телефоні й має достатні цілі', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    try {
+      await seed(page, createStaffedState());
+      await page.goto(`${url}#/pratsivnyky`);
+      await page.locator('[data-staff-train]').waitFor();
+      const train = (await page.locator('[data-staff-train]').boundingBox())!;
+      expect(train.width).toBeGreaterThanOrEqual(44); expect(train.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      await page.goto(`${url}#/tekhnika`);
+      await page.locator('[data-viewer-toggle]').click();
+      await page.locator('[data-viewer-mode]').waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      if (await page.locator('[data-viewer-mode]').getAttribute('data-viewer-mode') === 'webgl') {
+        expect(await page.locator('.machine-viewer-stage').evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--viewer-height')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+          return box.height <= height && box.left >= 0 && box.right <= innerWidth;
+        })).toBe(true);
+      }
+      for (const button of await page.locator('[data-viewer-rotate], [data-viewer-zoom], [data-viewer-reset]').all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+    } finally { await page.close(); }
+  }, 30_000);
+});

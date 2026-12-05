@@ -83,9 +83,12 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     ? renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi)
     : renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi));
   syncViewer(host, context);
-  if (tekhnikaUi.confirm) host.querySelector<HTMLElement>('[data-fleet-confirm]')?.focus();
-  if (pratsivnykyUi.confirmWorkerId) host.querySelector<HTMLElement>('[data-staff-confirm]')?.focus();
-  if (pratsivnykyUi.confirmTrainWorkerId) host.querySelector<HTMLElement>('[data-staff-train-confirm]')?.focus();
+  const confirmation = tekhnikaUi.confirm ? '[data-fleet-confirm]'
+    : pratsivnykyUi.confirmWorkerId ? '[data-staff-confirm]'
+      : pratsivnykyUi.confirmTrainWorkerId ? '[data-staff-train-confirm]' : null;
+  if (confirmation) queueMicrotask(() => {
+    if (host.isConnected) host.querySelector<HTMLElement>(confirmation)?.focus({ preventScroll: true });
+  });
   if (boundHost !== host) {
     boundHost = host;
     host.addEventListener('keydown', (event) => {
