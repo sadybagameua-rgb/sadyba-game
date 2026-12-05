@@ -4,15 +4,15 @@ import dnipro from '../../../data/geo/dnipro.json';
 import { renderButton } from '../../components/Button';
 import { renderCard } from '../../components/Card';
 import { escapeHtml } from '../../html';
+import { hitTestRegion } from '../../selectors/mapRegions';
+import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
 
 const lines = z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).parse(dnipro.lines);
 const map = projectMap(ukraineOblasts.features, lines);
 let selectedId: string | null = null;
-let zoom = 1;
-let centerX = 500;
-let centerY = 320;
+let view: MapView = fullView();
 
 export function renderMapPanel(): string {
   const controls = [
@@ -37,55 +37,127 @@ export function renderMapPanel(): string {
       ${regions}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
-    <p class="mapa-caption">Дніпро · Natural Earth</p>
+    <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
     <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ name }) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
   `, 'mapa-card')}`;
 }
 
-export function mountMapPanel(panel: HTMLElement): void {
+export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startOblastId: string }): void {
+  void startOblastId;
   panel.innerHTML = renderMapPanel();
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const current = panel.querySelector<HTMLElement>('.mapa-current');
   if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
   const updateView = (): void => {
-    const width = 1000 / zoom;
-    const height = 640 / zoom;
-    svg.setAttribute('viewBox', `${centerX - width / 2} ${centerY - height / 2} ${width} ${height}`);
+    view = clampView(view);
+    const box = viewBoxOf(view);
+    svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
+    svg.classList.toggle('is-zoomed', view.zoom > 1);
   };
   updateView();
-  const selectedName = (): string => map.regions.find((region) => region.id === selectedId)?.name ?? 'Область не вибрано';
+  const select = (id: string | null): void => {
+    selectedId = id;
+    panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.region === id)));
+    current.textContent = map.regions.find((region) => region.id === id)?.name ?? 'Область не вибрано';
+  };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
-    const name = element.getAttribute('aria-label') ?? '';
-    const select = (): void => {
-      selectedId = element.dataset.region ?? null;
-      panel.querySelectorAll('[data-region]').forEach((region) =>
-        region.setAttribute('aria-pressed', String(region === element)));
-      current.textContent = name;
-    };
-    element.addEventListener('click', select);
-    element.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
+    element.addEventListener('click', (event) => {
+      if (event.detail === 0) select(element.dataset.region ?? null);
     });
-    element.addEventListener('mouseenter', () => { current.textContent = name; });
-    element.addEventListener('mouseleave', () => { current.textContent = selectedName(); });
-    element.addEventListener('focus', () => { current.textContent = name; });
-    element.addEventListener('blur', () => { current.textContent = selectedName(); });
+    element.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
+    });
+  });
+  const pxPerUnit = (): number => svg.getBoundingClientRect().width / viewBoxOf(view).width;
+  const pointers = new Map<number, Point>();
+  let down: Point | null = null;
+  let gestureView = view;
+  let pinch: { view: MapView; points: PointPair } | null = null;
+  let dragged = false;
+  const pointPair = (): PointPair | null => {
+    const points = [...pointers.values()];
+    return points[0] && points[1] ? [points[0], points[1]] : null;
+  };
+  svg.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    svg.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
+      down = point;
+      gestureView = view;
+      dragged = false;
+    } else {
+      const points = pointPair();
+      if (points) pinch = { view, points };
+      dragged = true;
+    }
+  });
+  svg.addEventListener('pointermove', (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    const points = pointPair();
+    if (pinch && points) {
+      const initialScale = svg.getBoundingClientRect().width / viewBoxOf(pinch.view).width;
+      view = pinchView(pinch, points, svg.getBoundingClientRect(), initialScale);
+      updateView();
+    } else if (down && pointers.size === 1) {
+      if (!isTap(down, point)) dragged = true;
+      if (dragged) {
+        const scale = svg.getBoundingClientRect().width / viewBoxOf(gestureView).width;
+        view = panByPixels(gestureView, point.x - down.x, point.y - down.y, scale);
+        updateView();
+      }
+    }
+  });
+  const finishPointer = (event: PointerEvent): void => {
+    if (!pointers.has(event.pointerId)) return;
+    const point = { x: event.clientX, y: event.clientY };
+    if (event.type === 'pointerup' && pointers.size === 1 && down && !dragged && isTap(down, point)) {
+      const world = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y);
+      select(hitTestRegion(map.regions, world.x, world.y));
+    }
+    pointers.delete(event.pointerId);
+    pinch = null;
+    down = pointers.values().next().value ?? null;
+    gestureView = view;
+    if (down) dragged = true;
+  };
+  svg.addEventListener('pointerup', finishPointer);
+  svg.addEventListener('pointercancel', finishPointer);
+  svg.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const anchor = screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY);
+    view = zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor);
+    updateView();
+  }, { passive: false });
+  const action = (name: string): void => {
+    const scale = pxPerUnit();
+    const step = 120 * scale / view.zoom;
+    switch (name) {
+      case 'zoom-in': view = zoomAt(view, 1.5, { x: view.cx, y: view.cy }); break;
+      case 'zoom-out': view = zoomAt(view, 1 / 1.5, { x: view.cx, y: view.cy }); break;
+      case 'left': view = panByPixels(view, step, 0, scale); break;
+      case 'right': view = panByPixels(view, -step, 0, scale); break;
+      case 'up': view = panByPixels(view, 0, step, scale); break;
+      case 'down': view = panByPixels(view, 0, -step, scale); break;
+      case 'reset': view = fullView(); break;
+      case 'clear': select(null); break;
+    }
+    updateView();
+  };
+  svg.addEventListener('keydown', (event) => {
+    const keys: Record<string, string> = {
+      '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', ArrowLeft: 'left', ArrowRight: 'right',
+      ArrowUp: 'up', ArrowDown: 'down', '0': 'reset', Home: 'reset', Escape: 'clear',
+    };
+    const name = keys[event.key];
+    if (name) { event.preventDefault(); action(name); }
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-map-control]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const step = 120 / zoom;
-      switch (button.dataset.mapControl) {
-        case 'zoom-in': zoom = Math.min(4, zoom * 1.5); break;
-        case 'zoom-out': zoom = Math.max(1, zoom / 1.5); break;
-        case 'left': centerX -= step; break;
-        case 'right': centerX += step; break;
-        case 'up': centerY -= step; break;
-        case 'down': centerY += step; break;
-        case 'reset': zoom = 1; centerX = 500; centerY = 320; break;
-      }
-      centerX = Math.max(0, Math.min(1000, centerX));
-      centerY = Math.max(0, Math.min(640, centerY));
-      updateView();
-    });
+    button.addEventListener('click', () => action(button.dataset.mapControl ?? ''));
   });
 }

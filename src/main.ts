@@ -74,7 +74,7 @@ function updateMap(): void {
   if (!panel) return;
   mapModule ??= import('./ui/panels/mapa/MapPanel');
   void mapModule.then(({ mountMapPanel }) => {
-    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') mountMapPanel(panel);
+    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') mountMapPanel(panel, { startOblastId: state.catalog.startOblastId });
   }).catch((error: unknown) => {
     console.error('Не вдалося завантажити мапу:', error);
     if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
