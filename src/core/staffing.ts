@@ -38,6 +38,10 @@ export function fatigueState(pct: number): FatigueState {
 
 export function operatorBlockCode(state: WorldState, specialtyId: SpecialtyId): 'WORKER_EXHAUSTED' | 'WORKER_TRAINING' | null {
   const worker = state.workers.find((item) => item.specialtyId === specialtyId);
+  return workerBlockCode(worker);
+}
+
+export function workerBlockCode(worker: Worker | undefined): 'WORKER_EXHAUSTED' | 'WORKER_TRAINING' | null {
   if (!worker) return null;
   if (worker.training) return 'WORKER_TRAINING';
   return worker.fatiguePct >= assumptions.fatigueBlockPct ? 'WORKER_EXHAUSTED' : null;
@@ -77,18 +81,26 @@ export function trainingEndMinute(gameMinute: number): number {
 
 export function checkTrainWorker(state: WorldState, workerId: string): string | null {
   const worker = state.workers.find((item) => item.workerId === workerId);
+  return checkTrainWorkerFor(worker, busyWorkerIds(state).has(workerId), state.balance.UAH);
+}
+
+export function checkTrainWorkerFor(worker: Worker | undefined, busy: boolean, balanceUah: number): string | null {
   if (!worker) return 'WORKER_NOT_FOUND';
   if (worker.training) return 'WORKER_TRAINING';
-  if (busyWorkerIds(state).has(workerId)) return 'WORKER_BUSY';
+  if (busy) return 'WORKER_BUSY';
   const cost = trainingCostUah(worker);
   if (cost === null) return 'GRADE_MAX';
-  return state.balance.UAH < cost ? 'INSUFFICIENT_FUNDS' : null;
+  return balanceUah < cost ? 'INSUFFICIENT_FUNDS' : null;
 }
 
 export function checkFireWorker(state: WorldState, workerId: string): string | null {
   const worker = state.workers.find((item) => item.workerId === workerId);
+  return checkFireWorkerFor(state, worker, busyWorkerIds(state).has(workerId));
+}
+
+export function checkFireWorkerFor(state: WorldState, worker: Worker | undefined, busy: boolean): string | null {
   if (!worker) return 'WORKER_NOT_FOUND';
-  if (busyWorkerIds(state).has(workerId)) return 'WORKER_BUSY';
+  if (busy) return 'WORKER_BUSY';
   if (state.payrollArrearsUah > 0) return 'PAYROLL_ARREARS_OUTSTANDING';
   if (state.balance.UAH < finalSettlementUah(state, worker)) return 'INSUFFICIENT_FUNDS';
   return null;

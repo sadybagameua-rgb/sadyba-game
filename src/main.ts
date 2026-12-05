@@ -22,7 +22,6 @@ import { selectNewsTicker } from './ui/selectors/newsTicker';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
 import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
-import { renderFieldMachinesDialog } from './ui/panels/polya/renderFieldMachinesDialog';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
@@ -54,6 +53,8 @@ let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
+let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
+let fieldMachinesLoadError = false;
 let estateDrawerOpen = false;
 let journalOpen = false;
 let settingsOpen = false;
@@ -482,7 +483,10 @@ function render(): void {
     </section>
   `;
   appRoot.innerHTML = renderAppShell(state, gameScreen, overlays
-    + (fieldMachinesOpenId ? renderFieldMachinesDialog(state, fieldMachinesOpenId) : '')
+    + (fieldMachinesOpenId ? fieldMachinesModule
+      ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
+      : `<div class="field-machines-overlay"><div class="field-machines-dialog" role="dialog" aria-modal="true" aria-label="Техніка на полі"><header class="field-machines-header"><h2>Техніка на полі</h2><button type="button" class="field-machines-close" data-action="close-field-machines" data-focus-key="field-machines-close" aria-label="Закрити вікно">${icon('close', 24)}</button></header><div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div></div></div>`
+      : '')
     + (settingsOpen ? renderSettingsDialog() : ''), selectedFieldId,
   { selectedCropId, notice, saveError });
   updateMap();
@@ -593,6 +597,17 @@ function render(): void {
       fieldMachinesOpenId = fieldId;
       focusAfterRenderKey = fieldId ? 'field-machines-close' : 'field-machines-open';
       render();
+      if (fieldId && !fieldMachinesModule) {
+        fieldMachinesLoadError = false;
+        void import('./ui/panels/polya/renderFieldMachinesDialog').then((module) => {
+          fieldMachinesModule = module;
+          if (fieldMachinesOpenId === fieldId) render();
+        }).catch((error: unknown) => {
+          console.error('Не вдалося завантажити техніку на полі:', error);
+          fieldMachinesLoadError = true;
+          if (fieldMachinesOpenId === fieldId) render();
+        });
+      }
     },
     onTabFocus: (focusKey) => { focusAfterRenderKey = focusKey; },
     issue,

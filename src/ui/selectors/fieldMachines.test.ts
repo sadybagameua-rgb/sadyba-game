@@ -4,6 +4,7 @@ import { createInitialState } from '../../core/initialState';
 import type { FieldTask, WorldState } from '../../core/types';
 import { getMachine } from '../../data/catalog';
 import { selectFieldMachines } from './fieldMachines';
+import { workerIdentity } from './workerIdentity';
 
 function fixture(): WorldState {
   const state = createInitialState();
@@ -20,7 +21,7 @@ describe('техніка на полі', () => {
   it('показує дані активної машини з каталогу й задачі', () => {
     const state = fixture();
     expect(selectFieldMachines(state, 'FIELD-01')).toEqual([{
-      machineUnitId: 'unit', modelName: getMachine('M-06').name, operator: 'Комбайнер зернозбирального комбайна · розряд 3', fuelPct: null,
+      machineUnitId: 'unit', modelName: getMachine('M-06').name, operator: `${workerIdentity(state.seed, state.workers[0]!).fullName} · Комбайнер зернозбирального комбайна · розряд 3`, fuelPct: null,
       action: 'HARVEST', areaHa: state.field.areaHa, completedHa: expect.closeTo(state.field.areaHa * 0.58),
       remainingMinutes: 42, progressPct: 58,
     }]);
