@@ -86,10 +86,12 @@ try {
       };
     });
     await enterGame(page);
-    await page.waitForFunction(() => {
+    const savedChoice = await page.waitForFunction(() => {
       const save = localStorage.getItem('sadyba.save.v37');
-      return save && JSON.parse(save).state.catalog.startOblastId === 'UA-32';
+      return Boolean(save && JSON.parse(save).state.catalog.startOblastId === 'UA-32');
     });
+    const startSave = await savedChoice.jsonValue();
+    await savedChoice.dispose();
     await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
     const hudFits = await page.evaluate(() => {
       return [document.documentElement, ...document.querySelectorAll('.app-hud, .hud-topline')]
@@ -276,7 +278,7 @@ try {
     if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `mapa-${width}.png`) });
     const checks = {
       ...startChecks,
-      startSave: true,
+      startSave,
       offlineSummary,
       hudOverflow: hudFits && offlineHudFits,
       overflow: !metrics.overflow,
