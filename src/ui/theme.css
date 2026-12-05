@@ -401,6 +401,8 @@
   --machine-color-implement: #a45b40;
   --machine-color-ground: #8c997b;
   --machine-color-background: #d8e3d2;
+  --machine-color-light: #ffffff;
+  --machine-color-shadow: #808080;
   --viewer-height: 18rem;
   --viewer-control-size: 44px;
 }

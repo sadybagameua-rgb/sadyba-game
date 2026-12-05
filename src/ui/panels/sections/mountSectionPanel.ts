@@ -4,11 +4,76 @@ import { selectStaff, selectHireOffers } from '../../selectors/staff';
 import { renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
 import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPanel';
 import { escapeHtml } from '../../html';
+import { machineModelSpec } from '../../selectors/machineModel';
+import { renderMachineSilhouette } from '../../components/MachineSilhouette';
+import type { MachineViewerHandle } from './viewer/MachineViewer';
 import './sections.css';
 
-const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null };
+const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null, viewerOpen: false };
 const pratsivnykyUi: PratsivnykyUiState = { selectedWorkerId: null, confirmWorkerId: null, confirmTrainWorkerId: null, grades: {} };
 let boundHost: HTMLElement | null = null;
+type ViewerModule = typeof import('./viewer/MachineViewer');
+let viewerModule: ViewerModule | null = null;
+let viewer: MachineViewerHandle | null = null;
+let viewerModel: string | null = null;
+let viewerLoading = false;
+let viewerFailure: 'import' | 'webgl' | null = null;
+let viewerGeneration = 0;
+
+export function releaseSectionPanels(): void {
+  viewerGeneration += 1;
+  viewerLoading = false;
+  viewer?.dispose();
+  viewer = null;
+  viewerModel = null;
+  boundHost = null;
+}
+
+function syncViewer(host: HTMLElement, context: SectionPanelContext): void {
+  const slot = host.querySelector<HTMLElement>('[data-viewer-slot]');
+  const state = context.getState();
+  const unit = state.machines.find((item) => item.unitId === tekhnikaUi.selectedUnitId) ?? state.machines[0];
+  if (!slot || !unit) {
+    if (viewer || viewerLoading) releaseSectionPanels();
+    return;
+  }
+  const spec = machineModelSpec(unit.modelId);
+  if (viewerFailure) {
+    slot.setAttribute('aria-busy', 'false');
+    slot.innerHTML = `<div class="machine-viewer-fallback" data-viewer-mode="fallback" data-viewer-model="${spec.modelId}">${renderMachineSilhouette(spec.kind)}<p>${viewerFailure === 'import' ? 'Не вдалося завантажити 3D' : '3D недоступний у цьому браузері. Показано силует.'}</p></div>`;
+    return;
+  }
+  if (viewer) {
+    slot.replaceChildren(viewer.element);
+    slot.setAttribute('aria-busy', 'false');
+    if (viewerModel !== unit.modelId) { viewer.setSpec(spec); viewerModel = unit.modelId; }
+    return;
+  }
+  if (viewerModule) {
+    const result = viewerModule.createMachineViewer(spec);
+    if ('error' in result) { viewerFailure = 'webgl'; syncViewer(host, context); return; }
+    viewer = result;
+    viewerModel = unit.modelId;
+    slot.replaceChildren(viewer.element);
+    slot.setAttribute('aria-busy', 'false');
+    return;
+  }
+  if (viewerLoading) return;
+  viewerLoading = true;
+  const generation = viewerGeneration;
+  void import('./viewer/MachineViewer').then((module) => {
+    if (generation !== viewerGeneration) return;
+    viewerModule = module;
+    viewerLoading = false;
+    context.rerender();
+  }).catch((error: unknown) => {
+    if (generation !== viewerGeneration) return;
+    console.error('Не вдалося завантажити 3D:', error);
+    viewerLoading = false;
+    viewerFailure = 'import';
+    context.rerender();
+  });
+}
 
 export function mountSectionPanel(host: HTMLElement, context: SectionPanelContext): void {
   const section = host.dataset.section;
@@ -17,6 +82,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
   host.innerHTML = (context.notice ? `<p class="staff-notice" role="status">${escapeHtml(context.notice)}</p>` : '') + (section === 'tekhnika'
     ? renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi)
     : renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi));
+  syncViewer(host, context);
   if (tekhnikaUi.confirm) host.querySelector<HTMLElement>('[data-fleet-confirm]')?.focus();
   if (pratsivnykyUi.confirmWorkerId) host.querySelector<HTMLElement>('[data-staff-confirm]')?.focus();
   if (pratsivnykyUi.confirmTrainWorkerId) host.querySelector<HTMLElement>('[data-staff-train-confirm]')?.focus();
@@ -52,6 +118,12 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     });
     host.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      if (target.closest('[data-viewer-toggle]')) {
+        tekhnikaUi.viewerOpen = !tekhnikaUi.viewerOpen;
+        viewerFailure = null;
+        context.rerender();
+        return;
+      }
       const unitButton = target.closest<HTMLElement>('[data-fleet-unit]');
       if (unitButton) { tekhnikaUi.selectedUnitId = unitButton.dataset.fleetUnit ?? null; context.rerender(); return; }
       const memberButton = target.closest<HTMLElement>('[data-staff-member]');

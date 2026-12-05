@@ -6,6 +6,7 @@ import { renderBadge, renderButton, renderCard, renderPortrait, renderProgress }
 
 export interface TekhnikaUiState {
   selectedUnitId: string | null;
+  viewerOpen: boolean;
   confirm: { kind: 'buy'; machineId: MachineId; name: string; costUah: number; balanceAfter: number } |
     { kind: 'service'; unitId: string; serviceType: 'TO250' | 'REPAIR'; name: string; costUah: number } | null;
 }
@@ -34,8 +35,10 @@ export function renderTekhnikaPanel(
     `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-fleet-unit="${unit.unitId}" data-focus-key="fleet-${unit.unitId}"`)).join('');
     const card = selected ? `
       <section class="staff-detail-card">
-        <div class="staff-silhouette">${icon('tractor', 48)}</div>
+        ${ui.viewerOpen ? '' : `<div class="staff-silhouette">${icon('tractor', 48)}</div>`}
         <h2>${selected.name}</h2>
+        ${renderButton({ className: 'staff-action secondary', attributes: ` data-viewer-toggle aria-expanded="${ui.viewerOpen}"`, content: ui.viewerOpen ? 'Сховати 3D' : '3D огляд' })}
+        ${ui.viewerOpen ? '<div data-viewer-slot aria-busy="true">Завантаження 3D…</div>' : ''}
         ${renderBadge(selected.statusText, `staff-badge status-${selected.status}`)}
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
         <p>Стан: ${selected.conditionPct} % · мотогодини: ${selected.engineHours}</p>
