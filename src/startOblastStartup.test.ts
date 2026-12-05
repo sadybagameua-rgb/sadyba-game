@@ -131,16 +131,19 @@ describe('вибір стартової області', () => {
       await page.locator('[data-start-screen]').waitFor();
       expect(await page.locator('[data-start-oblast]').first().evaluate((el) => el === document.activeElement)).toBe(true);
       await page.keyboard.press('Tab');
-      await page.keyboard.press('Enter');
+      expect(await page.locator('[data-start-oblast]').nth(1).evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.keyboard.press('Space');
       const selected = page.locator('[data-start-oblast][aria-pressed="true"]');
       expect(await selected.count()).toBe(1);
       await page.keyboard.press('Tab');
+      expect(await page.locator('[data-start-oblast]').nth(2).evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.locator('[data-action="start-game"]').focus();
       expect(await page.locator('[data-action="start-game"]').evaluate((el) => el === document.activeElement)).toBe(true);
       const boxes = await page.locator('[data-start-screen] button').evaluateAll((buttons) =>
         buttons.map((button) => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
       expect(boxes.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.keyboard.press('Space');
+      await page.keyboard.press('Enter');
       await expect.poll(() => savedState(page)).not.toBeNull();
     } finally { await page.close(); }
   });

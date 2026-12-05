@@ -8,12 +8,6 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string) =
       for (const button of options) button.setAttribute('aria-pressed', String(button === option));
       if (start) start.disabled = !selected;
     });
-    option.addEventListener('keydown', (event) => {
-      if (event.key === 'Tab' && !event.shiftKey && option.getAttribute('aria-pressed') === 'true' && start) {
-        event.preventDefault();
-        start.focus();
-      }
-    });
   }
   start?.addEventListener('click', () => {
     if (selected) onStart(selected);
