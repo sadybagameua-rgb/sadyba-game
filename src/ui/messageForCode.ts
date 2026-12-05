@@ -22,6 +22,16 @@ export function messageForCode(code: string): string {
     TRUCK_PAYLOAD_EXCEEDED: 'Кількість вантажу перевищує місткість вантажівки.',
     DELIVERY_MILESTONE_REQUIRED: 'Спершу доставте потрібний обсяг продукції.',
     INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
+    FEATURE_LOCKED: 'Спочатку заверште поточний сезон.',
+    MACHINE_NOT_FOUND: 'Такої одиниці техніки немає.',
+    MACHINE_BUSY: 'Машина зайнята поточною операцією.',
+    TO250_NOT_DUE: 'Регламентне ТО-250 ще не настало.',
+    MACHINE_REPAIR_NOT_NEEDED: 'Ремонт не потрібен.',
+    SPECIALTY_ALREADY_STAFFED: 'Ця спеціальність уже представлена в штаті.',
+    INVALID_GRADE: 'Оберіть розряд від 1 до 5.',
+    WORKER_NOT_FOUND: 'Такого працівника немає.',
+    WORKER_BUSY: 'Працівник зайнятий поточною операцією.',
+    PAYROLL_ARREARS_OUTSTANDING: 'Спочатку погасіть заборгованість із зарплати.',
   };
   return messages[code] ?? `Дію не виконано (${code}).`;
 }

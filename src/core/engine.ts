@@ -1,4 +1,6 @@
 import { assumptions } from './config';
+import { busyMachineUnitIds, checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
+import { checkFireWorker, checkHireWorker, finalSettlementUah, salaryForGrade } from './staffing';
 import {
   getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
@@ -465,19 +467,16 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
     events = [`Закуплено дизель: ${liters.toFixed(1)} л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
-    const machine = state.machines.find((item) => item.unitId === command.payload.unitId);
-    if (!machine) return reject(current, 'MACHINE_NOT_FOUND');
+    const code = checkServiceMachine(state, command.payload.unitId, command.payload.serviceType);
+    if (code) return reject(current, code);
+    const machine = state.machines.find((item) => item.unitId === command.payload.unitId)!;
     if (command.payload.serviceType === 'TO250') {
-      if (machine.hoursSinceTo250 < 250) return reject(current, 'TO250_NOT_DUE');
-      if (state.balance.UAH < assumptions.to250ServiceCostUah) return reject(current, 'INSUFFICIENT_FUNDS');
-      addLedger(state, command.commandKey, 'EXPENSE', assumptions.to250ServiceCostUah, 'Регламентне ТО-250 · комплект SKU-53');
+      addLedger(state, command.commandKey, 'EXPENSE', serviceCostUah('TO250'), 'Регламентне ТО-250 · комплект SKU-53');
       machine.hoursSinceTo250 = 0;
       machine.conditionPct = Math.min(100, machine.conditionPct + 10);
       events = [`Виконано ТО-250 для ${machine.unitId}.`];
     } else {
-      if (machine.conditionPct >= 100) return reject(current, 'MACHINE_REPAIR_NOT_NEEDED');
-      if (state.balance.UAH < assumptions.machineRepairCostUah) return reject(current, 'INSUFFICIENT_FUNDS');
-      addLedger(state, command.commandKey, 'EXPENSE', assumptions.machineRepairCostUah, 'Ремонт техніки · ремкомплект SKU-54');
+      addLedger(state, command.commandKey, 'EXPENSE', serviceCostUah('REPAIR'), 'Ремонт техніки · ремкомплект SKU-54');
       machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
       events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
     }
@@ -547,9 +546,9 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     if (payrollEvent) events.push(payrollEvent);
     completeSeasonIfCropsCleared(state, events);
   } else if (command.commandType === 'BUY_MACHINE') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    const code = checkBuyMachine(state, command.payload.machineId);
+    if (code) return reject(current, code);
     const machine = getMachine(command.payload.machineId);
-    if (state.balance.UAH < machine.priceUah) return reject(current, 'INSUFFICIENT_FUNDS');
     const unitNumber = state.machines.filter((item) => item.modelId === machine.id).length + 1;
     state.machines.push({
       unitId: `${machine.id}-${String(unitNumber).padStart(2, '0')}`,
@@ -561,19 +560,28 @@ export function executeCommand(current: WorldState, command: Command): CommandRe
     addLedger(state, command.commandKey, 'EXPENSE', machine.priceUah, `Придбання ${machine.name}`);
     events = [`Придбано ${machine.name}.`];
   } else if (command.commandType === 'HIRE_WORKER') {
-    if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
+    const code = checkHireWorker(state, command.payload.specialtyId, command.payload.grade);
+    if (code) return reject(current, code);
     const specialty = getSpecialty(command.payload.specialtyId);
-    if (state.workers.some((worker) => worker.specialtyId === specialty.id)) return reject(current, 'SPECIALTY_ALREADY_STAFFED');
-    const multiplier = assumptions.salaryGradeMultipliers[command.payload.grade - 1];
-    if (multiplier === undefined) return reject(current, 'INVALID_GRADE');
     const workerId = `WORKER-${specialty.id}-${state.workers.length + 1}`;
     state.workers.push({
       workerId,
       specialtyId: specialty.id,
       grade: command.payload.grade,
-      monthlySalaryUah: Math.round(specialty.baseMonthlySalaryUah * multiplier),
+      monthlySalaryUah: salaryForGrade(specialty.id, command.payload.grade),
     });
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
+  } else if (command.commandType === 'FIRE_WORKER') {
+    const code = checkFireWorker(state, command.payload.workerId);
+    if (code) return reject(current, code);
+    const worker = state.workers.find((item) => item.workerId === command.payload.workerId)!;
+    const specialty = getSpecialty(worker.specialtyId);
+    const settlement = finalSettlementUah(state, worker);
+    if (settlement > 0) {
+      addLedger(state, command.commandKey, 'EXPENSE', settlement, `Остаточний розрахунок · ${specialty.name}`);
+    }
+    state.workers = state.workers.filter((item) => item.workerId !== worker.workerId);
+    events = [`Звільнено: ${specialty.name}; розрахунок ${settlement} UAH.`];
   } else if (command.commandType === 'BUILD_POULTRY_HOUSE') {
     if (!state.seasonComplete) return reject(current, 'FEATURE_LOCKED');
     if (state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_ALREADY_OWNED');
