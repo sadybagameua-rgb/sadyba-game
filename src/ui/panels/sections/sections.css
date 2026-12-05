@@ -1,3 +1,4 @@
+#section-panel { pointer-events: auto; }
 .staff-panel { width: min(100%, 1120px); margin: 0 auto; padding: var(--space-xl); color: var(--text); }
 .staff-panel header { padding: var(--space-l); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: var(--glass-strong); }
 .staff-panel h1, .staff-panel h2, .staff-panel h3 { margin-block: var(--space-s); }

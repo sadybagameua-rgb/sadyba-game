@@ -77,12 +77,13 @@ describe('старт техніки й працівників', () => {
 
   it('підтверджує купівлю й зменшує баланс у стані', async () => {
     const save = await serializeSave(createStaffedState());
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     try {
       await page.addInitScript((data) => localStorage.setItem(data.key, data.value), { key, value: save });
       await page.goto(`${url}#/tekhnika/kupivlia`);
       await page.locator('[data-fleet-offer="M-11"]').waitFor();
       const before = (await savedState(page))!;
+      expect(await page.locator('[data-fleet-buy="M-11"]').evaluate((button) => getComputedStyle(button).pointerEvents)).toBe('auto');
       await page.locator('[data-fleet-buy="M-11"]').click();
       await page.locator('[data-fleet-confirm="buy"]').waitFor();
       await page.locator('[data-fleet-confirm="buy"]').click();
