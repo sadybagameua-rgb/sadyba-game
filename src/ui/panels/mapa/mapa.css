@@ -30,9 +30,10 @@
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
-.mapa-current { min-height: 1.5em; }
+.mapa-details { min-height: 1.5em; }
 .mapa-svg { display: block; width: 100%; height: auto; overflow: hidden; }
 .mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: 1; cursor: pointer; }
+.mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: 3; }
 .mapa-region:hover, .mapa-region:focus, .mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
 .mapa-river { fill: none; stroke: var(--color-map-river); stroke-width: 2; pointer-events: none; }
 .mapa-labels { fill: var(--color-map-label); font: var(--type-map-label) var(--font-ui); text-anchor: middle; pointer-events: none; }

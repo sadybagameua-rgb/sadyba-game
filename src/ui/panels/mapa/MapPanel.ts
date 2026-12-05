@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import dnipro from '../../../data/geo/dnipro.json';
 import { renderButton } from '../../components/Button';
+import { renderBadge } from '../../components/Badge';
 import { renderCard } from '../../components/Card';
+import { formatFieldCount } from '../../format';
 import { escapeHtml } from '../../html';
-import { hitTestRegion } from '../../selectors/mapRegions';
+import { hitTestRegion, selectRegionDetails } from '../../selectors/mapRegions';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
@@ -13,6 +15,14 @@ const lines = z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).
 const map = projectMap(ukraineOblasts.features, lines);
 let selectedId: string | null = null;
 let view: MapView = fullView();
+let startId: string | null = null;
+
+function renderDetails(): string {
+  if (!selectedId) return 'Область не вибрано';
+  const details = selectRegionDetails(selectedId, startId ?? '');
+  const fields = details.fieldCount === 0 ? 'Полів немає' : formatFieldCount(details.fieldCount);
+  return `<h2>${escapeHtml(details.name)}</h2><p>${fields}</p>${details.isStart ? renderBadge('Стартова область', 'mapa-start-badge') : ''}`;
+}
 
 export function renderMapPanel(): string {
   const controls = [
@@ -25,28 +35,29 @@ export function renderMapPanel(): string {
     content: content ?? '',
   })).join('');
   const regions = map.regions.map(({ id, name, path }) => `
-    <path class="mapa-region" data-region="${id}" d="${path}" fill-rule="evenodd"
-      tabindex="0" role="button" aria-label="${escapeHtml(name)}" aria-pressed="${id === selectedId}"/>`).join('');
+    <path class="mapa-region" data-region="${id}"${id === startId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
+      tabindex="0" role="button" aria-label="${escapeHtml(name)}${id === startId ? ', стартова область' : ''}" aria-pressed="${id === selectedId}"/>`).join('');
   const labels = map.regions.map(({ name, label: [x, y] }) =>
     `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
   return `<h1>Мапа України</h1>${renderCard(`
     <p>Огляд областей України. Виберіть область на мапі.</p>
     <div class="mapa-controls" aria-label="Огляд мапи">${controls}</div>
-    <p class="mapa-current" aria-live="polite">${escapeHtml(map.regions.find((region) => region.id === selectedId)?.name ?? 'Область не вибрано')}</p>
     <svg class="mapa-svg" viewBox="0 0 1000 640" role="group" aria-label="Області України">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
+    <p class="mapa-legend">Стартова область — потовщена обводка</p>
+    <section class="mapa-details" aria-live="polite">${renderDetails()}</section>
     <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
     <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ name }) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
   `, 'mapa-card')}`;
 }
 
 export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startOblastId: string }): void {
-  void startOblastId;
+  startId = startOblastId;
   panel.innerHTML = renderMapPanel();
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
-  const current = panel.querySelector<HTMLElement>('.mapa-current');
+  const current = panel.querySelector<HTMLElement>('.mapa-details');
   if (!svg || !current) throw new Error('MAP_PANEL_MISSING');
   const updateView = (): void => {
     view = clampView(view);
@@ -59,7 +70,7 @@ export function mountMapPanel(panel: HTMLElement, { startOblastId }: { startObla
     selectedId = id;
     panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.region === id)));
-    current.textContent = map.regions.find((region) => region.id === id)?.name ?? 'Область не вибрано';
+    current.innerHTML = renderDetails();
   };
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {
