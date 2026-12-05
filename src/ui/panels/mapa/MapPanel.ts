@@ -43,12 +43,12 @@ export function renderMapPanel(): string {
   return `<h1>Мапа України</h1>${renderCard(`
     <p>Огляд областей України. Виберіть область на мапі.</p>
     <div class="mapa-controls" aria-label="Огляд мапи">${controls}</div>
+    <section class="mapa-details" aria-live="polite">${renderDetails()}</section>
     <svg class="mapa-svg" viewBox="0 0 1000 640" role="group" aria-label="Області України">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g>
     </svg>
     <p class="mapa-legend">Стартова область — потовщена обводка</p>
-    <section class="mapa-details" aria-live="polite">${renderDetails()}</section>
     <p class="mapa-caption">Дніпро · Natural Earth · Ctrl + колесо — масштаб</p>
     <ul class="mapa-name-list" aria-label="Області України">${map.regions.map(({ name }) => `<li>${escapeHtml(name)}</li>`).join('')}</ul>
   `, 'mapa-card')}`;

@@ -8,6 +8,7 @@
   --type-map-label: 12px;
   --map-panel-max-width: 1200px;
   --map-target-size: 44px;
+  --map-details-min-height: 104px;
   --map-border-width: 1px;
   --map-focus-width: 2px;
   --map-focus-offset: 2px;

@@ -31,7 +31,8 @@
   outline: var(--map-focus-width) solid var(--gold);
   outline-offset: var(--map-focus-offset);
 }
-.mapa-details { min-height: 1.5em; }
+.mapa-details { min-height: var(--map-details-min-height); padding: var(--space-s) 0; box-sizing: border-box; }
+.mapa-details h2, .mapa-details p { margin: 0 0 var(--space-s); }
 .mapa-svg { display: block; width: 100%; height: auto; overflow: hidden; touch-action: pan-y; }
 .mapa-svg.is-zoomed { touch-action: none; cursor: grab; }
 .mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); cursor: pointer; vector-effect: non-scaling-stroke; }
