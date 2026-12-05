@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { catalogStateSchema } from './catalogState';
+import { ukraineOblasts } from '../../../data/geo/schema';
+import { catalogStateSchema, startOblastIds } from './catalogState';
 
 describe('контракт каталогу в сейві', () => {
   const catalog = {
@@ -11,6 +12,11 @@ describe('контракт каталогу в сейві', () => {
 
   it('приймає конфігурацію та дельти ділянок', () => {
     expect(catalogStateSchema.safeParse(catalog).success).toBe(true);
+  });
+
+  it('обмежує startOblastId точними 27 ідентифікаторами геоданих', () => {
+    expect([...startOblastIds].sort()).toEqual(ukraineOblasts.features.map(({ id }) => id).sort());
+    expect(catalogStateSchema.safeParse({ ...catalog, startOblastId: 'UA-99' }).success).toBe(false);
   });
 
   it('відхиляє зайві поля, невалідні ідентифікатори й часові мітки', () => {
