@@ -358,7 +358,9 @@ describe('інтерактивна мапа', () => {
       const cancelT1 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T1' && field.id !== firstT1.id)!;
       const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
       const rentCost = firstT1.rentRef!.totalUahYear!;
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v37', value), await serializeSave(initial));
+      await page.addInitScript((value) => {
+        if (!localStorage.getItem('sadyba.save.v37')) localStorage.setItem('sadyba.save.v37', value);
+      }, await serializeSave(initial));
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
@@ -395,7 +397,8 @@ describe('інтерактивна мапа', () => {
       await expect.poll(() => fields.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await page.locator('.mapa-control, .mapa-name-item, .mapa-field-item').evaluateAll((buttons) =>
-        buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
+        buttons.filter((button) => getComputedStyle(button).display !== 'none' && button.getClientRects().length > 0)
+          .every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
 
       await page.reload();
       if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
