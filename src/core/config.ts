@@ -63,6 +63,32 @@ export const assumptions = {
   // ASSUMPTION: навчання триває 14 діб і коштує місячний оклад нового розряду.
   trainingDurationDays: 14,
   trainingCostSalaryMonths: 1,
+  // Source: DEC-002 і VISION §24 — нова гра починається 1 березня 2026 року.
+  newGameStartDate: '2026-03-01',
+  // ASSUMPTION: щодобове повернення ціни до опорного рівня.
+  marketMeanReversionPerDay: 0.02,
+  // ASSUMPTION: тиск угод щодоби зменшується на 10 %.
+  marketPressureDecayPerDay: 0.1,
+  // ASSUMPTION: тиск в один обсяг ринку змінює ціну на 10 %.
+  marketImpactPerDepth: 0.1,
+  // ASSUMPTION: обмеження накопиченого тиску угод.
+  marketPressureLimit: 5,
+  // ASSUMPTION: історія цін зберігається за останні 365 діб.
+  marketHistoryDays: 365,
+  // Source: Київ, норма 1991–2020: 618 мм / 138 днів; ASSUMPTION для інших областей.
+  meanWetDayPrecipMm: 4.5,
+  // ASSUMPTION: верхня межа добових опадів.
+  precipMaxPerDayMm: 80,
+  // ASSUMPTION: стандартне відхилення добової аномалії температури, °C.
+  tempAnomalySigmaC: 3,
+  // ASSUMPTION: вузли температурного шуму розміщені кожні 4 доби.
+  tempAnomalyCorrelationDays: 4,
+  // ASSUMPTION: опади від 1 мм за добу блокують польові роботи.
+  rainBlockMm: 1,
+  // ASSUMPTION: ємність шару ґрунту 0–0,6 м.
+  soilWaterCapacityMm: 150,
+  // ASSUMPTION: фактичне випаровування дорівнює половині ET0.
+  soilEvaporationFractionOfEt0: 0.5,
 } as const;
 
 export const visualAssumptions = {

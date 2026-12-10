@@ -23,7 +23,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     developmentStage: 1,
     deliveredTonsTotal: 0,
     gameMinute: 7 * 60,
-    calendarDate: '2026-03-01',
+    calendarDate: assumptions.newGameStartDate,
     isPaused: false,
     timeScale: 1,
     lastRealTimestamp: 0,

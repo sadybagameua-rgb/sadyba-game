@@ -15,6 +15,20 @@ export type AnimalId =
   | 'A-07' | 'A-08' | 'A-09' | 'A-10' | 'A-11' | 'A-12';
 export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
+export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
+export interface MarketState {
+  dayIndex: number;
+  logDeviation: Record<MarketId, number>;
+  pressure: Record<MarketId, number>;
+  prices: Record<MarketId, number>;
+  history: Record<MarketId, number[]>;
+}
+export interface WeatherDay {
+  tMaxC: number;
+  tMinC: number;
+  rainMm: number;
+  et0Mm: number;
+}
 export type RegionId = 'R-01' | 'R-02';
 export const TIME_SCALES = [1, 2, 5, 10, 24] as const;
 export type TimeScale = (typeof TIME_SCALES)[number];

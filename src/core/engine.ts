@@ -205,7 +205,7 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
   state.scheduledEvents = remaining;
   for (const event of due) {
     if (event.kind === 'DAILY_WORLD_UPDATE') {
-      const previousDate = dateForMinute(state.gameMinute - 1);
+      const previousDate = dateForGameMinute(state.gameMinute - 1);
       updateWeatherAndSoil(state, previousDate);
       const dailySummary = `Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`;
       events.push(dailySummary);
@@ -232,10 +232,6 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
       completeActiveTask(state);
     }
   }
-}
-
-function dateForMinute(gameMinute: number): string {
-  return dateForGameMinute(gameMinute);
 }
 
 function isWithinSowingWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
@@ -342,7 +338,7 @@ export function executeCommand(
         state.field.progressPct = Number((((totalGrowth - state.field.growthRemainingMinutes) / totalGrowth) * 100).toFixed(1));
         if (state.field.growthRemainingMinutes === 0) state.field.stage = 'READY';
       }
-      state.calendarDate = dateForMinute(state.gameMinute);
+      state.calendarDate = dateForGameMinute(state.gameMinute);
       for (const [parcelId, parcel] of Object.entries(state.catalog.parcels)) {
         if (parcel.mode !== 'rented' || parcel.since + assumptions.parcelRentTermGameMinutes > state.gameMinute) continue;
         delete state.catalog.parcels[parcelId];
