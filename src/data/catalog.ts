@@ -10,7 +10,31 @@ import processedProductData from './processed-products.json';
 import regionData from './regions.json';
 import routeData from './routes.json';
 import developmentStageData from './development-stages.json';
-import type { AnimalId, MachineId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
+import marketData from './market.json';
+import type { AnimalId, MachineId, MarketId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
+
+export const MARKET_IDS = ['C-03', 'C-08', 'SKU-55', 'SKU-60', 'SKU-64', 'SKU-74', 'SKU-75'] as const satisfies readonly MarketId[];
+const marketEntrySchema = z.strictObject({
+  id: z.enum(MARKET_IDS),
+  kind: z.enum(['crop', 'fuel', 'feed', 'eggs', 'oil', 'meal']),
+  unit: z.string().min(1),
+  seedPriceUah: z.number().positive(),
+  minMultiplier: z.number().positive().lt(1),
+  maxMultiplier: z.number().gt(1),
+  dailySigma: z.number().positive(),
+  season: z.strictObject({ amplitude: z.number().min(0).max(0.3), troughMonthDay: z.string().regex(/^\d{2}-\d{2}$/) }).nullable(),
+  source: z.string().min(1),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  assumption: z.literal(false),
+  depthUnits: z.number().positive(),
+});
+export const marketEntries = z.array(marketEntrySchema).parse(marketData.entries);
+export type MarketEntry = z.infer<typeof marketEntrySchema>;
+export function getMarketEntry(id: MarketId): MarketEntry {
+  const entry = marketEntries.find((item) => item.id === id);
+  if (!entry) throw new Error(`UNKNOWN_MARKET_ENTRY:${id}`);
+  return entry;
+}
 
 const cropSchema = z.object({
   id: z.enum(['C-03', 'C-08']),
@@ -94,7 +118,7 @@ const processedProductSchema = z.object({
   name: z.string().min(1),
   unit: z.string().min(1),
   priceUahPerTon: z.number().positive(),
-  assumption: z.literal('ASSUMPTION'),
+  assumption: z.enum(['SOURCE', 'ASSUMPTION']),
 });
 
 const processingRecipeSchema = z.object({

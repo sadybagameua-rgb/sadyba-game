@@ -9,7 +9,7 @@
     "protectionSkus": ["SKU-43", "SKU-44"],
     "targetMoisturePct": 14,
     "storageMonths": 18,
-    "basePriceUahPerTon": 7100,
+    "basePriceUahPerTon": 6700,
     "seedSku": "SKU-02",
     "seedPriceUahPerTon": 13800
   },
@@ -23,7 +23,7 @@
     "protectionSkus": ["SKU-43", "SKU-44"],
     "targetMoisturePct": 12,
     "storageMonths": 18,
-    "basePriceUahPerTon": 16900,
+    "basePriceUahPerTon": 16997,
     "seedSku": "SKU-05",
     "seedPriceUahPerTon": 32000
   }
