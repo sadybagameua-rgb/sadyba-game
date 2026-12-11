@@ -40,7 +40,7 @@ describe('старт техніки й працівників', () => {
 
   it('відкриває екрани й не має горизонтального переповнення на 390 px', async () => {
     const save = await serializeSave(createStaffedState());
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await page.addInitScript((data) => localStorage.setItem(data.key, data.value), { key, value: save });
       await page.goto(`${url}#/tekhnika`);

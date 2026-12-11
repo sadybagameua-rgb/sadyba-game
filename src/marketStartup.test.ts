@@ -26,10 +26,13 @@ describe('базар у браузері', () => {
     } finally { await page.close(); }
   });
   it('показує порожній графік для нової гри та вміщується на телефоні', async () => {
-    const page = await environment.browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await environment.browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seedLivingWorld(page, await serializeSave(createInitialState()));
-      await page.goto(`${environment.url}#/bazar`);
+      await page.goto(`${environment.url}#/dvir`);
+      await page.locator('[data-nav-more]').click();
+      await page.locator('#more-sheet [data-route="bazar"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
       await page.locator('[data-chart-empty]').waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     } finally { await page.close(); }

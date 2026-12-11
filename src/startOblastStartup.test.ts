@@ -58,7 +58,7 @@ describe('вибір стартової області', () => {
       expect(await page.locator('[data-start-oblast]').count()).toBe(26);
       expect(await page.locator('[data-start-oblast="UA-30"]').count()).toBe(0);
       expect(await page.locator('[data-action="start-game"]').isDisabled()).toBe(true);
-      expect(await page.locator('.bottom-nav-track').count()).toBe(0);
+      expect(await page.locator('.app-nav').count()).toBe(0);
       expect(new URL(page.url()).hash).toBe('#/polya');
       await page.waitForTimeout(2_000);
       expect(await page.evaluate(() => localStorage.length)).toBe(0);
@@ -142,11 +142,13 @@ describe('вибір стартової області', () => {
   });
 
   it('залишає кнопку видимою, коли список областей прокручено до кінця', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await page.goto(url);
       await page.locator('[data-start-screen]').waitFor();
       const start = page.locator('[data-action="start-game"]');
+      await start.scrollIntoViewIfNeeded();
+      expect(await start.isVisible()).toBe(true);
       const initial = await start.evaluate((button) => {
         const rect = button.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
@@ -176,7 +178,7 @@ describe('вибір стартової області', () => {
   });
 
   it('доступний клавіатурою та має достатні цілі на вузькому екрані', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await page.goto(url);
       await page.locator('[data-start-screen]').waitFor();
@@ -196,6 +198,24 @@ describe('вибір стартової області', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.keyboard.press('Enter');
       await expect.poll(() => savedState(page)).not.toBeNull();
+    } finally { await page.close(); }
+  });
+
+  it('показує екран повороту на телефоні в портретній орієнтації', async () => {
+    const page = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    try {
+      await page.goto(url);
+      await page.locator('[data-start-screen]').waitFor();
+      const overlay = page.locator('[data-rotate-overlay]');
+      await expect.poll(() => overlay.isVisible()).toBe(true);
+      expect(await overlay.textContent()).toContain('Поверніть телефон');
+      expect(await page.locator('html').getAttribute('data-rotate')).toBe('needed');
+      const start = page.locator('[data-action="start-game"]');
+      const point = await start.evaluate((button) => {
+        const bounds = button.getBoundingClientRect();
+        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      });
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-rotate-overlay]') !== null, point)).toBe(true);
     } finally { await page.close(); }
   });
 });

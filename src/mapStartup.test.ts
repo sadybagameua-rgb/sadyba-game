@@ -40,19 +40,15 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   await svg.scrollIntoViewIfNeeded();
   const screen = await svg.evaluate((element, world) => {
     const map = element as SVGSVGElement;
-    const content = map.closest<HTMLElement>('.app-content');
-    let matrix = map.getScreenCTM();
-    if (!content || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    const stage = map.closest<HTMLElement>('.app-stage');
+    const matrix = map.getScreenCTM();
+    if (!stage || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
     const point = new DOMPoint(world.x, world.y).matrixTransform(matrix);
-    const clip = content.getBoundingClientRect();
-    const top = Math.max(clip.top, 0);
-    const bottom = Math.min(clip.bottom, innerHeight);
-    if (point.y < top || point.y >= bottom) {
-      content.scrollTop += point.y - (top + bottom) / 2;
-      matrix = map.getScreenCTM();
-      if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    const clip = stage.getBoundingClientRect();
+    if (point.x < clip.left || point.x >= clip.right || point.y < clip.top || point.y >= clip.bottom) {
+      throw new Error('MAP_REGION_OUTSIDE_STAGE');
     }
-    return new DOMPoint(world.x, world.y).matrixTransform(matrix).toJSON() as { x: number; y: number };
+    return point.toJSON() as { x: number; y: number };
   }, point);
   await page.mouse.click(screen.x, screen.y);
 }
@@ -85,7 +81,7 @@ describe('інтерактивна мапа', () => {
   });
 
   it('вибирає області, зберігає вибір під час панорамування і підтримує масштаб', async () => {
-    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
@@ -159,7 +155,7 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it('продовжує перетягування після повторного рендеру', async () => {
-    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
@@ -194,7 +190,7 @@ describe('інтерактивна мапа', () => {
       await page.locator('.mapa-svg').waitFor();
       const point = await page.locator('.mapa-svg').evaluate((svg) => {
         const bounds = svg.getBoundingClientRect();
-        const content = svg.closest('.app-content');
+        const content = svg.closest('.app-stage');
         if (!content) throw new Error('MAP_CONTENT_MISSING');
         const clip = content.getBoundingClientRect();
         for (let y = Math.max(bounds.top, clip.top, 0) + 4; y < Math.min(bounds.bottom, clip.bottom, innerHeight) - 4; y += 8) {
@@ -206,10 +202,10 @@ describe('інтерактивна мапа', () => {
         }
         throw new Error('MAP_VISIBLE_REGION_MISSING');
       });
-      expect(await page.locator('.app-content').evaluate((element) => element.scrollTop)).toBe(0);
+      expect(await page.locator('.app-stage').evaluate((element) => element.scrollTop)).toBe(0);
       await page.mouse.click(point.x, point.y);
       await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
-      expect(await page.locator('.app-content').evaluate((element) => element.scrollTop)).toBe(0);
+      expect(await page.locator('.app-stage').evaluate((element) => element.scrollTop)).toBe(0);
       const details = await page.locator('[data-sheet="mapa"]').evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: innerHeight };
@@ -220,7 +216,7 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it('вибирає Львівську область зі списку на мобільному екрані', async () => {
-    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
@@ -245,7 +241,7 @@ describe('інтерактивна мапа', () => {
       const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
       const point = await svg.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
-        const content = element.closest('.app-content');
+        const content = element.closest('.app-stage');
         if (!content) throw new Error('MAP_CONTENT_MISSING');
         const clip = content.getBoundingClientRect();
         const left = Math.max(bounds.left, 0);
@@ -281,7 +277,7 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it('обирає області дотиком без зміщення мапи та хибних кліків', async () => {
-    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
@@ -337,15 +333,14 @@ describe('інтерактивна мапа', () => {
           id !== 'UA-43' || Math.hypot(x - centerX, y - centerY) * scale >= 44);
         const screen = await svg.evaluate((element, point) => {
           const map = element as SVGSVGElement;
-          const content = map.closest<HTMLElement>('.app-content');
+          const stage = map.closest<HTMLElement>('.app-stage');
           const matrix = map.getScreenCTM();
-          if (!content || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
-          const location = new DOMPoint(point.x, point.y).matrixTransform(matrix);
-          const clip = content.getBoundingClientRect();
-          content.scrollTop += location.y - (clip.top + clip.bottom) / 2;
-          const updated = map.getScreenCTM();
-          if (!updated) throw new Error('MAP_SCREEN_MATRIX_MISSING');
-          const result = new DOMPoint(point.x, point.y).matrixTransform(updated);
+          if (!stage || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+          const result = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+          const clip = stage.getBoundingClientRect();
+          if (result.x < clip.left || result.x >= clip.right || result.y < clip.top || result.y >= clip.bottom) {
+            throw new Error('MAP_REGION_OUTSIDE_STAGE');
+          }
           return { x: result.x, y: result.y };
         }, world);
         await page.touchscreen.tap(screen.x, screen.y);
@@ -386,7 +381,12 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it.each([852, 1280])('орендує каталогове поле та зберігає дельту на viewport %i', async (width) => {
-    const page = await browser.newPage({ viewport: { width, height: width === 1280 ? 800 : 393 } });
+    const page = await browser.newPage({
+      viewport: { width, height: width === 1280 ? 800 : 393 },
+      isMobile: width === 852,
+      hasTouch: width === 852,
+      ...(width === 852 ? { deviceScaleFactor: 2 as const } : {}),
+    });
     try {
       const initial = createInitialState(42, 'UA-05');
       const catalog = selectFieldCatalog(initial);

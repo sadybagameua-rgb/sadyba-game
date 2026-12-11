@@ -186,7 +186,12 @@ describe('працівники й переглядач техніки', () => {
       const state = createStaffedState();
       const worker = state.workers.find((item) => item.specialtyId === 'S-04')!;
       worker.fatiguePct = 85;
-      const page = await browser.newPage({ viewport, hasTouch: viewport.width === 852 });
+      const page = await browser.newPage({
+        viewport,
+        isMobile: viewport.width === 852,
+        hasTouch: viewport.width === 852,
+        ...(viewport.width === 852 ? { deviceScaleFactor: 2 as const } : {}),
+      });
       try {
         await seed(page, state);
         await page.goto(`${url}#/pratsivnyky`);
@@ -230,7 +235,7 @@ describe('працівники й переглядач техніки', () => {
   }, 30_000);
 
   it('вміщується на телефоні й має достатні цілі', async () => {
-    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seed(page, createStaffedState());
       await page.goto(`${url}#/pratsivnyky`);
