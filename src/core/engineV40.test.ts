@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
-import { applyCropDay, soilSupply } from './agronomy';
+import { applyCropDay, fertilizerNeedKgAiPerHa, soilSupply } from './agronomy';
 import { createInitialStateV40 } from './initialStateV40';
 import {
   advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40ParcelCommand, executeV40SetupCommand,
@@ -12,6 +12,9 @@ import { isRainBlocked, weatherForDate } from './weather';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { marketPrice } from './market';
 import { advanceOfflineTimeV40 } from '../ui/gameClock';
+import { selectLoopStep } from '../ui/selectors/loopStep';
+import { deserializeSaveV40, serializeSaveV40 } from './save';
+import { mergeV39IntoV40, projectV40ToV39 } from './saveV40Migration';
 
 describe('симуляція додаткових полів v40', () => {
   it('оновлює водний баланс стартового поля і в періоді без культури', () => {
@@ -251,7 +254,7 @@ describe('команди господарства v40', () => {
     expect(completed.state.eventLog.some((entry) => entry.includes('План добрив оновлено.'))).toBe(true);
   });
 
-  it('пропускає аналіз ґрунту як збережену дію без витрат і очікування', () => {
+  it('зберігає пропуск аналізу, використовує повну норму і дозволяє аналіз пізніше', async () => {
     const state = createInitialStateV40();
     const rented = executeV40SetupCommand(state, {
       commandKey: 'skip-soil-rent', commandType: 'RENT_FIELD',
@@ -263,10 +266,21 @@ describe('команди господарства v40', () => {
     });
 
     expect(skipped.ok).toBe(true);
-    expect(skipped.state.fields[0]).toMatchObject({ stage: 'FALLOW', soilAnalyzed: true });
+    expect(skipped.state.fields[0]).toMatchObject({ stage: 'FALLOW', soilAnalyzed: false, soilAnalysisSkipped: true });
     expect(skipped.state.balance.UAH).toBe(rented.state.balance.UAH);
     expect(skipped.state.activeTasks).toHaveLength(0);
     expect(skipped.events[0]).toContain('пропущено');
+    const restored = await deserializeSaveV40(await serializeSaveV40(skipped.state));
+    const merged = mergeV39IntoV40(restored, projectV40ToV39(restored));
+    expect(merged.fields[0]?.soilAnalysisSkipped).toBe(true);
+    expect(selectLoopStep(merged, 'C-08').id).toBe('CROP');
+    expect(fertilizerNeedKgAiPerHa(merged.fields[0]!, 'C-08')).toEqual({ n: 40, p: 60, k: 60 });
+    const analysis = executeV40SetupCommand(merged, {
+      commandKey: 'analyze-after-skip', commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: merged.gameMinute,
+    });
+    expect(analysis.ok).toBe(true);
+    expect(analysis.state.fields[0]).toMatchObject({ soilAnalyzed: false, soilAnalysisSkipped: false, stage: 'SOIL_ANALYSIS' });
   });
 
   it('відхиляє закупівлю, яка не відповідає кратності паковання', () => {
