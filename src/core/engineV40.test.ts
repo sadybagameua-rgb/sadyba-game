@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
 import { createInitialStateV40 } from './initialStateV40';
-import { advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40SetupCommand } from './engineV40';
+import {
+  advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40ParcelCommand, executeV40SetupCommand,
+} from './engineV40';
 import { startFieldRentUah } from './lease';
 import { quoteOperation } from './operations';
 import { isRainBlocked, weatherForDate } from './weather';
+import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 
 describe('симуляція додаткових полів v40', () => {
   it('просуває ріст і водний баланс поля за його добовими кроками', () => {
@@ -31,6 +34,38 @@ describe('симуляція додаткових полів v40', () => {
 });
 
 describe('команди господарства v40', () => {
+  it('створює v40-поле під час оренди ділянки й зберігає витрати після купівлі', () => {
+    const initial = createInitialStateV40(20260301, 'UA-32');
+    initial.balance.UAH = 1_000_000_000;
+    const parcel = selectFieldCatalog(initial).find((field) => field.tier === 'T1' && field.mode === 'free');
+    if (!parcel) throw new Error('FREE_T1_PARCEL_MISSING');
+
+    const rented = executeV40ParcelCommand(initial, {
+      commandKey: 'rent-parcel-v40',
+      commandType: 'RENT_PARCEL',
+      payload: { parcelId: parcel.id },
+      issuedAtGameMinute: 0,
+    }, selectFieldCatalog(initial));
+    expect(rented.ok).toBe(true);
+    expect(rented.state.fields).toHaveLength(2);
+    const rentedField = rented.state.fields.find((field) => field.fieldId === parcel.id);
+    expect(rentedField).toMatchObject({
+      tenure: 'LEASED',
+      leaseUntilMinute: assumptions.parcelRentTermGameMinutes,
+    });
+    const rentCost = rentedField?.cycle.costs.RENT;
+
+    const purchased = executeV40ParcelCommand(rented.state, {
+      commandKey: 'buy-parcel-v40',
+      commandType: 'BUY_PARCEL',
+      payload: { parcelId: parcel.id },
+      issuedAtGameMinute: 0,
+    }, selectFieldCatalog(rented.state));
+    expect(purchased.ok).toBe(true);
+    expect(purchased.state.fields.find((field) => field.fieldId === parcel.id))
+      .toMatchObject({ tenure: 'OWNED', leaseUntilMinute: null, cycle: { costs: { RENT: rentCost } } });
+  });
+
   it('купує вводи партіями та списує їх за середньозваженою собівартістю', () => {
     let state = createInitialStateV40();
     const firstPurchase = executeV40SetupCommand(state, {

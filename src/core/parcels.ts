@@ -1,5 +1,5 @@
 import { assumptions } from './config';
-import type { WorldState } from './types';
+import type { WorldState, WorldStateV40 } from './types';
 import { INITIAL_SEASON_YEAR } from './initialState';
 import type { FieldInstance, TierId } from '../data/fields/schema';
 
@@ -16,11 +16,15 @@ export const PARCEL_TIER_RULES: Record<TierId, {
   T7: { buy: false, unlock: 'progress-4' },
 };
 
-export function isTierUnlocked(state: WorldState, tier: TierId): boolean {
+export function isTierUnlocked(state: WorldState | WorldStateV40, tier: TierId): boolean {
   switch (PARCEL_TIER_RULES[tier].unlock) {
     case 'start': return true;
     case 'progress-1':
-      return state.field.previousCropId !== null || state.seasonYear > INITIAL_SEASON_YEAR;
+      return ('cycleHistory' in state && state.cycleHistory.length > 0)
+        || ('fields' in state
+          ? state.fields.some((field) => field.previousCropId !== null)
+          : state.field.previousCropId !== null)
+        || state.seasonYear > INITIAL_SEASON_YEAR;
     case 'progress-2': return state.developmentStage >= 2;
     case 'progress-3': return state.developmentStage >= 3;
     case 'progress-4': return false;
@@ -38,7 +42,7 @@ export function selectStartParcelId(catalog: readonly FieldInstance[], startObla
 
 export type ParcelMode = 'free' | 'rented' | 'owned' | 'busy';
 
-export function parcelMode(state: WorldState, catalog: readonly FieldInstance[], field: FieldInstance): ParcelMode {
+export function parcelMode(state: WorldState | WorldStateV40, catalog: readonly FieldInstance[], field: FieldInstance): ParcelMode {
   if (field.id === selectStartParcelId(catalog, state.catalog.startOblastId)) return 'busy';
   return state.catalog.parcels[field.id]?.mode ?? field.mode;
 }
@@ -60,7 +64,10 @@ export type ParcelBlock =
   | 'INSUFFICIENT_FUNDS';
 
 export function checkParcelAction(
-  state: WorldState, catalog: readonly FieldInstance[] | undefined, parcelId: string, kind: 'rent' | 'buy',
+  state: WorldState | WorldStateV40,
+  catalog: readonly FieldInstance[] | undefined,
+  parcelId: string,
+  kind: 'rent' | 'buy',
 ): { ok: true; field: FieldInstance; costUah: number } | { ok: false; code: ParcelBlock } {
   if (!catalog) return { ok: false, code: 'FIELD_CATALOG_NOT_READY' };
   const field = catalog.find((item) => item.id === parcelId);

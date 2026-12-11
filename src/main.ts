@@ -11,7 +11,7 @@ import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
 import {
-  advanceNonHomeFields, executeV40FieldOperation, executeV40Sale, executeV40SetupCommand,
+  advanceNonHomeFields, executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
 } from './core/engineV40';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
@@ -469,6 +469,11 @@ function syncClock(now: number): boolean {
 }
 
 function executeAppCommand(command: Command | CommandV40) {
+  if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
+    return executeV40ParcelCommand(
+      stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40),
+    );
+  }
   if (command.commandType === 'BUY_INPUT' || command.commandType === 'ADVISER_SET'
     || command.commandType === 'ADVISER_TIP_SEEN') {
     return executeV40SetupCommand(stateV40, command);

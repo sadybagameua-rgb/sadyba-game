@@ -9,8 +9,11 @@ import { getField } from './fields';
 import { executeCommand } from './engine';
 import { fieldRentUah } from './lease';
 import { marketPrice } from './market';
+import { createParcelField } from './fields';
+import { checkParcelAction } from './parcels';
 import { mergeV39IntoV40, projectV40ToV39 } from './saveV40Migration';
 import { weatherForDate } from './weather';
+import type { FieldInstance } from '../data/fields/schema';
 import type {
   CommandV40, FieldTaskV40, InputId, OperationId, WorldStateV40,
 } from './types';
@@ -21,6 +24,7 @@ type SetupCommand = Extract<CommandV40, {
 type FieldOperationCommand = Extract<CommandV40, {
   commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
 }>;
+type ParcelCommand = Extract<CommandV40, { commandType: 'RENT_PARCEL' | 'BUY_PARCEL' }>;
 
 export interface CommandResultV40 {
   ok: boolean;
@@ -144,6 +148,49 @@ export function executeV40SetupCommand(
     event = 'Пораду агронома закрито.';
   }
 
+  recordWorldEvent(state, event);
+  return { ok: true, code: 'OK', state, events: [event] };
+}
+
+export function executeV40ParcelCommand(
+  current: WorldStateV40,
+  command: ParcelCommand,
+  catalog: readonly FieldInstance[] | undefined,
+): CommandResultV40 {
+  if (current.processedCommandKeys.includes(command.commandKey)) {
+    return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
+  }
+  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
+  const kind = command.commandType === 'RENT_PARCEL' ? 'rent' : 'buy';
+  const checked = checkParcelAction(current, catalog, command.payload.parcelId, kind);
+  if (!checked.ok) return rejectV40(current, checked.code);
+
+  const state = structuredClone(current);
+  const mode = kind === 'rent' ? 'rented' : 'owned';
+  let field = state.fields.find((item) => item.fieldId === checked.field.id);
+  if (!field) {
+    field = createParcelField(checked.field, mode, state.gameMinute, state.seed);
+    state.fields.push(field);
+  } else {
+    field.tenure = mode === 'rented' ? 'LEASED' : 'OWNED';
+    field.leaseUntilMinute = mode === 'rented'
+      ? state.gameMinute + assumptions.parcelRentTermGameMinutes : null;
+  }
+  if (mode === 'rented') field.cycle.costs.RENT += checked.costUah;
+  state.catalog.parcels[field.fieldId] = { mode, since: state.gameMinute };
+  state.balance.UAH -= checked.costUah;
+  state.ledger.push({
+    key: command.commandKey,
+    minute: state.gameMinute,
+    kind: 'EXPENSE',
+    currency: 'UAH',
+    amount: checked.costUah,
+    description: kind === 'rent' ? `Оренда ділянки ${field.fieldId} на рік` : `Купівля ділянки ${field.fieldId}`,
+  });
+  state.processedCommandKeys.push(command.commandKey);
+  const event = kind === 'rent'
+    ? `Ділянку ${field.fieldId} орендовано на рік за ${checked.costUah} UAH.`
+    : `Ділянку ${field.fieldId} придбано за ${checked.costUah} UAH.`;
   recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: [event] };
 }
