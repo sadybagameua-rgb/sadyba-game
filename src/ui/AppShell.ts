@@ -2,7 +2,6 @@ import type { WorldState } from '../core/types';
 import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
-import { selectNewsTicker } from './selectors/newsTicker';
 import { getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
 import { renderBadge } from './components/Badge';
@@ -13,6 +12,7 @@ import { renderStatTile } from './components/StatTile';
 import { selectNavigation } from './selectors/navigation';
 import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
+import { escapeHtml } from './html';
 
 export function renderAppShell(
   state: WorldState,
@@ -21,11 +21,11 @@ export function renderAppShell(
   selectedFieldId?: string | null,
   polyaOptions: PolyaPanelOptions = {},
   hudExpanded = false,
+  notifications: { unreadJournal?: number; toasts?: string; eventPill?: string } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
-  const latestNews = selectNewsTicker(state, 1)[0];
-  const navigation = selectNavigation(state, window.location.hash, { unreadJournal: 0 });
+  const navigation = selectNavigation(state, window.location.hash, { unreadJournal: notifications.unreadJournal ?? 0 });
   const isDesktop = document.documentElement.dataset.layout === 'desktop';
   const sectionName: Record<string, string> = {
     tekhnika: 'Техніка',
@@ -108,8 +108,8 @@ export function renderAppShell(
       <nav class="app-nav" data-ui-chrome aria-label="Розділи гри">
         <div class="app-nav-track" role="list">${primaryItems}<span class="nav-divider" aria-hidden="true"></span><div class="desktop-more">${desktopMoreItems}</div>${mobileMore}</div>
       </nav>
-      <div class="toast-region" data-ui-chrome aria-live="polite"></div>
-      <button type="button" class="event-pill" data-ui-chrome data-event-pill${latestNews ? '' : ' hidden'}>${latestNews ? `${latestNews.time} · ${latestNews.text}` : ''}</button>
+      <div class="toast-region" data-ui-chrome aria-live="polite">${notifications.toasts ?? ''}</div>
+      <button type="button" class="event-pill" data-ui-chrome data-event-pill data-action="open-journal"${notifications.eventPill ? '' : ' hidden'}>${escapeHtml(notifications.eventPill ?? '')}</button>
       ${overlays}
     </div>`;
 }

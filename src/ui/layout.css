@@ -127,6 +127,8 @@
 .toast-region { position: absolute; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); right: calc(var(--drawer-width-phone) + var(--space-s)); display: grid; gap: var(--toast-gap); width: min(var(--toast-width), calc(100vw - var(--nav-rail-width) - var(--drawer-width-phone) - var(--space-xl))); pointer-events: none; }
 .toast { pointer-events: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); color: var(--text); }
 .toast-close, .toast-action { min-width: 44px; min-height: 44px; }
+.toast-close { float: right; border: 0; background: transparent; color: var(--text); }
+.toast-action { margin-inline-start: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--color-accent-subtle-bg); color: var(--text); }
 .event-pill { position: absolute; z-index: var(--z-chrome); bottom: calc(var(--safe-bottom) + var(--space-m)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); max-width: min(52vw, 520px); overflow: hidden; padding: var(--space-s) var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius-round); background: var(--glass-hud); color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .event-pill[hidden] { display: none; }
 .skip-link { z-index: calc(var(--z-rotate) + 1); }

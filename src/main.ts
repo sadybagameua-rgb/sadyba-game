@@ -28,6 +28,8 @@ import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
+import { renderToast } from './ui/components/Toast';
+import { countUnread, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
 import { registerServiceWorker } from './pwa/register';
@@ -66,6 +68,13 @@ let estateDrawerOpen = false;
 let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
+let toastQueue: ToastEntry[] = [];
+let toastTimer: number | null = null;
+let toastSequence = 0;
+let eventPillTimer: number | null = null;
+let eventPillSignature = '';
+let eventPillText = '';
+let lastToastSaveError = '';
 let journalReturnFocusKey = 'journal-open';
 let drawerReturnFocusKey = 'estate-open';
 let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
@@ -81,6 +90,66 @@ let sceneLoading: Promise<void> | null = null;
 let sceneFailed = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
+const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
+const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
+let journalSeenMinute = Number.isFinite(storedSeenMinute) && sessionStorage.getItem(JOURNAL_SEEN_KEY) !== null
+  ? storedSeenMinute : null;
+
+function scheduleToastExpiry(): void {
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  const expiries = toastQueue
+    .filter((toast) => toast.autoDismissMs > 0)
+    .map((toast) => toast.createdAt + toast.autoDismissMs);
+  const nextExpiry = Math.min(...expiries);
+  if (!Number.isFinite(nextExpiry)) {
+    toastTimer = null;
+    return;
+  }
+  toastTimer = window.setTimeout(() => {
+    toastTimer = null;
+    toastQueue = nextToasts(toastQueue, Date.now());
+    render();
+  }, Math.max(0, nextExpiry - Date.now()));
+}
+
+function enqueueToast(input: {
+  kind: ToastKind;
+  text: string;
+  autoDismissMs: number;
+  action?: ToastEntry['action'];
+}): void {
+  const now = Date.now();
+  toastQueue = nextToasts([...toastQueue, {
+    id: `toast-${now}-${toastSequence++}`,
+    ...input,
+    createdAt: now,
+  }], now);
+  scheduleToastExpiry();
+}
+
+function currentAbsoluteGameMinute(): number {
+  const midnight = Date.parse(`${state.calendarDate}T00:00:00Z`);
+  return Math.floor(midnight / 60_000) + state.gameMinute % 1440;
+}
+
+function markJournalSeen(): void {
+  journalSeenMinute = currentAbsoluteGameMinute();
+  sessionStorage.setItem(JOURNAL_SEEN_KEY, String(journalSeenMinute));
+}
+
+function syncEventPill(): void {
+  const latest = selectNewsTicker(state, 1)[0];
+  const signature = latest ? JSON.stringify(latest) : '';
+  if (signature === eventPillSignature) return;
+  eventPillSignature = signature;
+  eventPillText = latest
+    ? `${latest.date && latest.time ? `${formatHudDate(latest.date, Number(latest.time.slice(0, 2)) * 60 + Number(latest.time.slice(3, 5)))} · ` : ''}${latest.text}`
+    : '';
+  if (eventPillTimer !== null) window.clearTimeout(eventPillTimer);
+  eventPillTimer = latest
+    ? window.setTimeout(() => { eventPillTimer = null; eventPillText = ''; render(); }, 5000)
+    : null;
+}
 
 function updateLayout(): void {
   const width = window.innerWidth;
@@ -204,6 +273,7 @@ function persist(): Promise<void> {
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
       writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
       saveError = '';
+      lastToastSaveError = '';
     } catch (error) {
       saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
       render();
@@ -216,6 +286,7 @@ function syncClock(now: number): boolean {
   const result = advanceElapsedTime(state, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
+    enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
     return false;
   }
   state = result.state;
@@ -242,10 +313,15 @@ function issue(command: Command, refresh = true, save = true): boolean {
       state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
       if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
     }
-    notice = result.events.at(-1) ?? notice;
+    const commandNotice = result.events.at(-1);
+    if (commandNotice) {
+      notice = commandNotice;
+      enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 5000 });
+    }
     if (save) void persist();
   } else {
     notice = messageForCode(result.code);
+    enqueueToast({ kind: 'warning', text: notice, autoDismissMs: 5000 });
     if (save && state.gameMinute !== previousMinute) void persist();
   }
   if (refresh) render();
@@ -285,6 +361,13 @@ function formatCalendarDate(date: string): string {
 
 function render(): void {
   const appRoot = getRoot();
+  toastQueue = nextToasts(toastQueue, Date.now());
+  if (saveError && saveError !== lastToastSaveError) {
+    lastToastSaveError = saveError;
+    enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
+  }
+  syncEventPill();
+  scheduleToastExpiry();
   if (startChoicePending) {
     const scene = document.querySelector<HTMLElement>('#scene-layer');
     if (scene) scene.hidden = true;
@@ -297,7 +380,7 @@ function render(): void {
     return;
   }
   if (window.location.hash !== '#/polya') fieldMachinesOpenId = null;
-  const navScrollLeft = appRoot.querySelector<HTMLElement>('.bottom-nav-track')?.scrollLeft ?? 0;
+  const navScrollLeft = appRoot.querySelector<HTMLElement>('.app-nav-track')?.scrollLeft ?? 0;
   const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
   const drawerScrollTop = appRoot.querySelector<HTMLElement>('.estate-content')?.scrollTop ?? 0;
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
@@ -348,6 +431,19 @@ function render(): void {
     const progress = Math.max(0, Math.min(100, value));
     return `<div class="quest-progress" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="transform:scaleX(${progress / 100})"></span></div>`;
   };
+  const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
+  const activeSection = getSectionFromHash(window.location.hash);
+  const canShowEventPill = ['dvir', 'polya', 'mapa'].includes(activeSection)
+    && !journalOpen && !settingsOpen && !fieldMachinesOpenId
+    && document.documentElement.dataset.rotate !== 'needed';
+  const toastMarkup = toastQueue.map((toast) => renderToast({
+    id: toast.id,
+    kind: toast.kind,
+    text: toast.text,
+    actionLabel: toast.action?.label,
+    actionAttr: toast.action?.attr,
+    autoDismissMs: toast.autoDismissMs,
+  })).join('');
 
   const legacyScreen = `
     <div class="yard-screen legacy-screen">
@@ -458,7 +554,7 @@ function render(): void {
             return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${batch.skuCode} · ${batch.qualityPct}% якості${batch.reservedTons > 0 ? ` · ${batch.reservedTons.toFixed(3)} т у рейсі` : ''}</small></div><strong>${availableTons.toFixed(2)} т вільно</strong><button class="sell-button" data-sell="${batch.batchId}" ${availableTons <= 0 ? 'disabled' : ''}>Продати</button></div>`;
           }).join('') : '<p class="empty-state">Поки що порожньо. Перша партія з’явиться після жнив.</p>'}
         </section>
-        <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div>${notice ? `<p class="notice" role="status">${notice}</p>` : ''}${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}</section>
+        <section class="panel log-panel"><div class="panel-heading"><div><p class="eyebrow">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div></div><div class="event-list">${[...state.eventLog].slice(-4).reverse().map((event) => `<p><span class="event-dot"></span>${event}</p>`).join('')}</div></section>
       </section>
       <footer class="controls"><div><span class="control-indicator ${state.isPaused ? 'paused' : ''}"></span><span>${state.isPaused ? 'На паузі' : 'Час іде природно'}</span></div><div class="control-actions"><button class="secondary-button" data-action="pause">${state.isPaused ? 'Продовжити' : 'Пауза'}</button><button class="secondary-button" data-action="save">Зберегти</button></div></footer>
     </div>
@@ -469,7 +565,6 @@ function render(): void {
   const emptyQuest = quests.find((quest) => quest.kind === 'empty');
   const gameScreen = `
     <main class="premium-yard" id="yard-dashboard">
-      ${offlineSummary || notice ? `<div class="premium-message" role="status" aria-live="polite">${offlineSummary || notice}</div>` : ''}
       <div class="premium-layout">
         <aside class="yard-glass yard-side-left" aria-labelledby="farm-statistics-title">
           <div class="yard-panel-title"><div><p class="yard-kicker">ГОСПОДАРСТВО</p><h2 id="farm-statistics-title">Статистика господарства</h2></div></div>
@@ -495,9 +590,7 @@ function render(): void {
             ${goal.disabled ? '<p class="goal-unavailable">Дія зараз недоступна: перевірте умови, кошти, погоду та поточні роботи.</p>' : ''}
           </article>
           <div class="yard-panel-title event-heading"><div><p class="yard-kicker">ГОСПОДАРСЬКИЙ ЖУРНАЛ</p><h2>Останні події</h2></div><button type="button" class="icon-button" data-action="open-journal" data-focus-key="journal-open" aria-label="Відкрити журнал подій">${icon('news', 19)}</button></div>
-          <div class="premium-events">${tickerItems.map((event) => `<p><time>${event.date} ${event.time}</time> · ${event.text}</p>`).join('') || `<p>${state.eventLog.at(-1) ?? 'Подій поки немає.'}</p>`}</div>
-          ${notice ? `<p class="notice" role="status">${notice}</p>` : ''}
-          ${saveError ? `<p class="error" role="alert">${saveError}</p>` : ''}
+          <div class="premium-events">${tickerItems.map((event) => `<p>${event.date && event.time ? `<time>${formatHudDate(event.date, Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)))}</time> · ` : ''}${event.text}</p>`).join('') || '<p>Подій поки немає.</p>'}</div>
         </aside>
       </div>
       <div class="yard-actions" aria-label="Дії господарства">
@@ -517,7 +610,7 @@ function render(): void {
       <button type="button" class="journal-backdrop" data-action="close-journal" aria-label="Закрити журнал подій"></button>
       <div class="journal-dialog" role="dialog" aria-modal="true" aria-labelledby="journal-title">
         <header class="journal-dialog-header"><h2 id="journal-title">Журнал подій</h2><button type="button" class="dialog-close" data-action="close-journal" data-focus-key="journal-close" aria-label="Закрити журнал">${icon('close', 20)}</button></header>
-        <div class="journal-list">${selectNewsTicker(state, 50).map((event) => `<article class="journal-entry"><time>${event.date} · ${event.time}</time><p>${event.text}</p></article>`).join('') || '<p class="empty-state">Записів у журналі поки немає.</p>'}</div>
+        <div class="journal-list">${selectNewsTicker(state, 50).map((event) => `<article class="journal-entry">${event.date && event.time ? `<time>${formatHudDate(event.date, Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)))}</time>` : ''}<p>${event.text}</p></article>`).join('') || '<p class="empty-state">Подій поки немає.</p>'}</div>
       </div>
     </section>
   `;
@@ -527,7 +620,11 @@ function render(): void {
       : `<div class="field-machines-overlay"><div class="field-machines-dialog" role="dialog" aria-modal="true" aria-label="Техніка на полі"><header class="field-machines-header"><h2>Техніка на полі</h2><button type="button" class="field-machines-close" data-action="close-field-machines" data-focus-key="field-machines-close" aria-label="Закрити вікно">${icon('close', 24)}</button></header><div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div></div></div>`
       : '')
     + (settingsOpen ? renderSettingsDialog(undefined, getInstallState()) : ''), selectedFieldId,
-  { selectedCropId, notice, saveError }, hudDetailsOpen);
+  { selectedCropId, notice, saveError }, hudDetailsOpen, {
+    unreadJournal,
+    toasts: toastMarkup,
+    eventPill: canShowEventPill ? eventPillText : '',
+  });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
   if (fieldMachinesOpenId || settingsOpen || journalOpen) {
@@ -715,6 +812,7 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-journal"]').forEach((button) => {
     button.addEventListener('click', () => {
       journalReturnFocusKey = button.dataset.focusKey ?? 'journal-open';
+      markJournalSeen();
       journalOpen = true;
       focusAfterRenderKey = 'journal-close';
       render();
@@ -725,6 +823,15 @@ function render(): void {
       journalOpen = false;
       focusAfterRenderKey = journalReturnFocusKey;
       render();
+    });
+    appRoot.querySelectorAll<HTMLButtonElement>('.toast-close').forEach((button) => {
+      button.addEventListener('click', () => {
+        const toastId = button.closest<HTMLElement>('[data-toast]')?.dataset.toast;
+        if (!toastId) return;
+        toastQueue = toastQueue.filter((toast) => toast.id !== toastId);
+        scheduleToastExpiry();
+        render();
+      });
     });
   });
   navTrack?.addEventListener('keydown', (event) => {
@@ -1016,6 +1123,15 @@ function startGame(): void {
   } else {
     state = offline.state;
     offlineSummary = offline.summary ?? '';
+    if (offlineSummary) {
+      enqueueToast({
+        kind: 'info',
+        text: `Поки вас не було: ${offlineSummary}`,
+        autoDismissMs: 8000,
+        action: { label: 'Журнал', attr: 'data-action="open-journal"' },
+      });
+      offlineSummary = '';
+    }
   }
   render();
   if (!saveDisabled) void persist();

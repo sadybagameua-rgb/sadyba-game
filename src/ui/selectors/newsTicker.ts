@@ -7,13 +7,16 @@ export interface NewsTickerItem {
 }
 
 const EVENT_PATTERN = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) — (.+)$/;
+const DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}\s/;
 
 export function selectNewsTicker(state: WorldState, limit: number): NewsTickerItem[] {
   if (!Number.isInteger(limit) || limit <= 0) return [];
   return state.eventLog
     .map((entry) => {
       const match = EVENT_PATTERN.exec(entry);
-      if (!match) return null;
+      if (!match) return entry.trim() && !DATE_PREFIX_PATTERN.test(entry)
+        ? { date: '', time: '', text: entry }
+        : null;
       const timestamp = new Date(`${match[1]}T${match[2]}:00Z`);
       if (!Number.isFinite(timestamp.getTime())
         || timestamp.toISOString().slice(0, 10) !== match[1]
