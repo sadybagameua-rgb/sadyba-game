@@ -135,6 +135,7 @@ export function executeV40SetupCommand(
       amount: assumptions.soilAnalysisCostUah, description: 'Аналіз ґрунту',
     });
     field.cycle.costs.SOIL += assumptions.soilAnalysisCostUah;
+    field.soilAnalysisSkipped = false;
     field.stage = 'SOIL_ANALYSIS';
     event = `Аналіз ґрунту на ${field.fieldId} розпочато.`;
   } else if (command.commandType === 'SKIP_SOIL_ANALYSIS') {
@@ -145,9 +146,8 @@ export function executeV40SetupCommand(
     if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId)) {
       return rejectV40(current, 'FIELD_BUSY');
     }
-    field.soilAnalyzed = true;
-    field.stage = 'FALLOW';
-    event = `Аналіз ґрунту на ${field.fieldId} пропущено; для плану використано розрахункові запаси.`;
+    field.soilAnalysisSkipped = true;
+    event = `Аналіз ґрунту на ${field.fieldId} пропущено; для плану використано повну норму добрив.`;
   } else if (command.commandType === 'ADVISER_SET') {
     state.adviser.enabled = command.payload.enabled;
     if (command.payload.resetSeen) state.adviser.seenTipIds = [];
