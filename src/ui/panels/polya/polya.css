@@ -361,6 +361,7 @@
   font-size: var(--type-label);
   font-weight: 600;
   letter-spacing: var(--tracking-field-positive);
+  white-space: nowrap;
 }
 
 .polya-rotation-strip p {
