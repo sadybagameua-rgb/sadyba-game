@@ -238,8 +238,8 @@ export function selectDevelopment(state: WorldState): DevelopmentView {
   const freightTruck = state.machines.some((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
   const activeDelivery = state.activeTask?.kind === 'DELIVERY' ? `У дорозі · ${state.activeTask.quantityTons.toFixed(3)} т` : null;
   const routeStatus = activeDelivery ?? (!freightTruck
-    ? 'Потрібна справна вантажівка M-22.'
-    : !driverHired ? 'Потрібен водій S-04.' : 'Готовий до відправлення.');
+    ? 'Потрібна справна вантажівка.'
+    : !driverHired ? 'Потрібен водій вантажного транспорту.' : 'Готовий до відправлення.');
   return {
     stage: state.developmentStage,
     stageName: state.developmentStage === 1 ? 'Початкове господарство' : getDevelopmentStage(state.developmentStage).name,

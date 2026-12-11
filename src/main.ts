@@ -5,7 +5,7 @@ import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
-import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
+import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
@@ -17,10 +17,11 @@ import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { bindSadybaPanel } from './ui/panels/sadyba/bindSadybaPanel';
-import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
+import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
+import { escapeHtml } from './ui/html';
 import { countUnread, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
@@ -31,6 +32,7 @@ import './ui/layout.css';
 import './ui/yard.css';
 import './ui/panels/polya/polya.css';
 import './ui/panels/sadyba/sadyba.css';
+import './ui/panels/settings/settings.css';
 
 const SAVE_KEY = 'sadyba.save.v39';
 const BACKUP_KEY = 'sadyba.save.v39.backup';
@@ -132,6 +134,44 @@ function currentAbsoluteGameMinute(): number {
 function markJournalSeen(): void {
   journalSeenMinute = currentAbsoluteGameMinute();
   sessionStorage.setItem(JOURNAL_SEEN_KEY, String(journalSeenMinute));
+}
+
+function renderJournalSheet(currentState: WorldState): string {
+  const events = selectNewsTicker(currentState, 50);
+  const days = new Map<string, { title: string; events: typeof events }>();
+  for (const event of events) {
+    const key = event.date || 'undated';
+    const day = days.get(key) ?? {
+      title: event.date ? formatGameDate(event.date) : 'Інші події',
+      events: [],
+    };
+    day.events.push(event);
+    days.set(key, day);
+  }
+  const content = [...days.values()].map((day) => `
+    <section class="journal-day">
+      <h3>${escapeHtml(day.title)}</h3>
+      ${day.events.map((event) => `<article class="journal-entry">
+        ${event.time ? `<time datetime="${event.date}T${event.time}:00Z">${event.time}</time>` : ''}
+        <p>${escapeHtml(event.text)}</p>
+      </article>`).join('')}
+    </section>
+  `).join('') || '<p class="empty-state">Подій поки немає.</p>';
+  return `<div class="journal-sheet-overlay">
+    <button type="button" class="sheet-scrim" data-action="close-journal" aria-label="Закрити журнал подій"></button>
+    ${renderSheet({
+      id: 'journal',
+      title: 'Журнал подій',
+      titleId: 'journal-title',
+      state: 'full',
+      size: 'narrow',
+      modal: true,
+      closable: true,
+      closeAction: 'close-journal',
+      closeLabel: 'Закрити журнал',
+      content: `<div class="journal-list">${content}</div>`,
+    })}
+  </div>`;
 }
 
 function syncEventPill(): void {
@@ -370,15 +410,7 @@ function render(): void {
     autoDismissMs: toast.autoDismissMs,
   })).join('');
 
-  const overlays = `
-    <section class="journal-overlay" ${journalOpen ? '' : 'hidden'} aria-hidden="${!journalOpen}">
-      <button type="button" class="journal-backdrop" data-action="close-journal" aria-label="Закрити журнал подій"></button>
-      <div class="journal-dialog" role="dialog" aria-modal="true" aria-labelledby="journal-title">
-        <header class="journal-dialog-header"><h2 id="journal-title">Журнал подій</h2><button type="button" class="dialog-close" data-action="close-journal" data-focus-key="journal-close" aria-label="Закрити журнал">${icon('close', 20)}</button></header>
-        <div class="journal-list">${selectNewsTicker(state, 50).map((event) => `<article class="journal-entry">${event.date && event.time ? `<time>${formatHudDate(event.date, Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)))}</time>` : ''}<p>${event.text}</p></article>`).join('') || '<p class="empty-state">Подій поки немає.</p>'}</div>
-      </div>
-    </section>
-  `;
+  const overlays = journalOpen ? renderJournalSheet(state) : '';
   appRoot.innerHTML = renderAppShell(state, overlays
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
@@ -389,7 +421,11 @@ function render(): void {
         closable: true, modal: true, closeAction: 'close-field-machines', closeLabel: 'Закрити вікно',
       })}</div>`
       : '')
-    + (settingsOpen ? renderSettingsDialog(undefined, getInstallState()) : ''), selectedFieldId,
+    + (settingsOpen ? renderSettingsSheet(
+      undefined,
+      getInstallState(),
+      document.documentElement.dataset.layout === 'desktop' ? 'desktop' : 'phone',
+    ) : ''), selectedFieldId,
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
     unreadJournal,
     toasts: toastMarkup,
@@ -570,7 +606,8 @@ function render(): void {
       hudDetailsOpen = !hudDetailsOpen;
       render();
     });
-    appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-fullscreen"]')?.addEventListener('click', () => {
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-action="toggle-fullscreen"]').forEach((fullscreenButton) => {
+      fullscreenButton.addEventListener('click', () => {
       void (async () => {
         try {
           if (document.fullscreenElement) {
@@ -584,6 +621,7 @@ function render(): void {
         }
         render();
       })();
+      });
     });
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-settings"]').forEach((settingsButton) => {
       settingsButton.addEventListener('click', () => {
@@ -594,10 +632,12 @@ function render(): void {
       render();
       });
     });
-    appRoot.querySelector<HTMLButtonElement>('[data-action="close-settings"]')?.addEventListener('click', () => {
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-settings"]').forEach((closeButton) => {
+      closeButton.addEventListener('click', () => {
       settingsOpen = false;
       focusAfterRenderKey = settingsReturnFocusKey;
       render();
+      });
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-install-button]')?.addEventListener('click', () => {
@@ -688,7 +728,7 @@ document.addEventListener('keydown', (event) => {
     }
     if (settingsOpen) {
       settingsOpen = false;
-      focusAfterRenderKey = 'settings-open';
+      focusAfterRenderKey = settingsReturnFocusKey;
       render();
       return;
     }
@@ -708,7 +748,7 @@ document.addEventListener('keydown', (event) => {
 
   if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !moreOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    moreOpen ? '#more-sheet' : settingsOpen ? '.settings-dialog' : '.journal-dialog',
+    moreOpen ? '#more-sheet' : settingsOpen ? '#settings-sheet' : '#journal-sheet',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
