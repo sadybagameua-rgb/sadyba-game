@@ -137,9 +137,10 @@ describe('навігація v3 та налаштування', () => {
       await page.goto(`${url}#/tekhnika/kupivlia`);
       await page.locator('[data-fleet-offer="M-11"]').waitFor();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
-      await expect.poll(() => page.evaluate((saveKey) => localStorage.getItem(saveKey), key)).not.toBeNull();
-      const state = JSON.parse((await page.evaluate((saveKey) => localStorage.getItem(saveKey), key))!).state;
-      expect(state.schemaVersion).toBe(39);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.schemaVersion).toBe(40);
       expect(state).not.toHaveProperty('seasonComplete');
       expect(state.workers.every((worker: { hiredAtMinute: number }) => worker.hiredAtMinute === 0)).toBe(true);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v37'))).toBe(legacy);
