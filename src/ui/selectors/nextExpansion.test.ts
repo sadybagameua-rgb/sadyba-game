@@ -23,4 +23,20 @@ describe('наступна ціль після циклу', () => {
     if (!noFunds) throw new Error('SECOND_FIELD_OPTION_MISSING');
     expect(noFunds.detail).toContain(noFunds.costUah.toLocaleString('uk-UA'));
   });
+
+  it('показує наступне вікно сівби й завершення оренди українською', () => {
+    const state = createInitialStateV40();
+    state.calendarDate = '2026-06-01';
+    const field = state.fields[0]!;
+    field.tenure = 'OWNED';
+    let repeat = selectNextExpansion(state).find((item) => item.id === 'REPEAT_CYCLE')!;
+    expect(repeat.detail).toContain('15 квітня 2027');
+    expect(repeat.detail).not.toContain('2027-04-15');
+
+    field.tenure = 'LEASED';
+    field.leaseUntilMinute = state.gameMinute + 1440;
+    repeat = selectNextExpansion(state).find((item) => item.id === 'REPEAT_CYCLE')!;
+    expect(repeat.detail).toContain('15 квітня 2027');
+    expect(repeat.detail).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
 });

@@ -4,6 +4,7 @@ import { createParcelField } from '../../core/fields';
 import { fieldRentUah } from '../../core/lease';
 import { dateForGameMinute } from '../../core/calendar';
 import { fieldOblasts } from '../../data/fields/schema';
+import { formatGameDate } from '../format';
 import type { WorldStateV40 } from '../../core/types';
 import { selectCropForecast } from './cropForecast';
 
@@ -58,8 +59,8 @@ export function selectNextExpansion(state: WorldStateV40): ExpansionOption[] {
     id: 'REPEAT_CYCLE',
     title: 'Засіяти поле знову',
     detail: repeatRent
-      ? `${leaseDate ? `Оренда спливає ${leaseDate}. ` : ''}Продовжіть її перед наступною сівбою ${nextSowingDate}.`
-      : `Найближче вікно сої: ${nextSowingDate}.`,
+      ? `${leaseDate ? `Оренда спливає ${formatGameDate(leaseDate)}. ` : ''}Продовжіть її перед наступною сівбою ${formatGameDate(nextSowingDate)}.`
+      : `Найближче вікно сої: ${formatGameDate(nextSowingDate)}.`,
     costUah: repeatCost,
     enabled: !repeatRent || state.balance.UAH >= repeatCost,
     parcelId: null,
