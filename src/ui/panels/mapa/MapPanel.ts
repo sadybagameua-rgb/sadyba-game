@@ -4,6 +4,7 @@ import dnipro from '../../../data/geo/dnipro.json';
 import { renderButton } from '../../components/Button';
 import { renderBadge } from '../../components/Badge';
 import { renderSheet } from '../../components/Sheet';
+import { icon } from '../../icons';
 import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
@@ -221,14 +222,14 @@ function captureFieldsPanel(panel: HTMLElement): FieldsPanelState {
   const attribute = active instanceof HTMLElement && panel.contains(active)
     ? attributes.find((name) => active.hasAttribute(name)) : undefined;
   return {
-    scrollTop: panel.querySelector<HTMLElement>('.mapa-field-list')?.scrollTop ?? 0,
+    scrollTop: panel.closest<HTMLElement>('.sheet-body')?.scrollTop ?? 0,
     focus: attribute && active instanceof HTMLElement ? { attribute, value: active.getAttribute(attribute) ?? '' } : null,
   };
 }
 
 function restoreFieldsPanel(panel: HTMLElement, state: FieldsPanelState): void {
-  const list = panel.querySelector<HTMLElement>('.mapa-field-list');
-  if (list) list.scrollTop = state.scrollTop;
+  const body = panel.closest<HTMLElement>('.sheet-body');
+  if (body) body.scrollTop = state.scrollTop;
   if (state.focus) {
     const { attribute, value } = state.focus;
     panel.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
@@ -309,11 +310,13 @@ export function renderMapPanel(options: {
   const catalog = options.state ? selectFieldCatalog(options.state) : [];
   const fieldCount = (id: string): number => catalog.filter((field) => field.oblastId === id).length;
   const controls = [
-    ['zoom-in', 'Збільшити', '+'], ['zoom-out', 'Зменшити', '−'], ['reset', 'Уся мапа', 'Уся мапа'],
-  ].map(([action, label, content]) => renderButton({
+    { action: 'zoom-in', label: 'Збільшити', content: '+' },
+    { action: 'zoom-out', label: 'Зменшити', content: '−' },
+    { action: 'reset', label: 'Уся мапа', content: icon('map', 20) },
+  ].map(({ action, label, content }) => renderButton({
     className: 'mapa-control mapa-map-control',
-    attributes: ` data-map-control="${action}" aria-label="${label}"`,
-    content: content ?? '',
+    attributes: ` data-map-control="${action}" aria-label="${label}" title="${label}"`,
+    content,
   })).join('');
   const regions = map.regions.map(({ id, name, path }) => `
     <path class="mapa-region" data-region="${id}"${id === startOblastId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
@@ -401,12 +404,8 @@ export function mountMapPanel(panel: HTMLElement, {
   resizeObserver?.disconnect();
   resizeObserver = null;
   clearClickGuard();
-  window.removeEventListener('pointermove', movePointer);
-  window.removeEventListener('pointerup', finishPointer);
-  window.removeEventListener('pointercancel', finishPointer);
   if (hintTimer !== null) clearTimeout(hintTimer);
   hintTimer = null;
-  pointers.clear();
   startId = startOblastId;
   getWorldState = getState;
   issueCommand = issue;
@@ -421,6 +420,8 @@ export function mountMapPanel(panel: HTMLElement, {
     hasInitialView = true;
   }
   let fieldsPanel: HTMLElement | null = null;
+  let sheetDragStart: Point | null = null;
+  let sheetDragPointer: number | null = null;
   const updateLabels = (): void => {
     const scale = pixelsPerMapUnit(svg);
     if (scale <= 0) return;
@@ -527,8 +528,9 @@ export function mountMapPanel(panel: HTMLElement, {
   };
   const closeSheet = (): void => {
     if (!displayedOblastId) return;
+    const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(displayedOblastId)}"]`);
     select(null);
-    svg.focus({ preventScroll: true });
+    (region ?? svg).focus({ preventScroll: true });
   };
   renderSelectedSheet();
   if (pendingFieldsPanelState && fieldsPanel) {
@@ -554,6 +556,39 @@ export function mountMapPanel(panel: HTMLElement, {
       keepSelectedVisible();
       updateView();
     }
+  });
+  sheetHost.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const handle = target.closest<HTMLElement>('[data-sheet-toggle]');
+    if (!handle) return;
+    sheetDragStart = { x: event.clientX, y: event.clientY };
+    sheetDragPointer = event.pointerId;
+    handle.setPointerCapture(event.pointerId);
+  });
+  sheetHost.addEventListener('pointerup', (event) => {
+    if (!sheetDragStart || sheetDragPointer !== event.pointerId) return;
+    const deltaY = event.clientY - sheetDragStart.y;
+    sheetDragStart = null;
+    sheetDragPointer = null;
+    if (Math.abs(deltaY) < 48) return;
+    if (deltaY > 0) {
+      if (mapSheetState === 'full') {
+        mapSheetState = 'half';
+        renderSelectedSheet();
+        keepSelectedVisible();
+        updateView();
+      } else closeSheet();
+    } else {
+      mapSheetState = 'full';
+      renderSelectedSheet();
+      keepSelectedVisible();
+      updateView();
+    }
+  });
+  sheetHost.addEventListener('pointercancel', () => {
+    sheetDragStart = null;
+    sheetDragPointer = null;
   });
   sheetHost.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !displayedOblastId) return;
@@ -586,7 +621,6 @@ export function mountMapPanel(panel: HTMLElement, {
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
-    dismissHint();
     if (pointers.size === 0) {
       window.addEventListener('pointermove', movePointer);
       window.addEventListener('pointerup', finishPointer);
@@ -615,14 +649,14 @@ export function mountMapPanel(panel: HTMLElement, {
   }, { passive: false });
   const action = (name: string): void => {
     const scale = pxPerUnit();
-    const step = 120;
+    const rect = svg.getBoundingClientRect();
     switch (name) {
       case 'zoom-in': view = zoomAt(view, 1.5, { x: view.cx, y: view.cy }); break;
       case 'zoom-out': view = zoomAt(view, 1 / 1.5, { x: view.cx, y: view.cy }); break;
-      case 'left': view = panByPixels(view, step, 0, scale); break;
-      case 'right': view = panByPixels(view, -step, 0, scale); break;
-      case 'up': view = panByPixels(view, 0, step, scale); break;
-      case 'down': view = panByPixels(view, 0, -step, scale); break;
+      case 'left': view = panByPixels(view, rect.width * 0.1, 0, scale); break;
+      case 'right': view = panByPixels(view, -rect.width * 0.1, 0, scale); break;
+      case 'up': view = panByPixels(view, 0, rect.height * 0.1, scale); break;
+      case 'down': view = panByPixels(view, 0, -rect.height * 0.1, scale); break;
       case 'reset': view = fullView(mapInsets(svg, panel)); break;
       case 'clear': select(null); break;
     }

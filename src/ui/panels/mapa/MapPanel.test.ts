@@ -37,4 +37,15 @@ describe('мапа України', () => {
     expect(countMarkerPoints(selected)).toBe(catalog.filter(({ oblastId }) => oblastId === 'UA-05' || oblastId === 'UA-46').length);
     expect(selected).toContain('Вінницька · 89');
   });
+
+  it('показує аркуш лише для вибраної області й плаваюче керування', () => {
+    const state = createInitialState(42, 'UA-32');
+    const unselected = renderMapPanel({ state, startOblastId: 'UA-32', selectedOblastId: null });
+    const selected = renderMapPanel({ state, startOblastId: 'UA-32', selectedOblastId: 'UA-32' });
+    expect(unselected).not.toContain('data-sheet="mapa"');
+    expect(selected).toContain('data-sheet="mapa"');
+    expect(selected).toContain('Стартова область');
+    expect(selected).toContain('data-map-legend-toggle');
+    expect(selected).toContain('aria-label="Уся мапа"');
+  });
 });

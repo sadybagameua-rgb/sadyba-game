@@ -85,14 +85,14 @@ describe('інтерактивна мапа', () => {
   });
 
   it('вибирає області, зберігає вибір під час панорамування і підтримує масштаб', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       const svg = page.locator('.mapa-svg');
-      const details = page.locator('.mapa-details');
+      const details = page.locator('[data-sheet="mapa"]');
       const initialBox = await svg.getAttribute('viewBox');
       expect(await page.locator('[data-start="true"]').count()).toBe(1);
       expect(await page.locator('[data-region="UA-05"]').getAttribute('data-start')).toBe('true');
@@ -107,6 +107,10 @@ describe('інтерактивна мапа', () => {
       await page.locator('[data-region="UA-05"]').focus();
       await page.keyboard.press('Enter');
       await expect.poll(() => details.innerText()).toContain(counts['UA-05'].name);
+      await svg.focus();
+      const beforeArrow = await svg.getAttribute('viewBox');
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(beforeArrow);
       await page.getByRole('button', { name: 'Збільшити' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(initialBox);
       const zoomedBox = await svg.getAttribute('viewBox');
@@ -125,13 +129,37 @@ describe('інтерактивна мапа', () => {
       await page.keyboard.up('Control');
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(beforeWheel);
       await page.getByRole('button', { name: 'Уся мапа' }).click();
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(zoomedBox);
+      await page.locator('[data-sheet-close="mapa"]').focus();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(0);
+      expect(await page.locator('[data-region][aria-pressed="true"]').count()).toBe(0);
+      await page.getByRole('button', { name: 'Уся мапа' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).toBe(initialBox);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally { await page.close(); }
   }, 30_000);
 
+  it('зберігає вибір і масштаб під час зміни розміру вікна', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      const svg = page.locator('.mapa-svg');
+      await svg.waitFor();
+      await clickRegion(page, 'UA-05');
+      await page.getByRole('button', { name: 'Збільшити' }).click();
+      const zoomBefore = Number((await svg.getAttribute('viewBox'))?.split(' ')[2]);
+      await page.setViewportSize({ width: 852, height: 393 });
+      await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(1);
+      await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
+      await expect.poll(async () => Number((await svg.getAttribute('viewBox'))?.split(' ')[2])).toBeCloseTo(zoomBefore, 2);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('продовжує перетягування після повторного рендеру', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
@@ -182,7 +210,7 @@ describe('інтерактивна мапа', () => {
       await page.mouse.click(point.x, point.y);
       await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
       expect(await page.locator('.app-content').evaluate((element) => element.scrollTop)).toBe(0);
-      const details = await page.locator('.mapa-details').evaluate((element) => {
+      const details = await page.locator('[data-sheet="mapa"]').evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: innerHeight };
       });
@@ -192,14 +220,15 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it('вибирає Львівську область зі списку на мобільному екрані', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const button = page.locator('[data-region-pick="UA-46"]');
-      await button.click();
-      await expect.poll(() => page.locator('.mapa-details').innerText()).toContain(counts['UA-46'].name);
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => page.locator('[data-sheet="mapa"]').innerText()).toContain(counts['UA-46'].name);
       expect(await button.getAttribute('aria-pressed')).toBe('true');
       expect(await page.locator('[data-region="UA-46"]').getAttribute('aria-pressed')).toBe('true');
     } finally { await page.close(); }
@@ -230,13 +259,13 @@ describe('інтерактивна мапа', () => {
         throw new Error('MAP_VISIBLE_REGION_MISSING');
       });
       await page.mouse.click(point.x, point.y);
-      const details = page.locator('.mapa-details');
+      const details = page.locator('[data-sheet="mapa"]');
       const fields = page.locator('.mapa-fields-panel');
       await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
       expect(topBefore).toBeGreaterThanOrEqual(0);
       expect(topBefore).toBeLessThanOrEqual(800);
-      expect(await details.innerText()).toContain('довідкове');
+      expect(await details.innerText()).toContain('Довідкова');
       const bounds = await details.evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: innerHeight };
@@ -252,29 +281,35 @@ describe('інтерактивна мапа', () => {
   }, 30_000);
 
   it('обирає області дотиком без зміщення мапи та хибних кліків', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: true });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
-      const button = page.locator('[data-region-pick="UA-05"]');
-      await button.scrollIntoViewIfNeeded();
       const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
-      await button.click();
+      const world = regionPoint('UA-05');
+      const screen = await svg.evaluate((element, point) => {
+        const matrix = (element as SVGSVGElement).getScreenCTM();
+        if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+        return new DOMPoint(point.x, point.y).matrixTransform(matrix).toJSON() as { x: number; y: number };
+      }, world);
+      await page.touchscreen.tap(screen.x, screen.y);
       await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
       const layout = await page.evaluate(() => {
         const svg = document.querySelector<SVGSVGElement>('.mapa-svg');
-        const details = document.querySelector<HTMLElement>('.mapa-details');
-        if (!svg || !details) throw new Error('MAP_PANEL_MISSING');
+        if (!svg) throw new Error('MAP_PANEL_MISSING');
         return [...document.querySelectorAll<HTMLButtonElement>('[data-region-pick]')].map((item) => {
           item.click();
+          const details = document.querySelector<HTMLElement>('[data-sheet="mapa"]');
+          if (!details) throw new Error('MAP_SHEET_MISSING');
+          const bounds = details.getBoundingClientRect();
           return {
             id: item.dataset.regionPick,
             top: svg.getBoundingClientRect().top,
-            fits: details.scrollHeight <= details.clientHeight,
+            fits: bounds.top >= 0 && bounds.bottom <= innerHeight,
           };
         });
       });
@@ -295,7 +330,8 @@ describe('інтерактивна мапа', () => {
         const centerY = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
         const scale = await svg.evaluate((element) => {
           const map = element as SVGSVGElement;
-          return map.getBoundingClientRect().width / map.viewBox.baseVal.width;
+          const bounds = map.getBoundingClientRect();
+          return Math.min(bounds.width / map.viewBox.baseVal.width, bounds.height / map.viewBox.baseVal.height);
         });
         const world = regionPoint(id, (x, y) =>
           id !== 'UA-43' || Math.hypot(x - centerX, y - centerY) * scale >= 44);
@@ -329,11 +365,12 @@ describe('інтерактивна мапа', () => {
       await page.locator('.mapa-svg').waitFor();
       await clickRegion(page, 'UA-05');
       const list = page.locator('.mapa-field-list');
-      await list.scrollIntoViewIfNeeded();
-      const id = await list.evaluate((element) => {
+      const body = page.locator('[data-sheet="mapa"] .sheet-body');
+      await body.scrollIntoViewIfNeeded();
+      const id = await body.evaluate((element) => {
         element.scrollTop = 600;
         const bounds = element.getBoundingClientRect();
-        const button = [...element.querySelectorAll<HTMLButtonElement>('[data-field-pick]')]
+        const button = [...element.querySelectorAll<HTMLButtonElement>('.mapa-field-list [data-field-pick]')]
           .find((item) => {
             const rect = item.getBoundingClientRect();
             return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
@@ -343,13 +380,13 @@ describe('інтерактивна мапа', () => {
       });
       const row = list.locator(`[data-field-pick="${id}"]`);
       await row.click();
-      expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       expect(await row.evaluate((element) => document.activeElement === element)).toBe(true);
     } finally { await page.close(); }
   }, 30_000);
 
-  it.each([390, 1280])('орендує каталогове поле та зберігає дельту на viewport %i', async (width) => {
-    const page = await browser.newPage({ viewport: { width, height: width === 1280 ? 800 : 844 } });
+  it.each([852, 1280])('орендує каталогове поле та зберігає дельту на viewport %i', async (width) => {
+    const page = await browser.newPage({ viewport: { width, height: width === 1280 ? 800 : 393 } });
     try {
       const initial = createInitialState(42, 'UA-05');
       const catalog = selectFieldCatalog(initial);
@@ -363,8 +400,7 @@ describe('інтерактивна мапа', () => {
       }, await serializeSave(initial));
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
-      if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
-      else await clickRegion(page, 'UA-05');
+      await clickRegion(page, 'UA-05');
       const fields = page.locator('.mapa-fields-panel');
       const startRow = fields.locator(`[data-field-pick="${startParcelId}"]`);
       await expect.poll(() => startRow.count()).toBe(1);
@@ -401,8 +437,7 @@ describe('інтерактивна мапа', () => {
           .every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
 
       await page.reload();
-      if (width <= 760) await page.locator('[data-region-pick="UA-05"]').click();
-      else await clickRegion(page, 'UA-05');
+      await clickRegion(page, 'UA-05');
       await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
       await expect.poll(() => page.locator(`.mapa-fields-panel [data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
     } finally { await page.close(); }
