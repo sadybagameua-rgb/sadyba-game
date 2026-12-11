@@ -2,11 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { getMarketEntry } from '../data/catalog';
 import { dateForGameMinute } from './calendar';
 import { assumptions } from './config';
-import { anchorPrice, applyMarketTrade, catchUpMarket, corridor, createInitialMarket, MARKET_IDS, seasonFactor, stepMarketDay } from './market';
+import { createInitialState } from './initialState';
+import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
+import { anchorPrice, applyMarketTrade, catchUpMarket, corridor, createInitialMarket, MARKET_IDS, marketPrice, seasonFactor, stepMarketDay } from './market';
 
 const dateOf = (day: number) => dateForGameMinute(day * 1440);
 
 describe('живий ринок', () => {
+  it('плавно переводить ціну води, яєць і насіння ячменю зі старого збереження', () => {
+    const state = createInitialState(42);
+    state.legacyPriceTransition = { startGameMinute: state.gameMinute };
+    const newEggPrice = state.market.prices['SKU-64'];
+
+    expect(legacyWaterPrice(state, 20.36)).toBe(45);
+    expect(marketPrice(state, 'SKU-64')).toBe(4200);
+    expect(legacySeedPrice(state, 'C-03', 14700)).toBe(13800);
+
+    state.gameMinute += 15 * 24 * 60;
+    expect(legacyWaterPrice(state, 20.36)).toBe(32.68);
+    expect(marketPrice(state, 'SKU-64')).toBe(Number(((4200 + newEggPrice) / 2).toFixed(2)));
+    expect(legacySeedPrice(state, 'C-03', 14700)).toBe(14250);
+
+    state.gameMinute += 15 * 24 * 60;
+    expect(legacyWaterPrice(state, 20.36)).toBe(20.36);
+    expect(marketPrice(state, 'SKU-64')).toBe(newEggPrice);
+    expect(legacySeedPrice(state, 'C-03', 14700)).toBe(14700);
+  });
+
   it('відтворює сезонність та опорні ціни на дату джерела', () => {
     const barley = getMarketEntry('C-03');
     expect(seasonFactor(null, dateOf(0))).toBe(1);

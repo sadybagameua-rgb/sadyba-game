@@ -94,7 +94,7 @@ export function applyMarketTrade(market: MarketState, id: MarketId, signedVolume
 
 export function marketPrice(state: Pick<WorldState, 'market' | 'gameMinute' | 'legacyPriceTransition'>, id: MarketId): number {
   const price = state.market.prices[id];
-  return id === 'SKU-55' || id === 'SKU-60' || id === 'C-03'
+  return id === 'SKU-55' || id === 'SKU-60' || id === 'C-03' || id === 'SKU-64'
     ? legacyTransitionPrice(state, id, price)
     : price;
 }

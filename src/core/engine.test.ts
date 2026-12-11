@@ -174,6 +174,20 @@ describe('ядро SADYBA', () => {
     });
     expect(restored.ledger.at(-1)?.amount).toBe(11800);
     restored = run(restored, {
+      commandKey: 'OLD-WATER', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-59', quantity: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(45);
+    restored.eggBatches.push({
+      batchId: 'EGG-OLD', quantityThousands: 1,
+      harvestedAtMinute: restored.gameMinute, expiresAtMinute: restored.gameMinute + 20_000,
+    });
+    restored = run(restored, {
+      commandKey: 'OLD-EGGS', commandType: 'SELL_EGGS',
+      payload: { batchId: 'EGG-OLD', quantityThousands: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(4200);
+    restored = run(restored, {
       commandKey: 'OLD-BARLEY', commandType: 'SELL_BATCH',
       payload: { batchId: 'BARLEY-OLD', quantityTons: 1 }, issuedAtGameMinute: restored.gameMinute,
     });

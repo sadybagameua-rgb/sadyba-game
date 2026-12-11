@@ -1,6 +1,7 @@
 import { assumptions } from './config';
 import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, weatherKind } from './weather';
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
+import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
 import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
@@ -425,7 +426,7 @@ export function executeCommand(
     if (!isWithinSowingWindow(command.payload.cropId, state.calendarDate)) return reject(current, 'OUTSIDE_SOWING_WINDOW');
     if (state.weather === 'RAIN' || state.field.moisturePct > 85) return reject(current, 'WEATHER_BLOCKED');
     const crop = getCrop(command.payload.cropId);
-    const costPerHa = crop.seedRateKgPerHa * crop.seedPriceUahPerTon / 1000;
+    const costPerHa = crop.seedRateKgPerHa * legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon) / 1000;
     const cost = costPerHa * state.field.areaHa;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.cropId = command.payload.cropId;
@@ -691,7 +692,7 @@ export function executeCommand(
     if (currentQuantity + command.payload.quantity > capacity + 1e-9) return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     const price = isFeed
       ? command.payload.quantity / 1000 * marketPrice(state, 'SKU-60')
-      : command.payload.quantity * resource.priceUah;
+      : command.payload.quantity * legacyWaterPrice(state, resource.priceUah);
     if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
     if (isFeed) state.feedStockKg = Number((state.feedStockKg + command.payload.quantity).toFixed(3));
     else state.waterStockCubicMeters = Number((state.waterStockCubicMeters + command.payload.quantity).toFixed(6));

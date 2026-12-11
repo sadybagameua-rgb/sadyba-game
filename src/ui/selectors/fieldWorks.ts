@@ -1,4 +1,5 @@
 import { assumptions } from '../../core/config';
+import { legacySeedPrice } from '../../core/legacyPrices';
 import { operatorBlockCode } from '../../core/staffing';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop, getMachine, type CropDefinition } from '../../data/catalog';
@@ -48,7 +49,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
   }
   const requiredFuelLiters = fuelLiters === null ? null : Number(fuelLiters.toFixed(3));
   const rentCost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
-  const costPerHa = crop.seedRateKgPerHa * crop.seedPriceUahPerTon / 1000;
+  const costPerHa = crop.seedRateKgPerHa * legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon) / 1000;
   const seedCost = costPerHa * field.areaHa;
   const harvestCost = definition ? 0 : assumptions.contractorCostPerHaUah * field.areaHa;
   const makeWork = (

@@ -1,4 +1,5 @@
 import { assumptions } from '../../core/config';
+import { legacySeedPrice } from '../../core/legacyPrices';
 import { operatorBlockCode } from '../../core/staffing';
 import type { Command, WorldState } from '../../core/types';
 import {
@@ -73,7 +74,7 @@ export function selectNextGoal(state: WorldState, selectedCropId: FieldCropId = 
     const selectedCrop = getCrop(selectedCropId);
     const cropInWindow = sowDate >= selectedCrop.sowingWindow.start && sowDate <= selectedCrop.sowingWindow.end;
     const cropName = cropInWindow ? selectedCrop.name : `Вікно ${selectedCrop.name.toLowerCase()} ще не настало`;
-    const costPerHa = selectedCrop.seedRateKgPerHa * selectedCrop.seedPriceUahPerTon / 1000;
+    const costPerHa = selectedCrop.seedRateKgPerHa * legacySeedPrice(state, selectedCrop.id, selectedCrop.seedPriceUahPerTon) / 1000;
     const cost = costPerHa * state.field.areaHa;
     return {
       title: 'Оберіть культуру й засійте поле',

@@ -1,5 +1,6 @@
 import { assumptions } from '../../core/config';
 import { marketPrice } from '../../core/market';
+import { legacySeedPrice } from '../../core/legacyPrices';
 import type { ActiveTask, Field, WorldState } from '../../core/types';
 import { getCrop, type CropDefinition } from '../../data/catalog';
 
@@ -75,7 +76,7 @@ function selectField(field: Field, activeTask: ActiveTask | null, state: WorldSt
       basePriceUahPerTon: crop.basePriceUahPerTon,
       marketPriceUahPerTon: marketPrice(state, crop.id),
       seedSku: crop.seedSku,
-      seedPriceUahPerTon: crop.seedPriceUahPerTon,
+      seedPriceUahPerTon: legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon),
       assumption: 'assumption' in crop ? String(crop.assumption) : null,
     } : null,
     activeTask: task,
