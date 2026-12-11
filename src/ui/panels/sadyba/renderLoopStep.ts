@@ -4,7 +4,11 @@ import { escapeHtml } from '../../html';
 import { messageForCode } from '../../messageForCode';
 import type { LoopStepView } from '../../selectors/loopStep';
 
-export function renderLoopStepCard(view: LoopStepView, selectedCropId: string): string {
+export function renderLoopStepCard(
+  view: LoopStepView,
+  selectedCropId: string,
+  showDetail = true,
+): string {
   const secondary = view.secondary.slice(0, 2).map((action) => renderButton({
     className: 'goal-secondary',
     attributes: ` ${action.attr}${action.enabled ? '' : ` disabled aria-disabled="true" title="${escapeHtml(messageForCode(action.code ?? 'FIELD_BUSY'))}"`}`,
@@ -30,7 +34,7 @@ export function renderLoopStepCard(view: LoopStepView, selectedCropId: string): 
       <div class="sadyba-step-progress" role="progressbar" aria-label="Прогрес ігрової петлі" aria-valuemin="1" aria-valuemax="${view.total}" aria-valuenow="${view.index}"><span style="transform:scaleX(${view.index / view.total})"></span></div>
     </div>
     <h3 id="loop-step-title">${escapeHtml(view.title)}</h3>
-    ${view.detail ? `<p>${escapeHtml(view.detail)}</p>` : ''}
+    ${showDetail && view.detail ? `<p>${escapeHtml(view.detail)}</p>` : ''}
     ${cropPicker}
     ${renderButton({ className: 'primary-button goal-action', attributes: ` ${view.primary.attr}${disabled}`, content: escapeHtml(view.primary.label) })}
     ${secondary}${next}

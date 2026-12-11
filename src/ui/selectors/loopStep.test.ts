@@ -1,17 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialStateV40 } from '../../core/initialStateV40';
-import { executeV40SetupCommand } from '../../core/engineV40';
-import type { WorldStateV40 } from '../../core/types';
-import { selectLoopStep } from './loopStep';
+import {
+  executeV40FieldOperation, executeV40Sale, executeV40SetupCommand,
+} from '../../core/engineV40';
+import type { CommandV40 } from '../../core/types';
+import { stateAtStep } from '../../testUtils/loopFixture';
+import { selectLoopStep, type LoopStepId } from './loopStep';
 import { renderLoopStepCard } from '../panels/sadyba/renderLoopStep';
 
-function state(): WorldStateV40 {
-  return createInitialStateV40();
+function executePrimary(state: ReturnType<typeof stateAtStep>['state'], command: CommandV40): boolean {
+  if (command.commandType === 'BUY_INPUT' || command.commandType === 'RENT_FIELD'
+    || command.commandType === 'ANALYZE_SOIL' || command.commandType === 'ADVISER_SET'
+    || command.commandType === 'ADVISER_TIP_SEEN') {
+    return executeV40SetupCommand(state, command).ok;
+  }
+  if (command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
+    || command.commandType === 'SPRAY_FIELD' || command.commandType === 'SOW_CROP'
+    || command.commandType === 'HARVEST_FIELD') {
+    return executeV40FieldOperation(state, command).ok;
+  }
+  if (command.commandType === 'SELL_BATCH') return executeV40Sale(state, command).ok;
+  return false;
 }
 
 describe('картка кроку петлі', () => {
   it('показує прогрес, одну основну дію й інформацію про наступну подію', () => {
-    const view = selectLoopStep(state(), 'C-08');
+    const view = selectLoopStep(createInitialStateV40(), 'C-08');
     const html = renderLoopStepCard(view, 'C-08');
     expect(html).toContain(`Крок ${view.index}/12`);
     expect(html.match(/data-action="goal"/g)).toHaveLength(1);
@@ -20,7 +34,7 @@ describe('картка кроку петлі', () => {
   });
 
   it('creates an engine-accepted command for the first step', () => {
-    const current = state();
+    const current = createInitialStateV40();
     const view = selectLoopStep(current, 'C-08');
     expect(view.id).toBe('RENT');
     const command = view.primary.command;
@@ -31,7 +45,7 @@ describe('картка кроку петлі', () => {
   });
 
   it('shows the sowing window as information without a time-advance action', () => {
-    const current = state();
+    const current = createInitialStateV40();
     const field = current.fields[0]!;
     field.tenure = 'LEASED';
     field.soilAnalyzed = true;
@@ -46,7 +60,7 @@ describe('картка кроку петлі', () => {
   });
 
   it('shows the next growth phase as a non-action event hint', () => {
-    const current = state();
+    const current = createInitialStateV40();
     const field = current.fields[0]!;
     field.tenure = 'LEASED';
     field.soilAnalyzed = true;
@@ -62,5 +76,51 @@ describe('картка кроку петлі', () => {
     expect(view.id).toBe('GROW');
     expect(view.nextEvent?.text).toContain('Фаза');
     expect(view.primary.enabled).toBe(false);
+  });
+
+  it('показує обприскування як наступну подію перед відкриттям вікна бур’янів', () => {
+    const fixture = stateAtStep('GROW');
+    const field = fixture.state.fields[0]!;
+    field.progressPct = 0;
+    field.growth!.weedsControlled = false;
+    const view = selectLoopStep(fixture.state, fixture.cropId, field.fieldId, fixture.cropChoiceConfirmed);
+
+    expect(view.id).toBe('GROW');
+    expect(view.detail).toContain('вода');
+    expect(view.nextEvent?.text).toContain('Вікно обприскування');
+    expect(view.primary.enabled).toBe(false);
+  });
+
+  it('приховує довгий detail у peek, залишаючи його в розгорнутій картці', () => {
+    const fixture = stateAtStep('GROW');
+    const view = selectLoopStep(fixture.state, fixture.cropId, 'FIELD-01', fixture.cropChoiceConfirmed);
+    expect(renderLoopStepCard(view, fixture.cropId, false)).not.toContain('вода');
+    expect(renderLoopStepCard(view, fixture.cropId)).toContain('вода');
+  });
+
+  it('не показує часткову закупівельну команду, якщо всього плану не можна оплатити', () => {
+    const fixture = stateAtStep('INPUTS');
+    fixture.state.balance.UAH = 1_000;
+    const view = selectLoopStep(fixture.state, fixture.cropId, 'FIELD-01', fixture.cropChoiceConfirmed);
+    expect(view.primary.enabled).toBe(false);
+    expect(view.primary.command).toBeUndefined();
+    expect(view.primary.commands).toBeUndefined();
+  });
+
+  it.each<LoopStepId>([
+    'RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
+    'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',
+  ])('має стан і команду, узгоджені з рушієм для кроку %s', (stepId) => {
+    const fixture = stateAtStep(stepId);
+    const view = selectLoopStep(
+      fixture.state, fixture.cropId, 'FIELD-01', fixture.cropChoiceConfirmed,
+    );
+    expect(view.id).toBe(stepId);
+    expect(view.index).toBe(['RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
+      'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW'].indexOf(stepId) + 1);
+    expect(view.total).toBe(12);
+    if (view.primary.command) {
+      expect(executePrimary(fixture.state, view.primary.command)).toBe(view.primary.enabled);
+    }
   });
 });

@@ -72,7 +72,7 @@ let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let cropChoiceConfirmed = false;
-let soilAnalysisSkipped = false;
+let soilAnalysisSkippedFieldId: string | null = null;
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
@@ -606,13 +606,17 @@ function render(): void {
     actionAttr: toast.action?.attr,
     autoDismissMs: toast.autoDismissMs,
   })).join('');
-  const loopStateV40 = soilAnalysisSkipped && !stateV40.fields[0]?.soilAnalyzed
-    ? structuredClone(stateV40)
-    : stateV40;
-  if (loopStateV40 !== stateV40 && loopStateV40.fields[0]) loopStateV40.fields[0].soilAnalyzed = true;
   const loopFieldId = stateV40.fields.some((field) => field.fieldId === selectedFieldId)
     ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
     : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
+  const loopField = stateV40.fields.find((field) => field.fieldId === loopFieldId);
+  const loopStateV40 = soilAnalysisSkippedFieldId === loopFieldId && loopField && !loopField.soilAnalyzed
+    ? structuredClone(stateV40)
+    : stateV40;
+  if (loopStateV40 !== stateV40) {
+    const skippedField = loopStateV40.fields.find((field) => field.fieldId === loopFieldId);
+    if (skippedField) skippedField.soilAnalyzed = true;
+  }
   const adviserTip = activeSection === 'dvir' && sadybaSheetState === 'peek'
     ? selectAdviserTip(
       loopStateV40,
@@ -836,7 +840,7 @@ function render(): void {
     loopStep: selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed),
     selectedCropId,
     issue,
-    onSkipSoil: () => { soilAnalysisSkipped = true; render(); },
+    onSkipSoil: () => { soilAnalysisSkippedFieldId = loopFieldId; render(); },
     onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
     onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
     onOpenCropForecast: openCropForecast,
@@ -1181,7 +1185,7 @@ function startGame(): void {
   const startField = stateV40.fields[0];
   if (startField?.cropId === 'C-03' || startField?.cropId === 'C-08') selectedCropId = startField.cropId;
   else if (startField?.previousCropId === 'C-03' || startField?.previousCropId === 'C-08') selectedCropId = startField.previousCropId;
-  cropChoiceConfirmed = Boolean(startField?.cropId || Object.values(stateV40.inputs).some((input) => input.quantity > 0));
+  cropChoiceConfirmed = Boolean(startField?.cropId || startField?.previousCropId);
   normalizeInitialRoute();
   sadybaSheetState = getSectionFromHash(window.location.hash) === 'dvir'
     && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
