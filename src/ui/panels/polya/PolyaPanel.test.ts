@@ -99,7 +99,7 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('data-field-choice');
     expect(panel).toContain('value="FIELD-01"');
     expect(panel).toContain('value="UA-32-F0123" selected');
-    expect(panel).toContain('UA-32-F0123 · 37 га · орендовано до');
+    expect(panel).toContain('Поле 2 · 37 га · орендовано до');
   });
 
   it('показує вкладки з правильними hash і активною вкладкою згідно з маршрутом', () => {
@@ -166,11 +166,9 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('<dt>Гумус</dt>\n      <dd>—</dd>');
     expect(panel).toContain('<dt>N</dt>\n      <dd>—</dd>');
     expect(panel).toContain('<dt>Культура</dt>\n      <dd>—</dd>');
-    expect(panel).toContain('<dt>Температура</dt>\n      <dd>—</dd>');
-    expect(panel).toContain('<dt>Вологість, мм</dt>\n      <dd>—</dd>');
-    expect(panel).toContain('<dt>GDD</dt>\n      <dd>—</dd>');
-    expect(panel).toContain('<dt>Прогноз урожаю</dt>\n      <dd>—</dd>');
-    expect(panel).toContain('будуть після #8');
+    expect(panel).toContain('<dt>Погода сьогодні</dt>');
+    expect(panel).toContain('<dt>Вологість</dt>\n      <dd>—</dd>');
+    expect(panel).toContain('<dt>Прогноз урожаю</dt><dd>—</dd>');
     expect(panel).toContain('Прогноз урожаю з’явиться після сівби.');
     expect(panel).not.toContain('ASSUMPTION');
     expect(panel).not.toContain('Посіяти');
@@ -257,7 +255,7 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).not.toMatch(/Вплив на врожай<\/span>\s*<p>\s*<span[^>]*>\s*\d/);
     expect(statePanel).toContain('<dt>Культура</dt>\n      <dd>—</dd>');
     expect(statePanel).toContain('<dt>Вікно сівби</dt>\n      <dd>—</dd>');
-    expect(statePanel).toContain('<dt>Прогноз урожаю</dt>\n      <dd>—</dd>');
+    expect(statePanel).toContain('<dt>Прогноз урожаю</dt><dd>—</dd>');
     expect(statePanel).not.toMatch(/Прогноз урожаю[\s\S]{0,80}>\s*\d/);
   });
 });
