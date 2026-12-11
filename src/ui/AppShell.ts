@@ -33,6 +33,7 @@ export function renderAppShell(
     selectedCropId?: FieldCropId;
     adviserBubble?: string;
     stateV40?: WorldStateV40;
+    loopStateV40?: WorldStateV40;
     cropChoiceConfirmed?: boolean;
     sadybaSheetState?: 'peek' | 'half' | 'full';
     polyaSheetState?: 'peek' | 'half' | 'full';
@@ -42,6 +43,7 @@ export function renderAppShell(
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
   const stateV40 = notifications.stateV40 ?? migrateToV40(state);
+  const loopStateV40 = notifications.loopStateV40 ?? stateV40;
   const navigation = selectNavigation(state, window.location.hash, { unreadJournal: notifications.unreadJournal ?? 0 });
   const isDesktop = document.documentElement.dataset.layout === 'desktop';
   const sectionName: Record<string, string> = {
@@ -55,14 +57,14 @@ export function renderAppShell(
   if (activeSection === 'dvir') {
     const tab = getSadybaTab(window.location.hash);
     const sheetState = notifications.sadybaSheetState ?? (tab === 'oglyad' ? 'peek' : 'half');
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, stateV40, notifications.cropChoiceConfirmed);
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, loopStateV40, notifications.cropChoiceConfirmed);
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
-    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, stateV40, notifications.cropChoiceConfirmed).loopStep, cropId)}</div>`;
+    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed).loopStep, cropId)}</div>`;
   } else if (activeSection === 'polya') {
-    stageContent = renderPolyaStage(state, selectedFieldId);
-    sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions, notifications.polyaSheetState ?? 'half');
+    stageContent = renderPolyaStage(state, selectedFieldId, stateV40);
+    sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, { ...polyaOptions, stateV40 }, notifications.polyaSheetState ?? 'half');
   } else if (activeSection in sectionName) {
     const title = sectionName[activeSection]!;
     const sectionPanel = `<div id="section-panel" data-section="${activeSection}" aria-busy="true"><p>Завантаження…</p></div>`;

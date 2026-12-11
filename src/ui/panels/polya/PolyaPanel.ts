@@ -1,8 +1,10 @@
-import type { WorldState } from '../../../core/types';
+import type { WorldState, WorldStateV40 } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { renderObjectCard } from '../../components/ObjectCard';
 import { activeFieldMachineTask, isFieldCropId } from '../../fieldConstants';
 import { formatGameDateTime, formatMoney } from '../../format';
+import { formatGameDate } from '../../format';
+import { dateForGameMinute } from '../../../core/calendar';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
 import { formatRain, formatTemperature, selectHomeWeather } from '../../selectors/weather';
 import { renderFieldPlan } from './renderFieldPlan';
@@ -13,9 +15,11 @@ import { escapeHtml } from '../../html';
 import { renderBadge } from '../../components/Badge';
 import { renderSegmented } from '../../components/Segmented';
 import { renderSheet } from '../../components/Sheet';
+import { selectFieldAgronomy } from '../../selectors/fieldAgronomy';
 
 export interface PolyaPanelOptions {
   selectedCropId?: CropDefinition['id'];
+  stateV40?: WorldStateV40;
   notice?: string;
   saveError?: string;
 }
@@ -38,6 +42,16 @@ const STAGE_LABELS: Record<FieldViewModel['stage'], string> = {
 
 function formatArea(areaHa: number): string {
   return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(areaHa);
+}
+
+function fieldChoiceLabel(field: FieldViewModel, stateV40?: WorldStateV40): string {
+  const v40Field = stateV40?.fields.find((item) => item.fieldId === field.fieldId);
+  const name = field.fieldId === 'FIELD-01' ? 'Поле старту' : field.fieldId;
+  const tenure = v40Field?.tenure === 'OWNED' ? 'у власності'
+    : v40Field?.leaseUntilMinute !== null && v40Field?.leaseUntilMinute !== undefined
+      ? `орендовано до ${formatGameDate(dateForGameMinute(v40Field.leaseUntilMinute))}`
+      : field.leased ? 'орендовано' : 'не орендовано';
+  return `${name} · ${formatArea(field.areaHa)} га · ${tenure}`;
 }
 
 function getActiveTab(hash: string): (typeof TABS)[number] {
@@ -115,8 +129,8 @@ function renderMapCrop(field: FieldViewModel, state: WorldState): string {
   `;
 }
 
-export function renderPolyaStage(state: WorldState, selectedFieldId?: string | null): string {
-  const fields = selectFields(state);
+export function renderPolyaStage(state: WorldState, selectedFieldId?: string | null, stateV40?: WorldStateV40): string {
+  const fields = selectFields(state, stateV40);
   if (fields.length === 0) throw new Error('FIELD_VIEW_MISSING');
   const selectedField = fields.find((field) => field.fieldId === selectedFieldId) ?? fields[0];
   if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
@@ -138,7 +152,18 @@ function renderStateRows(rows: Array<[string, string]>): string {
   `).join('');
 }
 
-function renderFieldState(field: FieldViewModel, state: WorldState): string {
+function renderAgronomyMeter(label: string, valuePct: number, detail: string): string {
+  const width = Math.max(0, Math.min(100, valuePct));
+  return `<div class="polya-agronomy-meter">
+    <div><span>${escapeHtml(label)}</span><span>${escapeHtml(detail)}</span></div>
+    <span class="polya-agronomy-track" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${width}">
+      <i style="transform:scaleX(${width / 100})"></i>
+    </span>
+  </div>`;
+}
+
+function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: WorldStateV40): string {
+  const agronomy = stateV40 ? selectFieldAgronomy(stateV40, field.fieldId) : null;
   const status = !field.leased ? 'До оренди' : !field.soilAnalyzed ? 'До аналізу' : 'Ґрунт проаналізовано';
   const readyAt = field.stage === 'GROWING' && field.growthRemainingMinutes > 0
     ? formatGameDateTime(state.calendarDate, state.gameMinute % 1440 + field.growthRemainingMinutes)
@@ -197,16 +222,29 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
           <h2>Культура${field.crop?.assumption ? ' <span class="polya-assumption">ASSUMPTION</span>' : ''}</h2>
           <dl>${renderStateRows(cropRows)}</dl>
         `)}
-        ${renderObjectCard(`
-          <h2>Інші показники</h2>
+        ${renderObjectCard(agronomy ? `
+          <h2>Агрономічний стан</h2>
+          <p>${agronomy.phase.name}${agronomy.phase.nextName ? ` → ${agronomy.phase.nextName}` : ''}</p>
+          <div class="polya-phase-indicator" role="img" aria-label="Фаза ${agronomy.phase.index + 1} з ${agronomy.phase.total}">
+            ${Array.from({ length: agronomy.phase.total }, (_, index) =>
+    `<i class="${index < agronomy.phase.index ? 'is-complete' : index === agronomy.phase.index ? 'is-current' : ''}"></i>`).join('')}
+          </div>
+          <div class="polya-agronomy-meters">
+    ${renderAgronomyMeter('Вода', agronomy.water.pct, `${formatNumber(agronomy.water.mm)} мм · ks ${formatNumber(agronomy.water.ks)} · ${agronomy.water.status}`)}
+    ${renderAgronomyMeter('N', agronomy.nutrients.n, `${agronomy.nutrients.n} %`)}
+    ${renderAgronomyMeter('P', agronomy.nutrients.p, `${agronomy.nutrients.p} %`)}
+    ${renderAgronomyMeter('K', agronomy.nutrients.k, `${agronomy.nutrients.k} %`)}
+          </div>
           <dl>${renderStateRows([
-    ['Температура', '—'],
-    ['Вологість, мм', '—'],
-    ['GDD', '—'],
-    ['Прогноз урожаю', '—'],
+    ['Бур’яни', agronomy.weeds],
+    ['Заморозки', `${agronomy.frostPct} %`],
+    ['Очікуваний урожай', `${formatNumber(agronomy.expectedTons)} т (${formatNumber(agronomy.yieldTPerHa)} т/га)`],
   ])}</dl>
-          <p>Температура, вологість у мм і GDD будуть після #8. Ядро не рахує прогноз урожаю.</p>
-        `, 'polya-state-unavailable')}
+          <p>${escapeHtml(agronomy.factorsText)}</p>
+        ` : stateV40
+    ? '<h2>Агрономічний стан</h2><p>Після сівби тут з’являться фаза, вода, живлення та прогноз урожаю.</p>'
+    : '<h2>Інші показники</h2><dl><div class="polya-state-row"><dt>Прогноз урожаю</dt><dd>—</dd></div></dl><p>Ядро не рахує прогноз урожаю.</p>',
+        stateV40 ? 'polya-state-card' : 'polya-state-unavailable')}
       </div>
     </div>
   `;
@@ -219,7 +257,7 @@ export function renderPolyaPanel(
   options: PolyaPanelOptions = {},
   sheetState: 'peek' | 'half' | 'full' = 'half',
 ): string {
-  const fields = selectFields(state);
+  const fields = selectFields(state, options.stateV40);
   if (fields.length === 0) throw new Error('FIELD_VIEW_MISSING');
   const selectedField = fields.find((field) => field.fieldId === selectedFieldId) ?? fields[0];
   if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
@@ -255,15 +293,19 @@ export function renderPolyaPanel(
         </details>
       </div>`
     : activeTab.id === 'stan'
-      ? renderFieldState(selectedField, state)
+      ? renderFieldState(selectedField, state, options.stateV40)
       : activeTab.id === 'roboty'
-        ? renderFieldWorks(state, selectedField, options.selectedCropId ?? 'C-03')
+        ? renderFieldWorks(state, selectedField, options.selectedCropId ?? 'C-03', options.stateV40)
         : renderFieldHistory(state, selectedField.fieldId);
   return renderSheet({
     id: 'polya',
     title: 'Поля',
     titleId: 'polya-title',
-    headerExtra: `<div class="polya-header-chips" role="group" aria-label="Поточне поле">${chips}</div>`,
+    headerExtra: `<label class="polya-field-choice">Поле
+      <select data-field-choice aria-label="Обрати поле">
+        ${fields.map((field) => `<option value="${escapeHtml(field.fieldId)}"${field.fieldId === selectedField.fieldId ? ' selected' : ''}>${escapeHtml(fieldChoiceLabel(field, options.stateV40))}</option>`).join('')}
+      </select>
+    </label><div class="polya-header-chips" role="group" aria-label="Поточне поле">${chips}</div>`,
     tabs: `<div class="polya-tabs">${tabs}</div>`,
     state: sheetState,
     size: 'wide',

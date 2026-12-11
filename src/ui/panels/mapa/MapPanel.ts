@@ -13,6 +13,7 @@ import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldC
 import { selectStartParcelId } from '../../../core/parcels';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
+import type { WorldStateV40 } from '../../../core/types';
 import type { Command } from '../../../core/types';
 import { clampView, ensureVisible, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapInsets, type MapRect, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
@@ -31,6 +32,8 @@ let gestureView = view;
 let pinch: { view: MapView; points: PointPair } | null = null;
 let dragged = false;
 let getWorldState: (() => WorldState) | null = null;
+let getWorldStateV40: (() => WorldStateV40) | null = null;
+let openField: ((fieldId: string) => void) | null = null;
 let issueCommand: ((command: Command) => boolean) | null = null;
 let displayedOblastId: string | null = null;
 let selectedFieldId: string | null = null;
@@ -176,6 +179,8 @@ function renderFieldsPanel(oblastId = selectedId): string {
   const parcelCard = selectedField && selectedRow ? (() => {
     const actions = selectParcelActions(state, catalog, selectedField.id);
     const selectedMode = modeName[selectedRow.mode];
+    const activeField = getWorldStateV40?.().fields.find((field) =>
+      field.fieldId === selectedField.id && field.tenure !== 'NONE');
     if (pendingParcelAction?.id === selectedField.id) {
       const action = pendingParcelAction.kind === 'rent' ? actions.rent : actions.buy;
       const balanceAfter = pendingParcelAction.kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
@@ -198,6 +203,11 @@ function renderFieldsPanel(oblastId = selectedId): string {
       <p>≈ ціна ${selectedRow.priceTotalUah === null ? '—' : formatMoney(selectedRow.priceTotalUah)} · оренда/рік ${selectedRow.rentTotalUahYear === null ? '—' : formatMoney(selectedRow.rentTotalUahYear)} (${escapeHtml(selectedRow.refLabel)})</p>
       <div class="mapa-parcel-actions">${actionButton('rent', 'Орендувати на рік', actions.rent)}
       ${actionButton('buy', 'Купити', actions.buy)}</div>
+      ${activeField ? renderButton({
+    className: 'mapa-control',
+    attributes: ` data-open-field="${escapeHtml(activeField.fieldId)}"`,
+    content: 'Відкрити поле',
+  }) : ''}
     </section>`;
   })() : '';
   return `${parcelCard}${list}`;
@@ -400,8 +410,14 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, issue,
-}: { startOblastId: string; getState: () => WorldState; issue: (command: Command) => boolean }): void {
+  startOblastId, getState, getStateV40, openField: openFieldCallback, issue,
+}: {
+  startOblastId: string;
+  getState: () => WorldState;
+  getStateV40?: () => WorldStateV40;
+  openField?: (fieldId: string) => void;
+  issue: (command: Command) => boolean;
+}): void {
   resizeObserver?.disconnect();
   resizeObserver = null;
   clearClickGuard();
@@ -409,6 +425,8 @@ export function mountMapPanel(panel: HTMLElement, {
   hintTimer = null;
   startId = startOblastId;
   getWorldState = getState;
+  getWorldStateV40 = getStateV40 ?? null;
+  openField = openFieldCallback ?? null;
   issueCommand = issue;
   selectedId = displayedOblastId;
   panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
@@ -462,6 +480,10 @@ export function mountMapPanel(panel: HTMLElement, {
         refreshFieldsPanel();
         updateLabels();
       }));
+    root.querySelector<HTMLButtonElement>('[data-open-field]')?.addEventListener('click', (event) => {
+      const fieldId = (event.currentTarget as HTMLButtonElement).dataset.openField;
+      if (fieldId) openField?.(fieldId);
+    });
     root.querySelectorAll<HTMLButtonElement>('[data-parcel-action]').forEach((button) =>
       button.addEventListener('click', () => {
         const kind = button.dataset.parcelAction;

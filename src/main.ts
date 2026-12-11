@@ -47,6 +47,7 @@ const SAVE_KEY = 'sadyba.save.v40';
 const BACKUP_KEY = 'sadyba.save.v40.backup';
 const LEGACY_SAVE_KEYS = ['sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
+const SELECTED_FIELD_KEY = 'sadyba.ui.selectedFieldId';
 initInstallPrompt();
 initSoundGestures();
 normalizeInitialRoute();
@@ -73,10 +74,13 @@ let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.locat
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
 let sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
-let selectedFieldId: string | null = null;
+let selectedFieldId: string | null = sessionStorage.getItem(SELECTED_FIELD_KEY);
 let fieldMachinesOpenId: string | null = null;
 let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
 let fieldMachinesLoadError = false;
+let cropForecastFieldId: string | null = null;
+let cropForecastModule: typeof import('./ui/panels/polya/renderCropForecast') | null = null;
+let cropForecastLoadError = false;
 let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
@@ -103,6 +107,21 @@ const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
 let journalSeenMinute = Number.isFinite(storedSeenMinute) && sessionStorage.getItem(JOURNAL_SEEN_KEY) !== null
   ? storedSeenMinute : null;
+
+function openCropForecast(fieldId: string): void {
+  cropForecastFieldId = fieldId;
+  render();
+  if (cropForecastModule) return;
+  cropForecastLoadError = false;
+  void import('./ui/panels/polya/renderCropForecast').then((module) => {
+    cropForecastModule = module;
+    if (cropForecastFieldId === fieldId) render();
+  }).catch((error: unknown) => {
+    console.error('Не вдалося завантажити прогноз культур:', error);
+    cropForecastLoadError = true;
+    if (cropForecastFieldId === fieldId) render();
+  });
+}
 
 function scheduleToastExpiry(): void {
   if (toastTimer !== null) window.clearTimeout(toastTimer);
@@ -235,6 +254,12 @@ function updateMap(): void {
       mountMapPanel(panel, {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
+        getStateV40: () => stateV40,
+        openField: (fieldId) => {
+          selectedFieldId = fieldId;
+          sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+          navigateToSection('polya');
+        },
         issue,
       });
       focusedRoute?.focus({ preventScroll: true });
@@ -555,7 +580,17 @@ function render(): void {
       getInstallState(),
       document.documentElement.dataset.layout === 'desktop' ? 'desktop' : 'phone',
       stateV40.adviser.enabled,
-    ) : ''), selectedFieldId,
+    ) : '')
+    + (cropForecastFieldId
+      ? cropForecastModule
+        ? cropForecastModule.renderCropForecast(stateV40, cropForecastFieldId)
+        : `<div class="crop-forecast-overlay"><button type="button" class="sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>${renderSheet({
+          id: 'crop-forecast', title: 'Прогноз культур', titleId: 'crop-forecast-title',
+          state: 'full', size: 'wide',
+          content: cropForecastLoadError ? 'Не вдалося завантажити прогноз культур.' : 'Завантаження…',
+          closable: true, modal: true, closeAction: 'close-crop-forecast',
+        })}</div>`
+      : ''), selectedFieldId,
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
     unreadJournal,
     toasts: toastMarkup,
@@ -563,7 +598,8 @@ function render(): void {
     moreOpen,
     selectedCropId,
     adviserBubble,
-    stateV40: loopStateV40,
+    stateV40,
+    loopStateV40,
     cropChoiceConfirmed,
     sadybaSheetState,
     polyaSheetState,
@@ -571,7 +607,7 @@ function render(): void {
   });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId || settingsOpen || journalOpen || moreOpen) {
+  if (fieldMachinesOpenId || cropForecastFieldId || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });
   }
@@ -661,11 +697,13 @@ function render(): void {
   bindPolyaPanel({
     root: appRoot,
     state,
+    stateV40,
     selectedCropId,
     selectedFieldId,
     onCropChange: (cropId) => { selectedCropId = cropId; render(); },
     onFieldSelect: (fieldId, focusKey) => {
       selectedFieldId = fieldId;
+      sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
       focusAfterRenderKey = focusKey;
       render();
     },
@@ -686,6 +724,7 @@ function render(): void {
       }
     },
     onTabFocus: (focusKey) => { focusAfterRenderKey = focusKey; },
+    onOpenCropForecast: openCropForecast,
     issue,
   });
 
@@ -698,6 +737,23 @@ function render(): void {
     onSkipSoil: () => { soilAnalysisSkipped = true; render(); },
     onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
     onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
+    onOpenCropForecast: openCropForecast,
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const cropId = button.dataset.cropChoice;
+      if (cropId !== 'C-03' && cropId !== 'C-08') return;
+      selectedCropId = cropId;
+      cropChoiceConfirmed = true;
+      cropForecastFieldId = null;
+      render();
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-close-crop-forecast], [data-sheet-close="crop-forecast"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      cropForecastFieldId = null;
+      render();
+    });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-action]').forEach((button) => {
     button.addEventListener('click', () => {

@@ -11,6 +11,7 @@ export function bindSadybaPanel(options: {
   onSkipSoil: () => void;
   onConfirmCrop: () => void;
   onCropChange: (cropId: FieldCropId) => void;
+  onOpenCropForecast?: (fieldId: string) => void;
 }): void {
   const { root, state, issue } = options;
   root.addEventListener('change', (event) => {
@@ -36,7 +37,10 @@ export function bindSadybaPanel(options: {
       if (alternative?.command) issue(alternative.command);
       return;
     }
-    if (button.hasAttribute('data-open-crop-forecast')) return;
+    if (button.hasAttribute('data-open-crop-forecast')) {
+      options.onOpenCropForecast?.(options.loopStep.fieldId);
+      return;
+    }
     if (button.matches('[data-action="goal"]')) {
       const commands = options.loopStep.primary.commands
         ?? (options.loopStep.primary.command ? [options.loopStep.primary.command] : []);

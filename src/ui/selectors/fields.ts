@@ -1,7 +1,8 @@
 import { assumptions } from '../../core/config';
 import { marketPrice } from '../../core/market';
 import { legacySeedPrice } from '../../core/legacyPrices';
-import type { ActiveTask, Field, WorldState } from '../../core/types';
+import { fieldRentUah } from '../../core/lease';
+import type { ActiveTask, ActiveTaskV40, Field, FieldTaskV40, FieldV40, WorldState, WorldStateV40 } from '../../core/types';
 import { getCrop, type CropDefinition } from '../../data/catalog';
 
 export interface FieldCrop {
@@ -21,7 +22,7 @@ export interface FieldCrop {
 }
 
 export interface FieldViewModel {
-  fieldId: Field['fieldId'];
+  fieldId: string;
   areaHa: number;
   leased: boolean;
   leaseCostUahPerYear: number;
@@ -36,14 +37,14 @@ export interface FieldViewModel {
   cropId: Field['cropId'];
   previousCropId: string | null;
   crop: FieldCrop | null;
-  activeTask: ActiveTask | null;
+  activeTask: ActiveTask | FieldTaskV40 | null;
   temperatureC: null;
   moistureMm: null;
   growingDegreeDays: null;
   yieldForecastTons: null;
 }
 
-function selectField(field: Field, activeTask: ActiveTask | null, state: WorldState): FieldViewModel {
+function selectField(field: Field | FieldV40, activeTask: ActiveTask | FieldTaskV40 | null, state: WorldState, leaseCostUahPerYear: number): FieldViewModel {
   const crop = field.cropId ? getCrop(field.cropId) : null;
   const task = activeTask && activeTask.kind !== 'DELIVERY' && activeTask.targetFieldId === field.fieldId
     ? activeTask
@@ -52,8 +53,8 @@ function selectField(field: Field, activeTask: ActiveTask | null, state: WorldSt
   return {
     fieldId: field.fieldId,
     areaHa: field.areaHa,
-    leased: field.leased,
-    leaseCostUahPerYear: field.areaHa * assumptions.leaseCostPerHaPerYearUah,
+    leased: 'tenure' in field ? field.tenure !== 'NONE' : field.leased,
+    leaseCostUahPerYear,
     soilAnalyzed: field.soilAnalyzed,
     humusPct: field.soilAnalyzed ? field.humusPct : null,
     moisturePct: field.soilAnalyzed ? field.moisturePct : null,
@@ -87,8 +88,13 @@ function selectField(field: Field, activeTask: ActiveTask | null, state: WorldSt
   };
 }
 
-export function selectFields(state: WorldState): FieldViewModel[] {
-  return [selectField(state.field, state.activeTask, state)];
+export function selectFields(state: WorldState, stateV40?: WorldStateV40): FieldViewModel[] {
+  if (!stateV40) return [selectField(state.field, state.activeTask, state, state.field.areaHa * assumptions.leaseCostPerHaPerYearUah)];
+  return stateV40.fields.map((field) => {
+    const activeTask: ActiveTaskV40 | null = stateV40.activeTasks.find((task) =>
+      task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId) ?? null;
+    return selectField(field, activeTask, state, fieldRentUah(field));
+  });
 }
 
 export function selectFieldOblastId(state: WorldState): WorldState['catalog']['startOblastId'] {

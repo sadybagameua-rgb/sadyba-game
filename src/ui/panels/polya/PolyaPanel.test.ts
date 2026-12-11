@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assumptions } from '../../../core/config';
 import { executeCommand } from '../../../core/engine';
 import { createInitialState } from '../../../core/initialState';
+import { createInitialStateV40 } from '../../../core/initialStateV40';
 import type { Command, WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { formatGameDateTime, formatMoney } from '../../format';
@@ -80,6 +81,25 @@ function readyField(): WorldState {
 }
 
 describe('каркас панелі «Поля»', () => {
+  it('показує перемикач для кількох полів v40', () => {
+    const state = createInitialState();
+    const stateV40 = createInitialStateV40();
+    const secondField = {
+      ...stateV40.fields[0]!,
+      fieldId: 'UA-32-F0123',
+      areaHa: 37,
+      tenure: 'LEASED' as const,
+      leaseUntilMinute: 1440,
+    };
+    stateV40.fields.push(secondField);
+    const panel = renderPolyaPanel(state, '#/polya', secondField.fieldId, { stateV40 });
+
+    expect(panel).toContain('data-field-choice');
+    expect(panel).toContain('value="FIELD-01"');
+    expect(panel).toContain('value="UA-32-F0123" selected');
+    expect(panel).toContain('UA-32-F0123 · 37 га · орендовано до');
+  });
+
   it('показує вкладки з правильними hash і активною вкладкою згідно з маршрутом', () => {
     const panel = renderPolyaPanel(createInitialState(), '#/polya/stan');
 
