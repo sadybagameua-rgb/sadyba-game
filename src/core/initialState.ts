@@ -7,6 +7,7 @@ import type { OblastId } from '../data/fields/schema';
 export const INITIAL_SEASON_YEAR = 2026;
 
 export function createInitialState(seed = 20260301, startOblastId: OblastId = 'UA-32'): WorldState {
+  const weatherDay = weatherForDate(seed, startOblastId, assumptions.newGameStartDate);
   return {
     schemaVersion: 39,
     catalog: {
@@ -38,6 +39,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
       soilAnalyzed: false,
       humusPct: assumptions.initialHumusPct,
       moisturePct: assumptions.initialMoisturePct,
+      waterMm: Number((assumptions.initialMoisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)),
       npk: { n: 0, p: 0, k: 0 },
       cropId: null,
       stage: 'FALLOW',
@@ -68,7 +70,8 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     }],
     nextScheduledEventSequence: 1,
     seasonYear: INITIAL_SEASON_YEAR,
-    weather: isRainBlocked(weatherForDate(seed, startOblastId, assumptions.newGameStartDate)) ? 'RAIN' : 'CLEAR',
+    weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
+    weatherDay,
     unlockedUiTabs: ['UI-01', 'UI-02', 'UI-03', 'UI-09', 'UI-12'],
     eventLog: ['Господарство створено: Лісостеп, 1 березня 2026 року.'],
     seed,

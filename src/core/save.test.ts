@@ -13,6 +13,18 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('доповнює погоду та воду в проміжному збереженні v39', async () => {
+    const state = createInitialState(42);
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown> & { field: Record<string, unknown> }; checksumSha256: string;
+    };
+    delete envelope.state.weatherDay;
+    delete envelope.state.field.waterMm;
+    envelope.checksumSha256 = await checksum(envelope);
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.weatherDay).toEqual(state.weatherDay);
+    expect(restored.field.waterMm).toBe(48);
+  });
   it.each([38, 39])('відкриває v%i без полів настрою і зберігає дані працівника', async (version) => {
     const initial = createInitialState(42);
     initial.workers = [makeWorker({ workerId: 'w1', specialtyId: 'S-01', monthlySalaryUah: 24000, workedHours: 100 })];

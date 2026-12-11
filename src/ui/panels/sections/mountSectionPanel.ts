@@ -3,6 +3,11 @@ import { selectFleet, selectMachineOffers } from '../../selectors/fleet';
 import { selectStaff, selectHireOffers } from '../../selectors/staff';
 import { renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
 import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPanel';
+import { renderBazarPanel } from './BazarPanel';
+import { selectMarket } from '../../selectors/market';
+import { selectPriceChart } from '../../selectors/marketChart';
+import { MARKET_IDS } from '../../../core/market';
+import type { MarketId } from '../../../core/types';
 import { escapeHtml } from '../../html';
 import { machineModelSpec } from '../../selectors/machineModel';
 import { renderMachineSilhouette } from '../../components/MachineSilhouette';
@@ -11,6 +16,7 @@ import './sections.css';
 
 const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null, viewerOpen: false };
 const pratsivnykyUi: PratsivnykyUiState = { selectedWorkerId: null, confirmWorkerId: null, confirmTrainWorkerId: null, grades: {} };
+const bazarUi: { selectedId: MarketId; range: 30 | 90 | 365 } = { selectedId: 'SKU-55', range: 90 };
 let boundHost: HTMLElement | null = null;
 type ViewerModule = typeof import('./viewer/MachineViewer');
 let viewerModule: ViewerModule | null = null;
@@ -79,9 +85,13 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
   const section = host.dataset.section;
   host.setAttribute('aria-busy', 'false');
   const state = context.getState();
-  host.innerHTML = (context.notice ? `<p class="staff-notice" role="status">${escapeHtml(context.notice)}</p>` : '') + (section === 'tekhnika'
-    ? renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi)
-    : renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi));
+  const renderers: Record<string, () => string> = {
+    tekhnika: () => renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi),
+    pratsivnyky: () => renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi),
+    bazar: () => renderBazarPanel(selectMarket(state), selectPriceChart(state, bazarUi.selectedId, bazarUi.range), bazarUi),
+  };
+  if (!section || !renderers[section]) throw new Error(`UNKNOWN_SECTION:${section}`);
+  host.innerHTML = (context.notice ? `<p class="staff-notice" role="status">${escapeHtml(context.notice)}</p>` : '') + renderers[section]();
   syncViewer(host, context);
   const confirmation = tekhnikaUi.confirm ? '[data-fleet-confirm]'
     : pratsivnykyUi.confirmWorkerId ? '[data-staff-confirm]'
@@ -121,6 +131,26 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     });
     host.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      const marketItem = target.closest<HTMLElement>('[data-market-item]');
+      if (marketItem) {
+        const id = MARKET_IDS.find((item) => item === marketItem.dataset.marketItem);
+        if (id) {
+          bazarUi.selectedId = id;
+          context.rerender();
+          context.root.querySelector<HTMLElement>(`[data-focus-key="market-${id}"]`)?.focus();
+        }
+        return;
+      }
+      const marketRange = target.closest<HTMLElement>('[data-market-range]');
+      if (marketRange) {
+        const range = Number(marketRange.dataset.marketRange);
+        if (range === 30 || range === 90 || range === 365) {
+          bazarUi.range = range;
+          context.rerender();
+          context.root.querySelector<HTMLElement>(`[data-focus-key="range-${range}"]`)?.focus();
+        }
+        return;
+      }
       if (target.closest('[data-viewer-toggle]')) {
         tekhnikaUi.viewerOpen = !tekhnikaUi.viewerOpen;
         viewerFailure = null;
@@ -193,11 +223,11 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         return;
       }
       const hireButton = target.closest<HTMLElement>('[data-staff-hire]');
-      const raiseButton = target.closest<HTMLElement>('[data-staff-raise], [data-staff-decline]');
+      const raiseButton = target.closest<HTMLElement>('[data-staff-raise-grant], [data-staff-raise-decline], [data-staff-retain]');
       if (raiseButton) {
-        const workerId = raiseButton.dataset.staffRaise ?? raiseButton.dataset.staffDecline;
+        const workerId = raiseButton.dataset.staffRaiseGrant ?? raiseButton.dataset.staffRaiseDecline ?? raiseButton.dataset.staffRetain;
         if (workerId) {
-          const commandType = raiseButton.hasAttribute('data-staff-raise') ? 'GRANT_RAISE' : 'DECLINE_RAISE';
+          const commandType = raiseButton.hasAttribute('data-staff-raise-decline') ? 'DECLINE_RAISE' : 'GRANT_RAISE';
           context.issue({ commandKey: `${commandType}-${workerId}-${context.getState().gameMinute}`, commandType, payload: { workerId }, issuedAtGameMinute: context.getState().gameMinute });
         }
         return;

@@ -7,6 +7,7 @@ import { enqueueEvent } from './eventQueue';
 import { corridor, createMarketAt } from './market';
 import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
+import { isRainBlocked, weatherForDate } from './weather';
 
 const workerSchemaV37 = z.object({
   workerId: z.string(), specialtyId: z.enum(specialtyIds as [typeof specialtyIds[number], ...typeof specialtyIds]),
@@ -132,7 +133,11 @@ const marketSchema = z.strictObject({
   prices: z.record(z.enum(MARKET_IDS), z.number().positive()),
   history: z.record(z.enum(MARKET_IDS), z.array(z.number().positive()).min(1).max(assumptions.marketHistoryDays)),
 });
-const stateSchema = stateSchemaV38.extend({ schemaVersion: z.literal(39), market: marketSchema, workers: z.array(workerSchema) });
+const stateSchemaV39Intermediate = stateSchemaV38.extend({ schemaVersion: z.literal(39), market: marketSchema, workers: z.array(workerSchema) });
+const stateSchema = stateSchemaV39Intermediate.extend({
+  field: stateSchemaV38.shape.field.extend({ waterMm: z.number().min(0).max(assumptions.soilWaterCapacityMm) }),
+  weatherDay: z.object({ tMaxC: z.number(), tMinC: z.number(), rainMm: z.number().nonnegative(), et0Mm: z.number().nonnegative() }),
+});
 type StateV38 = z.infer<typeof stateSchemaV38>;
 // Також читаємо проміжні сейви v37 з цієї гілки, де прапорець уже вилучено.
 const stateSchemaV37 = stateSchemaV38.extend({
@@ -204,6 +209,7 @@ function migratedCatalog(seed: number): WorldState['catalog'] {
 }
 
 function migrateToV39(old: StateV38): WorldState {
+  const weatherDay = weatherForDate(old.seed, old.catalog.startOblastId, old.calendarDate);
   const migrated: WorldState = {
     ...old,
     schemaVersion: 39,
@@ -212,6 +218,9 @@ function migrateToV39(old: StateV38): WorldState {
       : old.legacyPriceTransition,
     market: createMarketAt(Math.floor(old.gameMinute / 1440), old.calendarDate),
     workers: old.workers.map((worker) => workerSchema.parse(worker)),
+    field: { ...old.field, waterMm: Number((old.field.moisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)) },
+    weatherDay,
+    weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
   };
   if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
   return migrated;
@@ -243,6 +252,9 @@ async function sha256(text: string): Promise<string> {
 export function validateState(value: unknown): value is WorldState {
   const parsed = stateSchema.safeParse(value);
   if (!parsed.success) return false;
+  if (parsed.data.weatherDay.tMaxC < parsed.data.weatherDay.tMinC
+    || (parsed.data.weather === 'RAIN') !== isRainBlocked(parsed.data.weatherDay)
+    || Math.abs(parsed.data.field.moisturePct - 100 * parsed.data.field.waterMm / assumptions.soilWaterCapacityMm) > 0.1) return false;
   if (parsed.data.market.dayIndex !== Math.floor(parsed.data.gameMinute / 1440)
     || MARKET_IDS.some((id) => {
       const { min, max } = corridor(id);
@@ -370,6 +382,21 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   if (current.success) {
     if (!validateState(current.data)) throw new Error('SAVE_VALIDATION_FAILED');
     return current.data;
+  }
+  const intermediate = stateSchemaV39Intermediate.safeParse(envelope.state);
+  if (intermediate.success && typeof envelope.state === 'object' && envelope.state !== null
+    && !('weatherDay' in envelope.state)
+    && typeof (envelope.state as { field?: unknown }).field === 'object'
+    && (envelope.state as { field: object }).field !== null
+    && !('waterMm' in (envelope.state as { field: object }).field)) {
+    const old = intermediate.data;
+    const weatherDay = weatherForDate(old.seed, old.catalog.startOblastId, old.calendarDate);
+    const migrated: WorldState = {
+      ...old, weatherDay, weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
+      field: { ...old.field, waterMm: Number((old.field.moisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)) },
+    };
+    if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
   }
   const version38 = stateSchemaV38.safeParse(envelope.state);
   if (version38.success) {

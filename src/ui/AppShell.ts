@@ -6,7 +6,9 @@ import { selectNewsTicker } from './selectors/newsTicker';
 import { APP_SECTIONS, getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
 import { renderSectionStub } from './components/SectionStub';
-import { SECTION_STATUS, selectNavigation, selectSectionStub } from './selectors/navigation';
+import { SECTION_STATUS, selectNavAttention, selectNavigation, selectSectionStub } from './selectors/navigation';
+import { renderBadge } from './components';
+import { formatTemperature } from './selectors/weather';
 
 const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
   dvir: 'house',
@@ -44,8 +46,11 @@ export function renderAppShell(
         ? '<main id="section-panel" data-section="tekhnika" aria-busy="true"><h1>Техніка</h1><p>Завантаження…</p></main>'
       : activeSection === 'pratsivnyky'
         ? '<main id="section-panel" data-section="pratsivnyky" aria-busy="true"><h1>Працівники</h1><p>Завантаження…</p></main>'
+      : activeSection === 'bazar'
+        ? '<main id="section-panel" data-section="bazar" aria-busy="true"><h1>Базар</h1><p>Завантаження…</p></main>'
       : renderSectionStub(selectSectionStub(activeSection)!, SECTION_STATUS[activeSection]);
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+  const attention = selectNavAttention(state);
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>
@@ -64,7 +69,7 @@ export function renderAppShell(
           <div class="hud-chip cash-chip" aria-label="Каса: ${formatMoney(resources.cashUah)}">${icon('coin', 20)}<span><strong data-hud-money>${formatMoney(resources.cashUah)}</strong><small>КАСА</small><small class="cash-delta" data-cash-delta aria-hidden="true"></small></span></div>
           <div class="hud-chip hud-fuel" aria-label="Пальне: ${formatLiters(resources.fuel.liters)} з ${formatLiters(resources.fuel.capacityLiters)}">${icon('fuel', 20)}<span><strong>${formatLiters(resources.fuel.liters)} / ${formatLiters(resources.fuel.capacityLiters)}</strong><small>ПАЛЬНЕ</small><i role="progressbar" aria-label="Запас пального" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i></span></div>
           <div class="hud-chip" aria-label="Зерно: ${formatTons(resources.grainTons)}">${icon('wheat', 20)}<span><strong>${formatTons(resources.grainTons)}</strong><small>ЗЕРНО</small></span></div>
-          <div class="hud-chip" aria-label="Погода: ${resources.weather.label}">${icon(resources.weather.kind === 'RAIN' ? 'rain' : 'sun', 20)}<span><strong>${resources.weather.label} · —</strong><small>ПОГОДА</small></span></div>
+          <div class="hud-chip" aria-label="Погода: ${resources.weather.label}, ${formatTemperature(resources.weather.temperatureC)}">${icon(resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', 20)}<span><strong>${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}</strong><small>ПОГОДА</small></span></div>
         </div>
       </header>
       <div class="app-content" id="main-content" tabindex="-1">${gameContent}</div>
@@ -77,7 +82,7 @@ export function renderAppShell(
         <div class="bottom-nav-track">
           ${selectNavigation(window.location.hash).map(({ id, label, status, active, hint }) => `
             <button type="button" class="nav-button${status === 'soon' ? ' is-soon' : ''}${active ? ' active' : ''}"
-              data-route="${id}" data-focus-key="route-${id}" data-section-status="${status}" aria-label="${label}"${hint ? ` title="${hint}"` : ''}${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span></button>
+              data-route="${id}" data-focus-key="route-${id}" data-section-status="${status}" aria-label="${label}"${hint ? ` title="${hint}"` : ''}${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span>${attention[id] ? `<span data-nav-attention="${id}" aria-label="Потрібна увага: ${attention[id]}">${renderBadge(String(attention[id]), 'nav-attention')}</span>` : ''}</button>
           `).join('')}
         </div>
       </nav>

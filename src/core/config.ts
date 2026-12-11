@@ -18,9 +18,6 @@ export const assumptions = {
   // ASSUMPTION: crop growth durations and simple weather evolution are not specified.
   barleyGrowthDurationGameMinutes: 125 * 24 * 60,
   soybeanGrowthDurationGameMinutes: 145 * 24 * 60,
-  rainProbabilityPercent: 20,
-  rainMoistureIncreasePct: 8,
-  dailyMoistureDryingPct: 1,
   // ASSUMPTION: bounded offline catch-up prevents unbounded background simulation.
   offlineSafeWindowRealSeconds: 24 * 60 * 60,
   // ASSUMPTION: wear is illustrative because F10 lacks model-specific base wear rates.

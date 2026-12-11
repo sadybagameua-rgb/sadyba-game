@@ -28,6 +28,7 @@ export function renderPratsivnykyPanel(
       <strong>${member.fullName}</strong><small>${member.name} · розряд ${member.grade}</small><span>${formatMoney(member.monthlySalaryUah)}/міс.</span>
       ${renderBadge(member.busy ? member.assignment : 'Вільний', member.busy ? 'staff-badge status-working' : 'staff-badge status-idle')}
       ${renderBadge(`Настрій: ${member.moodText}`, 'staff-badge')}
+      ${member.raise || member.notice ? '<span data-staff-attention aria-label="Потрібна увага">!</span>' : ''}
     `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-staff-member="${member.workerId}" data-focus-key="staff-${member.workerId}"`)).join('');
     const card = selected ? `
       <section class="staff-detail-card">
@@ -40,8 +41,8 @@ export function renderPratsivnykyPanel(
         <p>Характер: ${selected.temperamentText} · настрій: ${selected.moodText} (${selected.moodPct.toLocaleString('uk-UA')} %)</p>
         ${renderProgress({ className: 'staff-progress', label: 'Настрій', value: selected.moodPct, text: '', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}
         <p>Очікувана оплата: ${formatMoney(selected.expectedSalaryUah)}/міс.${selected.underpaid ? ' · нижче очікуваної' : ''}</p>
-        ${selected.raise ? `<div data-staff-raise-request><p>Просить ${formatMoney(selected.raise.requestedSalaryUah)}/міс. · відповісти до ${selected.raise.responseDate}</p>${renderButton({ className: 'staff-action', attributes: ` data-staff-raise="${selected.workerId}"`, content: 'Підвищити оклад' })}${renderButton({ className: 'staff-action secondary', attributes: ` data-staff-decline="${selected.workerId}"`, content: 'Відмовити' })}<small>Після відмови нове прохання можливе через ${assumptions.raiseCooldownDays} діб.</small></div>` : ''}
-        ${selected.notice ? `<div data-staff-notice><p>Заява про звільнення: ${selected.notice.reason} · останній день ${selected.notice.untilDate}</p>${selected.notice.reason === 'оплата' ? renderButton({ className: 'staff-action', attributes: ` data-staff-raise="${selected.workerId}"`, content: 'Підвищити оклад' }) : ''}</div>` : ''}
+        ${selected.raise ? `<section data-staff-raise="${selected.workerId}"><p>Просить ${formatMoney(selected.raise.requestedSalaryUah)}/міс. · відповісти за ${selected.raise.daysLeft} діб, до ${selected.raise.responseDate}</p>${renderButton({ className: 'staff-action', attributes: ` data-staff-raise-grant="${selected.workerId}"`, content: 'Підвищити оклад' })}${renderButton({ className: 'staff-action secondary', attributes: ` data-staff-raise-decline="${selected.workerId}"`, content: 'Відмовити' })}<small>Після відмови нове прохання можливе через ${assumptions.raiseCooldownDays} діб.</small></section>` : ''}
+        ${selected.notice ? `<section data-staff-notice="${selected.workerId}" role="status"><p>Заява про звільнення: ${selected.notice.reason} · останній день ${selected.notice.untilDate}</p>${selected.notice.reason === 'оплата' ? renderButton({ className: 'staff-action', attributes: ` data-staff-retain="${selected.workerId}"`, content: 'Підвищити й утримати' }) : '<p>Дайте відпочити: зменште навантаження, щоб втома була нижче 80 %.</p>'}</section>` : ''}
         <p>Норма зміни: ${assumptions.shiftNormHours} год (КЗпП ст. 50)</p>
         <p>Поточне завдання: ${selected.assignment}</p>
         ${selected.training ? `<p>Навчання: розряд ${selected.grade} → ${selected.training.targetGrade}, до ${selected.training.untilDate} (ще ${selected.training.remainingDays} діб)</p>` : ''}

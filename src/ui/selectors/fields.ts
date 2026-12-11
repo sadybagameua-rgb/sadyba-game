@@ -27,6 +27,7 @@ export interface FieldViewModel {
   soilAnalyzed: boolean;
   humusPct: number | null;
   moisturePct: number | null;
+  moistureText: string | null;
   npk: Field['npk'] | null;
   stage: Field['stage'];
   progressPct: number;
@@ -55,6 +56,7 @@ function selectField(field: Field, activeTask: ActiveTask | null, state: WorldSt
     soilAnalyzed: field.soilAnalyzed,
     humusPct: field.soilAnalyzed ? field.humusPct : null,
     moisturePct: field.soilAnalyzed ? field.moisturePct : null,
+    moistureText: field.soilAnalyzed ? `${field.waterMm.toLocaleString('uk-UA')} мм із ${assumptions.soilWaterCapacityMm} (${field.moisturePct.toLocaleString('uk-UA')} %)` : null,
     npk: field.soilAnalyzed ? field.npk : null,
     stage: field.stage,
     progressPct: field.progressPct,

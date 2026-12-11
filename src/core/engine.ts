@@ -1,5 +1,5 @@
 import { assumptions } from './config';
-import { isRainBlocked, weatherForDate } from './weather';
+import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, weatherKind } from './weather';
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
@@ -214,7 +214,8 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
       updateWeatherAndSoil(state, previousDate);
       state.market = catchUpMarket(state.market, state.seed, Math.floor(state.gameMinute / 1440),
         (day) => dateForGameMinute(day * 1440));
-      const dailySummary = `Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`;
+      const label = { CLEAR: 'ясно', RAIN: 'дощ', SNOW: 'сніг' }[weatherKind(state.weatherDay)];
+      const dailySummary = `Добове оновлення: ${label} · ${Math.round(state.weatherDay.tMaxC)} / ${Math.round(state.weatherDay.tMinC)} °C, опади ${state.weatherDay.rainMm.toFixed(1)} мм, вологість ґрунту ${state.field.moisturePct} %.`;
       events.push(dailySummary);
       recordWorldEvent(state, dailySummary);
       for (const animalEvent of processAnimalDay(state)) {
@@ -274,10 +275,10 @@ function isWithinHarvestWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
 
 function updateWeatherAndSoil(state: WorldState, previousDate: string): void {
   if (state.calendarDate === previousDate) return;
-  const rain = isRainBlocked(weatherForDate(state.seed, state.catalog.startOblastId, state.calendarDate));
-  state.weather = rain ? 'RAIN' : 'CLEAR';
-  state.field.moisturePct = Math.max(0, Math.min(100,
-    state.field.moisturePct + (rain ? assumptions.rainMoistureIncreasePct : -assumptions.dailyMoistureDryingPct)));
+  state.weatherDay = weatherForDate(state.seed, state.catalog.startOblastId, state.calendarDate);
+  state.weather = isRainBlocked(state.weatherDay) ? 'RAIN' : 'CLEAR';
+  state.field.waterMm = applyDailyWater(state.field.waterMm, state.weatherDay);
+  state.field.moisturePct = moisturePctFromWater(state.field.waterMm);
 }
 
 function processAnimalDay(state: WorldState): string[] {

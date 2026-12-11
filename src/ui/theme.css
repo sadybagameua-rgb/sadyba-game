@@ -420,3 +420,27 @@
 @media (max-width: 900px) {
   :root { --shell-ticker-height: 36px; }
 }
+
+:root {
+  --chart-line: #f0c867;
+  --chart-grid: #718071;
+  --chart-axis-text: #f4f3dd;
+  --chart-corridor: #d4dfcb;
+  --chart-seed: #e2b85c;
+  --chart-up: #a7d99a;
+  --chart-down: #ffb6a9;
+  --chart-area: #e2b85c33;
+  --chart-height-lg: 240px;
+  --chart-height-sm: 40px;
+  --chart-stroke: 2px;
+  --chart-grid-stroke: 1px;
+  --chart-axis-text-size: 11px;
+  --market-panel-width: 1120px;
+  --market-cell-width: 120px;
+  --market-row-min-height: 64px;
+  --color-mood-good: #a7d99a;
+  --color-mood-ok: #d4dfcb;
+  --color-mood-low: #f0c867;
+  --color-mood-critical: #ffb6a9;
+  --color-attention: #f0c867;
+}

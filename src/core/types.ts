@@ -113,6 +113,7 @@ export interface Field {
   soilAnalyzed: boolean;
   humusPct: number;
   moisturePct: number;
+  waterMm: number;
   npk: { n: number; p: number; k: number };
   cropId: 'C-03' | 'C-08' | null;
   stage: 'FALLOW' | 'SOIL_ANALYSIS' | 'SOWN' | 'GROWING' | 'READY' | 'HARVESTING';
@@ -215,6 +216,7 @@ export interface WorldState {
   nextScheduledEventSequence: number;
   seasonYear: number;
   weather: 'CLEAR' | 'RAIN';
+  weatherDay: WeatherDay;
   unlockedUiTabs: string[];
   eventLog: string[];
   seed: number;

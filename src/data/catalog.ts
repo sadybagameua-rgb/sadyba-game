@@ -43,6 +43,7 @@ export function getMarketEntry(id: MarketId): MarketEntry {
 const climateStationSchema = z.strictObject({
   oblastId: z.string().regex(/^UA-\d{2}$/),
   station: z.string().min(1),
+  source: z.string().min(1),
   latDeg: z.number().min(-90).max(90),
   period: z.string().min(1),
   periodAssumed: z.literal(true).optional(),
@@ -75,6 +76,7 @@ const cropSchema = z.object({
   seedSku: z.string().regex(/^SKU-\d{2}$/),
   seedPriceUahPerTon: z.number().positive(),
   seedPriceSource: z.string().min(1),
+  source: z.string().min(1),
 });
 
 export const cropCatalog = z.array(cropSchema).parse(cropData);

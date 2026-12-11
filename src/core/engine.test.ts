@@ -3,6 +3,7 @@ import { makeWorker } from '../testUtils/workerFixture';
 import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
 import { marketPrice } from './market';
+import { weatherKind } from './weather';
 import { createInitialState } from './initialState';
 import { selectStartParcelId } from './parcels';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
@@ -337,7 +338,7 @@ describe('ядро SADYBA', () => {
     expect(state.waterStockCubicMeters).toBe(9.9875);
     expect(state.eggBatches).toHaveLength(1);
     expect(state.eventLog).toContain(
-      `2026-03-02 00:00 — Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`,
+      `2026-03-02 00:00 — Добове оновлення: ${{ CLEAR: 'ясно', RAIN: 'дощ', SNOW: 'сніг' }[weatherKind(state.weatherDay)]} · ${Math.round(state.weatherDay.tMaxC)} / ${Math.round(state.weatherDay.tMinC)} °C, опади ${state.weatherDay.rainMm.toFixed(1)} мм, вологість ґрунту ${state.field.moisturePct} %.`,
     );
     expect(state.scheduledEvents).toEqual([{
       eventId: 'EVENT-1-DAILY-2880',

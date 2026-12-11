@@ -3,7 +3,7 @@ import { climateStations } from '../data/catalog';
 import { fieldOblasts } from '../data/fields/schema';
 import { createInitialState } from './initialState';
 import { executeCommand } from './engine';
-import { isRainBlocked, weatherForDate } from './weather';
+import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate } from './weather';
 
 describe('погода за областями', () => {
   it('покриває всі області каталогу та відтворює погоду за seed, областю і датою', () => {
@@ -23,5 +23,12 @@ describe('погода за областями', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.state.weather).toBe(isRainBlocked(weatherForDate(42, 'UA-51', '2026-03-02')) ? 'RAIN' : 'CLEAR');
+    expect(result.state.weatherDay).toEqual(weatherForDate(42, 'UA-51', '2026-03-02'));
+    expect(result.state.field.moisturePct).toBe(moisturePctFromWater(result.state.field.waterMm));
+  });
+
+  it('обмежує водний баланс ємністю та нулем', () => {
+    expect(applyDailyWater(149, { tMaxC: 20, tMinC: 10, rainMm: 20, et0Mm: 2 })).toBe(150);
+    expect(applyDailyWater(0, { tMaxC: 20, tMinC: 10, rainMm: 0, et0Mm: 10 })).toBe(0);
   });
 });

@@ -14,7 +14,7 @@ export interface StaffMemberView { workerId: string; specialtyId: SpecialtyId; n
   fullName: string; portrait: PortraitSpec; hiredOn: string; workedHours: number; fatiguePct: number; fatigue: FatigueState; fatigueText: string;
   training: { targetGrade: number; untilDate: string; remainingDays: number } | null;
   moodPct: number; moodText: string; temperamentText: string; expectedSalaryUah: number; underpaid: boolean;
-  raise: { requestedSalaryUah: number; responseDate: string } | null;
+  raise: { requestedSalaryUah: number; responseDate: string; daysLeft: number } | null;
   notice: { untilDate: string; reason: string } | null;
   train: ActionView & { targetGrade: number | null };
   machines: { machineId: MachineId; name: string; ownedCount: number }[];
@@ -47,7 +47,7 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
     const temperamentText = { calm: 'Спокійний', ambitious: 'Амбітний', sensitive: 'Чутливий', diligent: 'Старанний' }[workerTemperament(state.seed, worker)];
     return { workerId: worker.workerId, specialtyId: worker.specialtyId, name: specialty.name, grade: worker.grade,
       moodPct: worker.moodPct, moodText, temperamentText, expectedSalaryUah: expectedSalaryUah(worker), underpaid: isUnderpaid(worker),
-      raise: worker.raise ? { requestedSalaryUah: worker.raise.requestedSalaryUah, responseDate: dateForGameMinute(worker.raise.sinceMinute + assumptions.raiseResponseDays * 1440) } : null,
+      raise: worker.raise ? { requestedSalaryUah: worker.raise.requestedSalaryUah, responseDate: dateForGameMinute(worker.raise.sinceMinute + assumptions.raiseResponseDays * 1440), daysLeft: Math.max(0, Math.ceil((worker.raise.sinceMinute + assumptions.raiseResponseDays * 1440 - state.gameMinute) / 1440)) } : null,
       notice: worker.notice ? { untilDate: dateForGameMinute(worker.notice.untilMinute), reason: worker.notice.reason === 'PAY' ? 'оплата' : 'перевантаження' } : null,
       ...identity, hiredOn: dateForGameMinute(worker.hiredAtMinute), workedHours: worker.workedHours, fatiguePct: worker.fatiguePct, fatigue, fatigueText,
       training: worker.training ? { targetGrade: worker.training.targetGrade, untilDate: dateForGameMinute(worker.training.untilMinute),

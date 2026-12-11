@@ -64,3 +64,12 @@ export function isRainBlocked(day: WeatherDay): boolean {
 export function weatherKind(day: WeatherDay): 'CLEAR' | 'RAIN' | 'SNOW' {
   return !isRainBlocked(day) ? 'CLEAR' : (day.tMaxC + day.tMinC) / 2 < 0 ? 'SNOW' : 'RAIN';
 }
+
+export function moisturePctFromWater(waterMm: number): number {
+  return Number((100 * waterMm / assumptions.soilWaterCapacityMm).toFixed(1));
+}
+
+export function applyDailyWater(waterMm: number, day: WeatherDay): number {
+  return Number(Math.max(0, Math.min(assumptions.soilWaterCapacityMm,
+    waterMm + day.rainMm - day.et0Mm * assumptions.soilEvaporationFractionOfEt0)).toFixed(2));
+}

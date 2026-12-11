@@ -23,6 +23,23 @@
 .staff-facts div { padding: var(--space-s); border-radius: var(--radius); background: var(--bg-0); }
 .staff-facts dt { color: var(--text-dim); } .staff-facts dd { margin: 0; font-weight: 700; }
 .staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--gold); border-radius: var(--radius); background: var(--gold-grad); color: var(--bg-0); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
+.market-panel { width: min(100%, var(--market-panel-width)); margin: 0 auto; padding: var(--space-xl); color: var(--text); }
+.market-panel section { margin-block: var(--space-l); }
+.market-row { width: 100%; min-height: var(--market-row-min-height); display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--market-cell-width), 1fr)); align-items: center; gap: var(--space-s); padding: var(--space-m); border: var(--settings-border-width) solid var(--glass-border); border-radius: var(--radius); background: var(--glass); color: var(--text); text-align: left; cursor: pointer; }
+.market-row[aria-pressed="true"] { border-color: var(--gold); }
+.market-ranges { display: flex; flex-wrap: wrap; gap: var(--space-s); }
+.price-chart-figure { margin: 0; max-width: 100%; }
+.price-chart { display: block; width: 100%; height: auto; max-height: var(--chart-height-lg); overflow: visible; }
+.price-chart-grid { stroke: var(--chart-grid); stroke-width: var(--chart-grid-stroke); }
+.price-chart-axis { fill: var(--chart-axis-text); font-size: var(--chart-axis-text-size); }
+.price-chart-corridor { stroke: var(--chart-corridor); stroke-dasharray: 4 4; }
+.price-chart-seed { stroke: var(--chart-seed); stroke-dasharray: 2 3; }
+.price-chart-area { fill: var(--chart-area); }
+.price-chart-line, .sparkline polyline { fill: none; stroke: var(--chart-line); stroke-width: var(--chart-stroke); }
+.sparkline { width: 100%; height: var(--chart-height-sm); }
+.sparkline-up polyline { stroke: var(--chart-up); }
+.sparkline-down polyline { stroke: var(--chart-down); }
+.nav-attention { color: var(--color-attention); }
 .staff-action.secondary { background: var(--glass); color: var(--text); }
 .staff-action.danger { background: var(--red); border-color: var(--red); color: var(--color-white); }
 .staff-action:disabled { cursor: not-allowed; opacity: .72; }
