@@ -152,4 +152,40 @@ describe('навігація v3 та налаштування', () => {
       expect(await page.locator('[data-fleet-offer="M-11"]').textContent()).not.toContain('завершіть сезон');
     } finally { await page.close(); }
   }, 30_000);
+
+  it('відновлює стан v39 зі сховища та зберігає його після перезапуску', async () => {
+    const page = await browser.newPage();
+    const legacy = createStaffedState();
+    legacy.isPaused = true;
+    legacy.developmentStage = 2;
+    legacy.unlockedRegions.push('R-02');
+    legacy.field = {
+      ...legacy.field, leased: true, soilAnalyzed: true, cropId: 'C-08',
+      stage: 'GROWING', progressPct: 37, growthRemainingMinutes: 12_345,
+    };
+    legacy.batches.push({
+      batchId: 'legacy-batch', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 0,
+      moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,
+      expiresAtMinute: legacy.gameMinute + 90_000, storageId: 'ST-LOCAL',
+    });
+    const serialized = await serializeSave(legacy);
+    try {
+      await seed(page, key, serialized);
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
+      await page.reload();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.balance).toEqual(legacy.balance);
+      expect(state.developmentStage).toBe(legacy.developmentStage);
+      expect(state.fields[0]).toMatchObject({
+        fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-08', stage: 'GROWING',
+        progressPct: 37, growthRemainingMinutes: 12_345,
+      });
+      expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+    } finally { await page.close(); }
+  }, 30_000);
 });
