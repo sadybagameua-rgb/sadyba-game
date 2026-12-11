@@ -11,9 +11,8 @@ import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
 import {
-  advanceNonHomeFields, executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
+  executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
 } from './core/engineV40';
-import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSadybaTab, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
@@ -75,7 +74,7 @@ let cropChoiceConfirmed = false;
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
-let sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
+const sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
 let selectedFieldId: string | null = sessionStorage.getItem(SELECTED_FIELD_KEY);
 let fieldMachinesOpenId: string | null = null;
 let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
