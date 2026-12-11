@@ -84,7 +84,16 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
   for (const category of Object.keys(field.cycle.costs) as CostCategory[]) {
     if (field.cycle.costs[category] > 0) addCost(category, 'Вже витрачено', field.cycle.costs[category]);
   }
-  const yieldTPerHa = getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(field, cropId);
+  const norm = getCrop(cropId).npk;
+  const afterFertilizing: FieldV40 = {
+    ...field,
+    appliedNpk: {
+      n: Math.max(field.appliedNpk.n, norm.n - field.npk.n),
+      p: Math.max(field.appliedNpk.p, norm.p - field.npk.p),
+      k: Math.max(field.appliedNpk.k, norm.k - field.npk.k),
+    },
+  };
+  const yieldTPerHa = getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(afterFertilizing, cropId);
   const tons = Number((field.areaHa * yieldTPerHa).toFixed(3));
   const priceUahPerT = anchorPrice(cropId, expectedHarvestDate);
   const revenueUah = Number((tons * priceUahPerT).toFixed(2));
