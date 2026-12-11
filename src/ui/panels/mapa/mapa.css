@@ -168,19 +168,54 @@
 .mapa-fields [data-field-mode="busy"] { fill: var(--color-map-field-busy); }
 .mapa-fields [data-field-selected] { fill: var(--color-map-field-selected); stroke-width: var(--map-start-stroke-width); }
 .mapa-svg[data-map-lod="COUNTRY"] [data-map-catalog],
-.mapa-svg[data-map-lod="COUNTRY"] .mapa-owned-field,
+.mapa-svg[data-map-lod="COUNTRY"] .mapa-state-field,
 .mapa-svg:not([data-map-lod="COUNTRY"]) .mapa-oblast-chip { display: none; }
 .mapa-svg[data-map-lod="COUNTRY"] .mapa-weather-chip { display: none; }
-.mapa-oblast-chip, .mapa-owned-field { pointer-events: all; }
+.mapa-svg:not([data-map-lod="FARM"]) .mapa-phase-path { display: none; }
+.mapa-oblast-chip, .mapa-state-field { pointer-events: all; }
 .mapa-oblast-chip { cursor: pointer; }
 .mapa-oblast-chip rect, .mapa-weather-chip rect { fill: var(--glass-strong); stroke: var(--glass-border); stroke-width: 1; }
-.mapa-oblast-chip text, .mapa-weather-chip text, .mapa-owned-field text { fill: var(--text); font: 700 11px var(--font-ui); paint-order: stroke; stroke: var(--color-map-label-halo); stroke-width: 2px; }
+.mapa-oblast-chip text, .mapa-weather-chip text, .mapa-state-field text { fill: var(--text); font: 700 11px var(--font-ui); paint-order: stroke; stroke: var(--color-map-label-halo); stroke-width: 2px; }
 .mapa-weather-chip { pointer-events: none; }
-.mapa-owned-field { cursor: pointer; }
-.mapa-owned-field-shape { fill: var(--color-map-field-owned); stroke: var(--color-map-label-halo); stroke-width: .35; vector-effect: non-scaling-stroke; }
-.mapa-owned-field circle { fill: var(--color-map-field-owned); stroke: var(--color-map-label-halo); stroke-width: 2; }
-.mapa-owned-field[data-phase="UNRENTED"] circle { fill: var(--color-map-field-free); }
-.mapa-owned-field[data-phase="READY"] circle, .mapa-owned-field[data-phase="HARVESTING"] circle { fill: var(--color-map-field-rented); }
+.mapa-state-field { cursor: pointer; }
+.mapa-phase-path { fill: var(--map-phase-fallow); fill-opacity: .55; stroke: var(--color-map-label-halo); stroke-width: .7; vector-effect: non-scaling-stroke; }
+.mapa-phase-path[data-phase="UNRENTED"] { fill: var(--map-phase-unrented); stroke-dasharray: var(--map-phase-unrented-pattern); }
+.mapa-phase-path[data-phase="FALLOW"] { fill: var(--map-phase-fallow); stroke-dasharray: var(--map-phase-fallow-pattern); }
+.mapa-phase-path[data-phase="TILLED"] { fill: var(--map-phase-tilled); stroke-dasharray: var(--map-phase-tilled-pattern); }
+.mapa-phase-path[data-phase="SOWN"] { fill: var(--map-phase-sown); stroke-dasharray: var(--map-phase-sown-pattern); }
+.mapa-phase-path[data-phase="GROWING"] { fill: var(--map-phase-growing); stroke-dasharray: var(--map-phase-growing-pattern); }
+.mapa-phase-path[data-phase="READY"] { fill: var(--map-phase-ready); stroke-dasharray: var(--map-phase-ready-pattern); }
+.mapa-phase-path[data-phase="HARVESTING"] { fill: var(--map-phase-harvesting); stroke-dasharray: var(--map-phase-harvesting-pattern); }
+.mapa-phase-path[data-phase="STUBBLE"] { fill: var(--map-phase-stubble); stroke-dasharray: var(--map-phase-stubble-pattern); }
+.mapa-state-field[data-phase="READY"] .mapa-field-badge circle { fill: var(--map-phase-ready); }
+.mapa-state-field[data-phase="UNRENTED"] .mapa-field-badge circle { fill: var(--map-phase-unrented); }
+.mapa-state-field[data-phase="GROWING"] .mapa-field-badge circle { fill: var(--map-phase-growing); }
+.mapa-state-field[data-alert="drought"] .mapa-field-badge circle { stroke: var(--map-alert-drought); stroke-width: 3; }
+.mapa-state-field[data-alert="weeds"] .mapa-field-badge circle { stroke: var(--map-alert-weeds); stroke-width: 3; }
+.mapa-state-field[data-alert="frost"] .mapa-field-badge circle { stroke: var(--map-alert-frost); stroke-width: 3; }
+.mapa-field-hit { fill: var(--transparent); pointer-events: all; }
+.mapa-field-badge circle { fill: var(--map-oblast-owned); stroke: var(--color-map-label-halo); stroke-width: 2; }
+.mapa-work-ring { fill: none; stroke: var(--map-selected); stroke-width: 3; }
+.mapa-tint { fill: var(--map-night-tint); pointer-events: none; transition: opacity 220ms ease; }
+.mapa-weather-strokes { fill: none; stroke: var(--map-alert-frost); stroke-width: 1.5; pointer-events: none; animation: map-weather-drift 4s linear infinite; }
+.mapa-objects.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.mapa-legend .mapa-phase-swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid currentColor; }
+.mapa-phase-swatch[data-phase="GROWING"] { background: var(--map-phase-growing); }
+.mapa-phase-swatch[data-phase="UNRENTED"] { background: var(--map-phase-unrented); }
+.mapa-phase-swatch[data-phase="FALLOW"] { background: var(--map-phase-fallow); }
+.mapa-phase-swatch[data-phase="TILLED"] { background: var(--map-phase-tilled); }
+.mapa-phase-swatch[data-phase="SOWN"] { background: var(--map-phase-sown); }
+.mapa-phase-swatch[data-phase="READY"] { background: var(--map-phase-ready); }
+.mapa-phase-swatch[data-phase="HARVESTING"] { background: var(--map-phase-harvesting); }
+.mapa-phase-swatch[data-phase="STUBBLE"] { background: var(--map-phase-stubble); }
+.mapa-field-crop { fill: var(--text); font-size: 8px !important; }
+.mapa-crop-barley { fill: var(--map-crop-barley); }
+.mapa-crop-soybean { fill: var(--map-crop-soybean); }
+@keyframes map-weather-drift { to { transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .mapa-tint { transition: none; }
+  .mapa-weather-strokes { animation: none; }
+}
 .mapa-oblast-chip:focus-visible { outline: var(--map-focus-width) solid var(--gold); }
 .mapa-yard { color: var(--map-yard-pin); cursor: pointer; }
 .mapa-yard-target { fill: var(--transparent); pointer-events: all; }

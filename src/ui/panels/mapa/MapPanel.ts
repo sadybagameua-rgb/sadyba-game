@@ -15,6 +15,7 @@ import { selectYardPin } from '../../selectors/yardPin';
 import { selectMapLayers, selectMapLod, selectMapState } from '../../selectors/mapState';
 import { weatherForDate, weatherKind } from '../../../core/weather';
 import { fieldTemplates } from '../../../data/fields/schema';
+import { renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { WorldStateV40 } from '../../../core/types';
@@ -303,55 +304,54 @@ function renderMarkerLayers(state: WorldState | undefined, startOblastId: string
   return `<g class="mapa-fields" data-map-catalog aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
 }
 
-function renderOwnedMapLayers(state: WorldStateV40 | undefined, focusedOblastId: string | null): string {
-  if (!state) return '';
+function renderOwnedMapLayers(
+  state: WorldStateV40 | undefined,
+  focusedOblastId: string | null,
+  currentView: MapView,
+): RenderedMapStateLayer | null {
+  if (!state) return null;
   const model = selectMapState(state);
   const catalog = selectFieldCatalog({ catalog: state.catalog });
-  const chips = selectMapLayers(model, 'COUNTRY', focusedOblastId).oblastChips.map((oblast) => {
-    const region = map.regions.find((entry) => entry.id === oblast.oblastId);
-    if (!region) return '';
-    const [x, y] = region.label;
-    const warning = oblast.problems > 0 ? ' · !' : '';
-    const weather = oblast.weather.kind === 'RAIN' ? '☂' : oblast.weather.kind === 'SNOW' ? '❄' : '☀';
-    const label = `${oblast.name}: ${oblast.fieldCount} ${oblast.fieldCount === 1 ? 'поле' : 'полів'} · ${oblast.actions} дії${warning} · ${weather} ${formatTemperature(oblast.weather.tMaxC)}`;
-    return `<g class="mapa-oblast-chip" data-map-oblast-chip="${escapeHtml(oblast.oblastId)}" data-map-overlay-x="${x}" data-map-overlay-y="${y + 22}" role="button" tabindex="0" aria-label="${escapeHtml(label)}">
-      <rect x="-72" y="-13" width="144" height="26" rx="8"/><text text-anchor="middle" y="4">${oblast.fieldCount} пол. · ${oblast.actions} дії${warning} · ${weather} ${formatTemperature(oblast.weather.tMaxC)}</text>
-    </g>`;
-  }).join('');
+  const lod = selectMapLod(currentView.zoom, focusedOblastId);
   const layers = selectMapLayers(model, 'FARM', focusedOblastId);
   const contourIds = new Set(layers.contourFields.map((field) => field.fieldId));
-  const fieldMarkers = layers.fields.map((field) => {
+  const fieldPlacements = layers.fields.map((field) => {
     const parcel = catalog.find((item) => item.id === field.fieldId);
-    if (!parcel) return '';
+    if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
     const [x, y] = map.project(parcel.anchor);
-    const badge = field.badge === 'PROBLEM' ? '!' : field.badge === 'READY' ? '✓'
-      : field.badge === 'WORKING' ? '◷' : field.badge === 'ACTION' ? '•' : '';
     const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
     if (!shape) throw new Error(`MAP_FIELD_SHAPE_MISSING:${parcel.shapeTemplateId}`);
     const size = Math.sqrt(parcel.areaHa);
-    const outline = shape.points.map(([pointX, pointY], index) => {
-      const command = index === 0 ? 'M' : 'L';
-      return `${command}${pointX} ${pointY}`;
-    }).join('') + 'Z';
-    const contour = contourIds.has(field.fieldId)
-      ? `<path class="mapa-owned-field-shape" d="${outline}" transform="translate(${x} ${y}) rotate(${parcel.rotationDeg}) scale(${size * (parcel.mirror ? -1 : 1)} ${size})"/>`
-      : '';
-    return `<g class="mapa-owned-field" data-map-owned-field="${escapeHtml(field.fieldId)}" data-phase="${field.phase}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">
-      ${contour}<g data-map-overlay-x="${x}" data-map-overlay-y="${y}"><circle r="13"/><text text-anchor="middle" y="4">${badge || '·'}</text></g>
-    </g>`;
-  }).join('');
+    const radians = parcel.rotationDeg * Math.PI / 180;
+    const outlinePath = contourIds.has(field.fieldId)
+      ? shape.points.map(([pointX, pointY], index) => {
+        const mirroredX = pointX * size * (parcel.mirror ? -1 : 1);
+        const scaledY = pointY * size;
+        const px = x + mirroredX * Math.cos(radians) - scaledY * Math.sin(radians);
+        const py = y + mirroredX * Math.sin(radians) + scaledY * Math.cos(radians);
+        return `${index === 0 ? 'M' : 'L'}${px.toFixed(2)} ${py.toFixed(2)}`;
+      }).join('') + 'Z'
+      : null;
+    return { field, x, y, outlinePath };
+  });
+  const oblastPlacements = selectMapLayers(model, 'COUNTRY', focusedOblastId).oblastChips.map((oblast) => {
+    const region = map.regions.find((entry) => entry.id === oblast.oblastId);
+    if (!region) throw new Error(`MAP_OBLAST_NOT_FOUND:${oblast.oblastId}`);
+    return { oblast, x: region.label[0], y: region.label[1] + 22 };
+  });
   const weatherChip = focusedOblastId ? (() => {
     const region = map.regions.find((entry) => entry.id === focusedOblastId);
-    if (!region) return '';
+    if (!region) throw new Error(`MAP_OBLAST_NOT_FOUND:${focusedOblastId}`);
     const day = weatherForDate(state.seed, focusedOblastId, state.calendarDate);
-    const kind = weatherKind(day);
-    const glyph = kind === 'RAIN' ? '☂' : kind === 'SNOW' ? '❄' : '☀';
-    const [x, y] = region.label;
-    return `<g class="mapa-weather-chip" data-map-overlay-x="${x}" data-map-overlay-y="${y + 22}" aria-label="Погода: ${formatTemperature(day.tMaxC)} / ${formatTemperature(day.tMinC)}, ${formatRain(day.rainMm)}">
-      <rect x="-68" y="-12" width="136" height="24" rx="8"/><text text-anchor="middle" y="4">${glyph} ${formatTemperature(day.tMaxC)} / ${formatTemperature(day.tMinC)} · ${formatRain(day.rainMm)}</text>
-    </g>`;
-  })() : '';
-  return `<g class="mapa-state-markers">${chips}${weatherChip}${fieldMarkers}</g>`;
+    return { kind: weatherKind(day), tMaxC: day.tMaxC, tMinC: day.tMinC, rainMm: day.rainMm, path: region.path, bounds: region.bounds };
+  })() : null;
+  const yardPoint = map.project(model.yard.anchor);
+  return renderMapStateLayer({
+    model, fields: fieldPlacements, oblasts: oblastPlacements,
+    accessibleOblasts: map.regions.map(({ id, name }) => ({ oblastId: id, name })),
+    viewBox: viewBoxOf(currentView),
+    lod, focusedOblastId, selectedWeather: weatherChip, yard: { x: yardPoint[0], y: yardPoint[1] },
+  });
 }
 
 function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
@@ -415,16 +415,27 @@ export function renderMapPanel(options: {
     `<text data-label="${id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
   const sheet = selectedOblastId ? renderMapSheet(selectedOblastId) : '';
   const hintSeen = typeof window === 'undefined' || window.sessionStorage.getItem(MAP_HINT_KEY) === 'true';
+  const mapStateLayer = renderOwnedMapLayers(options.stateV40, selectedOblastId, view);
   return `<h1 class="sr-only">Мапа України</h1>
     <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа, H — господарство.</p>
     <svg class="mapa-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="Області України" aria-describedby="mapa-keyboard-help">
       ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
-      ${renderOwnedMapLayers(options.stateV40, selectedOblastId)}
+      ${mapStateLayer?.html ?? ''}
       <g class="mapa-labels" aria-hidden="true">${labels}</g>${options.stateV40 ? renderYardPin(selectYardPin(options.stateV40)) : ''}
     </svg>
+    <div data-map-objects-host>${mapStateLayer?.accessibilityHtml ?? ''}</div>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">${controls}
-      ${renderButton({ className: 'mapa-control mapa-map-control', attributes: ` data-map-legend-toggle aria-expanded="${legendOpen}" aria-controls="mapa-legend" aria-label="Легенда мапи"`, content: 'i' })}
+      ${renderButton({ className: 'mapa-control mapa-map-control', attributes: ` data-map-legend-toggle aria-expanded="${legendOpen}" aria-controls="mapa-legend" aria-label="Легенда мапи"`, content: '?' })}
       <div id="mapa-legend" class="mapa-legend" role="status"${legendOpen ? '' : ' hidden'}>
+        <p><i class="mapa-phase-swatch" data-phase="UNRENTED"></i>Не орендовано</p>
+        <p><i class="mapa-phase-swatch" data-phase="FALLOW"></i>Вільне поле</p>
+        <p><i class="mapa-phase-swatch" data-phase="TILLED"></i>Ґрунт оброблено</p>
+        <p><i class="mapa-phase-swatch" data-phase="SOWN"></i>Посіяно</p>
+        <p><i class="mapa-phase-swatch" data-phase="GROWING"></i>Посіви ростуть</p>
+        <p><i class="mapa-phase-swatch" data-phase="READY"></i>Готове до збирання</p>
+        <p><i class="mapa-phase-swatch" data-phase="HARVESTING"></i>Збирання врожаю</p>
+        <p><i class="mapa-phase-swatch" data-phase="STUBBLE"></i>Після збирання</p>
+        <p>! — посуха, бур’яни, заморозки або завершення оренди</p>
         <p>Стартова область — потовщена обводка</p>
         <p><span class="mapa-legend-swatch is-free"></span>Вільна ділянка</p>
         <p><span class="mapa-legend-swatch is-rented"></span>В оренді</p>
@@ -549,6 +560,14 @@ export function mountMapPanel(panel: HTMLElement, {
     });
     svg.style.setProperty('--mapa-label-unit', String(1 / scale));
     svg.dataset.mapLod = selectMapLod(view.zoom, displayedOblastId);
+    const box = viewBoxOf(view);
+    const tint = svg.querySelector<SVGRectElement>('.mapa-tint');
+    if (tint) {
+      tint.setAttribute('x', String(box.x));
+      tint.setAttribute('y', String(box.y));
+      tint.setAttribute('width', String(box.width));
+      tint.setAttribute('height', String(box.height));
+    }
     svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) => {
       const position = visible.get(label.dataset.label ?? '');
       label.toggleAttribute('hidden', !position);
@@ -565,10 +584,10 @@ export function mountMapPanel(panel: HTMLElement, {
     if (yard) yard.setAttribute('transform', `translate(${yard.dataset.yardX} ${yard.dataset.yardY}) scale(${1 / scale})`);
   };
   const refreshOwnedLayers = (): void => {
-    const current = svg.querySelector<SVGGElement>('.mapa-state-markers');
-    const html = renderOwnedMapLayers(getWorldStateV40?.(), displayedOblastId);
-    if (current) current.outerHTML = html;
-    else if (html) svg.insertAdjacentHTML('beforeend', html);
+    const layer = renderOwnedMapLayers(getWorldStateV40?.(), displayedOblastId, view);
+    if (layer) updateMapState(svg, layer);
+    const host = panel.querySelector<HTMLElement>('[data-map-objects-host]');
+    if (host) host.innerHTML = layer?.accessibilityHtml ?? '';
     updateLabels();
   };
   const updateView = (): void => {
