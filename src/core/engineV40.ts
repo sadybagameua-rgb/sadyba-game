@@ -248,6 +248,57 @@ export function executeV40Sale(
   return { ok: true, code: result.code, state, events: result.events };
 }
 
+export function advanceV40Time(current: WorldStateV40, minutes: number): CommandResultV40 {
+  const projected = projectV40ToV39(current);
+  const delivery = current.activeTasks.find((task) => task.kind === 'DELIVERY');
+  const targetMinute = current.gameMinute + minutes;
+  for (const field of current.fields.slice(1)) {
+    const hasWork = field.cropId !== null || current.activeTasks.some((task) =>
+      task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId);
+    if (field.tenure !== 'LEASED' || field.leaseUntilMinute === null
+      || field.leaseUntilMinute > targetMinute || !hasWork) continue;
+    const parcel = projected.catalog.parcels[field.fieldId];
+    if (parcel?.mode === 'rented') parcel.since = targetMinute;
+  }
+  const legacyState = {
+    ...projected,
+    field: {
+      ...projected.field,
+      leased: false,
+      soilAnalyzed: false,
+      cropId: null,
+      stage: 'FALLOW' as const,
+      progressPct: 0,
+      growthRemainingMinutes: 0,
+    },
+    activeTask: delivery ?? null,
+    scheduledEvents: projected.scheduledEvents.filter((event) =>
+      event.kind === 'DAILY_WORLD_UPDATE'
+      || (delivery !== undefined && event.kind === 'TASK_COMPLETION' && event.taskId === delivery.taskId)),
+  };
+  const result = executeCommand(legacyState, {
+    commandKey: `clock-v40-${current.gameMinute}-${current.processedCommandKeys.length}`,
+    commandType: 'ADVANCE_TIME',
+    payload: { minutes },
+    issuedAtGameMinute: current.gameMinute,
+  });
+  if (!result.ok) return rejectV40(current, result.code);
+
+  const merged = mergeV39IntoV40(current, result.state);
+  const migratedFieldIds = new Set(merged.fields.map((field) => field.fieldId));
+  const restored = {
+    ...merged,
+    fields: current.fields.filter((field) => migratedFieldIds.has(field.fieldId)),
+  };
+  const advanced = advanceNonHomeFields(restored, current.gameMinute, result.state.gameMinute, new Set(), current);
+  return {
+    ok: true,
+    code: result.code,
+    state: advanced,
+    events: [...result.events, ...advanced.eventLog.slice(merged.eventLog.length)],
+  };
+}
+
 export function advanceNonHomeFields(
   current: WorldStateV40,
   fromMinute: number,
