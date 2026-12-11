@@ -3,6 +3,7 @@ import { createInitialState } from './core/initialState';
 import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } from './core/save';
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
+import type { SceneViewInsets } from './scene/viewOffset';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
@@ -209,6 +210,7 @@ function scheduleLayoutUpdate(): void {
   layoutFrame = window.requestAnimationFrame(() => {
     layoutFrame = null;
     updateLayout();
+    render();
   });
 }
 
@@ -236,26 +238,31 @@ function updateMap(): void {
 }
 
 function updateScene(): void {
-  const isYard = getSectionFromHash(window.location.hash) === 'dvir';
+  const section = getSectionFromHash(window.location.hash);
+  const isYard = section === 'dvir';
+  const isVisible = isYard || section === 'tekhnika' || section === 'pratsivnyky' || section === 'bazar';
   const layerElement = document.querySelector<HTMLElement>('#scene-layer');
   if (!layerElement) throw new Error('SCENE_LAYER_MISSING');
-  layerElement.hidden = !isYard;
-  if (!isYard) {
-    sceneLayer?.pause();
-    return;
-  }
+  layerElement.hidden = !isVisible;
+  layerElement.classList.toggle('scene-dimmed', isVisible && !isYard);
+  const quality = selectLayoutMode(window.innerWidth, window.innerHeight) === 'desktop' ? 'desktop' : 'mobile';
+  const insets = isYard ? getSceneViewInsets(layerElement) : null;
   if (sceneLayer) {
     sceneLayer.update({ field: state.field, weather: state.weather });
-    sceneLayer.resume();
+    sceneLayer.setQuality(quality);
+    if (insets) sceneLayer.setViewInsets(insets);
+    if (isYard && sadybaSheetState !== 'full') sceneLayer.resume();
+    else sceneLayer.pause();
     return;
   }
-  if (sceneLoading || sceneFailed) return;
+  if (!isVisible || sceneLoading || sceneFailed) return;
   const canvas = document.querySelector<HTMLCanvasElement>('#scene-canvas');
   const unavailable = document.querySelector<HTMLElement>('#scene-unavailable');
   if (!canvas || !unavailable) throw new Error('SCENE_ELEMENTS_MISSING');
   sceneLoading = import('./scene/SceneLayer').then(({ SceneLayer: Layer }) => {
     const layer = new Layer();
-    layer.setQuality(window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop');
+    layer.setQuality(quality);
+    if (insets) layer.setViewInsets(insets);
     layer.update({ field: state.field, weather: state.weather });
     if (!layer.mountOnce(canvas)) {
       layer.dispose();
@@ -265,12 +272,34 @@ function updateScene(): void {
     }
     sceneLayer = layer;
     layerElement.classList.add('scene-ready');
-    if (getSectionFromHash(window.location.hash) !== 'dvir') layer.pause();
+    updateScene();
   }).catch((error: unknown) => {
     sceneFailed = true;
     unavailable.hidden = false;
     console.error('Не вдалося завантажити 3D-сцену:', error);
   }).finally(() => { sceneLoading = null; });
+}
+
+function getSceneViewInsets(layerElement: HTMLElement): SceneViewInsets {
+  const sceneRect = layerElement.getBoundingClientRect();
+  const insets: SceneViewInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+  const appRoot = getRoot();
+  const hud = appRoot.querySelector<HTMLElement>('.app-hud');
+  if (hud) insets.top = Math.max(0, hud.getBoundingClientRect().bottom - sceneRect.top);
+  const hudDetails = appRoot.querySelector<HTMLElement>('#hud-details:not([hidden])');
+  if (hudDetails) insets.top = Math.max(insets.top, hudDetails.getBoundingClientRect().bottom - sceneRect.top);
+  const navigation = appRoot.querySelector<HTMLElement>('.app-nav');
+  if (navigation) insets.left = Math.max(0, navigation.getBoundingClientRect().right - sceneRect.left);
+  const sheet = appRoot.querySelector<HTMLElement>('#sadyba-sheet');
+  if (sheet) {
+    const rect = sheet.getBoundingClientRect();
+    if (sheet.dataset.sheetState === 'peek') {
+      insets.bottom = Math.max(0, sceneRect.bottom - rect.top);
+    } else {
+      insets.right = Math.max(0, sceneRect.right - rect.left);
+    }
+  }
+  return insets;
 }
 
 async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
@@ -806,15 +835,9 @@ const savePresence = await loadGame();
 startChoicePending = shouldShowStartScreen({ ...savePresence, saveDisabled });
 window.addEventListener('resize', scheduleLayoutUpdate);
 window.addEventListener('orientationchange', scheduleLayoutUpdate);
-window.addEventListener('resize', render);
-window.addEventListener('orientationchange', render);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 if (isStandalone) void lockLandscape();
-const mobileQuality = window.matchMedia('(max-width: 760px)');
-mobileQuality.addEventListener('change', (event) => {
-  sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
-});
 window.addEventListener('hashchange', () => {
   hudDetailsOpen = false;
   moreOpen = false;

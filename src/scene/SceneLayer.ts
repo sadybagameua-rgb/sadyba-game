@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Field } from '../core/types';
 import { createFarmVisuals, type FarmVisuals } from './FarmScene';
+import { viewOffsetFor, type SceneViewInsets } from './viewOffset';
 
 export type SceneQuality = 'desktop' | 'mobile';
 export interface SceneState {
@@ -39,6 +40,7 @@ export class SceneLayer {
   private azimuth = 0.28;
   private elevation = 0.48;
   private distance = 31;
+  private viewInsets: SceneViewInsets = { top: 0, bottom: 0, left: 0, right: 0 };
 
   mountOnce(canvas: HTMLCanvasElement): boolean {
     if (this.disposed) return false;
@@ -102,6 +104,15 @@ export class SceneLayer {
     if (this.disposed || this.quality === quality) return;
     this.quality = quality;
     this.applyQuality();
+    this.resize();
+  }
+
+  setViewInsets(insets: SceneViewInsets): void {
+    if (this.disposed || (this.viewInsets.top === insets.top
+      && this.viewInsets.bottom === insets.bottom
+      && this.viewInsets.left === insets.left
+      && this.viewInsets.right === insets.right)) return;
+    this.viewInsets = { ...insets };
     this.resize();
   }
 
@@ -177,6 +188,9 @@ export class SceneLayer {
     this.renderer.setSize(width, height, false);
     this.renderTarget?.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
     this.camera.aspect = width / height;
+    const view = viewOffsetFor({ width, height }, this.viewInsets);
+    if (view.x === 0 && view.y === 0) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(view.fullWidth, view.fullHeight, view.x, view.y, view.width, view.height);
     this.camera.updateProjectionMatrix();
     this.updatePerfVisibility();
     this.invalidate();

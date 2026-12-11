@@ -8,6 +8,14 @@
 }
 
 #scene-layer[hidden] { display: none; }
+#scene-layer.scene-dimmed::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: var(--color-scrim);
+  content: "";
+  pointer-events: none;
+}
 
 #scene-poster,
 #scene-canvas {
