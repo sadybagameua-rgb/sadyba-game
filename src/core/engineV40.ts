@@ -257,11 +257,45 @@ export function advanceNonHomeFields(
 ): WorldStateV40 {
   if (toMinute <= fromMinute) return current;
   const state = structuredClone(current);
+  const previousFields = previousState?.fields ?? state.fields;
+  for (const previousField of previousFields) {
+    if (previousField.tenure !== 'LEASED' || previousField.leaseUntilMinute === null) continue;
+    const warningMinute = previousField.leaseUntilMinute - assumptions.fieldLeaseRenewWindowDays * 1440;
+    const warningKey = `LEASE-WARN-${previousField.fieldId}-${previousField.leaseUntilMinute}`;
+    if (warningMinute >= fromMinute && warningMinute <= toMinute
+      && !state.processedCommandKeys.includes(warningKey)) {
+      state.processedCommandKeys.push(warningKey);
+      recordWorldEvent(state, `Оренда ${previousField.fieldId} спливає ${dateForGameMinute(previousField.leaseUntilMinute)}.`, warningMinute);
+    }
+  }
+  const home = state.fields[0];
+  const previousHome = previousFields[0];
+  if (home?.tenure === 'LEASED' && home.leaseUntilMinute !== null
+    && home.leaseUntilMinute <= toMinute) {
+    const hasWork = Boolean(previousHome?.cropId
+      || previousState?.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === home.fieldId)
+      || state.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === home.fieldId));
+    const expiryKey = `LEASE-DEFER-${home.fieldId}-${home.leaseUntilMinute}`;
+    if (hasWork) {
+      if (!state.processedCommandKeys.includes(expiryKey)) {
+        state.processedCommandKeys.push(expiryKey);
+        recordWorldEvent(state, `Оренду поля ${home.fieldId} буде завершено після збирання.`, home.leaseUntilMinute);
+      }
+    } else {
+      home.tenure = 'NONE';
+      home.leaseUntilMinute = null;
+      recordWorldEvent(state, 'Оренда поля завершилась. Продовжте, щоб сіяти далі.', previousHome?.leaseUntilMinute ?? toMinute);
+    }
+  }
   for (const field of state.fields.slice(1)) {
     const previousField = previousState?.fields.find((item) => item.fieldId === field.fieldId) ?? field;
     const hasWork = previousField.cropId !== null
       || previousState?.activeTasks.some((task) =>
-        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId) === true;
+        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId) === true
+      || state.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId);
     if (field.tenure !== 'LEASED' || field.leaseUntilMinute === null
       || field.leaseUntilMinute > toMinute || !hasWork) continue;
     const warningKey = `LEASE-DEFER-${field.fieldId}-${field.leaseUntilMinute}`;

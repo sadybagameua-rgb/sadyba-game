@@ -104,4 +104,27 @@ describe('команди господарства v40', () => {
     expect(completed.fields[0]?.tilled).toBe(true);
     expect(completed.activeTasks).toHaveLength(0);
   });
+
+  it('відкладає завершення оренди поля з посівом і завершує оренду порожнього поля', () => {
+    const occupied = createInitialStateV40();
+    occupied.fields[0]!.tenure = 'LEASED';
+    occupied.fields[0]!.leaseUntilMinute = 60;
+    occupied.fields[0]!.cropId = 'C-08';
+    occupied.fields[0]!.stage = 'GROWING';
+    occupied.fields[0]!.growthRemainingMinutes = assumptions.soybeanGrowthDurationGameMinutes;
+    occupied.fields[0]!.growth = {
+      sownAtMinute: 0, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0, lateLossPct: 0,
+      weedsControlled: false, weedWindowMissed: false, lastPhaseIndex: 0,
+    };
+    const expiredOccupied = { ...occupied, gameMinute: 60 };
+    const deferred = advanceNonHomeFields(expiredOccupied, 0, 60, new Set(), occupied);
+    expect(deferred.fields[0]?.tenure).toBe('LEASED');
+    expect(deferred.eventLog.some((entry) => entry.includes('після збирання'))).toBe(true);
+
+    const empty = createInitialStateV40();
+    empty.fields[0]!.tenure = 'LEASED';
+    empty.fields[0]!.leaseUntilMinute = 60;
+    const expiredEmpty = advanceNonHomeFields({ ...empty, gameMinute: 60 }, 0, 60, new Set(), empty);
+    expect(expiredEmpty.fields[0]).toMatchObject({ tenure: 'NONE', leaseUntilMinute: null });
+  });
 });
