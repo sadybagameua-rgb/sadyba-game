@@ -549,7 +549,16 @@ export async function serializeSaveV40(state: WorldStateV40): Promise<string> {
 }
 
 export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
-  const parsed = z.object({ state: z.unknown(), checksumSha256: z.string() }).safeParse(JSON.parse(text));
+  const input: unknown = JSON.parse(text);
+  if (typeof input === 'object' && input !== null && 'schemaVersion' in input
+    && input.schemaVersion === 39 && !('state' in input) && !('checksumSha256' in input)) {
+    const legacy = stateSchema.safeParse(input);
+    if (!legacy.success || !validateState(legacy.data)) throw new Error('SAVE_VALIDATION_FAILED');
+    const migrated = migrateToV40(legacy.data);
+    if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
+  }
+  const parsed = z.object({ state: z.unknown(), checksumSha256: z.string() }).safeParse(input);
   if (!parsed.success) throw new Error('SAVE_VALIDATION_FAILED');
   const expected = await sha256(JSON.stringify({ ...parsed.data, checksumSha256: '' }));
   if (expected !== parsed.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');

@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
+import { createInitialState } from './core/initialState';
+import { executeCommand } from './core/engine';
+import type { Command } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -184,6 +187,56 @@ describe('навігація v3 та налаштування', () => {
         fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-08', stage: 'GROWING',
         progressPct: 37, growthRemainingMinutes: 12_345,
       });
+      expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('завантажує стан v39 без конверта з попереднього ключа', async () => {
+    const page = await browser.newPage();
+    let legacy = createInitialState(42);
+    const run = (command: Command): void => {
+      const result = executeCommand(legacy, command);
+      if (!result.ok) throw new Error(`LEGACY_SETUP_FAILED:${command.commandType}:${result.code}`);
+      legacy = result.state;
+    };
+    const advance = (minutes: number): void => run({
+      commandKey: `legacy-time-${legacy.gameMinute}`, commandType: 'ADVANCE_TIME',
+      payload: { minutes }, issuedAtGameMinute: legacy.gameMinute,
+    });
+    run({ commandKey: 'legacy-rent', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: legacy.gameMinute });
+    run({ commandKey: 'legacy-soil', commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: legacy.gameMinute });
+    advance(12 * 60);
+    for (let day = 0; day < 30 && (legacy.calendarDate < '2026-03-05' || legacy.weather === 'RAIN'); day++) {
+      advance(24 * 60);
+    }
+    run({ commandKey: 'legacy-sow', commandType: 'SOW_CROP',
+      payload: { fieldId: 'FIELD-01', cropId: 'C-03' }, issuedAtGameMinute: legacy.gameMinute });
+    run({ commandKey: 'legacy-pause', commandType: 'TOGGLE_PAUSE',
+      payload: { isPaused: true }, issuedAtGameMinute: legacy.gameMinute });
+    legacy.batches.push({
+      batchId: 'legacy-stock', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 0,
+      moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,
+      expiresAtMinute: legacy.gameMinute + 90_000, storageId: 'ST-LOCAL',
+    });
+    const serialized = JSON.stringify(legacy);
+    try {
+      await seed(page, key, serialized);
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
+      await page.reload();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.balance).toEqual(legacy.balance);
+      expect(state.developmentStage).toBe(legacy.developmentStage);
+      expect(state.fields[0]).toMatchObject({
+        fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-03', stage: 'SOWN',
+      });
+      expect(state.activeTasks[0]).toMatchObject(legacy.activeTask);
       expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
     } finally { await page.close(); }

@@ -15,6 +15,20 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('перевіряє v39 без конверта та не ігнорує неправильну контрольну суму', async () => {
+    const state = createInitialState(42);
+    expect(await deserializeSaveV40(JSON.stringify(state))).toMatchObject({
+      schemaVersion: 40, balance: state.balance,
+      fields: [{ fieldId: 'FIELD-01', stage: 'FALLOW' }],
+    });
+    await expect(deserializeSaveV40(JSON.stringify({ ...state, balance: { ...state.balance, UAH: -1 } })))
+      .rejects.toThrow('SAVE_VALIDATION_FAILED');
+    await expect(deserializeSaveV40(JSON.stringify({ state, checksumSha256: 'invalid' })))
+      .rejects.toThrow('SAVE_CHECKSUM_FAILED');
+    await expect(deserializeSaveV40(JSON.stringify({ ...state, checksumSha256: 'invalid' })))
+      .rejects.toThrow('SAVE_VALIDATION_FAILED');
+  });
+
   it.each([38, 39])('відкриває v%i без втрати полів, грошей і запасів', async (version) => {
     const state = createInitialState(42);
     state.field = {
