@@ -5,7 +5,7 @@ import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
 import { getFreePort } from './testUtils/freePort';
 
-const saveKey = 'sadyba.save.v39';
+const saveKey = 'sadyba.save.v40';
 const catalogRoute = /\/(?:src\/core\/data\/fieldCatalog\/selectFieldCatalog\.ts|assets\/selectFieldCatalog-[^/]+\.js)(?:\?.*)?$/;
 let server: ViteDevServer | undefined;
 let browser: Browser;
@@ -92,7 +92,7 @@ describe('запуск із відкладеним каталогом', () => {
       await expect.poll(() => savedState(page)).not.toBeNull();
       const count = await page.evaluate<number>(`(async () => {
         const module = await import(${JSON.stringify(retryUrl)});
-        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v39')).state).length;
+        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v40')).state).length;
       })()`);
       expect(count).toBe(1749);
       expect(await page.locator('.error').count()).toBe(0);
