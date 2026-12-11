@@ -1,0 +1,22 @@
+.sadyba-next-step { display: grid; gap: var(--space-s); min-width: 0; }
+.sadyba-step { display: flex; align-items: center; gap: var(--space-s); color: var(--text-dim); }
+.sadyba-step-dots { display: flex; gap: var(--space-xxs); }
+.sadyba-step-dots > span { width: 7px; height: 7px; border-radius: 50%; background: var(--color-progress-track); }
+.sadyba-step-dots > .is-complete { background: var(--gold); }
+.sadyba-work { display: grid; gap: var(--space-xxs); min-width: 0; color: var(--text-dim); font-size: var(--type-caption); }
+.sadyba-work [role="progressbar"], .sadyba-task [role="progressbar"] { height: 4px; overflow: hidden; background: var(--color-progress-track); }
+.sadyba-work [role="progressbar"] > span, .sadyba-task [role="progressbar"] > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
+.sadyba-stock-meter { height: 6px; overflow: hidden; border-radius: 999px; background: var(--color-progress-track); }
+.sadyba-stock-meter > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
+.sadyba-next-step h3 { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
+.sadyba-crop-picker { display: grid; gap: var(--space-xxs); }
+.sadyba-crop-picker select { min-height: 44px; }
+.sadyba-overview, .sadyba-storage, .sadyba-processing, .sadyba-development { display: grid; gap: var(--space-l); }
+.sadyba-overview section, .sadyba-storage section, .sadyba-processing section, .sadyba-development article, .sadyba-animals { display: grid; gap: var(--space-s); }
+.sadyba-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
+.sadyba-task { display: grid; gap: var(--space-s); padding: var(--space-s); border-radius: var(--radius); background: var(--color-accent-subtle-bg); }
+.sadyba-latest-events p { margin: 0; padding-block: var(--space-xxs); }
+.sadyba-actions { display: grid; gap: var(--space-s); }
+.sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
+.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sheet-body { overflow: hidden; padding: var(--space-m); }
+.panel-sheet[data-sheet="sadyba"] .segmented { flex: 0 0 auto; }

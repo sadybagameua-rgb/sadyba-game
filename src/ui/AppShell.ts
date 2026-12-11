@@ -2,7 +2,7 @@ import type { WorldState } from '../core/types';
 import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
-import { getSectionFromHash } from './router';
+import { getSadybaTab, getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
 import { renderBadge } from './components/Badge';
 import { renderHudChip } from './components/HudChip';
@@ -13,15 +13,23 @@ import { selectNavigation } from './selectors/navigation';
 import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
 import { escapeHtml } from './html';
+import { renderSadybaPanel } from './panels/sadyba/SadybaPanel';
+import type { FieldCropId } from './fieldConstants';
 
 export function renderAppShell(
   state: WorldState,
-  gameScreen: string,
   overlays = '',
   selectedFieldId?: string | null,
   polyaOptions: PolyaPanelOptions = {},
   hudExpanded = false,
-  notifications: { unreadJournal?: number; toasts?: string; eventPill?: string; moreOpen?: boolean } = {},
+  notifications: {
+    unreadJournal?: number;
+    toasts?: string;
+    eventPill?: string;
+    moreOpen?: boolean;
+    selectedCropId?: FieldCropId;
+    sadybaSheetState?: 'peek' | 'half' | 'full';
+  } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
@@ -36,10 +44,9 @@ export function renderAppShell(
   let sheets = '';
 
   if (activeSection === 'dvir') {
-    sheets = renderSheet({
-      id: 'sadyba', title: 'Садиба', titleId: 'sadyba-title', state: 'half',
-      size: 'narrow', content: gameScreen, closable: false,
-    });
+    const tab = getSadybaTab(window.location.hash);
+    const sheetState = notifications.sadybaSheetState ?? (tab === 'oglyad' ? 'peek' : 'half');
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState);
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
   } else if (activeSection === 'polya') {
@@ -52,10 +59,8 @@ export function renderAppShell(
       size: 'wide', content: sectionPanel, closable: false,
     });
   } else {
-    sheets = renderSheet({
-      id: 'sadyba', title: 'Садиба', titleId: 'sadyba-title', state: 'half',
-      size: 'narrow', content: gameScreen, closable: false,
-    });
+    const tab = getSadybaTab(window.location.hash);
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', notifications.sadybaSheetState ?? 'peek');
   }
 
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
