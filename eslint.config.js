@@ -17,7 +17,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/generate-pwa-icons.mjs'],
     languageOptions: {
       globals: {
         Buffer: 'readonly',
