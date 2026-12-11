@@ -47,7 +47,16 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
   if (Object.values(old.catalog.parcels).some((parcel) => parcel.mode !== 'busy')) {
     for (const parcel of selectFieldCatalog(old)) {
       const saved = old.catalog.parcels[parcel.id];
-      if (saved && saved.mode !== 'busy') fields.push(createParcelField(parcel, saved.mode, saved.since, old.seed));
+      if (saved && saved.mode !== 'busy') {
+        const field = createParcelField(parcel, saved.mode, saved.since, old.seed);
+        if (saved.mode === 'rented') {
+          const rent = old.ledger.find((entry) =>
+            entry.minute === saved.since && entry.kind === 'EXPENSE'
+            && entry.description === `Оренда ділянки ${parcel.id} на рік`);
+          if (rent) field.cycle.costs.RENT = rent.amount;
+        }
+        fields.push(field);
+      }
     }
   }
   return {
@@ -105,8 +114,12 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
       cycle: previousHome.cycle,
       appliedNpk: previousHome.appliedNpk,
     },
-    ...migrated.fields.slice(1).map((field) =>
-      previous.fields.find((item) => item.fieldId === field.fieldId) ?? field),
+    ...migrated.fields.slice(1).map((field) => {
+      const previousField = previous.fields.find((item) => item.fieldId === field.fieldId);
+      return previousField
+        ? { ...field, ...previousField, tenure: field.tenure, leaseUntilMinute: field.leaseUntilMinute }
+        : field;
+    }),
   ];
   const externalTasks = previous.activeTasks.filter((task) =>
     task.kind !== 'DELIVERY' && task.targetFieldId !== 'FIELD-01');

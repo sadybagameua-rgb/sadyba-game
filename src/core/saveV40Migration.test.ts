@@ -37,6 +37,10 @@ describe('міграція полів до v40', () => {
     const [first, second] = selectFieldCatalog(old);
     old.catalog.parcels[first!.id] = { mode: 'rented', since: 20 };
     old.catalog.parcels[second!.id] = { mode: 'owned', since: 30 };
+    old.ledger.push({
+      key: 'rent-first', minute: 20, kind: 'EXPENSE', currency: 'UAH', amount: 12_345,
+      description: `Оренда ділянки ${first!.id} на рік`,
+    });
     const migrated = migrateToV40(old);
     expect(migrated.fields).toHaveLength(3);
     expect(migrated.fields.find((field) => field.fieldId === first!.id)).toMatchObject({
@@ -45,10 +49,16 @@ describe('міграція полів до v40', () => {
     expect(migrated.fields.find((field) => field.fieldId === second!.id)).toMatchObject({
       tenure: 'OWNED', leaseUntilMinute: null,
     });
+    expect(migrated.fields.find((field) => field.fieldId === first!.id)?.cycle.costs.RENT).toBe(12_345);
     expect(migrated.fields.find((field) => field.fieldId === first!.id)!.npk)
       .toEqual(soilSupply(old.seed, first!.id));
     expect(migrated.fields.find((field) => field.fieldId === second!.id)!.npk)
       .toEqual(soilSupply(old.seed, second!.id));
+    old.catalog.parcels[first!.id] = { mode: 'owned', since: 0 };
+    const purchased = mergeV39IntoV40(migrated, old);
+    expect(purchased.fields.find((field) => field.fieldId === first!.id)).toMatchObject({
+      tenure: 'OWNED', leaseUntilMinute: null, cycle: { costs: { RENT: 12_345 } },
+    });
     migrated.inputs['SKU-02'].quantity = 10;
     expect(migrated.inputs['SKU-05'].quantity).toBe(0);
     expect(old.field.leased).toBe(false);
