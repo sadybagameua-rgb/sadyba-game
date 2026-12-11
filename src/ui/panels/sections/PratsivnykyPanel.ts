@@ -41,7 +41,7 @@ export function renderPratsivnykyPanel(
       <section class="staff-detail-card">
         ${renderPortrait(selected.portrait, { label: selected.fullName, size: 'lg' })}
         <h2>${selected.fullName}</h2><p>${selected.name} · розряд ${selected.grade} · ${formatMoney(selected.monthlySalaryUah)}/міс.</p>
-        <p>У штаті з ${selected.hiredOn}</p><p>Відпрацьовано: ${selected.workedHours.toLocaleString('uk-UA')} год</p>
+        <p>У штаті з ${formatGameDate(selected.hiredOn)}</p><p>Відпрацьовано: ${selected.workedHours.toLocaleString('uk-UA')} год</p>
         <p>Втома: ${selected.fatiguePct.toLocaleString('uk-UA')} %</p>
         ${renderProgress({ className: 'staff-progress', label: 'Втома', value: selected.fatiguePct, text: '', fillClass: `staff-progress-fill fatigue-${selected.fatigue}`, labelClass: 'staff-progress-label' })}
         ${renderBadge(selected.fatigueText, `staff-badge fatigue-${selected.fatigue}`)}
