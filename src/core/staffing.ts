@@ -61,7 +61,7 @@ export function processWorkersDay(state: WorldState): string[] {
     worker.fatiguePct = Math.max(0, Number((worker.fatiguePct - assumptions.fatigueRecoveryPctPerDay).toFixed(2)));
     if (worker.training && worker.training.untilMinute <= state.gameMinute) {
       worker.grade = worker.training.targetGrade;
-      worker.monthlySalaryUah = salaryForGrade(worker.specialtyId, worker.grade);
+      worker.monthlySalaryUah = Math.max(worker.monthlySalaryUah, salaryForGrade(worker.specialtyId, worker.grade));
       worker.training = null;
       events.push(`Навчання завершено: ${getSpecialty(worker.specialtyId).name} → розряд ${worker.grade}.`);
     }

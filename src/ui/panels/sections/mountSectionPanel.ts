@@ -193,6 +193,15 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         return;
       }
       const hireButton = target.closest<HTMLElement>('[data-staff-hire]');
+      const raiseButton = target.closest<HTMLElement>('[data-staff-raise], [data-staff-decline]');
+      if (raiseButton) {
+        const workerId = raiseButton.dataset.staffRaise ?? raiseButton.dataset.staffDecline;
+        if (workerId) {
+          const commandType = raiseButton.hasAttribute('data-staff-raise') ? 'GRANT_RAISE' : 'DECLINE_RAISE';
+          context.issue({ commandKey: `${commandType}-${workerId}-${context.getState().gameMinute}`, commandType, payload: { workerId }, issuedAtGameMinute: context.getState().gameMinute });
+        }
+        return;
+      }
       if (hireButton) {
         const specialtyId = hireButton.dataset.staffHire;
         const grade = pratsivnykyUi.grades[specialtyId ?? ''] ?? 3;

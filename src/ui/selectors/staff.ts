@@ -7,10 +7,15 @@ import type { MachineId } from '../../core/types';
 import { messageForCode } from '../messageForCode';
 import type { ActionView } from './fleet';
 import { workerIdentity, type PortraitSpec } from './workerIdentity';
+import { expectedSalaryUah, isUnderpaid, moodLevel, workerTemperament } from '../../core/mood';
+import { assumptions } from '../../core/config';
 
 export interface StaffMemberView { workerId: string; specialtyId: SpecialtyId; name: string; grade: number; monthlySalaryUah: number; busy: boolean; assignment: string;
   fullName: string; portrait: PortraitSpec; hiredOn: string; workedHours: number; fatiguePct: number; fatigue: FatigueState; fatigueText: string;
   training: { targetGrade: number; untilDate: string; remainingDays: number } | null;
+  moodPct: number; moodText: string; temperamentText: string; expectedSalaryUah: number; underpaid: boolean;
+  raise: { requestedSalaryUah: number; responseDate: string } | null;
+  notice: { untilDate: string; reason: string } | null;
   train: ActionView & { targetGrade: number | null };
   machines: { machineId: MachineId; name: string; ownedCount: number }[];
   fire: ActionView & { settlementUah: number } }
@@ -38,7 +43,12 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
     const fatigue = fatigueState(worker.fatiguePct);
     const fatigueText = { rested: 'Відпочилий', tired: 'Втомлюється', exhausted: 'Виснажений — відпочинок до завтра' }[fatigue];
     const identity = workerIdentity(state.seed, worker);
+    const moodText = { good: 'Добрий', ok: 'Нормальний', low: 'Низький', critical: 'Критичний' }[moodLevel(worker.moodPct)];
+    const temperamentText = { calm: 'Спокійний', ambitious: 'Амбітний', sensitive: 'Чутливий', diligent: 'Старанний' }[workerTemperament(state.seed, worker)];
     return { workerId: worker.workerId, specialtyId: worker.specialtyId, name: specialty.name, grade: worker.grade,
+      moodPct: worker.moodPct, moodText, temperamentText, expectedSalaryUah: expectedSalaryUah(worker), underpaid: isUnderpaid(worker),
+      raise: worker.raise ? { requestedSalaryUah: worker.raise.requestedSalaryUah, responseDate: dateForGameMinute(worker.raise.sinceMinute + assumptions.raiseResponseDays * 1440) } : null,
+      notice: worker.notice ? { untilDate: dateForGameMinute(worker.notice.untilMinute), reason: worker.notice.reason === 'PAY' ? 'оплата' : 'перевантаження' } : null,
       ...identity, hiredOn: dateForGameMinute(worker.hiredAtMinute), workedHours: worker.workedHours, fatiguePct: worker.fatiguePct, fatigue, fatigueText,
       training: worker.training ? { targetGrade: worker.training.targetGrade, untilDate: dateForGameMinute(worker.training.untilMinute),
         remainingDays: Math.ceil((worker.training.untilMinute - state.gameMinute) / 1440) } : null,

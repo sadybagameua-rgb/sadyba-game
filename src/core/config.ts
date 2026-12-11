@@ -89,6 +89,23 @@ export const assumptions = {
   soilWaterCapacityMm: 150,
   // ASSUMPTION: фактичне випаровування дорівнює половині ET0.
   soilEvaporationFractionOfEt0: 0.5,
+  // ASSUMPTION: параметри настрою, очікувань і строків відповідей — баланс ігрової моделі.
+  moodStartPct: 70, moodNeutralPct: 70,
+  moodOverloadLossPerDay: 6, moodArrearsLossPerDay: 5, moodUnderpaidLossPerDay: 2,
+  moodRestedGainPerDay: 1.5, moodNeutralDriftPerDay: 1, moodDecayAbovePerDay: 0.5,
+  experienceBonusMaxPct: 15, experienceBonusHours: 500, underpaidTolerancePct: 5,
+  raiseRequestAfterUnderpaidDays: 7, raiseRequestMoodBelowPct: 55, raiseResponseDays: 7,
+  raiseCooldownDays: 30, raiseGrantedMoodGain: 15, raiseDeclinedMoodLoss: 10,
+  quitOverloadDays: 5, quitUnderpaidDays: 30, quitMoodBelowPct: 40, noticeCancelMoodPct: 60,
+  // Source: КЗпП України, стаття 38: двотижневе попередження.
+  resignNoticeDays: 14,
+  // ASSUMPTION: коефіцієнти характеру для втрат і відновлення настрою.
+  temperamentModifiers: {
+    calm: { overload: 0.7, pay: 0.7, gain: 1 },
+    ambitious: { overload: 1, pay: 1.5, gain: 1 },
+    sensitive: { overload: 1.5, pay: 1.2, gain: 1 },
+    diligent: { overload: 0.8, pay: 1, gain: 1.3 },
+  },
 } as const;
 
 export const visualAssumptions = {

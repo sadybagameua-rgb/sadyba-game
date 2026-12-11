@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
+    "icons": "node scripts/generate-pwa-icons.mjs",
     "build": "tsc -b && vite build --config vite.config.ts",
     "typecheck": "tsc -b --pretty",
     "lint": "node scripts/check-style-tokens.mjs && node --test scripts/check-style-token-fixtures.mjs && eslint .",

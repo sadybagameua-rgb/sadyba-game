@@ -1,6 +1,7 @@
 import { assumptions } from './config';
 import { isRainBlocked, weatherForDate } from './weather';
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
+import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
@@ -219,6 +220,25 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
       for (const animalEvent of processAnimalDay(state)) {
         events.push(animalEvent);
         recordWorldEvent(state, animalEvent);
+      }
+      const mood = evaluateMoodDay(state);
+      state.workers = mood.workers;
+      for (const moodEvent of mood.events) {
+        events.push(moodEvent);
+        recordWorldEvent(state, moodEvent);
+      }
+      for (const workerId of mood.quitWorkerIds) {
+        const worker = state.workers.find((item) => item.workerId === workerId);
+        if (!worker) throw new Error(`QUIT_WORKER_MISSING:${workerId}`);
+        const settlement = finalSettlementUah(state, worker);
+        const paid = Number(Math.min(state.balance.UAH, settlement).toFixed(2));
+        if (paid > 0) {
+          const key = `QUIT-${worker.workerId}-${state.calendarDate}`;
+          state.processedCommandKeys.push(key);
+          addLedger(state, key, 'EXPENSE', paid, `Розрахунок при звільненні за власним бажанням · ${getSpecialty(worker.specialtyId).name}`);
+        }
+        state.payrollArrearsUah = Number((state.payrollArrearsUah + settlement - paid).toFixed(2));
+        state.workers = state.workers.filter((item) => item.workerId !== workerId);
       }
       for (const workersEvent of processWorkersDay(state)) {
         events.push(workersEvent);
@@ -591,6 +611,8 @@ export function executeCommand(
       workedHours: 0,
       fatiguePct: 0,
       training: null,
+      moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0,
+      raise: null, notice: null, nextRaiseMinute: 0,
     });
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
   } else if (command.commandType === 'FIRE_WORKER') {
@@ -615,6 +637,25 @@ export function executeCommand(
     worker.training = { targetGrade, untilMinute: trainingEndMinute(state.gameMinute) };
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Навчання · ${specialty.name}`);
     events = [`Навчання розпочато: ${specialty.name} → розряд ${targetGrade}, до ${dateForGameMinute(worker.training.untilMinute)}.`];
+  } else if (command.commandType === 'GRANT_RAISE' || command.commandType === 'DECLINE_RAISE') {
+    const grant = command.commandType === 'GRANT_RAISE';
+    const code = grant ? checkGrantRaise(state, command.payload.workerId) : checkDeclineRaise(state, command.payload.workerId);
+    if (code) return reject(current, code);
+    const worker = state.workers.find((item) => item.workerId === command.payload.workerId)!;
+    if (grant) {
+      worker.monthlySalaryUah = Math.max(worker.monthlySalaryUah, worker.raise?.requestedSalaryUah ?? raiseTargetUah(worker));
+      worker.raise = null;
+      worker.notice = null;
+      worker.underpaidDays = 0;
+      worker.moodPct = Math.min(100, worker.moodPct + assumptions.raiseGrantedMoodGain);
+      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah} грн/міс.`];
+    } else {
+      worker.raise = null;
+      worker.underpaidDays = 0;
+      worker.nextRaiseMinute = state.gameMinute + assumptions.raiseCooldownDays * 1440;
+      worker.moodPct = Math.max(0, worker.moodPct - assumptions.raiseDeclinedMoodLoss);
+      events = [`Відмовлено в підвищенні: ${workerLabel(worker)}.`];
+    }
   } else if (command.commandType === 'BUILD_POULTRY_HOUSE') {
     if (state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_ALREADY_OWNED');
     const building = getInfrastructure(command.payload.infrastructureId);

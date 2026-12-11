@@ -26,6 +26,8 @@ import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
+import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
+import { registerServiceWorker } from './pwa/register';
 import './style.css';
 import './ui/theme.css';
 import './ui/shell.css';
@@ -37,6 +39,8 @@ const SAVE_KEY = 'sadyba.save.v39';
 const BACKUP_KEY = 'sadyba.save.v39.backup';
 const LEGACY_SAVE_KEYS = ['sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
+initInstallPrompt();
+window.addEventListener('load', registerServiceWorker);
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
 
@@ -493,7 +497,7 @@ function render(): void {
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
       : `<div class="field-machines-overlay"><div class="field-machines-dialog" role="dialog" aria-modal="true" aria-label="Техніка на полі"><header class="field-machines-header"><h2>Техніка на полі</h2><button type="button" class="field-machines-close" data-action="close-field-machines" data-focus-key="field-machines-close" aria-label="Закрити вікно">${icon('close', 24)}</button></header><div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div></div></div>`
       : '')
-    + (settingsOpen ? renderSettingsDialog() : ''), selectedFieldId,
+    + (settingsOpen ? renderSettingsDialog(undefined, getInstallState()) : ''), selectedFieldId,
   { selectedCropId, notice, saveError });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
@@ -641,6 +645,11 @@ function render(): void {
       focusAfterRenderKey = 'settings-open';
       render();
     });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-install-button]')?.addEventListener('click', () => {
+    void promptInstall().catch((error: unknown) => {
+      console.warn('Не вдалося встановити застосунок:', error);
+    }).finally(() => { if (settingsOpen) render(); });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="open-estate"]')?.addEventListener('click', () => {
     drawerReturnFocusKey = 'estate-open';
@@ -955,6 +964,7 @@ mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
 });
 window.addEventListener('hashchange', render);
+window.addEventListener('sadyba-install-change', () => { if (settingsOpen) render(); });
 if (startChoicePending) render();
 else startGame();
 void (async () => {

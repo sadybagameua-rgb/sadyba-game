@@ -5,7 +5,7 @@ import {
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
 import { corridor, createMarketAt } from './market';
-import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, Worker, WorldState } from './types';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 
 const workerSchemaV37 = z.object({
@@ -13,7 +13,7 @@ const workerSchemaV37 = z.object({
   grade: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   monthlySalaryUah: z.number().nonnegative(),
 });
-const workerSchema = workerSchemaV37.extend({
+const workerSchemaV38 = workerSchemaV37.extend({
   hiredAtMinute: z.number().int().nonnegative(),
   workedHours: z.number().nonnegative(),
   fatiguePct: z.number().min(0).max(100),
@@ -22,6 +22,19 @@ const workerSchema = workerSchemaV37.extend({
     untilMinute: z.number().int().positive(),
   }).nullable(),
 });
+const moodDefaults = { moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0, raise: null, notice: null, nextRaiseMinute: 0 };
+const workerSchema = z.preprocess((value) => {
+  if (typeof value !== 'object' || value === null) return value;
+  const worker = value as Record<string, unknown>;
+  return Object.keys(moodDefaults).every((key) => !(key in worker)) ? { ...worker, ...moodDefaults } : worker;
+}, workerSchemaV38.extend({
+  moodPct: z.number().min(0).max(100),
+  overloadDays: z.number().int().nonnegative(),
+  underpaidDays: z.number().int().nonnegative(),
+  raise: z.object({ requestedSalaryUah: z.number().positive(), sinceMinute: z.number().int().nonnegative() }).nullable(),
+  notice: z.object({ untilMinute: z.number().int().positive(), reason: z.enum(['OVERLOAD', 'PAY']) }).nullable(),
+  nextRaiseMinute: z.number().int().nonnegative(),
+}));
 
 const stateSchemaV38 = z.object({
   schemaVersion: z.literal(38),
@@ -66,7 +79,7 @@ const stateSchemaV38 = z.object({
     conditionPct: z.number().min(0).max(100), engineHours: z.number().nonnegative(),
     hoursSinceTo250: z.number().nonnegative(),
   })),
-  workers: z.array(workerSchema),
+  workers: z.array(workerSchemaV38),
   poultryHouseOwned: z.boolean(),
   animals: z.array(z.object({
     batchId: z.string(), animalId: z.enum(animalIds as [typeof animalIds[number], ...typeof animalIds]),
@@ -119,7 +132,7 @@ const marketSchema = z.strictObject({
   prices: z.record(z.enum(MARKET_IDS), z.number().positive()),
   history: z.record(z.enum(MARKET_IDS), z.array(z.number().positive()).min(1).max(assumptions.marketHistoryDays)),
 });
-const stateSchema = stateSchemaV38.extend({ schemaVersion: z.literal(39), market: marketSchema });
+const stateSchema = stateSchemaV38.extend({ schemaVersion: z.literal(39), market: marketSchema, workers: z.array(workerSchema) });
 type StateV38 = z.infer<typeof stateSchemaV38>;
 // Також читаємо проміжні сейви v37 з цієї гілки, де прапорець уже вилучено.
 const stateSchemaV37 = stateSchemaV38.extend({
@@ -177,7 +190,7 @@ const legacyStateSchema = stateSchemaV37.extend({
 });
 const version36Schema = stateSchemaV37.omit({ catalog: true }).extend({ schemaVersion: z.literal(36) });
 
-function migrateWorkerV37(worker: z.infer<typeof workerSchemaV37>): Worker {
+function migrateWorkerV37(worker: z.infer<typeof workerSchemaV37>): z.infer<typeof workerSchemaV38> {
   return { ...worker, hiredAtMinute: 0, workedHours: 0, fatiguePct: 0, training: null };
 }
 
@@ -198,6 +211,7 @@ function migrateToV39(old: StateV38): WorldState {
       ? { startGameMinute: old.gameMinute }
       : old.legacyPriceTransition,
     market: createMarketAt(Math.floor(old.gameMinute / 1440), old.calendarDate),
+    workers: old.workers.map((worker) => workerSchema.parse(worker)),
   };
   if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
   return migrated;
@@ -236,6 +250,7 @@ export function validateState(value: unknown): value is WorldState {
         || parsed.data.market.history[id].at(-1) !== parsed.data.market.prices[id];
     })) return false;
   const workers = parsed.data.workers;
+  if (workers.some((worker) => worker.raise !== null && worker.notice !== null)) return false;
   if (new Set(workers.map((worker) => worker.workerId)).size !== workers.length
     || new Set(workers.map((worker) => worker.specialtyId)).size !== workers.length
     || workers.some((worker) => worker.hiredAtMinute > parsed.data.gameMinute
