@@ -3,7 +3,7 @@ import { assumptions } from './config';
 import { soilSupply } from './agronomy';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createInitialState } from './initialState';
-import { migrateToV40 } from './saveV40Migration';
+import { mergeV39IntoV40, migrateToV40, projectV40ToV39 } from './saveV40Migration';
 
 describe('міграція полів до v40', () => {
   it('зберігає посів, задачу, баланс і відновлює запаси проаналізованого ґрунту', () => {
@@ -52,5 +52,25 @@ describe('міграція полів до v40', () => {
     migrated.inputs['SKU-02'].quantity = 10;
     expect(migrated.inputs['SKU-05'].quantity).toBe(0);
     expect(old.field.leased).toBe(false);
+  });
+
+  it('проєктує v40 для наявного UI та зберігає розширені дані після оновлення v39', () => {
+    const old = createInitialState();
+    old.field.leased = true;
+    const current = migrateToV40(old);
+    current.inputs['SKU-05'] = { quantity: 75, valueUah: 2400 };
+    current.adviser.seenTipIds.push('welcome');
+
+    const projection = projectV40ToV39(current);
+    expect(projection.field.leased).toBe(true);
+    expect(projection.field.fieldId).toBe('FIELD-01');
+    const changed = structuredClone(projection);
+    changed.balance.UAH -= 500;
+    const merged = mergeV39IntoV40(current, changed);
+
+    expect(merged.balance.UAH).toBe(changed.balance.UAH);
+    expect(merged.inputs['SKU-05']).toEqual({ quantity: 75, valueUah: 2400 });
+    expect(merged.adviser.seenTipIds).toContain('welcome');
+    expect(merged.fields[0]?.tenure).toBe('LEASED');
   });
 });

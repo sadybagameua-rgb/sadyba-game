@@ -3,7 +3,7 @@ import { soilSupply } from './agronomy';
 import { assumptions } from './config';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createParcelField, zeroCosts } from './fields';
-import type { CropGrowth, FieldV40, InputId, InputStock, WorldState, WorldStateV40 } from './types';
+import type { ActiveTask, CropGrowth, FieldTask, FieldV40, InputId, InputStock, WorldState, WorldStateV40 } from './types';
 
 export function emptyInputs(): Record<InputId, InputStock> {
   return {
@@ -29,6 +29,7 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
       weedsControlled: true, weedWindowMissed: false, lastPhaseIndex: phaseIndex,
     };
   }
+
   const { leased, ...fieldData } = field;
   const home: FieldV40 = {
     ...fieldData,
@@ -61,5 +62,61 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
     inputs: emptyInputs(),
     cycleHistory: [],
     adviser: { enabled: false, seenTipIds: [] },
+  };
+}
+
+export function projectV40ToV39(state: WorldStateV40): WorldState {
+  const { fields, activeTasks, inputs: _inputs, cycleHistory: _cycleHistory, adviser: _adviser, batches, ...rest } = state;
+  const home = fields[0];
+  if (!home) throw new Error('FIELD_NOT_FOUND');
+  const { fieldId: _fieldId, oblastId: _oblastId, tenure, leaseUntilMinute: _leaseUntilMinute,
+    appliedNpk: _appliedNpk, growth: _growth, cycle: _cycle, tilled: _tilled, ...legacyField } = home;
+  const candidate = activeTasks.find((item) => item.kind === 'DELIVERY')
+    ?? activeTasks.find((item) => item.kind !== 'DELIVERY' && item.targetFieldId === home.fieldId);
+  const task: ActiveTask | null = candidate?.kind === 'DELIVERY' ? candidate
+    : candidate && (candidate.kind === 'SOIL_ANALYSIS' || candidate.kind === 'SOWING' || candidate.kind === 'HARVEST')
+      ? { ...candidate, kind: candidate.kind as FieldTask['kind'], targetFieldId: 'FIELD-01' } : null;
+  const scheduledEvents = rest.scheduledEvents.filter((event) =>
+    event.kind === 'DAILY_WORLD_UPDATE' || (task !== null && event.kind === 'TASK_COMPLETION' && event.taskId === task.taskId));
+  return {
+    ...rest,
+    schemaVersion: 39,
+    field: { ...legacyField, fieldId: 'FIELD-01', leased: tenure !== 'NONE' },
+    activeTask: task,
+    batches: batches.map(({ cycleRef: _cycleRef, ...batch }) => batch),
+    scheduledEvents,
+  };
+}
+
+export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): WorldStateV40 {
+  const migrated = migrateToV40(updated);
+  const home = migrated.fields[0];
+  const previousHome = previous.fields[0];
+  if (!home || !previousHome) throw new Error('FIELD_NOT_FOUND');
+  const fields = [
+    { ...home, cycle: previousHome.cycle, appliedNpk: previousHome.appliedNpk },
+    ...migrated.fields.slice(1).map((field) =>
+      previous.fields.find((item) => item.fieldId === field.fieldId) ?? field),
+  ];
+  const externalTasks = previous.activeTasks.filter((task) =>
+    task.kind !== 'DELIVERY' && task.targetFieldId !== 'FIELD-01');
+  const homeTask = migrated.activeTasks.find((task) => task.kind !== 'DELIVERY');
+  const delivery = updated.activeTask?.kind === 'DELIVERY'
+    ? migrated.activeTasks.find((task) => task.kind === 'DELIVERY') : undefined;
+  const cycleRefs = new Map(previous.batches.map((batch) => [batch.batchId, batch.cycleRef]));
+  return {
+    ...migrated,
+    fields,
+    activeTasks: [
+      ...externalTasks.filter((task) => task.kind === 'DELIVERY' || fields.some((field) => field.fieldId === task.targetFieldId)),
+      ...(homeTask ? [homeTask] : []),
+      ...(delivery ? [delivery] : []),
+    ],
+    batches: migrated.batches.map((batch) => ({
+      ...batch, cycleRef: cycleRefs.get(batch.batchId) ?? null,
+    })),
+    inputs: previous.inputs,
+    cycleHistory: previous.cycleHistory,
+    adviser: previous.adviser,
   };
 }

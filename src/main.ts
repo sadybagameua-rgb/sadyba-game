@@ -1,7 +1,8 @@
 import { executeCommand } from './core/engine';
-import { createInitialState } from './core/initialState';
-import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } from './core/save';
-import type { Command, WorldState } from './core/types';
+import { createInitialStateV40 } from './core/initialStateV40';
+import { readStoredSave, writeSaveAtomically, deserializeSaveV40, serializeSaveV40 } from './core/save';
+import { mergeV39IntoV40, projectV40ToV39 } from './core/saveV40Migration';
+import type { Command, WorldState, WorldStateV40 } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
 import type { SceneViewInsets } from './scene/viewOffset';
 import { selectSceneActivity, selectSceneModel } from './scene/sceneModel';
@@ -36,9 +37,9 @@ import './ui/panels/polya/polya.css';
 import './ui/panels/sadyba/sadyba.css';
 import './ui/panels/settings/settings.css';
 
-const SAVE_KEY = 'sadyba.save.v39';
-const BACKUP_KEY = 'sadyba.save.v39.backup';
-const LEGACY_SAVE_KEYS = ['sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const SAVE_KEY = 'sadyba.save.v40';
+const BACKUP_KEY = 'sadyba.save.v40.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 initInstallPrompt();
 initSoundGestures();
@@ -52,7 +53,8 @@ function getRoot(): HTMLDivElement {
   return root;
 }
 
-let state = createInitialState();
+let stateV40: WorldStateV40 = createInitialStateV40();
+let state: WorldState = projectV40ToV39(stateV40);
 let notice = '';
 let offlineSummary = '';
 let saveError = '';
@@ -308,7 +310,8 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   if (saved === null && backup === null) return presence;
   try {
     if (saved === null) throw new Error('SAVE_MISSING');
-    state = await deserializeSave(saved);
+    stateV40 = await deserializeSaveV40(saved);
+    state = projectV40ToV39(stateV40);
   } catch {
     if (backup === null) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
@@ -316,7 +319,8 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
       return presence;
     }
     try {
-      state = await deserializeSave(backup);
+      stateV40 = await deserializeSaveV40(backup);
+      state = projectV40ToV39(stateV40);
       localStorage.setItem(SAVE_KEY, backup);
       saveError = 'Відновлено резервну копію збереження.';
     } catch {
@@ -329,11 +333,11 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
 
 function persist(): Promise<void> {
   if (saveDisabled || startChoicePending) return Promise.resolve();
-  const snapshot = structuredClone(state);
+  const snapshot = structuredClone(stateV40);
   saveQueue = saveQueue.then(async () => {
     if (saveDisabled) return;
     try {
-      const serialized = await serializeSave(snapshot);
+      const serialized = await serializeSaveV40(snapshot);
       if (saveDisabled) return;
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
       writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
@@ -355,6 +359,7 @@ function syncClock(now: number): boolean {
     return false;
   }
   state = result.state;
+  stateV40 = mergeV39IntoV40(stateV40, state);
   return true;
 }
 
@@ -378,6 +383,7 @@ function issue(command: Command, refresh = true, save = true): boolean {
       state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
       if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
     }
+    stateV40 = mergeV39IntoV40(stateV40, state);
     const commandNotice = result.events.at(-1);
     if (commandNotice) {
       notice = commandNotice;
@@ -411,7 +417,8 @@ function render(): void {
     if (scene) scene.hidden = true;
     appRoot.innerHTML = renderStartOblastScreen();
     bindStartOblastScreen(appRoot, (id) => {
-      state = createInitialState(state.seed, id);
+      stateV40 = createInitialStateV40(state.seed, id);
+      state = projectV40ToV39(stateV40);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
       startGame();
@@ -802,6 +809,7 @@ function startGame(): void {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
     state = offline.state;
+    stateV40 = mergeV39IntoV40(stateV40, state);
     offlineSummary = offline.summary ?? '';
     if (offlineSummary) {
       enqueueToast({
