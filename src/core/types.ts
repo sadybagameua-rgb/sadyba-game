@@ -151,6 +151,7 @@ export interface Field {
   fieldId: 'FIELD-01';
   areaHa: number;
   leased: boolean;
+  tilled?: boolean;
   soilAnalyzed: boolean;
   humusPct: number;
   moisturePct: number;

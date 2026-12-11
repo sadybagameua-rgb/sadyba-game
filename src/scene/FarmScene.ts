@@ -146,7 +146,8 @@ function addField(scene: THREE.Object3D, field: Field): void {
   const surface = new THREE.Mesh(
     new THREE.PlaneGeometry(fieldWidth, fieldDepth),
     new THREE.MeshStandardMaterial({
-      color: field.cropId ? sceneColor('scene-color-planted-ground') : sceneColor('scene-color-bare-soil'),
+      color: field.cropId ? sceneColor('scene-color-planted-ground')
+        : field.tilled ? sceneColor('scene-color-tilled-soil') : sceneColor('scene-color-bare-soil'),
       roughness: 1,
     }),
   );
@@ -156,7 +157,8 @@ function addField(scene: THREE.Object3D, field: Field): void {
   scene.add(surface);
 
   const furrowMaterial = new THREE.MeshStandardMaterial({
-    color: field.cropId ? sceneColor('scene-color-planted-soil') : sceneColor('scene-color-bare-field'),
+    color: field.cropId ? sceneColor('scene-color-planted-soil')
+      : field.tilled ? sceneColor('scene-color-tilled-soil') : sceneColor('scene-color-bare-field'),
     roughness: 1,
   });
   for (let row = 0; row < cropRows; row += 1) {
@@ -298,7 +300,7 @@ export function createFarmVisuals(): FarmVisuals {
   return {
     scene, sun,
     update: (field, weather) => {
-      const key = `${field.cropId}:${field.stage}:${field.progressPct}`;
+      const key = `${field.cropId}:${field.stage}:${field.progressPct}:${field.tilled ?? false}`;
       if (fieldKey !== key) {
         disposeObjects(fieldGroup);
         fieldGroup.clear();

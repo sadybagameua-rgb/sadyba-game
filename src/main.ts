@@ -379,10 +379,14 @@ function issue(command: Command, refresh = true, save = true): boolean {
       notice = commandNotice;
       enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 5000 });
     }
+    const cue = command.commandType === 'SELL_BATCH' ? 'cash'
+      : result.events.some((event) => event.includes('Зібрано')) ? 'harvest' : 'success';
+    void import('./ui/sound/sfx').then(({ playCue }) => playCue(cue)).catch(() => undefined);
     if (save) void persist();
   } else {
     notice = messageForCode(result.code);
     enqueueToast({ kind: 'warning', text: notice, autoDismissMs: 5000 });
+    void import('./ui/sound/sfx').then(({ playCue }) => playCue('error')).catch(() => undefined);
     if (save && state.gameMinute !== previousMinute) void persist();
   }
   if (refresh) render();
@@ -638,6 +642,13 @@ function render(): void {
       focusAfterRenderKey = settingsReturnFocusKey;
       render();
       });
+      appRoot.querySelector<HTMLInputElement>('[data-sfx-toggle]')?.addEventListener('change', (event) => {
+        const input = event.currentTarget as HTMLInputElement;
+        void import('./ui/sound/sfx').then(({ setSoundEnabled, playCue }) => {
+          setSoundEnabled(input.checked);
+          if (input.checked) playCue('success');
+        }).catch(() => undefined);
+      });
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-install-button]')?.addEventListener('click', () => {
@@ -868,6 +879,11 @@ function startGameTimer(): void {
       clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
     }
     if (hudDateTime) hudDateTime.textContent = formatHudDate(state.calendarDate, state.gameMinute % 1440);
+    if (state.calendarDate !== previousDate) {
+      hudDateTime?.classList.add('is-new-day');
+      window.setTimeout(() => hudDateTime?.classList.remove('is-new-day'), 400);
+      void import('./ui/sound/sfx').then(({ playCue }) => playCue('day')).catch(() => undefined);
+    }
     const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
       || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
     if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();

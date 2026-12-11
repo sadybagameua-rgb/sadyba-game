@@ -3,6 +3,7 @@ import { DONATE_URL, donateMode } from '../../donate';
 import { escapeHtml } from '../../html';
 import { icon } from '../../icons';
 import { installHintText, type InstallState } from '../../../pwa/installPrompt';
+import { soundEnabled } from '../../sound/sfx';
 
 export function renderSettingsSheet(
   url: string = DONATE_URL,
@@ -31,6 +32,7 @@ export function renderSettingsSheet(
       content: `<div class="settings-content">
         <div class="settings-row"><div><strong>Зберегти зараз</strong><small>Гра зберігається автоматично після кожної дії</small></div>${renderButton({ className: 'settings-action', attributes: ' data-action="save"', content: 'Зберегти' })}</div>
         ${fullscreenRow}
+        <div class="settings-row"><div><strong>Звукові ефекти</strong><small>Короткі сигнали без музики</small></div><input type="checkbox" data-sfx-toggle aria-label="Звукові ефекти"${soundEnabled() ? ' checked' : ''}></div>
         <div class="settings-row" data-install-row data-install-state="${installState}"><div><strong>Встановити застосунок</strong><small>${installHintText(installState)}</small></div>${installState === 'available' ? renderButton({ className: 'settings-action', attributes: ' data-install-button', content: 'Встановити' }) : ''}</div>
         <div class="settings-row"><div><strong>Підтримати проєкт</strong></div>${donateAction}</div>
         <div class="settings-row settings-about"><div><strong>Про гру</strong><small>САДИБА</small></div></div>

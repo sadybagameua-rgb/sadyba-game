@@ -251,6 +251,26 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 .cash-delta { min-height: 0; font-size: var(--type-caption) !important; letter-spacing: 0 !important; }
 .cash-delta.cash-increase { color: var(--color-cash-positive); }
 .cash-delta.cash-decrease { color: var(--color-cash-negative); }
+.cash-delta:not(:empty) { animation: money-delta-rise 1.2s ease-out both; }
+.hud-chip [data-hud-datetime].is-new-day { animation: new-day-highlight 400ms ease-out both; }
+.sadyba-next-step { transition: opacity var(--motion-base) ease, transform var(--motion-base) ease; }
+.sadyba-step-dots span { transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease; }
+.cycle-summary .is-positive { color: var(--color-positive); }
+.cycle-summary .is-negative { color: var(--color-negative); }
+.cycle-summary [data-profit-counter] { animation: profit-reveal 800ms ease-out both; }
+@keyframes money-delta-rise {
+  from { opacity: 0; transform: translateY(var(--space-s)); }
+  15% { opacity: 1; }
+  to { opacity: 0; transform: translateY(0); }
+}
+@keyframes new-day-highlight {
+  0%, 100% { background-color: transparent; }
+  45% { background-color: var(--color-accent-subtle-bg); }
+}
+@keyframes profit-reveal {
+  from { opacity: 0; transform: translateY(var(--space-s)); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 @media (min-width: 1024px) and (min-height: 501px) {
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
@@ -275,4 +295,6 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-sheet { transition: none; }
+  .cash-delta:not(:empty), .hud-chip [data-hud-datetime].is-new-day,
+  .sadyba-next-step, .sadyba-step-dots span, .cycle-summary [data-profit-counter] { animation: none; transition: none; }
 }

@@ -38,6 +38,10 @@
   --gold-glow: 0 0 18px rgba(232, 181, 74, 0.35);
   --green: #4fbf6b;
   --red: #e0594f;
+  --color-positive: var(--green);
+  --color-negative: var(--red);
+  --motion-fast: 180ms;
+  --motion-base: 220ms;
   --text: #F3EBD3;
   --text-dim: #b6b19d;
   --text-disabled: #d0d5c9;
@@ -162,6 +166,7 @@
   --scene-color-rain: #91bfd0;
   --scene-color-village-roof-northwest: #925941;
   --scene-color-bare-field: #947b54;
+  --scene-color-tilled-soil: #5b4935;
   --scene-color-village-roof-north: #9a6249;
   --scene-color-barn-wall: #9c5e40;
   --scene-color-soybean-ready: #a4b962;
