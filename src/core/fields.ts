@@ -59,6 +59,7 @@ export function createParcelField(
     ...createStartField(catalogField.oblastId, seed),
     fieldId: catalogField.id,
     areaHa: catalogField.areaHa,
+    npk: soilSupply(seed, catalogField.id),
     tenure: mode === 'rented' ? 'LEASED' : 'OWNED',
     leaseUntilMinute: mode === 'rented' ? sinceMinute + assumptions.parcelRentTermGameMinutes : null,
     cycle: { no: 1, openedAtMinute: sinceMinute, costs: zeroCosts() },

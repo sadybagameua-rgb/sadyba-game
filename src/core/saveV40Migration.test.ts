@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
+import { soilSupply } from './agronomy';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createInitialState } from './initialState';
 import { migrateToV40 } from './saveV40Migration';
@@ -32,6 +33,7 @@ describe('міграція полів до v40', () => {
 
   it('переносить орендовані та придбані ділянки і не ділить змінні запаси', () => {
     const old = createInitialState();
+    old.seed = 12345;
     const [first, second] = selectFieldCatalog(old);
     old.catalog.parcels[first!.id] = { mode: 'rented', since: 20 };
     old.catalog.parcels[second!.id] = { mode: 'owned', since: 30 };
@@ -43,6 +45,10 @@ describe('міграція полів до v40', () => {
     expect(migrated.fields.find((field) => field.fieldId === second!.id)).toMatchObject({
       tenure: 'OWNED', leaseUntilMinute: null,
     });
+    expect(migrated.fields.find((field) => field.fieldId === first!.id)!.npk)
+      .toEqual(soilSupply(old.seed, first!.id));
+    expect(migrated.fields.find((field) => field.fieldId === second!.id)!.npk)
+      .toEqual(soilSupply(old.seed, second!.id));
     migrated.inputs['SKU-02'].quantity = 10;
     expect(migrated.inputs['SKU-05'].quantity).toBe(0);
     expect(old.field.leased).toBe(false);

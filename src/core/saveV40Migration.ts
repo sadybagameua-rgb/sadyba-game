@@ -1,8 +1,8 @@
 import { getAgronomy, getCrop } from '../data/catalog';
+import { soilSupply } from './agronomy';
 import { assumptions } from './config';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createParcelField, zeroCosts } from './fields';
-import { uniform01 } from './random';
 import type { CropGrowth, FieldV40, InputId, InputStock, WorldState, WorldStateV40 } from './types';
 
 export function emptyInputs(): Record<InputId, InputStock> {
@@ -14,14 +14,6 @@ export function emptyInputs(): Record<InputId, InputStock> {
     'FERT-MOP': { quantity: 0, valueUah: 0 },
     'HERB-01': { quantity: 0, valueUah: 0 },
   };
-}
-
-function migratedSoil(seed: number, fieldId: string): FieldV40['npk'] {
-  const amount = (element: 'n' | 'p' | 'k') => {
-    const [min, max] = assumptions.soilSupplyKgPerHa[element];
-    return Math.round(min + (max - min) * uniform01(`${seed}:soil:${fieldId}:${element}`));
-  };
-  return { n: amount('n'), p: amount('p'), k: amount('k') };
 }
 
 export function migrateToV40(old: WorldState): WorldStateV40 {
@@ -44,7 +36,7 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
     tenure: leased ? 'LEASED' : 'NONE',
     leaseUntilMinute: leased ? old.gameMinute + assumptions.parcelRentTermGameMinutes : null,
     npk: field.soilAnalyzed && Object.values(field.npk).every((value) => value === 0)
-      ? migratedSoil(old.seed, field.fieldId) : { ...field.npk },
+      ? soilSupply(old.seed, field.fieldId) : { ...field.npk },
     tilled: field.stage !== 'FALLOW' || field.cropId !== null,
     appliedNpk: field.cropId ? { ...getCrop(field.cropId).npk } : { n: 0, p: 0, k: 0 },
     growth,
@@ -54,7 +46,7 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
   if (Object.values(old.catalog.parcels).some((parcel) => parcel.mode !== 'busy')) {
     for (const parcel of selectFieldCatalog(old)) {
       const saved = old.catalog.parcels[parcel.id];
-      if (saved && saved.mode !== 'busy') fields.push(createParcelField(parcel, saved.mode, saved.since));
+      if (saved && saved.mode !== 'busy') fields.push(createParcelField(parcel, saved.mode, saved.since, old.seed));
     }
   }
   return {
