@@ -7,19 +7,22 @@ import { renderSheet } from '../../components/Sheet';
 import { icon } from '../../icons';
 import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
-import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { layoutLabels, selectRegionDetails } from '../../selectors/mapRegions';
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
 import { selectYardPin } from '../../selectors/yardPin';
 import { selectMapLayers, selectMapLod, selectMapState } from '../../selectors/mapState';
+import { pickMapObject, type MapHitModel } from '../../selectors/mapHit';
+import { renderMapObjectCard, selectMapObjectCard } from '../../components/MapObjectCard';
 import { weatherForDate, weatherKind } from '../../../core/weather';
 import { fieldTemplates } from '../../../data/fields/schema';
 import { renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { WorldStateV40 } from '../../../core/types';
-import type { Command } from '../../../core/types';
+import type { Command, CommandV40 } from '../../../core/types';
+import type { LoopAction } from '../../selectors/loopStep';
 import { clampView, ensureVisible, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapInsets, type MapRect, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
 import './mapa.css';
@@ -40,9 +43,11 @@ let downOnYard = false;
 let getWorldState: (() => WorldState) | null = null;
 let getWorldStateV40: (() => WorldStateV40) | null = null;
 let openField: ((fieldId: string) => void) | null = null;
-let issueCommand: ((command: Command) => boolean) | null = null;
+let issueCommand: ((command: Command | CommandV40) => boolean) | null = null;
 let displayedOblastId: string | null = null;
 let selectedFieldId: string | null = null;
+let mapObjectFieldId: string | null = null;
+const previousMapBadges = new Map<string, string | null>();
 let fieldSort: FieldSort = 'tier';
 let pendingParcelAction: { kind: 'rent' | 'buy'; id: string } | null = null;
 let mapSheetState: 'half' | 'full' = 'half';
@@ -55,6 +60,9 @@ let pendingFieldsPanelState: FieldsPanelState | null = null;
 let mounted: {
   svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void;
   openYard: () => void; zoomToOblast: (id: string) => void;
+  hit: (world: Point, tolerancePx: number) => ReturnType<typeof pickMapObject>;
+  openFieldCard: (fieldId: string) => void; openParcel: (parcelId: string) => void;
+  closeFieldCard: () => void;
 } | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let downOblastChip: string | null = null;
@@ -128,9 +136,24 @@ function finishPointer(event: PointerEvent): void {
     if (rect.width > 0) {
       const world = screenToWorld(view, rect, point.x, point.y);
       guardNextClick();
-      if (downOnYard) active.openYard();
-      else if (downOblastChip) active.zoomToOblast(downOblastChip);
-      else active.select(pickRegion(map.regions, world.x, world.y, 22, pixelsPerMapUnit(active.svg)));
+      const hit = active.hit(world, 22);
+      if (downOblastChip) {
+        active.closeFieldCard();
+        active.zoomToOblast(downOblastChip);
+      } else if (downOnYard || hit?.kind === 'yard') {
+        active.closeFieldCard();
+        active.openYard();
+      } else if (hit?.kind === 'field') active.openFieldCard(hit.fieldId);
+      else if (hit?.kind === 'parcel') {
+        active.closeFieldCard();
+        active.openParcel(hit.parcelId);
+      } else if (hit?.kind === 'oblast') {
+        active.closeFieldCard();
+        active.select(hit.oblastId);
+      } else {
+        active.closeFieldCard();
+        active.select(null);
+      }
       active.svg.focus({ preventScroll: true });
     }
   }
@@ -270,7 +293,8 @@ interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y:
 function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
   if (!state) return [];
   const catalog = selectFieldCatalog(state);
-  const visibleIds = [...new Set([startOblastId, selectedOblastId].filter((id): id is string => !!id))];
+  const selectedField = selectedFieldId ? catalog.find((field) => field.id === selectedFieldId) : undefined;
+  const visibleIds = [...new Set([startOblastId, selectedOblastId, selectedField?.oblastId].filter((id): id is string => !!id))];
   const startParcelId = selectStartParcelId(catalog, startOblastId);
   const markers: MapFieldMarker[] = [];
   for (const field of catalog) {
@@ -354,6 +378,31 @@ function renderOwnedMapLayers(
   });
 }
 
+function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: number): MapHitModel {
+  const model = selectMapState(stateV40);
+  const catalog = selectFieldCatalog(state);
+  const parcels = new Map(catalog.map((parcel) => [parcel.id, parcel]));
+  const radiusUnits = 22 / Math.max(pxPerUnit, Number.EPSILON);
+  const fieldTargets = model.fields.map((field) => {
+    const parcel = parcels.get(field.fieldId);
+    if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
+    const [x, y] = map.project(parcel.anchor);
+    return { fieldId: field.fieldId, x, y, radiusUnits };
+  });
+  const parcelTargets = catalog.map((parcel) => {
+    const [x, y] = map.project(parcel.anchor);
+    return { parcelId: parcel.id, x, y, radiusUnits: 1 / Math.max(pxPerUnit, Number.EPSILON) };
+  });
+  const [yardX, yardY] = map.project(model.yard.anchor);
+  return {
+    ...model,
+    yard: { x: yardX, y: yardY, radiusUnits },
+    fieldTargets,
+    parcelTargets,
+    regions: map.regions,
+  };
+}
+
 function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
   const state = getWorldState?.();
   if (!state || !startId) return;
@@ -424,6 +473,7 @@ export function renderMapPanel(options: {
       <g class="mapa-labels" aria-hidden="true">${labels}</g>${options.stateV40 ? renderYardPin(selectYardPin(options.stateV40)) : ''}
     </svg>
     <div data-map-objects-host>${mapStateLayer?.accessibilityHtml ?? ''}</div>
+    <div class="mapa-object-card-host" data-map-object-card-host></div>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">${controls}
       ${renderButton({ className: 'mapa-control mapa-map-control', attributes: ` data-map-legend-toggle aria-expanded="${legendOpen}" aria-controls="mapa-legend" aria-label="Легенда мапи"`, content: '?' })}
       <div id="mapa-legend" class="mapa-legend" role="status"${legendOpen ? '' : ' hidden'}>
@@ -503,17 +553,19 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect, onOpenFarm,
+  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect, onOpenFarm, onMapPrimaryAction, onMapCue,
 }: {
   startOblastId: string;
   getState: () => WorldState;
   getStateV40?: () => WorldStateV40;
   openField?: (fieldId: string) => void;
   focusParcelId?: string | null;
-  issue: (command: Command) => boolean;
+  issue: (command: Command | CommandV40) => boolean;
   farmOpen?: boolean;
   onMapSelect?: () => void;
   onOpenFarm?: () => void;
+  onMapPrimaryAction?: (fieldId: string, action: LoopAction, cropId: 'C-03' | 'C-08') => void;
+  onMapCue?: (cue: 'select' | 'alert') => void;
 }): void {
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -528,6 +580,7 @@ export function mountMapPanel(panel: HTMLElement, {
   if (farmOpen) {
     displayedOblastId = null;
     selectedFieldId = null;
+    mapObjectFieldId = null;
   }
   const parcelToFocus = farmOpen ? null : focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
   const focusField = parcelToFocus
@@ -542,8 +595,9 @@ export function mountMapPanel(panel: HTMLElement, {
   panel.innerHTML = renderMapPanel({ state: getState(), stateV40: getStateV40?.(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const sheetHost = panel.querySelector<HTMLElement>('[data-map-sheet-host]');
+  const objectCardHost = panel.querySelector<HTMLElement>('[data-map-object-card-host]');
   const hint = panel.querySelector<HTMLElement>('[data-map-hint]');
-  if (!svg || !sheetHost || !hint) throw new Error('MAP_PANEL_MISSING');
+  if (!svg || !sheetHost || !objectCardHost || !hint) throw new Error('MAP_PANEL_MISSING');
   if (!hasInitialView && svg.getBoundingClientRect().width > 0) {
     view = fullView(mapInsets(svg, panel));
     hasInitialView = true;
@@ -551,6 +605,83 @@ export function mountMapPanel(panel: HTMLElement, {
   let fieldsPanel: HTMLElement | null = null;
   let sheetDragStart: Point | null = null;
   let sheetDragPointer: number | null = null;
+  const updateObjectCardPosition = (): void => {
+    const card = objectCardHost.querySelector<HTMLElement>('[data-map-object-card]');
+    if (!card || !mapObjectFieldId) return;
+    if (!window.matchMedia('(min-width: 1024px) and (min-height: 501px)').matches) {
+      card.style.left = '';
+      card.style.top = '';
+      card.style.maxWidth = '';
+      card.style.maxHeight = '';
+      return;
+    }
+    const state = getWorldState?.();
+    if (!state) return;
+    const parcel = selectFieldCatalog(state).find((field) => field.id === mapObjectFieldId);
+    if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${mapObjectFieldId}`);
+    const [x, y] = map.project(parcel.anchor);
+    const point = svg.createSVGPoint();
+    point.x = x;
+    point.y = y;
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const screen = point.matrixTransform(matrix);
+    const bounds = panel.getBoundingClientRect();
+    const visible = visibleMapPixels(svg, panel);
+    const width = card.getBoundingClientRect().width || Math.min(320, window.innerWidth * 0.44);
+    const height = card.getBoundingClientRect().height || 220;
+    const minLeft = visible.left - bounds.left + 12;
+    const minTop = visible.top - bounds.top + 12;
+    const maxLeft = visible.left - bounds.left + visible.width - width - 12;
+    const maxTop = visible.top - bounds.top + visible.height - height - 12;
+    card.style.maxWidth = `${Math.max(0, visible.width - 24)}px`;
+    card.style.maxHeight = `${Math.max(0, visible.height - 24)}px`;
+    const left = Math.max(minLeft, Math.min(maxLeft, screen.x - bounds.left + 18));
+    const top = Math.max(minTop, Math.min(maxTop, screen.y - bounds.top + 16));
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  };
+  const renderObjectCard = (): void => {
+    if (!mapObjectFieldId) {
+      objectCardHost.innerHTML = '';
+      return;
+    }
+    const state = getWorldStateV40?.();
+    if (!state) throw new Error('MAP_STATE_V40_MISSING');
+    const model = selectMapObjectCard(state, mapObjectFieldId);
+    objectCardHost.innerHTML = renderMapObjectCard(model);
+    updateObjectCardPosition();
+  };
+  const closeFieldCard = (): void => {
+    mapObjectFieldId = null;
+    objectCardHost.innerHTML = '';
+  };
+  const openFieldCard = (fieldId: string): void => {
+    const state = getWorldStateV40?.();
+    if (!state?.fields.some((field) => field.fieldId === fieldId)) throw new Error(`MAP_FIELD_NOT_FOUND:${fieldId}`);
+    if (displayedOblastId) select(null);
+    mapObjectFieldId = fieldId;
+    selectedFieldId = fieldId;
+    onMapCue?.('select');
+    dismissHint();
+    const scale = pixelsPerMapUnit(svg);
+    const target = mapHitModel(getState(), state, scale).fieldTargets.find((field) => field.fieldId === fieldId);
+    if (!target) throw new Error(`MAP_FIELD_TARGET_MISSING:${fieldId}`);
+    view = ensureVisible(view, {
+      left: target.x - target.radiusUnits, top: target.y - target.radiusUnits,
+      width: 2 * target.radiusUnits, height: 2 * target.radiusUnits,
+    }, visibleWorldRect(svg, panel));
+    refreshOwnedLayers();
+    updateLabels();
+    renderObjectCard();
+  };
+  const openParcel = (parcelId: string): void => {
+    const parcel = selectFieldCatalog(getState()).find((field) => field.id === parcelId);
+    if (!parcel) throw new Error(`MAP_PARCEL_NOT_FOUND:${parcelId}`);
+    select(parcel.oblastId);
+    selectedFieldId = parcelId;
+    updateFieldMarkers(svg, pixelsPerMapUnit(svg));
+  };
   const updateLabels = (): void => {
     const scale = pixelsPerMapUnit(svg);
     if (scale <= 0) return;
@@ -577,14 +708,31 @@ export function mountMapPanel(panel: HTMLElement, {
       }
     });
     updateFieldMarkers(svg, scale);
+    svg.querySelectorAll<SVGGElement>('[data-map-owned-field]').forEach((field) =>
+      field.classList.toggle('is-selected', field.dataset.mapOwnedField === selectedFieldId));
     svg.querySelectorAll<SVGGElement>('[data-map-overlay-x]').forEach((overlay) => {
       overlay.setAttribute('transform', `translate(${overlay.dataset.mapOverlayX} ${overlay.dataset.mapOverlayY}) scale(${1 / scale})`);
     });
     const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
     if (yard) yard.setAttribute('transform', `translate(${yard.dataset.yardX} ${yard.dataset.yardY}) scale(${1 / scale})`);
+    updateObjectCardPosition();
+  };
+  const checkMapBadges = (state: WorldStateV40): void => {
+    const model = selectMapState(state);
+    const currentIds = new Set(model.fields.map((field) => field.fieldId));
+    for (const field of model.fields) {
+      if ((field.badge === 'PROBLEM' || field.badge === 'READY')
+        && previousMapBadges.get(field.fieldId) !== field.badge) onMapCue?.('alert');
+      previousMapBadges.set(field.fieldId, field.badge);
+    }
+    for (const fieldId of previousMapBadges.keys()) {
+      if (!currentIds.has(fieldId)) previousMapBadges.delete(fieldId);
+    }
   };
   const refreshOwnedLayers = (): void => {
-    const layer = renderOwnedMapLayers(getWorldStateV40?.(), displayedOblastId, view);
+    const state = getWorldStateV40?.();
+    if (state) checkMapBadges(state);
+    const layer = renderOwnedMapLayers(state, displayedOblastId, view);
     if (layer) updateMapState(svg, layer);
     const host = panel.querySelector<HTMLElement>('[data-map-objects-host]');
     if (host) host.innerHTML = layer?.accessibilityHtml ?? '';
@@ -695,6 +843,7 @@ export function mountMapPanel(panel: HTMLElement, {
     hintTimer = null;
   };
   const select = (id: string | null): void => {
+    closeFieldCard();
     if (displayedOblastId !== id) selectedFieldId = null;
     selectedId = id;
     displayedOblastId = id;
@@ -792,15 +941,65 @@ export function mountMapPanel(panel: HTMLElement, {
     closeSheet();
   });
   panel.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !pendingParcelAction) return;
+    if (event.key !== 'Escape') return;
     event.preventDefault();
-    pendingParcelAction = null;
-    refreshFieldsPanel();
+    if (mapObjectFieldId) {
+      closeFieldCard();
+      updateLabels();
+    } else if (pendingParcelAction) {
+      pendingParcelAction = null;
+      refreshFieldsPanel();
+    } else if (displayedOblastId) closeSheet();
   });
   const openYard = (): void => {
     onOpenFarm?.();
   };
-  mounted = { svg, updateView, select, openYard, zoomToOblast };
+  const hit = (world: Point, tolerancePx: number): ReturnType<typeof pickMapObject> => {
+    const state = getWorldStateV40?.();
+    if (!state) return null;
+    const scale = pixelsPerMapUnit(svg);
+    return pickMapObject(mapHitModel(getState(), state, scale), world, scale, tolerancePx);
+  };
+  mounted = { svg, updateView, select, openYard, zoomToOblast, hit, openFieldCard, openParcel, closeFieldCard };
+  const initialStateV40 = getWorldStateV40?.();
+  if (initialStateV40) checkMapBadges(initialStateV40);
+  panel.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const close = event.target.closest('[data-map-object-close]');
+    if (close) {
+      closeFieldCard();
+      updateLabels();
+      return;
+    }
+    const open = event.target.closest<HTMLElement>('[data-map-open-field]');
+    if (open?.dataset.mapOpenField) {
+      openField?.(open.dataset.mapOpenField);
+      return;
+    }
+    const primary = event.target.closest('[data-map-object-primary]');
+    if (primary && mapObjectFieldId) {
+      const state = getWorldStateV40?.();
+      if (!state) throw new Error('MAP_STATE_V40_MISSING');
+      const model = selectMapObjectCard(state, mapObjectFieldId);
+      if (model.loopStep.primary.enabled) onMapPrimaryAction?.(
+        mapObjectFieldId, model.loopStep.primary, model.cropId,
+      );
+      return;
+    }
+    const object = event.target.closest<HTMLButtonElement>('[data-map-object]');
+    const key = object?.dataset.mapObject;
+    if (!key) return;
+    if (key === 'yard') openYard();
+    else if (key.startsWith('field:')) {
+      openFieldCard(key.slice('field:'.length));
+      if (event.detail === 0) {
+        objectCardHost.querySelector<HTMLButtonElement>('[data-map-object-primary], [data-map-open-field]')?.focus({ preventScroll: true });
+      }
+    }
+    else if (key.startsWith('oblast:')) select(key.slice('oblast:'.length));
+  });
+  if (mapObjectFieldId && getWorldStateV40?.().fields.some((field) => field.fieldId === mapObjectFieldId)) renderObjectCard();
+  else mapObjectFieldId = null;
   const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
   yard?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {

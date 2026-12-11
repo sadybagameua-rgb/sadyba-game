@@ -328,6 +328,29 @@ function updateMap(): void {
           sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
           navigateToSection('polya');
         },
+        onMapPrimaryAction: (fieldId, action, cropId) => {
+          if (action.command || action.commands) {
+            for (const command of action.commands ?? (action.command ? [action.command] : [])) {
+              if (!issue(command)) break;
+              if (command.commandType === 'RENT_PARCEL') {
+                selectedFieldId = command.payload.parcelId;
+                navigateToSection('polya');
+              }
+            }
+          } else if (action.attr === 'data-loop-focus-crop') {
+            issue({
+              commandKey: `crop-choice-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+              commandType: 'SELECT_CROP',
+              payload: { fieldId, cropId },
+              issuedAtGameMinute: stateV40.gameMinute,
+            });
+          } else if (action.attr === 'data-cycle-summary') {
+            openLatestCycleSummary(fieldId);
+          }
+        },
+        onMapCue: (cue) => {
+          void import('./ui/sound/sfx').then(({ playCue }) => playCue(cue)).catch(() => undefined);
+        },
         issue,
       });
       focusedRoute?.focus({ preventScroll: true });

@@ -108,6 +108,29 @@
 .mapa-first-hint[hidden] { display: none; }
 .mapa-sheet-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .mapa-sheet-host > * { pointer-events: auto; }
+.mapa-object-card-host { position: absolute; z-index: calc(var(--z-sheet) + 1); inset: 0; pointer-events: none; }
+.mapa-object-card-host > * { pointer-events: auto; }
+.mapa-object-card {
+  position: absolute;
+  display: grid;
+  width: min(320px, 44vw);
+  max-height: min(360px, 55vh);
+  gap: var(--space-s);
+  overflow: auto;
+  padding: var(--space-m);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-m);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(var(--glass-blur));
+}
+.mapa-object-card h2, .mapa-object-card p, .mapa-object-card ul { margin: 0; }
+.mapa-object-card h2 { padding-right: var(--map-target-size); font-size: var(--type-panel-title); }
+.mapa-object-card ul { display: grid; gap: var(--space-xxs); padding-left: var(--space-l); }
+.mapa-object-card-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: var(--map-target-size); min-height: var(--map-target-size); }
+.mapa-object-card-primary, .mapa-object-card-open { width: 100%; }
+.mapa-object-card-weather { color: var(--text); }
+.mapa-state-field.is-selected .mapa-field-hit { stroke: var(--map-selected); stroke-width: 4; }
 #mapa-sheet .sheet-close { position: relative; z-index: 2; }
 .mapa-region-summary p { margin: 0 0 var(--space-s); overflow-wrap: anywhere; }
 .mapa-start-badge { flex: 0 0 auto; }
@@ -250,6 +273,14 @@
 }
 
 @media (max-width: 1023px), (max-height: 500px) {
+  .mapa-object-card {
+    right: auto;
+    bottom: calc(43vh + var(--safe-bottom) + var(--space-m));
+    left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
+    width: min(320px, 44vw);
+    max-height: calc(100% - var(--hud-height-phone) - var(--safe-top) - 43vh - var(--safe-bottom) - 3 * var(--space-m));
+  }
+  .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .mapa-object-card { bottom: calc(46vh + var(--safe-bottom) + var(--space-m)); }
   .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .mapa-controls {
     right: auto;
     left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
