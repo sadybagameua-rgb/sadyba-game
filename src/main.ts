@@ -27,12 +27,15 @@ import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
+import { renderAdviserBubble } from './ui/components/AdviserBubble';
 import { escapeHtml } from './ui/html';
 import { countUnread, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
 import { initSoundGestures } from './ui/sound/sfx';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
 import { registerServiceWorker } from './pwa/register';
+import { selectLoopStep } from './ui/selectors/loopStep';
+import { selectAdviserTip } from './ui/selectors/adviser';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
@@ -522,6 +525,13 @@ function render(): void {
     actionAttr: toast.action?.attr,
     autoDismissMs: toast.autoDismissMs,
   })).join('');
+  const adviserBubble = activeSection === 'dvir' && sadybaSheetState === 'peek'
+    ? renderAdviserBubble(selectAdviserTip(
+      stateV40,
+      selectLoopStep(stateV40, selectedCropId).id,
+      selectedCropId,
+    ))
+    : '';
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   appRoot.innerHTML = renderAppShell(state, overlays
@@ -538,6 +548,7 @@ function render(): void {
       undefined,
       getInstallState(),
       document.documentElement.dataset.layout === 'desktop' ? 'desktop' : 'phone',
+      stateV40.adviser.enabled,
     ) : ''), selectedFieldId,
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
     unreadJournal,
@@ -545,6 +556,7 @@ function render(): void {
     eventPill: canShowEventPill ? eventPillText : '',
     moreOpen,
     selectedCropId,
+    adviserBubble,
     sadybaSheetState,
     polyaSheetState,
     sectionSheetStates,
@@ -675,6 +687,69 @@ function render(): void {
     selectedCropId,
     issue,
     onCropChange: (cropId) => { selectedCropId = cropId; render(); },
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const commandKey = `adviser-action-${state.gameMinute}-${state.processedCommandKeys.length}`;
+      const issuedAtGameMinute = state.gameMinute;
+      const fieldId = 'FIELD-01';
+      switch (button.dataset.adviserAction) {
+        case 'RENT':
+          issue({ commandKey, commandType: 'RENT_FIELD', payload: { fieldId }, issuedAtGameMinute });
+          break;
+        case 'SOIL':
+          issue({ commandKey, commandType: 'ANALYZE_SOIL', payload: { fieldId }, issuedAtGameMinute });
+          break;
+        case 'TILL':
+          issue({ commandKey, commandType: 'TILL_FIELD', payload: { fieldId, executor: 'CONTRACTOR' }, issuedAtGameMinute });
+          break;
+        case 'SPRAY':
+          issue({ commandKey, commandType: 'SPRAY_FIELD', payload: { fieldId, executor: 'CONTRACTOR' }, issuedAtGameMinute });
+          break;
+        case 'HARVEST':
+          issue({ commandKey, commandType: 'HARVEST_FIELD', payload: { fieldId, executor: 'CONTRACTOR' }, issuedAtGameMinute });
+          break;
+      }
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-seen]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const tipId = button.dataset.adviserSeen;
+      if (!tipId) return;
+      issue({
+        commandKey: `adviser-seen-${state.gameMinute}-${state.processedCommandKeys.length}-${tipId}`,
+        commandType: 'ADVISER_TIP_SEEN',
+        payload: { tipId },
+        issuedAtGameMinute: state.gameMinute,
+      });
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-off]').forEach((button) => {
+    button.addEventListener('click', () => {
+      issue({
+        commandKey: `adviser-off-${state.gameMinute}-${state.processedCommandKeys.length}`,
+        commandType: 'ADVISER_SET',
+        payload: { enabled: false },
+        issuedAtGameMinute: state.gameMinute,
+      });
+    });
+  });
+  appRoot.querySelector<HTMLInputElement>('[data-adviser-setting]')?.addEventListener('change', (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    issue({
+      commandKey: `adviser-setting-${state.gameMinute}-${state.processedCommandKeys.length}-${input.checked}`,
+      commandType: 'ADVISER_SET',
+      payload: { enabled: input.checked },
+      issuedAtGameMinute: state.gameMinute,
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-adviser-reset]')?.addEventListener('click', () => {
+    issue({
+      commandKey: `adviser-reset-${state.gameMinute}-${state.processedCommandKeys.length}`,
+      commandType: 'ADVISER_SET',
+      payload: { enabled: true, resetSeen: true },
+      issuedAtGameMinute: state.gameMinute,
+    });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-toggle]').forEach((button) => {
     const sheetId = button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet;

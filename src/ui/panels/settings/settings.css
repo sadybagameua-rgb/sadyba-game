@@ -112,6 +112,11 @@
   opacity: .7;
 }
 
+.settings-row input[data-adviser-setting] {
+  width: 44px;
+  height: 44px;
+}
+
 .settings-badge {
   color: var(--text);
 }

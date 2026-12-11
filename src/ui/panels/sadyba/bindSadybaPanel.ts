@@ -17,7 +17,7 @@ export function bindSadybaPanel(options: {
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
-    if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step]')) return;
+    if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
 
     if (button.matches('[data-action="goal"]')) {
       const goal = selectNextGoal(state, options.selectedCropId);

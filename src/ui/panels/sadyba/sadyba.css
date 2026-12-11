@@ -30,6 +30,16 @@
   background: var(--glass);
   color: var(--text);
 }
+.adviser-anchor {
+  position: absolute;
+  z-index: var(--z-sheet);
+  bottom: calc(var(--safe-bottom) + var(--space-m) + var(--sheet-peek-max-height) + var(--space-s));
+  left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m));
+  max-height: 36vh;
+  overflow: auto;
+  pointer-events: none;
+}
+.adviser-anchor .adviser-bubble { pointer-events: auto; }
 .adviser-portrait {
   display: grid;
   place-items: center;
@@ -46,4 +56,7 @@
 @media (max-width: 600px) {
   .adviser-bubble { max-width: min(360px, 46vw); }
   .adviser-actions button { min-width: 44px; }
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }
 }

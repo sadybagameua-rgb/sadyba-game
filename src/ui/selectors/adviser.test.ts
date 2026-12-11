@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialState } from '../../core/initialState';
-import { createStartField } from '../../core/fields';
-import type { WorldStateV40 } from '../../core/types';
+import { createInitialStateV40 } from '../../core/initialStateV40';
 import { selectAdviserTip } from './adviser';
 
-function state(enabled = true): WorldStateV40 {
-  const old = createInitialState();
-  return {
-    ...old,
-    fields: [createStartField('UA-32')],
-    activeTasks: [],
-    inputs: {},
-    cycleHistory: [],
-    adviser: { enabled, seenTipIds: [] },
-    batches: [],
-  } as unknown as WorldStateV40;
+function state(enabled = true) {
+  const current = createInitialStateV40();
+  current.adviser.enabled = enabled;
+  return current;
 }
 
 describe('поради агронома', () => {
@@ -27,5 +18,29 @@ describe('поради агронома', () => {
 
   it('не показує бульбашку, коли радника вимкнено', () => {
     expect(selectAdviserTip(state(false), 'RENT')).toBeNull();
+  });
+
+  it('показує наступну пораду лише після відповідного етапу', () => {
+    const current = state();
+    const field = current.fields[0]!;
+    field.tenure = 'LEASED';
+    field.soilAnalyzed = false;
+    expect(selectAdviserTip(current, 'SOIL')?.id).toBe('soil');
+
+    field.soilAnalyzed = true;
+    expect(selectAdviserTip(current, 'CROP')?.id).toBe('crop');
+  });
+
+  it('не повертає закриту пораду, але знаходить наступну актуальну', () => {
+    const current = state();
+    const field = current.fields[0]!;
+    field.tenure = 'LEASED';
+    field.soilAnalyzed = true;
+    field.tilled = true;
+    current.adviser.seenTipIds.push('crop');
+    current.eventLog.push('Соя страждає від посухи.');
+    expect(selectAdviserTip(current, 'CROP')?.id).toBe('drought');
+    current.adviser.seenTipIds.push('drought');
+    expect(selectAdviserTip(current, 'CROP')).toBeNull();
   });
 });
