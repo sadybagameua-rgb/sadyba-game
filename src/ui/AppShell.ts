@@ -1,24 +1,16 @@
 import type { WorldState } from '../core/types';
 import { formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
-import { icon, type IconName } from './icons';
+import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
 import { selectNewsTicker } from './selectors/newsTicker';
-import { APP_SECTIONS, getSectionFromHash } from './router';
+import { getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
+import { renderBadge } from './components/Badge';
+import { renderHudChip } from './components/HudChip';
+import { renderNavItem } from './components/NavItem';
+import { renderSheet } from './components/Sheet';
 import { selectNavigation } from './selectors/navigation';
-import { renderBadge } from './components';
 import { formatTemperature } from './selectors/weather';
-
-const sectionIcons: Record<import('./selectors/navigation').NavItemId, IconName> = {
-  dvir: 'house',
-  mapa: 'map',
-  polya: 'sprout',
-  tekhnika: 'tractor',
-  pratsivnyky: 'users',
-  bazar: 'store',
-  journal: 'news',
-  settings: 'settings',
-};
 
 export function renderAppShell(
   state: WorldState,
@@ -31,58 +23,79 @@ export function renderAppShell(
   const resources = selectHudResources(state);
   const latestNews = selectNewsTicker(state, 1)[0];
   const navigation = selectNavigation(state, window.location.hash, { unreadJournal: 0 });
-  const navigationItems = [...navigation.primary, ...navigation.more];
-  const gameContent = activeSection === 'dvir'
-    ? gameScreen
-    : activeSection === 'polya'
-      ? renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions)
-      : activeSection === 'mapa'
-        ? '<main id="mapa-panel"><h1>Мапа України</h1><p>Завантаження мапи…</p></main>'
-      : activeSection === 'tekhnika'
-        ? '<main id="section-panel" data-section="tekhnika" aria-busy="true"><h1>Техніка</h1><p>Завантаження…</p></main>'
-      : activeSection === 'pratsivnyky'
-        ? '<main id="section-panel" data-section="pratsivnyky" aria-busy="true"><h1>Працівники</h1><p>Завантаження…</p></main>'
-      : activeSection === 'bazar'
-        ? '<main id="section-panel" data-section="bazar" aria-busy="true"><h1>Базар</h1><p>Завантаження…</p></main>'
-      : gameScreen;
+  const isDesktop = document.documentElement.dataset.layout === 'desktop';
+  const sectionName: Record<string, string> = {
+    tekhnika: 'Техніка',
+    pratsivnyky: 'Працівники',
+    bazar: 'Базар',
+  };
+  let stageContent = '';
+  let sheets = '';
+
+  if (activeSection === 'dvir') {
+    sheets = renderSheet({
+      id: 'sadyba', title: 'Садиба', titleId: 'sadyba-title', state: 'half',
+      size: 'narrow', content: gameScreen, closable: false,
+    });
+  } else if (activeSection === 'mapa') {
+    stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
+  } else if (activeSection === 'polya') {
+    stageContent = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions);
+  } else if (activeSection in sectionName) {
+    const title = sectionName[activeSection]!;
+    const sectionPanel = `<div id="section-panel" data-section="${activeSection}" aria-busy="true"><h2 class="sr-only">${title}</h2><p>Завантаження…</p></div>`;
+    sheets = renderSheet({
+      id: activeSection, title, titleId: `${activeSection}-title`, state: 'full',
+      size: 'wide', content: sectionPanel, closable: false,
+    });
+  } else {
+    sheets = renderSheet({
+      id: 'sadyba', title: 'Садиба', titleId: 'sadyba-title', state: 'half',
+      size: 'narrow', content: gameScreen, closable: false,
+    });
+  }
+
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+  const fullFuel = formatLiters(resources.fuel.capacityLiters);
+  const moreTiles = navigation.more.map((item) => renderNavItem(item, 'tile')).join('');
+  const moreSheet = `<div id="more-sheet" data-more-sheet hidden>${renderSheet({
+    id: 'more', title: 'Ще', titleId: 'more-title', state: 'half', size: 'narrow',
+    content: `<div class="more-grid">${moreTiles}</div>`, closable: true, modal: true,
+  })}</div>`;
+  const isFullscreen = Boolean(document.fullscreenElement);
+  const fullScreenButton = `<button type="button" class="hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
+  const hud = `
+    <header class="app-hud" data-ui-chrome aria-label="Ігровий HUD">
+      ${isDesktop ? `<a class="app-brand" href="#/dvir" aria-label="САДИБА">${icon('house', 22)}<span>САДИБА</span></a>` : ''}
+      <div class="hud-chip-row">
+        ${renderHudChip({ icon: 'clock', value: dateTime, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}
+        ${renderHudChip({ icon: 'coin', value: formatMoney(resources.cashUah), label: 'Каса', ariaLabel: `Каса: ${formatMoney(resources.cashUah)}`, priority: 1, valueDataAttribute: 'data-hud-money', extra: '<small class="cash-delta" data-cash-delta aria-hidden="true"></small>' })}
+        ${renderHudChip({ icon: resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', value: `${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}`, label: 'Погода', ariaLabel: `Погода: ${resources.weather.label}, ${formatTemperature(resources.weather.temperatureC)}`, priority: 2 })}
+        ${renderHudChip({ icon: 'fuel', value: `${formatLiters(resources.fuel.liters)} / ${fullFuel}`, label: 'Пальне', ariaLabel: `Пальне: ${formatLiters(resources.fuel.liters)} з ${fullFuel}`, priority: 3 })}
+        ${renderHudChip({ icon: 'wheat', value: formatTons(resources.grainTons), label: 'Зерно', ariaLabel: `Зерно: ${formatTons(resources.grainTons)}`, priority: 4 })}
+      </div>
+      <div class="hud-actions">
+        ${!isDesktop ? fullScreenButton : ''}
+        <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}${isDesktop ? `<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span>` : ''}</button>
+        ${isDesktop ? '<button type="button" class="hud-journal" data-action="open-journal" data-focus-key="journal-open" aria-label="Журнал">Журнал</button>' : ''}
+      </div>
+    </header>`;
+
+  const primaryItems = navigation.primary.map((item) => renderNavItem(item, 'rail')).join('');
+  const desktopMoreItems = navigation.more.map((item) => renderNavItem(item, 'rail')).join('');
+  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more aria-expanded="false" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>
-    <div class="app-shell">
-      <header class="app-hud" aria-label="Ігровий HUD">
-        <div class="hud-topline">
-          <a class="app-brand" href="#/dvir" aria-label="САДИБА — Двір"${activeSection === 'dvir' ? ' aria-current="page"' : ''}>${icon('house', 28)}<span>САДИБА</span></a>
-          <div class="hud-date-time">
-            ${icon('clock', 20)}
-            <time data-hud-datetime>${dateTime}</time>
-          </div>
-          <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span></button>
-          <button type="button" class="hud-settings" data-action="open-settings" data-focus-key="settings-open" aria-label="Налаштування">${icon('settings', 20)}</button>
-        </div>
-        <div class="hud-resource-row" aria-label="Ресурси господарства">
-          <div class="hud-chip cash-chip" aria-label="Каса: ${formatMoney(resources.cashUah)}">${icon('coin', 20)}<span><strong data-hud-money>${formatMoney(resources.cashUah)}</strong><small>КАСА</small><small class="cash-delta" data-cash-delta aria-hidden="true"></small></span></div>
-          <div class="hud-chip hud-fuel" aria-label="Пальне: ${formatLiters(resources.fuel.liters)} з ${formatLiters(resources.fuel.capacityLiters)}">${icon('fuel', 20)}<span><strong>${formatLiters(resources.fuel.liters)} / ${formatLiters(resources.fuel.capacityLiters)}</strong><small>ПАЛЬНЕ</small><i role="progressbar" aria-label="Запас пального" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i></span></div>
-          <div class="hud-chip" aria-label="Зерно: ${formatTons(resources.grainTons)}">${icon('wheat', 20)}<span><strong>${formatTons(resources.grainTons)}</strong><small>ЗЕРНО</small></span></div>
-          <div class="hud-chip" aria-label="Погода: ${resources.weather.label}, ${formatTemperature(resources.weather.temperatureC)}">${icon(resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', 20)}<span><strong>${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}</strong><small>ПОГОДА</small></span></div>
-        </div>
-      </header>
-      <div class="app-content" id="main-content" tabindex="-1">${gameContent}</div>
-      <div class="news-ticker" role="group" aria-label="Остання подія">
-        ${icon('news', 19)}
-        <button type="button" class="ticker-message" data-action="open-journal" data-focus-key="ticker-message" aria-label="Відкрити журнал подій">${latestNews ? `<time>${latestNews.date} ${latestNews.time}</time> · ${latestNews.text}` : 'Господарство створено. Подій поки немає.'}</button>
-        <button type="button" class="ticker-journal" data-action="open-journal" data-focus-key="ticker-journal">${icon('checks', 18)}<span>Журнал</span></button>
-      </div>
-      <nav class="bottom-nav" aria-label="Розділи гри">
-        <div class="bottom-nav-track">
-          ${navigationItems.map(({ id, label, kind, active, attention }) => `
-            <button type="button" class="nav-button${active ? ' active' : ''}"
-              ${kind === 'route' ? `data-route="${id}"` : `data-action="${id === 'journal' ? 'open-journal' : 'open-settings'}"`}
-              data-focus-key="${kind === 'route' ? `route-${id}` : `${id}-open`}" aria-label="${label}"${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span>${attention ? `<span data-nav-attention="${id}" aria-label="Потрібна увага: ${attention}">${renderBadge(String(attention), 'nav-attention')}</span>` : ''}</button>
-          `).join('')}
-        </div>
+    <div class="app-shell" data-route-section="${activeSection}">
+      ${hud}
+      <main class="app-stage" id="main-content" tabindex="-1" data-stage="${activeSection}">${stageContent}</main>
+      <div class="panel-host" data-panel-host>${sheets}${moreSheet}</div>
+      <nav class="app-nav" data-ui-chrome aria-label="Розділи гри">
+        <div class="app-nav-track" role="list">${primaryItems}<span class="nav-divider" aria-hidden="true"></span><div class="desktop-more">${desktopMoreItems}</div>${mobileMore}</div>
       </nav>
+      <div class="toast-region" data-ui-chrome aria-live="polite"></div>
+      <button type="button" class="event-pill" data-ui-chrome data-event-pill${latestNews ? '' : ' hidden'}>${latestNews ? `${latestNews.time} · ${latestNews.text}` : ''}</button>
       ${overlays}
-    </div>
-  `;
+    </div>`;
 }

@@ -27,13 +27,14 @@ import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { renderSettingsDialog } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
+import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
+import { lockLandscape } from './ui/orientationLock';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
 import { registerServiceWorker } from './pwa/register';
 import './style.css';
 import './ui/theme.css';
-import './ui/shell.css';
+import './ui/layout.css';
 import './ui/yard.css';
-import './ui/premium.css';
 import './ui/panels/polya/polya.css';
 
 const SAVE_KEY = 'sadyba.save.v39';
@@ -80,13 +81,39 @@ let sceneFailed = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 
+function updateLayout(): void {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const rotate = shouldPromptRotate({
+    width,
+    height,
+    pointerCoarse: window.matchMedia('(pointer: coarse)').matches,
+    hoverHover: window.matchMedia('(hover: hover)').matches,
+  });
+  document.documentElement.dataset.layout = selectLayoutMode(width, height);
+  document.documentElement.dataset.rotate = rotate ? 'needed' : 'no';
+  const rotateOverlay = document.querySelector<HTMLElement>('[data-rotate-overlay]');
+  if (rotateOverlay) rotateOverlay.hidden = !rotate;
+}
+
+let layoutFrame: number | null = null;
+function scheduleLayoutUpdate(): void {
+  if (layoutFrame !== null) window.cancelAnimationFrame(layoutFrame);
+  layoutFrame = window.requestAnimationFrame(() => {
+    layoutFrame = null;
+    updateLayout();
+  });
+}
+
+updateLayout();
+
 function updateMap(): void {
   const panel = document.querySelector<HTMLElement>('#mapa-panel');
   if (!panel) return;
   mapModule ??= import('./ui/panels/mapa/MapPanel');
   void mapModule.then(({ mountMapPanel }) => {
     if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') {
-      const focusedRoute = getRoot().querySelector<HTMLElement>('.bottom-nav-track [data-route]:focus');
+      const focusedRoute = getRoot().querySelector<HTMLElement>('.app-nav-track [data-route]:focus');
       mountMapPanel(panel, {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
@@ -502,8 +529,8 @@ function render(): void {
   { selectedCropId, notice, saveError });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId || settingsOpen) {
-    appRoot.querySelectorAll<HTMLElement>('.skip-link, .app-hud, .app-content, .news-ticker, .bottom-nav')
+  if (fieldMachinesOpenId || settingsOpen || journalOpen) {
+    appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .panel-host, .app-nav')
       .forEach((element) => { element.inert = true; });
   }
   const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
@@ -576,7 +603,7 @@ function render(): void {
     tickerMessage.addEventListener('focus', () => { tickerPaused = true; });
     tickerMessage.addEventListener('blur', () => { tickerPaused = false; });
   }
-  const navTrack = appRoot.querySelector<HTMLElement>('.bottom-nav-track');
+  const navTrack = appRoot.querySelector<HTMLElement>('.app-nav-track');
   const activeNavButton = navTrack?.querySelector<HTMLElement>('[aria-current="page"]');
   if (navTrack && activeNavButton) {
     navTrack.scrollLeft = navScrollLeft;
@@ -635,6 +662,21 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
     button.addEventListener('click', () => {
       issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-fullscreen"]')?.addEventListener('click', () => {
+      void (async () => {
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await document.documentElement.requestFullscreen();
+            await lockLandscape();
+          }
+        } catch {
+          // Fullscreen and orientation lock are unavailable on some browsers.
+        }
+        render();
+      })();
     });
     appRoot.querySelector<HTMLButtonElement>('[data-action="open-settings"]')?.addEventListener('click', () => {
       settingsOpen = true;
@@ -944,6 +986,11 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) void lockLandscape();
+  render();
+});
+
 function startGame(): void {
   normalizeInitialRoute();
   const offline = advanceOfflineTime(state, Date.now());
@@ -960,6 +1007,13 @@ function startGame(): void {
 
 const savePresence = await loadGame();
 startChoicePending = shouldShowStartScreen({ ...savePresence, saveDisabled });
+window.addEventListener('resize', scheduleLayoutUpdate);
+window.addEventListener('orientationchange', scheduleLayoutUpdate);
+window.addEventListener('resize', render);
+window.addEventListener('orientationchange', render);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+  || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+if (isStandalone) void lockLandscape();
 const mobileQuality = window.matchMedia('(max-width: 760px)');
 mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
