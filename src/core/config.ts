@@ -8,12 +8,7 @@ export const assumptions = {
   // ASSUMPTION: starting soil data is illustrative until a soil analysis completes.
   initialHumusPct: 3.2,
   initialMoisturePct: 32,
-  // ASSUMPTION: колишня ставка за сезон; вартість за рік не змінена.
-  leaseCostPerHaPerYearUah: 18_000,
   soilAnalysisCostUah: 4_000,
-  // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.
-  barleyYieldPerHaTons: 4.2,
-  soybeanYieldPerHaTons: 2.8,
   // ASSUMPTION: crop growth durations and simple weather evolution are not specified.
   barleyGrowthDurationGameMinutes: 125 * 24 * 60,
   soybeanGrowthDurationGameMinutes: 145 * 24 * 60,
@@ -45,9 +40,7 @@ export const assumptions = {
   salaryGradeMultipliers: [0.82, 0.9, 1, 1.09, 1.18],
   // ASSUMPTION: monthly payroll posts on the first calendar day.
   payrollDayOfMonth: '01',
-  harvestDurationGameMinutes: 2_880,
   soilSamplingDurationGameMinutes: 720,
-  sowingDurationGameMinutes: 1_440,
   // Source: КЗпП України ст. 50 — нормальна тривалість робочого часу до 40 год на тиждень (8 год × 5 діб).
   shiftNormHours: 8,
   // ASSUMPTION: повна зміна додає 60 % втоми; джерела немає.

@@ -4,6 +4,8 @@ import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
 import { getCrop } from '../../data/catalog';
+import { fieldRentUahFor } from '../../core/lease';
+import { operationDurationMinutes } from '../../core/operations';
 import { selectFieldOblastId, selectFields } from './fields';
 
 function run(state: WorldState, command: Command): WorldState {
@@ -54,7 +56,7 @@ function growingField(): WorldState {
     payload: { fieldId: 'FIELD-01', cropId: 'C-03' },
     issuedAtGameMinute: state.gameMinute,
   });
-  return advance(advance(state, assumptions.sowingDurationGameMinutes), 15);
+  return advance(advance(state, operationDurationMinutes('SOW', state.field.areaHa, 'CONTRACTOR')), 15);
 }
 
 function readyField(): WorldState {
@@ -81,7 +83,7 @@ describe('селектор полів', () => {
       fieldId: state.field.fieldId,
       areaHa: state.field.areaHa,
       leased: false,
-      leaseCostUahPerYear: state.field.areaHa * assumptions.leaseCostPerHaPerYearUah,
+      leaseCostUahPerYear: fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId),
       soilAnalyzed: false,
       humusPct: null,
       moisturePct: null,
@@ -109,7 +111,7 @@ describe('селектор полів', () => {
       fieldId: state.field.fieldId,
       areaHa: state.field.areaHa,
       leased: true,
-      leaseCostUahPerYear: state.field.areaHa * assumptions.leaseCostPerHaPerYearUah,
+      leaseCostUahPerYear: fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId),
       soilAnalyzed: false,
       humusPct: null,
       moisturePct: null,
@@ -197,7 +199,7 @@ describe('селектор полів', () => {
       payload: { fieldId: 'FIELD-01' },
       issuedAtGameMinute: state.gameMinute,
     });
-    state = advance(state, assumptions.harvestDurationGameMinutes);
+    state = advance(state, operationDurationMinutes('HARVEST', state.field.areaHa, 'CONTRACTOR'));
     const field = selectFields(state)[0];
     if (!field) throw new Error('FIELD_VIEW_MISSING');
 

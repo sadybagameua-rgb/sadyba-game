@@ -7,12 +7,14 @@ import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
-  getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct,
+  getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
 import { TIME_SCALES } from './types';
 import { checkParcelAction } from './parcels';
+import { fieldRentUahFor } from './lease';
+import { operationDurationMinutes } from './operations';
 import type { FieldInstance } from '../data/fields/schema';
 import type {
   ActiveTask, Batch, Command, CommandResult, LedgerEntry, ScheduledDailyWorldUpdateEvent,
@@ -145,7 +147,7 @@ function completeActiveTask(state: WorldState): void {
   } else if (task.kind === 'HARVEST') {
     const cropId = state.field.cropId;
     if (!cropId) return;
-    const yieldPerHa = cropId === 'C-03' ? assumptions.barleyYieldPerHaTons : assumptions.soybeanYieldPerHaTons;
+    const yieldPerHa = getAgronomy(cropId).referenceYieldTPerHa;
     const quantity = Number((yieldPerHa * state.field.areaHa).toFixed(3));
     const batch: Batch = {
       batchId: `BATCH-${state.gameMinute}-${cropId}`,
@@ -387,7 +389,7 @@ export function executeCommand(
     events = [`Швидкість симуляції: ${state.timeScale}x.`];
   } else if (command.commandType === 'RENT_FIELD') {
     if (state.field.leased) return reject(current, 'FIELD_ALREADY_RENTED');
-    const cost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
+    const cost = fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId);
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.leased = true;
     addLedger(state, command.commandKey, 'EXPENSE', cost, 'Оренда поля на рік');
@@ -436,8 +438,8 @@ export function executeCommand(
       taskId: `TASK-${state.gameMinute}-SOW`,
       kind: 'SOWING',
       targetFieldId: 'FIELD-01',
-      durationMinutes: assumptions.sowingDurationGameMinutes,
-      remainingMinutes: assumptions.sowingDurationGameMinutes,
+      durationMinutes: operationDurationMinutes('SOW', state.field.areaHa, 'CONTRACTOR'),
+      remainingMinutes: operationDurationMinutes('SOW', state.field.areaHa, 'CONTRACTOR'),
     });
     events = ['Підрядник розпочав посівну операцію.'];
   } else if (command.commandType === 'HARVEST_FIELD') {
@@ -478,10 +480,8 @@ export function executeCommand(
       taskId: `TASK-${state.gameMinute}-HARVEST`,
       kind: 'HARVEST',
       targetFieldId: 'FIELD-01',
-      durationMinutes: combineDefinition
-        ? Math.ceil(operationHours * 60)
-        : assumptions.harvestDurationGameMinutes,
-      remainingMinutes: combineDefinition ? Math.ceil(operationHours * 60) : assumptions.harvestDurationGameMinutes,
+      durationMinutes: operationDurationMinutes('HARVEST', state.field.areaHa, combineDefinition ? 'OWN' : 'CONTRACTOR'),
+      remainingMinutes: operationDurationMinutes('HARVEST', state.field.areaHa, combineDefinition ? 'OWN' : 'CONTRACTOR'),
       ...(combine ? { machineUnitId: combine.unitId, operationHours } : {}),
     });
     events = [combine

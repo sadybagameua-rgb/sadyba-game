@@ -2,7 +2,8 @@ import { assumptions } from '../../core/config';
 import { legacySeedPrice } from '../../core/legacyPrices';
 import { operatorBlockCode } from '../../core/staffing';
 import { getField, taskForField } from '../../core/fields';
-import { quoteOperation } from '../../core/operations';
+import { operationDurationMinutes, quoteOperation } from '../../core/operations';
+import { fieldRentUahFor } from '../../core/lease';
 import type { Command, CommandV40, CropId, Executor, OperationId, WorldState, WorldStateV40 } from '../../core/types';
 import { getCrop, getMachine, getOperation, type CropDefinition } from '../../data/catalog';
 import { COMBINE_OPERATOR_SPECIALTY_ID, CONTRACTOR_LABEL, HARVEST_COMBINE_MODEL_ID, findOwnHarvestCombine } from '../fieldConstants';
@@ -51,7 +52,7 @@ function selectLegacyFieldWorks(state: WorldState, fieldId: string, cropId: Crop
     fuelLiters = operationHours * definition.fuelLitersPerHour;
   }
   const requiredFuelLiters = fuelLiters === null ? null : Number(fuelLiters.toFixed(3));
-  const rentCost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
+  const rentCost = fieldRentUahFor(field.areaHa, state.catalog.startOblastId);
   const costPerHa = crop.seedRateKgPerHa * legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon) / 1000;
   const seedCost = costPerHa * field.areaHa;
   const harvestCost = definition ? 0 : getOperation('HARVEST').contractorFeeUahPerHa * field.areaHa;
@@ -97,7 +98,7 @@ function selectLegacyFieldWorks(state: WorldState, fieldId: string, cropId: Crop
                 : state.balance.UAH < seedCost ? 'INSUFFICIENT_FUNDS' : null,
       {
         moneyUah: seedCost, seedKg: crop.seedRateKgPerHa * field.areaHa, fuelLiters: null,
-        hours: assumptions.sowingDurationGameMinutes / 60, machine: CONTRACTOR_LABEL, operator: null,
+        hours: operationDurationMinutes('SOW', field.areaHa, 'CONTRACTOR') / 60, machine: CONTRACTOR_LABEL, operator: null,
       }),
     makeWork('HARVEST_FIELD',
       !field.cropId ? 'NO_CROP'
@@ -110,7 +111,7 @@ function selectLegacyFieldWorks(state: WorldState, fieldId: string, cropId: Crop
                   : state.balance.UAH < harvestCost ? 'INSUFFICIENT_FUNDS' : null,
       {
         moneyUah: harvestCost, seedKg: null, fuelLiters: requiredFuelLiters,
-        hours: operationHours ?? assumptions.harvestDurationGameMinutes / 60,
+        hours: operationHours ?? operationDurationMinutes('HARVEST', field.areaHa, 'CONTRACTOR') / 60,
         machine: definition?.name ?? CONTRACTOR_LABEL, operator: null,
       }),
   ];

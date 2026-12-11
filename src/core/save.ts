@@ -10,6 +10,7 @@ import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 import { isRainBlocked, weatherForDate } from './weather';
 import { stateV40FieldsSchema } from './saveV40Fields';
 import { migrateToV40 } from './saveV40Migration';
+import { operationDurationMinutes } from './operations';
 
 const workerSchemaV37 = z.object({
   workerId: z.string(), specialtyId: z.enum(specialtyIds as [typeof specialtyIds[number], ...typeof specialtyIds]),
@@ -456,10 +457,10 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     : legacyTask.kind === 'SOIL_ANALYSIS'
       ? assumptions.soilSamplingDurationGameMinutes
       : legacyTask.kind === 'SOWING'
-        ? assumptions.sowingDurationGameMinutes
+        ? operationDurationMinutes('SOW', legacy.data.field.areaHa, 'CONTRACTOR')
         : legacyTask.operationHours === undefined
-          ? assumptions.harvestDurationGameMinutes
-          : Math.ceil(legacyTask.operationHours * 60);
+          ? operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'CONTRACTOR')
+          : operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'OWN');
   const migrated: StateV38 = {
     ...legacyRest,
     schemaVersion: 38,

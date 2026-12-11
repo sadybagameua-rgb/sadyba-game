@@ -2,9 +2,13 @@ import { fieldOblasts } from '../data/fields/schema';
 import type { FieldV40, WorldStateV40 } from './types';
 
 export function fieldRentUah(field: Pick<FieldV40, 'oblastId' | 'areaHa'>): number {
-  const rate = fieldOblasts.find((oblast) => oblast.id === field.oblastId)?.rent.value;
+  return fieldRentUahFor(field.areaHa, field.oblastId);
+}
+
+export function fieldRentUahFor(areaHa: number, oblastId: string): number {
+  const rate = fieldOblasts.find((oblast) => oblast.id === oblastId)?.rent.value;
   if (!rate) throw new Error('RENT_REFERENCE_MISSING');
-  return Math.round(rate * field.areaHa);
+  return Math.round(rate * areaHa);
 }
 
 export function startFieldRentUah(state: Pick<WorldStateV40, 'fields'>): number {

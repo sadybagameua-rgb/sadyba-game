@@ -75,6 +75,19 @@ export function ownExecutorFor(
   };
 }
 
+export function operationDurationMinutes(
+  operation: OperationId,
+  areaHa: number,
+  executor: Executor,
+): number {
+  const definition = getOperation(operation);
+  const machine = getMachine(definition.implementModelId as OwnedMachine['modelId']);
+  const rate = machine.workRateHaPerHour;
+  if (!rate || rate <= 0) throw new Error(`OPERATION_WORK_RATE_MISSING:${definition.implementModelId}`);
+  const workMinutes = Math.ceil(areaHa / rate * 60);
+  return Math.ceil((workMinutes + (executor === 'CONTRACTOR' ? contractorLeadMinutes : 0)) / 15) * 15;
+}
+
 export function quoteOperation(
   state: WorldStateV40,
   fieldId: string,
@@ -153,8 +166,7 @@ export function quoteOperation(
       }
       if (equipment.implement) machineUnitIds.push(equipment.implement.unitId);
     }
-    const workMinutes = Math.ceil(exactHours * 60);
-    durationMinutes = Math.ceil((workMinutes + (executor === 'CONTRACTOR' ? contractorLeadMinutes : 0)) / 15) * 15;
+    durationMinutes = operationDurationMinutes(operation, field.areaHa, executor);
   }
   return {
     operation, fieldId, executor, ok: code === null, code, feeUah, fuelLiters, hours, durationMinutes,

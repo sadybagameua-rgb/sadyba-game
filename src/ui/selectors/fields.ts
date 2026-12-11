@@ -1,7 +1,7 @@
 import { assumptions } from '../../core/config';
 import { marketPrice } from '../../core/market';
 import { legacySeedPrice } from '../../core/legacyPrices';
-import { fieldRentUah } from '../../core/lease';
+import { fieldRentUah, fieldRentUahFor } from '../../core/lease';
 import type { ActiveTask, ActiveTaskV40, Field, FieldTaskV40, FieldV40, WorldState, WorldStateV40 } from '../../core/types';
 import { getCrop, type CropDefinition } from '../../data/catalog';
 
@@ -89,7 +89,8 @@ function selectField(field: Field | FieldV40, activeTask: ActiveTask | FieldTask
 }
 
 export function selectFields(state: WorldState, stateV40?: WorldStateV40): FieldViewModel[] {
-  if (!stateV40) return [selectField(state.field, state.activeTask, state, state.field.areaHa * assumptions.leaseCostPerHaPerYearUah)];
+  if (!stateV40) return [selectField(state.field, state.activeTask, state,
+    fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId))];
   return stateV40.fields.map((field) => {
     const activeTask: ActiveTaskV40 | null = stateV40.activeTasks.find((task) =>
       task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId) ?? null;

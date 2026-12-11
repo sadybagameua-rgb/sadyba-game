@@ -5,6 +5,8 @@ import { createInitialState } from '../../../core/initialState';
 import { createInitialStateV40 } from '../../../core/initialStateV40';
 import type { Command, WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
+import { fieldRentUahFor } from '../../../core/lease';
+import { operationDurationMinutes } from '../../../core/operations';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields } from '../../selectors/fields';
 import { renderPolyaPanel, renderPolyaStage } from './PolyaPanel';
@@ -63,7 +65,7 @@ function growingField(): WorldState {
     payload: { fieldId: 'FIELD-01', cropId: 'C-03' },
     issuedAtGameMinute: state.gameMinute,
   });
-  state = advance(state, assumptions.sowingDurationGameMinutes);
+  state = advance(state, operationDurationMinutes('SOW', state.field.areaHa, 'CONTRACTOR'));
   for (let step = 0; state.field.stage !== 'GROWING' || state.field.progressPct <= 0; step += 1) {
     if (step > 300) throw new Error('GROWING_FIELD_FIXTURE_DID_NOT_PROGRESS');
     state = advance(state, 15);
@@ -159,7 +161,7 @@ describe('каркас панелі «Поля»', () => {
 
     expect(panel).toContain('До оренди');
     expect(panel).toContain('<dt>Статус оренди</dt>\n      <dd>Не орендовано</dd>');
-    expect(panel).toContain(`<dt>Оренда за рік</dt>\n      <dd>${formatMoney(state.field.areaHa * assumptions.leaseCostPerHaPerYearUah)}</dd>`);
+    expect(panel).toContain(`<dt>Оренда за рік</dt>\n      <dd>${formatMoney(fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId))}</dd>`);
     expect(panel).toContain('<dt>Аналіз ґрунту</dt>\n      <dd>Не проведено</dd>');
     expect(panel).toContain('<dt>Гумус</dt>\n      <dd>—</dd>');
     expect(panel).toContain('<dt>N</dt>\n      <dd>—</dd>');
@@ -241,7 +243,7 @@ describe('каркас панелі «Поля»', () => {
       payload: { fieldId: 'FIELD-01' },
       issuedAtGameMinute: state.gameMinute,
     });
-    state = advance(state, assumptions.harvestDurationGameMinutes);
+    state = advance(state, operationDurationMinutes('HARVEST', state.field.areaHa, 'CONTRACTOR'));
     const [field] = selectFields(state);
     if (!field) throw new Error('FIELD_VIEW_MISSING');
 
