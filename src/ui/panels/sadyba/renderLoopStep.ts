@@ -36,7 +36,7 @@ export function renderLoopStepCard(
     <h3 id="loop-step-title">${escapeHtml(view.title)}</h3>
     ${showDetail && view.detail ? `<p>${escapeHtml(view.detail)}</p>` : ''}
     ${cropPicker}
-    ${renderButton({ className: 'primary-button goal-action', attributes: ` ${view.primary.attr}${disabled}`, content: escapeHtml(view.primary.label) })}
+    ${renderButton({ className: 'primary-button goal-action', attributes: ` data-focus-key="goal-action" ${view.primary.attr}${disabled}`, content: escapeHtml(view.primary.label) })}
     ${secondary}${next}
   `, view.id);
 }
