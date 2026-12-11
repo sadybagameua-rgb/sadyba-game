@@ -6,7 +6,7 @@ import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
 import { selectNextExpansion } from './nextExpansion';
-import type { CommandV40, CropId, Executor, InputId, OperationId, WorldStateV40 } from '../../core/types';
+import type { ActiveTaskV40, CommandV40, CropId, Executor, FieldV40, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
 export type LoopStepId = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
   | 'SOW' | 'SPRAY' | 'GROW' | 'HARVEST' | 'SELL' | 'REVIEW';
@@ -30,6 +30,14 @@ export interface LoopStepView {
   secondary: LoopAction[];
   nextEvent: NextEventHint | null;
   fieldId: string;
+}
+
+export interface LoopStepFieldIndex {
+  field: FieldV40;
+  task: ActiveTaskV40 | null;
+  unsoldBatch: WorldStateV40['batches'][number] | null;
+  unreviewedCycle: boolean;
+  reviewedCycle: boolean;
 }
 
 const ORDER: LoopStepId[] = ['RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW'];
@@ -66,8 +74,8 @@ function quoteFor(state: WorldStateV40, fieldId: string, operation: OperationId,
   return { executor, selected: executor === 'OWN' ? own : contractor, own, contractor };
 }
 
-function hasAllInputs(state: WorldStateV40, fieldId: string, cropId: CropId): boolean {
-  const field = getField(state, fieldId);
+function hasAllInputs(state: WorldStateV40, fieldId: string, cropId: CropId, fieldOverride?: FieldV40): boolean {
+  const field = fieldOverride ?? getField(state, fieldId);
   const seedId = getCrop(cropId).seedSku as InputId;
   if (state.inputs[seedId].quantity < seedNeedKg(field, cropId)) return false;
   if (fertilizerPlan(field, cropId).some((item) => state.inputs[item.inputId].quantity < item.totalKg)) return false;
@@ -144,16 +152,17 @@ export function selectLoopStep(
   selectedCropId: CropId,
   fieldId = 'FIELD-01',
   cropChoiceConfirmed = false,
+  fieldIndex?: LoopStepFieldIndex,
 ): LoopStepView {
-  const field = getField(state, fieldId);
-  const task = taskForField(state, fieldId);
-  const unsoldBatch = state.batches.find((batch) =>
-    batch.cycleRef?.startsWith(`${fieldId}#`) && batch.quantityTons > batch.reservedTons);
-  const unreviewedCycle = state.cycleHistory.some((report) =>
+  const field = fieldIndex?.field ?? getField(state, fieldId);
+  const task = fieldIndex ? fieldIndex.task : taskForField(state, fieldId);
+  const unsoldBatch = fieldIndex ? fieldIndex.unsoldBatch : state.batches.find((batch) =>
+    batch.cycleRef?.startsWith(`${fieldId}#`) && batch.quantityTons > batch.reservedTons) ?? null;
+  const unreviewedCycle = fieldIndex?.unreviewedCycle ?? state.cycleHistory.some((report) =>
     report.fieldId === fieldId
     && (report.soldTons >= report.harvestedTons || state.gameMinute - report.harvestedAtMinute >= 3 * 1440)
     && !state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`));
-  const reviewedCycle = state.cycleHistory.some((report) =>
+  const reviewedCycle = fieldIndex?.reviewedCycle ?? state.cycleHistory.some((report) =>
     report.fieldId === fieldId
     && state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`));
   const crop = getCrop(selectedCropId);
@@ -169,13 +178,13 @@ export function selectLoopStep(
       ? 'SPRAY' : 'GROW';
   } else if ((unreviewedCycle || reviewedCycle) && !field.cropId) id = 'REVIEW';
   else if (!field.cropId && !field.plannedCropId && !cropChoiceConfirmed) id = 'CROP';
-  else if (!hasAllInputs(state, fieldId, selectedCropId)) id = 'INPUTS';
+  else if (!hasAllInputs(state, fieldId, selectedCropId, field)) id = 'INPUTS';
   else if (!field.tilled) id = 'TILL';
   else if (fertilizerPlan(field, selectedCropId).length > 0
     && field.appliedNpk.n === 0 && field.appliedNpk.p === 0 && field.appliedNpk.k === 0) id = 'FERTILIZE';
   else id = 'SOW';
 
-  const index = ORDER.indexOf(id) + 1;
+  const stepIndex = ORDER.indexOf(id) + 1;
   const busy = Boolean(task);
   const rent = fieldRentUah(field);
   const amountAvailable = state.balance.UAH;
@@ -338,5 +347,5 @@ export function selectLoopStep(
     primary.code = 'FIELD_BUSY';
     nextEvent = eventHint(state, 'Завершення роботи', state.gameMinute + task.remainingMinutes);
   }
-  return { id, index, total: 12, title, detail, primary, secondary: secondary.slice(0, 2), nextEvent, fieldId };
+  return { id, index: stepIndex, total: 12, title, detail, primary, secondary: secondary.slice(0, 2), nextEvent, fieldId };
 }

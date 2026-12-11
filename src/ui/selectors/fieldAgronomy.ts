@@ -2,7 +2,7 @@ import { getAgronomy, getCrop } from '../../data/catalog';
 import { assumptions } from '../../core/config';
 import { expectedYieldT, kcAt, nutrientFactor, phaseIndex, waterFactor } from '../../core/agronomy';
 import { getField } from '../../core/fields';
-import type { WorldStateV40 } from '../../core/types';
+import type { FieldV40, WorldStateV40 } from '../../core/types';
 
 export interface FieldAgronomyView {
   phase: { index: number; total: number; name: string; nextName: string | null; progressToNextPct: number };
@@ -15,8 +15,8 @@ export interface FieldAgronomyView {
   factorsText: string;
 }
 
-export function selectFieldAgronomy(state: WorldStateV40, fieldId: string): FieldAgronomyView | null {
-  const field = getField(state, fieldId);
+export function selectFieldAgronomy(state: WorldStateV40, fieldId: string, fieldOverride?: FieldV40): FieldAgronomyView | null {
+  const field = fieldOverride ?? getField(state, fieldId);
   if (!field.cropId) return null;
   const cropId = field.cropId;
   const data = getAgronomy(cropId);

@@ -119,6 +119,11 @@ export const assumptions = {
 } as const;
 
 export const visualAssumptions = {
+  // ASSUMPTION: visual thresholds for map detail, lease warnings and night shading.
+  leaseWarnDays: 30,
+  mapNightTintMax: 0.35,
+  mapLodOblastZoom: 2,
+  mapLodFarmZoom: 5,
   // ASSUMPTION: normalized art-direction units only; they are not world meters.
   fieldWidth: 13,
   fieldDepth: 8,
