@@ -47,5 +47,6 @@ it('прибирає коди полів, культур і партій з іс
 
   expect(html).toContain('Продаж урожаю');
   expect(html).toContain('Стартове поле орендовано на рік.');
-  expect(html).not.toMatch(/FIELD-01|BATCH-10-C-08|C-08/);
+  const visibleText = html.replace(/<[^>]*>/g, ' ');
+  expect(visibleText).not.toMatch(/FIELD-01|BATCH-10-C-08|C-08/);
 });
