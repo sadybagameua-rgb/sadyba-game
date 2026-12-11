@@ -54,10 +54,10 @@ describe('навігація v3 та налаштування', () => {
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       const visibleRoutes = await page.locator('.app-nav [data-route]').evaluateAll((items) =>
         items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-route')));
-      expect(visibleRoutes).toEqual(['mapa', 'dvir', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
+      expect(visibleRoutes).toEqual(['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
       expect(await page.locator('[data-section-stub], [data-section-status="soon"], [data-section-status="transitional"]').count()).toBe(0);
       expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
-      expect(await page.locator('.app-brand').getAttribute('href')).toBe('#/dvir');
+      expect(await page.locator('.app-brand').getAttribute('href')).toBe('#/mapa');
 
       const first = page.locator('.app-nav [data-route="mapa"]');
       await first.focus();
@@ -66,7 +66,7 @@ describe('навігація v3 та налаштування', () => {
       await page.keyboard.press('Home');
       await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
       await page.keyboard.press('ArrowDown');
-      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('polya');
 
       const settings = page.locator('.desktop-more [data-action="open-settings"]');
       await settings.click();
@@ -93,7 +93,7 @@ describe('навігація v3 та налаштування', () => {
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
       await page.goto(`${url}#/dovidka`);
-      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/dvir');
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       await page.locator('[data-nav-more]').waitFor();
       expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(96);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -118,10 +118,14 @@ describe('навігація v3 та налаштування', () => {
       expect(await page.locator('[data-nav-more]').evaluate((element) => document.activeElement === element)).toBe(true);
 
       for (const [legacy, canonical] of [
-        ['komora', 'dvir/sklad'],
-        ['tvaryny', 'dvir/tvaryny'],
+        ['komora', 'mapa/hospodarstvo/sklad'],
+        ['tvaryny', 'mapa/hospodarstvo/tvaryny'],
+        ['budivli', 'mapa/hospodarstvo/rozvytok'],
+        ['dvir', 'mapa/hospodarstvo'],
+        ['dvir/pererobka', 'mapa/hospodarstvo/pererobka'],
+        ['dvir/unknown', 'mapa/hospodarstvo'],
         ['roslyny', 'polya'],
-        ['rada', 'dvir'],
+        ['rada', 'mapa'],
       ]) {
         await page.evaluate((route) => { location.hash = `#/${route}`; }, legacy);
         await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/${canonical}`);

@@ -5,7 +5,7 @@ import { expectNoInlineColors } from './components/testUtils';
 
 describe('renderAppShell', () => {
   beforeEach(() => {
-    vi.stubGlobal('window', { location: { hash: '#/dvir' } });
+    vi.stubGlobal('window', { location: { hash: '#/mapa' } });
     vi.stubGlobal('document', {
       documentElement: { dataset: { layout: 'phone' } },
       fullscreenElement: null,
@@ -25,13 +25,13 @@ describe('renderAppShell', () => {
     expectNoInlineColors(html);
   });
 
-  it('renders five primary routes, More with three items, and no retired shell elements', () => {
+  it('renders four primary routes, More with three items, and no retired shell elements', () => {
     const html = renderAppShell(createInitialState());
     const navigation = html.match(/<div class="app-nav-track"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
     const primary = navigation.replace(/<div class="desktop-more">[\s\S]*?<\/div>/, '');
     const moreGrid = html.match(/<div class="more-grid">([\s\S]*?)<\/div>/)?.[1] ?? '';
 
-    expect(primary.match(/data-nav-item="[^"]+" data-route="/g)).toHaveLength(5);
+    expect(primary.match(/data-nav-item="[^"]+" data-route="/g)).toHaveLength(4);
     expect(primary.match(/data-nav-more(?:\s|>)/g)).toHaveLength(1);
     expect(moreGrid.match(/data-nav-item=/g)).toHaveLength(3);
     for (const retired of ['news-ticker', 'estate-drawer', 'premium-message', 'section-placeholder']) {

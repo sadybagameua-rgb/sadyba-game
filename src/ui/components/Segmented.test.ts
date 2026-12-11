@@ -6,10 +6,10 @@ describe('renderSegmented', () => {
   it('renders route links with current-page semantics', () => {
     const html = renderSegmented({
       label: 'Підвкладки', dataAttr: 'data-tab',
-      items: [{ id: 'sklad', label: 'Склад', href: '#/dvir/sklad', active: true }],
+      items: [{ id: 'sklad', label: 'Склад', href: '#/mapa/hospodarstvo/sklad', active: true }],
     });
     expect(html).toContain('<nav class="segmented" aria-label="Підвкладки">');
-    expect(html).toContain('href="#/dvir/sklad"');
+    expect(html).toContain('href="#/mapa/hospodarstvo/sklad"');
     expect(html).toContain('aria-current="page"');
     expectNoInlineColors(html);
   });

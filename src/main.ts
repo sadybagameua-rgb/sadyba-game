@@ -15,7 +15,7 @@ import {
 } from './core/engineV40';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
-import { APP_SECTIONS, getSadybaTab, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
+import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
 import { selectNewsTicker } from './ui/selectors/newsTicker';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
 import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
@@ -71,8 +71,7 @@ let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let cropChoiceConfirmed = false;
-let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
-  && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
+let sadybaSheetState: 'peek' | 'half' | 'full' = 'half';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
 const sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
 let selectedFieldId: string | null = sessionStorage.getItem(SELECTED_FIELD_KEY);
@@ -343,7 +342,7 @@ function updateMap(): void {
 
 function updateScene(): void {
   const section = getSectionFromHash(window.location.hash);
-  const isYard = section === 'dvir';
+  const isYard = false;
   const isVisible = isYard || section === 'tekhnika' || section === 'pratsivnyky' || section === 'bazar';
   const layerElement = document.querySelector<HTMLElement>('#scene-layer');
   if (!layerElement) throw new Error('SCENE_LAYER_MISSING');
@@ -582,7 +581,7 @@ function render(): void {
       stateV40 = adviserResult.state;
       state = projectV40ToV39(stateV40);
       startChoicePending = false;
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dvir`);
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
       startGame();
     });
     return;
@@ -594,7 +593,7 @@ function render(): void {
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
   const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
-  const canShowEventPill = ['dvir', 'polya', 'mapa'].includes(activeSection)
+  const canShowEventPill = ['polya', 'mapa'].includes(activeSection)
     && !journalOpen && !settingsOpen && !fieldMachinesOpenId && !cycleSummaryOpen
     && document.documentElement.dataset.rotate !== 'needed';
   const toastMarkup = toastQueue.map((toast) => renderToast({
@@ -609,7 +608,7 @@ function render(): void {
     ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
     : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
   const loopStateV40 = stateV40;
-  const adviserTip = activeSection === 'dvir' && sadybaSheetState === 'peek'
+  const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
     ? selectAdviserTip(
       loopStateV40,
       selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed).id,
@@ -1136,10 +1135,14 @@ document.addEventListener('keydown', (event) => {
       render();
       return;
     }
-    if (getSectionFromHash(window.location.hash) === 'dvir' && sadybaSheetState !== 'peek') {
-      sadybaSheetState = sadybaSheetState === 'full' ? 'half' : 'peek';
-      focusAfterRenderKey = 'sadyba-toggle';
-      render();
+    if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
+      if (sadybaSheetState === 'full') {
+        sadybaSheetState = 'half';
+        focusAfterRenderKey = 'sadyba-toggle';
+        render();
+      } else {
+        navigateToSection('mapa');
+      }
       return;
     }
   }
@@ -1181,8 +1184,7 @@ function startGame(): void {
   else if (startField?.previousCropId === 'C-03' || startField?.previousCropId === 'C-08') selectedCropId = startField.previousCropId;
   cropChoiceConfirmed = Boolean(startField?.cropId || startField?.previousCropId);
   normalizeInitialRoute();
-  sadybaSheetState = getSectionFromHash(window.location.hash) === 'dvir'
-    && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
+  sadybaSheetState = 'half';
   const now = Date.now();
   const offline = advanceOfflineTimeV40(stateV40, now);
   if (offline.error) {
@@ -1220,8 +1222,8 @@ window.addEventListener('hashchange', () => {
   if (legacyRoute) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
   }
-  if (getSectionFromHash(window.location.hash) === 'dvir') {
-    sadybaSheetState = getSadybaTab(window.location.hash) === 'oglyad' ? 'peek' : 'half';
+  if (window.location.hash.startsWith('#/mapa/hospodarstvo')) {
+    sadybaSheetState = 'half';
   }
   render();
 });

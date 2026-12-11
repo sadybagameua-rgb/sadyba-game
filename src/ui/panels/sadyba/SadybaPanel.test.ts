@@ -34,7 +34,7 @@ describe('панель «Садиба»', () => {
     const state = createInitialState();
     const html = renderSadybaPanel(state, 'sklad', 'C-03', 'half');
 
-    expect(html).toContain('href="#/dvir/sklad" aria-current="page"');
+    expect(html).toContain('href="#/mapa/hospodarstvo/sklad" aria-current="page"');
     expect(html).toContain('data-buy-fuel=');
     expect(html).not.toContain('Населення');
 

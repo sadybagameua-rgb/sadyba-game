@@ -1,5 +1,4 @@
 export const APP_SECTIONS = [
-  { id: 'dvir', label: 'Двір' },
   { id: 'polya', label: 'Поля' },
   { id: 'tvaryny', label: 'Тварини' },
   { id: 'roslyny', label: 'Рослини' },
@@ -15,31 +14,35 @@ export const APP_SECTIONS = [
 ] as const;
 
 export type SectionId = (typeof APP_SECTIONS)[number]['id'];
-export type SadybaTab = 'oglyad' | 'sklad' | 'tvaryny' | 'pererobka' | 'rozvytok';
+export type HospodarstvoTab = 'oglyad' | 'sklad' | 'tvaryny' | 'pererobka' | 'rozvytok';
 
-export const SADYBA_TABS: readonly { id: SadybaTab; label: string; hash: string }[] = [
-  { id: 'oglyad', label: 'Огляд', hash: '#/dvir' },
-  { id: 'sklad', label: 'Склад', hash: '#/dvir/sklad' },
-  { id: 'tvaryny', label: 'Тварини', hash: '#/dvir/tvaryny' },
-  { id: 'pererobka', label: 'Переробка', hash: '#/dvir/pererobka' },
-  { id: 'rozvytok', label: 'Розвиток', hash: '#/dvir/rozvytok' },
+export const HOSPODARSTVO_TABS: readonly { id: HospodarstvoTab; label: string; hash: string }[] = [
+  { id: 'oglyad', label: 'Огляд', hash: '#/mapa/hospodarstvo' },
+  { id: 'sklad', label: 'Склад', hash: '#/mapa/hospodarstvo/sklad' },
+  { id: 'tvaryny', label: 'Тварини', hash: '#/mapa/hospodarstvo/tvaryny' },
+  { id: 'pererobka', label: 'Переробка', hash: '#/mapa/hospodarstvo/pererobka' },
+  { id: 'rozvytok', label: 'Розвиток', hash: '#/mapa/hospodarstvo/rozvytok' },
 ];
 
-export function getSadybaTab(hash: string): SadybaTab {
-  return SADYBA_TABS.find((tab) => tab.hash === hash)?.id ?? 'oglyad';
+export function getHospodarstvoTab(hash: string): HospodarstvoTab {
+  return HOSPODARSTVO_TABS.find((tab) => tab.hash === hash)?.id ?? 'oglyad';
 }
 
 const LEGACY_ROUTES: Record<string, string> = {
-  '#/tvaryny': '#/dvir/tvaryny',
-  '#/komora': '#/dvir/sklad',
-  '#/budivli': '#/dvir/rozvytok',
+  '#/tvaryny': '#/mapa/hospodarstvo/tvaryny',
+  '#/komora': '#/mapa/hospodarstvo/sklad',
+  '#/budivli': '#/mapa/hospodarstvo/rozvytok',
   '#/roslyny': '#/polya',
-  '#/dovidka': '#/dvir',
-  '#/rada': '#/dvir',
-  '#/meriia': '#/dvir',
+  '#/dovidka': '#/mapa',
+  '#/rada': '#/mapa',
+  '#/meriia': '#/mapa',
 };
 
 export function resolveLegacyRoute(hash: string): string | null {
+  if (hash === '#/dvir' || hash.startsWith('#/dvir/')) {
+    const target = hash.replace(/^#\/dvir/, '#/mapa/hospodarstvo');
+    return HOSPODARSTVO_TABS.find((tab) => tab.hash === target)?.hash ?? HOSPODARSTVO_TABS[0]!.hash;
+  }
   return LEGACY_ROUTES[hash] ?? null;
 }
 

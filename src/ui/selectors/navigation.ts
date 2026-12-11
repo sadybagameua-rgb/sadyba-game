@@ -2,7 +2,7 @@ import type { WorldState } from '../../core/types';
 import { getSectionFromHash } from '../router';
 import type { IconName } from '../icons';
 
-export type NavItemId = 'dvir' | 'mapa' | 'polya' | 'tekhnika' | 'pratsivnyky' | 'bazar' | 'journal' | 'settings';
+export type NavItemId = 'mapa' | 'polya' | 'tekhnika' | 'pratsivnyky' | 'bazar' | 'journal' | 'settings';
 
 export interface NavItemView {
   id: NavItemId;
@@ -21,11 +21,10 @@ export interface NavigationView {
   moreActive: boolean;
 }
 
-export const PRIMARY_NAV = ['mapa', 'dvir', 'polya', 'tekhnika', 'pratsivnyky'] as const;
+export const PRIMARY_NAV = ['mapa', 'polya', 'tekhnika', 'pratsivnyky'] as const;
 export const MORE_NAV = ['bazar', 'journal', 'settings'] as const;
 
 const itemDetails: Record<NavItemId, Pick<NavItemView, 'label' | 'shortLabel' | 'icon' | 'kind'>> = {
-  dvir: { label: 'Садиба', shortLabel: 'Садиба', icon: 'house', kind: 'route' },
   mapa: { label: 'Мапа', shortLabel: 'Мапа', icon: 'map', kind: 'route' },
   polya: { label: 'Поля', shortLabel: 'Поля', icon: 'sprout', kind: 'route' },
   tekhnika: { label: 'Техніка', shortLabel: 'Техніка', icon: 'tractor', kind: 'route' },
@@ -46,7 +45,6 @@ export function selectNavigation(
 ): NavigationView {
   const activeSection = getSectionFromHash(hash);
   const attentionById: Record<NavItemId, number> = {
-    dvir: 0,
     mapa: 0,
     polya: 0,
     tekhnika: 0,

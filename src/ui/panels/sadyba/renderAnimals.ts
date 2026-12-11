@@ -19,6 +19,6 @@ export function renderAnimals(view: AnimalsView): string {
       <button type="button" class="sell-button" data-buy-feed="${view.buyFeed.quantityKg}"${view.buyFeed.enabled ? '' : ' disabled'}>Купити корм · до ${view.buyFeed.quantityKg.toFixed(0)} кг · ${formatMoney(view.feedPricePerTonUah)}/т</button>
       <button type="button" class="sell-button" data-buy-water="${view.buyWater.quantityCubicMeters}"${view.buyWater.enabled ? '' : ' disabled'}>Купити воду · до ${view.buyWater.quantityCubicMeters.toFixed(1)} м³ · ${formatMoney(view.waterPricePerCubicMeterUah)}/м³</button>
     </div>
-    <a href="#/dvir/sklad">Яйця — на складі</a>
+    <a href="#/mapa/hospodarstvo/sklad">Яйця — на складі</a>
   </section>`;
 }

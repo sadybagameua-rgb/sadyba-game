@@ -11,7 +11,7 @@ it('uses a full-width panel structure, a responsive chart, and the Sadyba fuel r
   if (!selected) throw new Error('MARKET_SELECTION_MISSING');
   const html = renderBazarPanel(market, selectPriceChart(state, selected.id, 90), { selectedId: selected.id, range: 90 });
   expect(html).toContain('class="price-chart"');
-  expect(html).toContain('href="#/dvir/sklad"');
+  expect(html).toContain('href="#/mapa/hospodarstvo/sklad"');
   expect(html).toContain('Купити пальне — Садиба · Склад');
   expect(html).not.toContain('<h1>');
 });

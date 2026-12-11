@@ -3,7 +3,7 @@ import type { WorldState, WorldStateV40 } from '../core/types';
 import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
-import { getSadybaTab, getSectionFromHash } from './router';
+import { getHospodarstvoTab, getSectionFromHash } from './router';
 import { renderPolyaPanel, renderPolyaStage, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
 import { renderBadge } from './components/Badge';
 import { renderHudChip } from './components/HudChip';
@@ -56,14 +56,13 @@ export function renderAppShell(
   let stageContent = '';
   let sheets = '';
 
-  if (activeSection === 'dvir') {
-    const tab = getSadybaTab(window.location.hash);
-    const sheetState = notifications.sadybaSheetState ?? (tab === 'oglyad' ? 'peek' : 'half');
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
-  } else if (activeSection === 'mapa') {
+  if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
     sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
+    if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
+      sheets += renderSadybaPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.sadybaSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
+    }
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId, stateV40);
     sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, { ...polyaOptions, stateV40 }, notifications.polyaSheetState ?? 'half');
@@ -76,9 +75,6 @@ export function renderAppShell(
       size: 'wide', tabs: '<div class="section-sheet-tabs" data-section-tabs></div>',
       content: sectionPanel, closable: false,
     });
-  } else {
-    const tab = getSadybaTab(window.location.hash);
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', notifications.sadybaSheetState ?? 'peek', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
   }
 
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
@@ -93,7 +89,7 @@ export function renderAppShell(
   const fullScreenButton = `<button type="button" class="hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
   const hud = `
     <header class="app-hud" data-ui-chrome aria-label="Ігровий HUD">
-      ${isDesktop ? `<a class="app-brand" href="#/dvir" aria-label="САДИБА">${icon('house', 22)}<span>САДИБА</span></a>` : ''}
+      ${isDesktop ? `<a class="app-brand" href="#/mapa" aria-label="САДИБА">${icon('house', 22)}<span>САДИБА</span></a>` : ''}
       <button type="button" class="hud-summary" data-action="toggle-hud" aria-expanded="${hudExpanded}" aria-controls="hud-details">
         <div class="hud-chip-row">
           ${renderHudChip({ icon: 'clock', value: resources.compact.date, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}

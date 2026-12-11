@@ -12,6 +12,6 @@ export function renderProcessing(view: ProcessingView): string {
     <section><h3>Сировина · соя</h3>
       ${view.inputs.map((batch) => `<article class="batch-row"><strong>${batch.batchId}</strong><span>${formatTons(batch.availableTons)} · доступно зараз ${formatTons(batch.quantityTons)}</span><button type="button" class="sell-button" data-process-soy="${batch.batchId}" data-process-quantity="${batch.quantityTons}"${batch.process.enabled ? '' : ' disabled'}>Переробити ${batch.quantityTons.toFixed(3)} т</button></article>`).join('') || '<p>Партій сої для переробки поки немає.</p>'}
     </section>
-    <a href="#/dvir/sklad">Готова продукція — на складі</a>
+    <a href="#/mapa/hospodarstvo/sklad">Готова продукція — на складі</a>
   </div>`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSadybaTab, getSectionFromHash, resolveLegacyRoute } from './router';
+import { getHospodarstvoTab, getSectionFromHash, resolveLegacyRoute } from './router';
 
 describe('маршрути розділів', () => {
   it('відкриває «Мапу» за замовчуванням і для невідомих маршрутів', () => {
@@ -17,13 +17,16 @@ describe('маршрути розділів', () => {
   });
 
   it('перенаправляє застарілі маршрути, зберігаючи нові підмаршрути', () => {
-    expect(resolveLegacyRoute('#/tvaryny')).toBe('#/dvir/tvaryny');
-    expect(resolveLegacyRoute('#/komora')).toBe('#/dvir/sklad');
-    expect(resolveLegacyRoute('#/budivli')).toBe('#/dvir/rozvytok');
+    expect(resolveLegacyRoute('#/tvaryny')).toBe('#/mapa/hospodarstvo/tvaryny');
+    expect(resolveLegacyRoute('#/komora')).toBe('#/mapa/hospodarstvo/sklad');
+    expect(resolveLegacyRoute('#/budivli')).toBe('#/mapa/hospodarstvo/rozvytok');
     expect(resolveLegacyRoute('#/roslyny')).toBe('#/polya');
-    expect(resolveLegacyRoute('#/dovidka')).toBe('#/dvir');
-    expect(resolveLegacyRoute('#/rada')).toBe('#/dvir');
-    expect(resolveLegacyRoute('#/meriia')).toBe('#/dvir');
+    expect(resolveLegacyRoute('#/dovidka')).toBe('#/mapa');
+    expect(resolveLegacyRoute('#/rada')).toBe('#/mapa');
+    expect(resolveLegacyRoute('#/meriia')).toBe('#/mapa');
+    expect(resolveLegacyRoute('#/dvir')).toBe('#/mapa/hospodarstvo');
+    expect(resolveLegacyRoute('#/dvir/sklad')).toBe('#/mapa/hospodarstvo/sklad');
+    expect(resolveLegacyRoute('#/dvir/unknown')).toBe('#/mapa/hospodarstvo');
     expect(resolveLegacyRoute('#/polya/stan')).toBeNull();
     expect(resolveLegacyRoute('#/tekhnika/kupivlia')).toBeNull();
     expect(resolveLegacyRoute('#/pratsivnyky/naimannia')).toBeNull();
@@ -31,11 +34,12 @@ describe('маршрути розділів', () => {
   });
 
   it('визначає підвкладки садиби та безпечний маршрут за замовчуванням', () => {
-    expect(getSadybaTab('#/dvir')).toBe('oglyad');
-    expect(getSadybaTab('#/dvir/sklad')).toBe('sklad');
-    expect(getSadybaTab('#/dvir/tvaryny')).toBe('tvaryny');
-    expect(getSadybaTab('#/dvir/pererobka')).toBe('pererobka');
-    expect(getSadybaTab('#/dvir/rozvytok')).toBe('rozvytok');
-    expect(getSadybaTab('#/dvir/unknown')).toBe('oglyad');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo')).toBe('oglyad');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo/sklad')).toBe('sklad');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo/tvaryny')).toBe('tvaryny');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo/pererobka')).toBe('pererobka');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo/rozvytok')).toBe('rozvytok');
+    expect(getHospodarstvoTab('#/mapa/hospodarstvo/unknown')).toBe('oglyad');
+    expect(getSectionFromHash('#/mapa/hospodarstvo/sklad')).toBe('mapa');
   });
 });
