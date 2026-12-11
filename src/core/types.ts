@@ -166,6 +166,7 @@ export interface Field {
 
 export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
   fieldId: string;
+  soilAnalysisSkipped?: boolean;
   oblastId: string;
   tenure: 'NONE' | 'LEASED' | 'OWNED';
   leaseUntilMinute: number | null;
