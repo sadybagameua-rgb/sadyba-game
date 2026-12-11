@@ -77,9 +77,9 @@ export class SceneLayer {
       this.updatePerfVisibility();
     }
     this.visuals = createFarmVisuals();
-    if (this.state) this.visuals.update(this.state.field, this.state.weather);
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (this.state) this.visuals.update(this.state.field, this.state.weather, this.motion.matches);
     this.motion.addEventListener('change', this.onMotionChange);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -102,7 +102,7 @@ export class SceneLayer {
   update(state: SceneState): void {
     if (this.disposed) return;
     this.state = state;
-    this.visuals?.update(state.field, state.weather);
+    this.visuals?.update(state.field, state.weather, this.motion?.matches);
     this.invalidate();
   }
 
@@ -286,6 +286,7 @@ export class SceneLayer {
 
   private onMotionChange = (): void => {
     this.cancelFrame();
+    if (this.state) this.visuals?.update(this.state.field, this.state.weather, this.motion?.matches);
     this.invalidate();
   };
 

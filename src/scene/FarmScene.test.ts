@@ -36,4 +36,20 @@ describe('farm visuals', () => {
     expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-sky-clear'));
     visuals.dispose();
   });
+
+  it('при зменшеному русі приховує дощ, залишаючи похмуре небо', () => {
+    const visuals = createFarmVisuals();
+    const field = createInitialState().field;
+    let rain: THREE.InstancedMesh | undefined;
+    visuals.scene.traverse((object) => {
+      if (object instanceof THREE.InstancedMesh && object.count === 70) rain = object;
+    });
+    expect(rain).toBeDefined();
+    visuals.update(field, 'RAIN', true);
+    expect(rain!.visible).toBe(false);
+    expect((visuals.scene.background as THREE.Color).getHex()).toBe(sceneColor('scene-color-sky-rain'));
+    visuals.update(field, 'RAIN', false);
+    expect(rain!.visible).toBe(true);
+    visuals.dispose();
+  });
 });

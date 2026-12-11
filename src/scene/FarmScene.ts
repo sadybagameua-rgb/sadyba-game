@@ -216,8 +216,8 @@ function addField(scene: THREE.Object3D, field: Field): void {
   }
 }
 
-function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): void {
-  if (weather === 'CLEAR') return;
+function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): THREE.InstancedMesh | null {
+  if (weather === 'CLEAR') return null;
   const cloudMaterial = new THREE.MeshStandardMaterial({ color: sceneColor('scene-color-cloud'), roughness: 1 });
   for (let i = 0; i < 5; i += 1) {
     const cloud = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), cloudMaterial);
@@ -238,12 +238,13 @@ function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): void {
     rain.setMatrixAt(i, dummy.matrix);
   }
   scene.add(rain);
+  return rain;
 }
 
 export interface FarmVisuals {
   scene: THREE.Scene;
   sun: THREE.DirectionalLight;
-  update: (field: Field, weather: 'CLEAR' | 'RAIN') => void;
+  update: (field: Field, weather: 'CLEAR' | 'RAIN', reducedMotion?: boolean) => void;
   dispose: () => void;
 }
 
@@ -292,14 +293,14 @@ export function createFarmVisuals(): FarmVisuals {
 
   const fieldGroup = new THREE.Group();
   const rainGroup = new THREE.Group();
-  addWeather(rainGroup, 'RAIN');
+  const rain = addWeather(rainGroup, 'RAIN');
   rainGroup.visible = false;
   scene.add(fieldGroup, rainGroup);
   let fieldKey = '';
 
   return {
     scene, sun,
-    update: (field, weather) => {
+    update: (field, weather, reducedMotion = false) => {
       const key = `${field.cropId}:${field.stage}:${field.progressPct}:${field.tilled ?? false}`;
       if (fieldKey !== key) {
         disposeObjects(fieldGroup);
@@ -309,6 +310,7 @@ export function createFarmVisuals(): FarmVisuals {
       }
       const raining = weather === 'RAIN';
       rainGroup.visible = raining;
+      if (rain) rain.visible = !reducedMotion;
       const color = raining ? sceneColor('scene-color-sky-rain') : sceneColor('scene-color-sky-clear');
       (scene.background as THREE.Color).setHex(color);
       (scene.fog as THREE.Fog).color.setHex(color);
