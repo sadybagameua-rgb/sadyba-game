@@ -356,7 +356,8 @@ function persist(): Promise<void> {
 
 function syncClock(now: number): boolean {
   const previousMinute = state.gameMinute;
-  const projectedTaskId = projectV40ToV39(stateV40).activeTask?.taskId;
+  const previousV40 = stateV40;
+  const projectedTaskId = projectV40ToV39(previousV40).activeTask?.taskId;
   const result = advanceElapsedTime(state, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
@@ -368,6 +369,7 @@ function syncClock(now: number): boolean {
   stateV40 = advanceNonHomeFields(
     stateV40, previousMinute, state.gameMinute,
     new Set(projectedTaskId ? [projectedTaskId] : []),
+    previousV40,
   );
   state = projectV40ToV39(stateV40);
   return true;
@@ -862,12 +864,14 @@ function startGame(): void {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
     const previousMinute = state.gameMinute;
-    const projectedTaskId = projectV40ToV39(stateV40).activeTask?.taskId;
+    const previousV40 = stateV40;
+    const projectedTaskId = projectV40ToV39(previousV40).activeTask?.taskId;
     state = offline.state;
     stateV40 = mergeV39IntoV40(stateV40, state);
     stateV40 = advanceNonHomeFields(
       stateV40, previousMinute, state.gameMinute,
       new Set(projectedTaskId ? [projectedTaskId] : []),
+      previousV40,
     );
     state = projectV40ToV39(stateV40);
     offlineSummary = offline.summary ?? '';

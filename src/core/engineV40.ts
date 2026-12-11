@@ -1,7 +1,9 @@
-import { getCrop, getInput } from '../data/catalog';
+import { getAgronomy, getCrop, getInput } from '../data/catalog';
 import { assumptions } from './config';
 import { dateForGameMinute } from './calendar';
-import { applyCropDay, expectedYieldT, fertilizerNeedKgAiPerHa, soilSupply, yieldFactors } from './agronomy';
+import {
+  applyCropDay, expectedYieldT, fertilizerNeedKgAiPerHa, phaseIndex, soilSupply, yieldFactors,
+} from './agronomy';
 import { quoteOperation } from './operations';
 import { getField } from './fields';
 import { fieldRentUah } from './lease';
@@ -229,23 +231,37 @@ export function advanceNonHomeFields(
   fromMinute: number,
   toMinute: number,
   excludedTaskIds: ReadonlySet<string> = new Set(),
+  previousState?: WorldStateV40,
 ): WorldStateV40 {
   if (toMinute <= fromMinute) return current;
   const state = structuredClone(current);
-  const homeWasGrowing = state.fields[0]?.stage === 'GROWING';
   for (const field of state.fields) {
     const isHome = field.fieldId === state.fields[0]?.fieldId;
+    const previousField = previousState?.fields.find((item) => item.fieldId === field.fieldId);
+    const simulateHomeCrop = isHome && previousField
+      && previousField.cropId === field.cropId
+      && (previousField.stage === 'GROWING' || previousField.stage === 'READY');
+    if (simulateHomeCrop) {
+      field.stage = previousField.stage;
+      field.cropId = previousField.cropId;
+      field.progressPct = previousField.progressPct;
+      field.growthRemainingMinutes = previousField.growthRemainingMinutes;
+      field.growth = previousField.growth ? { ...previousField.growth } : null;
+      field.waterMm = previousField.waterMm;
+      field.moisturePct = previousField.moisturePct;
+    }
     let task = state.activeTasks.find((item) =>
       item.kind !== 'DELIVERY' && item.targetFieldId === field.fieldId
       && !excludedTaskIds.has(item.taskId));
-    if (isHome && !task) continue;
+    const simulateFieldWeather = !isHome || simulateHomeCrop || task?.kind === 'SOWING';
+    if (isHome && !task && !simulateHomeCrop) continue;
     let minute = fromMinute;
     while (minute < toMinute) {
       const nextDay = (Math.floor(minute / 1440) + 1) * 1440;
       const taskDue = task ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
       const nextMinute = Math.min(toMinute, nextDay, taskDue);
       const elapsed = nextMinute - minute;
-      if ((!isHome || !homeWasGrowing) && field.stage === 'GROWING') {
+      if (simulateFieldWeather && field.stage === 'GROWING') {
         field.growthRemainingMinutes = Math.max(0, field.growthRemainingMinutes - elapsed);
         const totalGrowth = field.cropId === 'C-03'
           ? assumptions.barleyGrowthDurationGameMinutes
@@ -255,12 +271,58 @@ export function advanceNonHomeFields(
       }
       if (task) task.remainingMinutes = Math.max(0, task.remainingMinutes - elapsed);
       minute = nextMinute;
-      if (!isHome && minute === nextDay) {
+      if (simulateFieldWeather && minute === nextDay) {
         const day = weatherForDate(state.seed, field.oblastId, dateForGameMinute(minute));
+        const oldPhase = field.cropId && field.growth ? field.growth.lastPhaseIndex : -1;
+        const oldWeedMissed = field.growth?.weedWindowMissed ?? false;
+        const crop = field.cropId ? getAgronomy(field.cropId) : null;
+        const ks = crop && field.growth
+          ? Math.max(0, Math.min(1, field.waterMm
+            / ((1 - crop.depletionFraction) * assumptions.soilWaterCapacityMm)))
+          : 1;
         const result = applyCropDay(field, day);
         field.waterMm = result.field.waterMm;
         field.moisturePct = result.field.moisturePct;
-        if (field.stage === 'GROWING' && result.field.growth) field.growth = result.field.growth;
+        if (result.field.growth) {
+          field.growth = result.field.growth;
+          if (field.cropId && crop) {
+            const nextPhase = phaseIndex(field.cropId, field.progressPct);
+            if (nextPhase > oldPhase) {
+              const phase = crop.phases[nextPhase]!;
+              recordWorldEvent(state, `${getCrop(field.cropId).name}: ${phase.name.toLowerCase()} (${phase.fromPct} %).`, minute);
+              field.growth.lastPhaseIndex = nextPhase;
+            }
+            if (result.frostHit) {
+              recordWorldEvent(state, `Заморозок пошкодив ${getCrop(field.cropId).name.toLowerCase()}: −${assumptions.frostLossPctPerDay} % урожаю.`, minute);
+            }
+            if (!oldWeedMissed && field.growth.weedWindowMissed) {
+              recordWorldEvent(state, `Бур'яни взяли гору: −${assumptions.weedYieldLossPct} % урожаю.`, minute);
+            }
+            const droughtKey = `DROUGHT-${field.fieldId}-${field.cycle.no}`;
+            if (ks < 0.5 && !state.processedCommandKeys.includes(droughtKey)) {
+              state.processedCommandKeys.push(droughtKey);
+              recordWorldEvent(state, `${getCrop(field.cropId).name} страждає від посухи.`, minute);
+            }
+            if (!field.growth.weedsControlled && field.progressPct >= crop.weedWindowPct[0]
+              && field.progressPct <= crop.weedWindowPct[1]) {
+              const weedKey = `WEED-WINDOW-${field.fieldId}-${field.cycle.no}`;
+              if (!state.processedCommandKeys.includes(weedKey)) {
+                state.processedCommandKeys.push(weedKey);
+                recordWorldEvent(state, `Відкрито вікно обприскування на ${field.fieldId}.`, minute);
+              }
+            }
+          }
+        }
+        if (field.stage === 'READY' && field.cropId
+          && dateForGameMinute(minute).slice(5) > getCrop(field.cropId).harvestWindow.end
+          && field.growth) {
+          const firstLateDay = field.growth.lateLossPct === 0;
+          field.growth.lateLossPct = Math.min(
+            assumptions.lateHarvestLossCapPct,
+            field.growth.lateLossPct + assumptions.lateHarvestLossPctPerDay,
+          );
+          if (firstLateDay) recordWorldEvent(state, 'Урожай осипається: збирайте якнайшвидше.', minute);
+        }
       }
       if (task && task.kind !== 'DELIVERY' && task.remainingMinutes === 0) {
         completeV40FieldTask(state, task, minute);

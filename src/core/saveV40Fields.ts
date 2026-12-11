@@ -97,9 +97,15 @@ export const stateV40FieldsSchema = z.strictObject({
 }).superRefine((state, ctx) => {
   const fieldIds = state.fields.map((field) => field.fieldId);
   const fieldTasks = state.activeTasks.filter((task) => task.kind !== 'DELIVERY');
+  const machineIds = state.activeTasks.flatMap((task) => task.kind === 'DELIVERY'
+    ? [task.truckUnitId]
+    : [...new Set([...(task.machineUnitIds ?? []), ...(task.machineUnitId ? [task.machineUnitId] : [])])]);
+  const operatorIds = fieldTasks.flatMap((task) => task.operatorWorkerId ? [task.operatorWorkerId] : []);
   if (fieldIds[0] !== 'FIELD-01' || new Set(fieldIds).size !== fieldIds.length
     || new Set(fieldTasks.map((task) => task.targetFieldId)).size !== fieldTasks.length
     || fieldTasks.some((task) => !fieldIds.includes(task.targetFieldId))
+    || new Set(machineIds).size !== machineIds.length
+    || new Set(operatorIds).size !== operatorIds.length
     || state.activeTasks.filter((task) => task.kind === 'DELIVERY').length > 1
     || new Set(state.activeTasks.map((task) => task.taskId)).size !== state.activeTasks.length
     || state.activeTasks.some((task) => task.remainingMinutes > task.durationMinutes)) {
