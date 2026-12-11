@@ -46,4 +46,10 @@ describe('renderAppShell', () => {
 
     expect(html).toContain('<div class="adviser-anchor"><aside class="adviser-bubble">Advice</aside></div>');
   });
+
+  it('відкриває склад із плиток пального та зерна', () => {
+    const html = renderAppShell(createInitialState(), '', null, {}, true);
+    expect(html).toContain('href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-fuel-storage"');
+    expect(html).toContain('href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-grain-storage"');
+  });
 });

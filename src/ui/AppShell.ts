@@ -102,8 +102,8 @@ export function renderAppShell(
       <div id="hud-details" class="hud-details" data-ui-chrome role="region" aria-label="Деталі господарства"${hudExpanded ? '' : ' hidden'}>
         ${renderStatTile({ label: 'Дата', value: dateTime })}
         ${renderStatTile({ label: 'Каса', value: formatMoney(resources.cashUah), hint: state.payrollArrearsUah > 0 ? `Борг із зарплати: ${formatMoney(state.payrollArrearsUah)}` : undefined })}
-        ${renderStatTile({ label: 'Пальне', value: `${formatLiters(resources.fuel.liters)} з ${fullFuel}` })}
-        ${renderStatTile({ label: 'Зерно на складі', value: formatTons(resources.grainTons) })}
+        <a class="hud-storage-link" href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-fuel-storage">${renderStatTile({ label: 'Пальне', value: `${formatLiters(resources.fuel.liters)} з ${fullFuel}` })}</a>
+        <a class="hud-storage-link" href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-grain-storage">${renderStatTile({ label: 'Зерно на складі', value: formatTons(resources.grainTons) })}</a>
         ${renderStatTile({ label: 'Погода', value: `${homeWeather.label}, ${formatTemperature(homeWeather.tMaxC)} / ${formatTemperature(homeWeather.tMinC)}`, hint: `${formatRain(homeWeather.rainMm)} · ${homeWeather.normalLine}` })}
         ${renderStatTile({ label: 'Прибуток за 30 діб', value: formatMoney(resources.profitLast30DaysUah) })}
       </div>
