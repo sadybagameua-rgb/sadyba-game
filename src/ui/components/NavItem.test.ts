@@ -6,7 +6,7 @@ import { expectNoInlineColors } from './testUtils';
 
 describe('renderNavItem', () => {
   it('preserves route and current-page attributes with a numeric attention badge', () => {
-    const view = selectNavigation(createInitialState(), '#/dvir', { unreadJournal: 0 }).primary[0]!;
+    const view = selectNavigation(createInitialState(), '#/dvir', { unreadJournal: 0 }).primary.find((item) => item.id === 'dvir')!;
     const html = renderNavItem({ ...view, attention: 2 }, 'rail');
     expect(html).toContain('data-nav-item="dvir"');
     expect(html).toContain('data-route="dvir"');
