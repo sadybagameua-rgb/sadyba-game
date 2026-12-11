@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { createInitialState } from '../../../core/initialState';
 import { createInitialStateV40 } from '../../../core/initialStateV40';
 import type { CycleReport } from '../../../core/types';
 import { selectCycleReport } from '../../selectors/cycleReport';
