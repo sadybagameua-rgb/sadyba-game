@@ -9,7 +9,7 @@ import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
-import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
+import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
