@@ -45,7 +45,7 @@ export function resolveLegacyRoute(hash: string): string | null {
 
 export function getSectionFromHash(hash: string): SectionId {
   const sectionId = hash.replace(/^#\/?/, '').split('/')[0];
-  return APP_SECTIONS.find((section) => section.id === sectionId)?.id ?? 'dvir';
+  return APP_SECTIONS.find((section) => section.id === sectionId)?.id ?? 'mapa';
 }
 
 export function normalizeInitialRoute(): void {
@@ -56,7 +56,7 @@ export function normalizeInitialRoute(): void {
   }
   if (!APP_SECTIONS.some((section) => `#/${section.id}` === window.location.hash
     || window.location.hash.startsWith(`#/${section.id}/`))) {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dvir`);
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
   }
 }
 

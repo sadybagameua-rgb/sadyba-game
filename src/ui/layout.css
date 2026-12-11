@@ -196,6 +196,8 @@
 
 .panel-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .panel-host > * { pointer-events: auto; }
+.map-next-step { position: absolute; left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 55vh; overflow: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.app-shell:has(#mapa-sheet) .map-next-step { display: none; }
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);
@@ -274,6 +276,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 
 @media (min-width: 1024px) and (min-height: 501px) {
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  .map-next-step { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
   .app-nav-track { align-items: stretch; }
   .nav-item-rail { justify-content: flex-start; padding-inline: var(--space-s); }
   .nav-label { position: static; width: auto; min-width: 0; height: auto; overflow: hidden; clip: auto; font-size: var(--type-nav-label); text-overflow: ellipsis; white-space: nowrap; }

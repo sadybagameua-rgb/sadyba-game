@@ -1,5 +1,6 @@
 import type { WorldState } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
+import { renderObjectCard } from '../../components/ObjectCard';
 import { activeFieldMachineTask, isFieldCropId } from '../../fieldConstants';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
@@ -164,7 +165,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     <div class="polya-state-content">
       <div class="polya-state-status" role="status">${status}</div>
       <div class="polya-state-grid">
-        <section class="polya-state-card">
+        ${renderObjectCard(`
           <h2>Ділянка</h2>
           <dl>${renderStateRows([
     ['Площа', `${formatArea(field.areaHa)} га`],
@@ -172,8 +173,8 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     ['Статус оренди', field.leased ? 'Орендовано' : 'Не орендовано'],
     ['Аналіз ґрунту', field.soilAnalyzed ? 'Проведено' : 'Не проведено'],
   ])}</dl>
-        </section>
-        <section class="polya-state-card">
+        `)}
+        ${renderObjectCard(`
           <h2>Ґрунт</h2>
           <dl>${renderStateRows([
     ['Гумус', formatPercent(field.humusPct)],
@@ -183,20 +184,20 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     ['P', field.npk ? formatNumber(field.npk.p) : '—'],
     ['K', field.npk ? formatNumber(field.npk.k) : '—'],
   ])}</dl>
-        </section>
-        <section class="polya-state-card">
+        `)}
+        ${renderObjectCard(`
           <h2>Ріст</h2>
           <dl>${renderStateRows([
     ['Стадія', STAGE_LABELS[field.stage]],
     ['Прогрес', formatPercent(field.progressPct)],
     ['Орієнтовна готовність', readyAt],
   ])}</dl>
-        </section>
-        <section class="polya-state-card">
+        `)}
+        ${renderObjectCard(`
           <h2>Культура${field.crop?.assumption ? ' <span class="polya-assumption">ASSUMPTION</span>' : ''}</h2>
           <dl>${renderStateRows(cropRows)}</dl>
-        </section>
-        <section class="polya-state-card polya-state-unavailable">
+        `)}
+        ${renderObjectCard(`
           <h2>Інші показники</h2>
           <dl>${renderStateRows([
     ['Температура', '—'],
@@ -205,7 +206,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     ['Прогноз урожаю', '—'],
   ])}</dl>
           <p>Температура, вологість у мм і GDD будуть після #8. Ядро не рахує прогноз урожаю.</p>
-        </section>
+        `, 'polya-state-unavailable')}
       </div>
     </div>
   `;

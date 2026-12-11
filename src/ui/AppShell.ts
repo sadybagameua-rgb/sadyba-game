@@ -14,6 +14,8 @@ import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
 import { escapeHtml } from './html';
 import { renderSadybaPanel } from './panels/sadyba/SadybaPanel';
+import { renderSadybaPeek } from './panels/sadyba/renderSadybaPeek';
+import { selectSadybaOverview } from './selectors/sadyba';
 import type { FieldCropId } from './fieldConstants';
 
 export function renderAppShell(
@@ -51,6 +53,8 @@ export function renderAppShell(
     sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState);
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
+    const cropId = notifications.selectedCropId ?? 'C-03';
+    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId), cropId)}</div>`;
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId);
     sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions, notifications.polyaSheetState ?? 'half');

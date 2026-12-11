@@ -4,6 +4,7 @@ import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } f
 import type { Command, WorldState } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
 import type { SceneViewInsets } from './scene/viewOffset';
+import { selectSceneActivity, selectSceneModel } from './scene/sceneModel';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
@@ -41,6 +42,7 @@ const LEGACY_SAVE_KEYS = ['sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 initInstallPrompt();
 initSoundGestures();
+normalizeInitialRoute();
 window.addEventListener('load', registerServiceWorker);
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('APP_ROOT_MISSING');
@@ -245,7 +247,7 @@ function updateScene(): void {
   const quality = selectLayoutMode(window.innerWidth, window.innerHeight) === 'desktop' ? 'desktop' : 'mobile';
   const insets = isYard ? getSceneViewInsets(layerElement) : null;
   if (sceneLayer) {
-    sceneLayer.update({ field: state.field, weather: state.weather });
+    sceneLayer.update(selectSceneModel(state));
     sceneLayer.setQuality(quality);
     if (insets) sceneLayer.setViewInsets(insets);
     if (isYard && sadybaSheetState !== 'full') sceneLayer.resume();
@@ -260,7 +262,7 @@ function updateScene(): void {
     const layer = new Layer();
     layer.setQuality(quality);
     if (insets) layer.setViewInsets(insets);
-    layer.update({ field: state.field, weather: state.weather });
+    layer.update(selectSceneModel(state));
     if (!layer.mountOnce(canvas)) {
       layer.dispose();
       sceneFailed = true;
@@ -411,6 +413,7 @@ function render(): void {
     bindStartOblastScreen(appRoot, (id) => {
       state = createInitialState(state.seed, id);
       startChoicePending = false;
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
       startGame();
     });
     return;
@@ -581,7 +584,7 @@ function render(): void {
   });
 
   bindSadybaPanel({
-    root: appRoot,
+    root: appRoot.querySelector<HTMLElement>('.app-shell') ?? appRoot,
     state,
     selectedCropId,
     issue,
@@ -864,9 +867,7 @@ function startGameTimer(): void {
   window.setInterval(() => {
     if (state.isPaused) return;
     const previousDate = state.calendarDate;
-    const previousStage = state.field.stage;
-    const previousTaskId = state.activeTask?.taskId ?? null;
-    const previousTaskRemaining = state.activeTask?.remainingMinutes ?? null;
+    const previousActivity = selectSceneActivity(state);
     const previousMinute = state.gameMinute;
     if (!syncClock(Date.now())) {
       render();
@@ -886,8 +887,8 @@ function startGameTimer(): void {
       window.setTimeout(() => hudDateTime?.classList.remove('is-new-day'), 400);
       void import('./ui/sound/sfx').then(({ playCue }) => playCue('day')).catch(() => undefined);
     }
-    const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
-      || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
-    if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();
+    const activity = selectSceneActivity(state);
+    if (state.calendarDate !== previousDate || activity.stage !== previousActivity.stage
+      || activity.taskId !== previousActivity.taskId || activity.taskRemaining !== previousActivity.taskRemaining) render();
   }, 1_000);
 }

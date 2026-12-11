@@ -21,7 +21,7 @@ export interface NavigationView {
   moreActive: boolean;
 }
 
-export const PRIMARY_NAV = ['dvir', 'mapa', 'polya', 'tekhnika', 'pratsivnyky'] as const;
+export const PRIMARY_NAV = ['mapa', 'dvir', 'polya', 'tekhnika', 'pratsivnyky'] as const;
 export const MORE_NAV = ['bazar', 'journal', 'settings'] as const;
 
 const itemDetails: Record<NavItemId, Pick<NavItemView, 'label' | 'shortLabel' | 'icon' | 'kind'>> = {
