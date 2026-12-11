@@ -3,24 +3,51 @@ export interface Point { x: number; y: number }
 export type PointPair = readonly [Point, Point];
 export interface MapRect { left: number; top: number; width: number; height: number }
 
-export const MIN_ZOOM = 1;
+export const MIN_ZOOM = 0.5;
 export const MAX_ZOOM = 8;
 const WIDTH = 1000;
 const HEIGHT = 640;
 
-export function fullView(): MapView {
-  return { zoom: 1, cx: WIDTH / 2, cy: HEIGHT / 2 };
+export interface MapInsets { top: number; right: number; bottom: number; left: number }
+
+export function fullView(insets: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 }): MapView {
+  const zoom = Math.min(1,
+    Math.max(MIN_ZOOM, (WIDTH - insets.left - insets.right) / WIDTH),
+    Math.max(MIN_ZOOM, (HEIGHT - insets.top - insets.bottom) / HEIGHT));
+  return clampView({
+    zoom,
+    cx: WIDTH / 2 + (insets.right - insets.left) / 2,
+    cy: HEIGHT / 2 + (insets.bottom - insets.top) / 2,
+  });
 }
 
 export function clampView(view: MapView): MapView {
   const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.zoom));
   const halfWidth = WIDTH / zoom / 2;
   const halfHeight = HEIGHT / zoom / 2;
+  const minX = Math.min(halfWidth, WIDTH - halfWidth);
+  const maxX = Math.max(halfWidth, WIDTH - halfWidth);
+  const minY = Math.min(halfHeight, HEIGHT - halfHeight);
+  const maxY = Math.max(halfHeight, HEIGHT - halfHeight);
   return {
     zoom,
-    cx: Math.max(halfWidth, Math.min(WIDTH - halfWidth, view.cx)),
-    cy: Math.max(halfHeight, Math.min(HEIGHT - halfHeight, view.cy)),
+    cx: Math.max(minX, Math.min(maxX, view.cx)),
+    cy: Math.max(minY, Math.min(maxY, view.cy)),
   };
+}
+
+export function ensureVisible(view: MapView, regionBounds: MapRect, visibleRect: MapRect): MapView {
+  const regionRight = regionBounds.left + regionBounds.width;
+  const regionBottom = regionBounds.top + regionBounds.height;
+  const visibleRight = visibleRect.left + visibleRect.width;
+  const visibleBottom = visibleRect.top + visibleRect.height;
+  let dx = 0;
+  let dy = 0;
+  if (regionBounds.left < visibleRect.left) dx = regionBounds.left - visibleRect.left;
+  else if (regionRight > visibleRight) dx = regionRight - visibleRight;
+  if (regionBounds.top < visibleRect.top) dy = regionBounds.top - visibleRect.top;
+  else if (regionBottom > visibleBottom) dy = regionBottom - visibleBottom;
+  return clampView({ ...view, cx: view.cx + dx, cy: view.cy + dy });
 }
 
 export function viewBoxOf(view: MapView): { x: number; y: number; width: number; height: number } {

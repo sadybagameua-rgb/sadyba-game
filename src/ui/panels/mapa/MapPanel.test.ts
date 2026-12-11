@@ -16,6 +16,12 @@ describe('мапа України', () => {
     }
     expect(html).toContain('class="mapa-river"');
     expect(html).toContain('data-map-control="reset"');
+    expect(html).toContain('data-map-control="zoom-in"');
+    expect(html).toContain('data-map-control="zoom-out"');
+    expect(html).toContain('data-map-legend-toggle');
+    expect(html).toContain('data-map-sheet-host');
+    expect(html).toContain('aria-describedby="mapa-keyboard-help"');
+    expect(html).not.toContain('data-map-control="left"');
   });
 
   it('показує сім шарів маркерів для стартової та вибраної області', () => {
