@@ -111,7 +111,7 @@ function selectLegacyFieldWorks(state: WorldState, fieldId: string, cropId: Crop
                   : state.balance.UAH < harvestCost ? 'INSUFFICIENT_FUNDS' : null,
       {
         moneyUah: harvestCost, seedKg: null, fuelLiters: requiredFuelLiters,
-        hours: operationHours ?? operationDurationMinutes('HARVEST', field.areaHa, 'CONTRACTOR') / 60,
+        hours: operationDurationMinutes('HARVEST', field.areaHa, definition ? 'OWN' : 'CONTRACTOR') / 60,
         machine: definition?.name ?? CONTRACTOR_LABEL, operator: null,
       }),
   ];
