@@ -135,7 +135,7 @@ describe('ядро SADYBA', () => {
       liters: 100,
       reason: 'Закупівля дизельного пального SKU-55',
     }]);
-    expect(state.ledger.at(-1)?.amount).toBe(5600);
+    expect(state.ledger.at(-1)?.amount).toBe(9377);
 
     const restored = await deserializeSave(await serializeSave(state));
     expect(restored.fuelStockLiters).toBe(100);
@@ -157,7 +157,7 @@ describe('ядро SADYBA', () => {
     expect(machineryCatalog.map((machine) => machine.id)).toEqual(machineIds);
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
     expect(animalCatalog.map((animal) => animal.id)).toHaveLength(12);
-    expect(resourceCatalog[0]?.priceUah).toBe(56);
+    expect(resourceCatalog[0]?.priceUah).toBe(93.77);
     expect(processingRecipeCatalog[0]?.assumption).toBe('ASSUMPTION');
     expect(processedProductCatalog).toHaveLength(2);
   });
@@ -631,7 +631,7 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.eggBatches).toEqual([]);
-    expect(state.ledger.at(-1)?.amount).toBe(178.5);
+    expect(state.ledger.at(-1)?.amount).toBe(148.75);
     expect(state.ledger.reduce((sum, entry) => sum + (entry.kind === 'INCOME' ? entry.amount : -entry.amount), 0))
       .toBeCloseTo(state.balance.UAH - assumptions.startBalanceUah);
   });
@@ -719,8 +719,8 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.processedBatches).toEqual([]);
-    expect(state.ledger.at(-2)?.amount).toBe(45_000);
-    expect(state.ledger.at(-1)?.amount).toBe(73_150);
+    expect(state.ledger.at(-2)?.amount).toBe(53_010);
+    expect(state.ledger.at(-1)?.amount).toBe(80_850);
     expect(await deserializeSave(await serializeSave(state))).toEqual(state);
 
     state = advance(state, 24 * 60);
@@ -828,7 +828,7 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.payrollArrearsUah).toBe(0);
-    expect(state.balance.UAH).toBe(5_400);
+    expect(state.balance.UAH).toBe(3_800);
   });
 
   it('використовує власний комбайн лише з оператором, списує пальне та нараховує мотогодини', () => {
