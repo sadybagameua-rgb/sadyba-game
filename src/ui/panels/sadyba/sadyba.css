@@ -25,6 +25,15 @@
   overscroll-behavior: contain;
   padding: var(--space-m);
 }
+.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sadyba-next-step {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.sadyba-next-step .goal-action,
+.sadyba-next-step .goal-secondary {
+  min-width: 44px;
+  min-height: 44px;
+}
 .panel-sheet[data-sheet="sadyba"] .segmented {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
