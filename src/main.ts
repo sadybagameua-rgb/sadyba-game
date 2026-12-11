@@ -30,7 +30,6 @@ import { registerServiceWorker } from './pwa/register';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
-import './ui/yard.css';
 import './ui/panels/polya/polya.css';
 import './ui/panels/sadyba/sadyba.css';
 import './ui/panels/settings/settings.css';
@@ -77,10 +76,6 @@ let eventPillText = '';
 let lastToastSaveError = '';
 let journalReturnFocusKey = 'journal-open';
 let settingsReturnFocusKey = 'settings-open';
-let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
-let tickerIndex = 0;
-let tickerSignature = '';
-let tickerPaused = false;
 let lastRenderedCash = state.balance.UAH;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
@@ -416,15 +411,9 @@ function render(): void {
   }
   if (window.location.hash !== '#/polya') fieldMachinesOpenId = null;
   const navScrollLeft = appRoot.querySelector<HTMLElement>('.app-nav-track')?.scrollLeft ?? 0;
-  const contentScrollTop = appRoot.querySelector<HTMLElement>('.app-content')?.scrollTop ?? 0;
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
-  const updatedTickerItems = selectNewsTicker(state, 3);
-  const nextTickerSignature = JSON.stringify(updatedTickerItems);
-  if (nextTickerSignature !== tickerSignature) tickerIndex = 0;
-  tickerSignature = nextTickerSignature;
-  tickerItems = updatedTickerItems;
   const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
   const canShowEventPill = ['dvir', 'polya', 'mapa'].includes(activeSection)
@@ -491,8 +480,6 @@ function render(): void {
   if (!focusKeyToRestore?.startsWith('route-') && focusTarget && document.activeElement === focusTarget) {
     focusAfterRenderKey = null;
   }
-  const content = appRoot.querySelector<HTMLElement>('.app-content');
-  if (content) content.scrollTop = contentScrollTop;
   const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
   if (journalContent) journalContent.scrollTop = journalScrollTop;
   const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
@@ -522,22 +509,6 @@ function render(): void {
       if (cashDelta?.isConnected) cashDelta.textContent = '';
     }, 800);
     lastRenderedCash = newCash;
-  }
-  const tickerMessage = appRoot.querySelector<HTMLButtonElement>('.ticker-message');
-  if (tickerMessage) {
-    tickerMessage.replaceChildren();
-    const item = tickerItems[tickerIndex];
-    if (item) {
-      const timestamp = document.createElement('time');
-      timestamp.textContent = `${item.date} ${item.time}`;
-      tickerMessage.append(timestamp, document.createTextNode(` · ${item.text}`));
-    } else {
-      tickerMessage.textContent = 'Господарство створено. Подій поки немає.';
-    }
-    tickerMessage.addEventListener('mouseenter', () => { tickerPaused = true; });
-    tickerMessage.addEventListener('mouseleave', () => { tickerPaused = false; });
-    tickerMessage.addEventListener('focus', () => { tickerPaused = true; });
-    tickerMessage.addEventListener('blur', () => { tickerPaused = false; });
   }
   const navTrack = appRoot.querySelector<HTMLElement>('.app-nav-track');
   const activeNavButton = navTrack?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -875,24 +846,6 @@ void (async () => {
     render();
   }
 })();
-window.setInterval(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || tickerPaused || tickerItems.length < 2) return;
-  tickerIndex = (tickerIndex + 1) % tickerItems.length;
-  const message = getRoot().querySelector<HTMLButtonElement>('.ticker-message');
-  const item = tickerItems[tickerIndex];
-  if (message && item) {
-    message.style.opacity = '0';
-    window.setTimeout(() => {
-      if (!message.isConnected) return;
-      message.replaceChildren();
-      const timestamp = document.createElement('time');
-      timestamp.textContent = `${item.date} ${item.time}`;
-      message.append(timestamp, document.createTextNode(` · ${item.text}`));
-      message.style.opacity = '1';
-    }, 200);
-  }
-}, 6_000);
-
 function startGameTimer(): void {
   window.setInterval(() => {
     if (state.isPaused) return;

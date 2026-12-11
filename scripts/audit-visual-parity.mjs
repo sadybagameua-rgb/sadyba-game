@@ -43,9 +43,12 @@ async function enterGame(page) {
   }
 }
 
-async function screenshot(url, route, width, label, save = null) {
+async function screenshot(url, route, viewport, label, save = null) {
+  const { width, height } = viewport;
   const page = await browser.newPage({
-    viewport: { width, height: width === 390 ? 844 : 800 },
+    viewport,
+    isMobile: width < 1024,
+    hasTouch: width < 1024,
     reducedMotion: 'reduce',
   });
   try {
@@ -56,7 +59,7 @@ async function screenshot(url, route, width, label, save = null) {
     });
     await page.addInitScript(() => { Date.now = () => 1_796_342_400_000; });
     if (save) {
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
     }
     await page.goto(`${url}${route}`, { waitUntil: 'networkidle' });
     if (save && await page.locator('[data-start-screen]').count()) {
@@ -64,7 +67,7 @@ async function screenshot(url, route, width, label, save = null) {
     }
     if (!save && label === 'branch' && route === '#/') {
       await page.locator('[data-start-screen]').waitFor();
-      await page.screenshot({ path: join(output, `start-choice-${width}.png`), fullPage: true, animations: 'disabled' });
+      await page.screenshot({ path: join(output, `start-choice-${width}x${height}.png`), fullPage: true, animations: 'disabled' });
     }
     await enterGame(page);
     await page.locator('.app-shell').waitFor();
@@ -73,12 +76,12 @@ async function screenshot(url, route, width, label, save = null) {
     } else if (route === '#/polya') {
       await page.locator('.polya-panel').waitFor();
     } else {
-      await page.getByRole('heading', { name: 'Довідка' }).waitFor();
+      await page.getByRole('heading', { name: 'Техніка' }).waitFor();
     }
     await page.evaluate(() => document.fonts.ready);
     const image = await page.screenshot({ animations: 'disabled' });
     const name = route === '#/' ? 'yard' : route.slice(2);
-    await writeFile(join(output, `${name}-${width}-${label}.png`), image);
+    await writeFile(join(output, `${name}-${width}x${height}-${label}.png`), image);
     if (errors.length) throw new Error(`${label} ${route} ${width}: ${errors.join('; ')}`);
     return {
       image,
@@ -135,14 +138,14 @@ try {
   });
   const comparator = await browser.newPage();
   const results = [];
-  for (const width of [1280, 390]) {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 852, height: 393 }]) {
     for (const { route, seeded } of [
       { route: '#/', seeded: false }, { route: '#/polya', seeded: false },
-      { route: '#/dovidka', seeded: false }, { route: '#/', seeded: true },
+      { route: '#/tekhnika', seeded: false }, { route: '#/', seeded: true },
     ]) {
       const suffix = seeded ? '-saved' : '';
-      const main = await screenshot(mainUrl, route, width, `main${suffix}`, seeded ? save : null);
-      const branch = await screenshot(branchUrl, route, width, `branch${suffix}`, seeded ? save : null);
+      const main = await screenshot(mainUrl, route, viewport, `main${suffix}`, seeded ? save : null);
+      const branch = await screenshot(branchUrl, route, viewport, `branch${suffix}`, seeded ? save : null);
       const changedPixels = await comparator.evaluate(async ([mainImage, branchImage]) => {
         async function pixels(base64) {
           const image = new Image();
@@ -166,9 +169,9 @@ try {
         }
         return changed;
       }, [main.image.toString('base64'), branch.image.toString('base64')]);
-      results.push({ route, width, seeded, changedPixels, tolerance: 0 });
+      results.push({ route, width: viewport.width, height: viewport.height, seeded, changedPixels, tolerance: 0 });
       if (changedPixels) {
-        await writeFile(join(output, `styles-${width}-${route.slice(2) || 'yard'}.json`),
+        await writeFile(join(output, `styles-${viewport.width}x${viewport.height}-${route.slice(2) || 'yard'}.json`),
           JSON.stringify({ main: main.styles, branch: branch.styles }, null, 2));
       }
     }

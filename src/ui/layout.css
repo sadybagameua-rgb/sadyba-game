@@ -1,4 +1,71 @@
-@import './premium.css';
+#scene-layer {
+  position: fixed;
+  z-index: var(--z-scene);
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-0);
+  pointer-events: none;
+}
+
+#scene-layer[hidden] { display: none; }
+#scene-layer.scene-dimmed::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: var(--color-scrim);
+  content: "";
+  pointer-events: none;
+}
+
+#scene-poster,
+#scene-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#scene-poster { transition: opacity 240ms ease-out; }
+#scene-poster svg { display: block; width: 100%; height: 100%; }
+#scene-canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+  pointer-events: auto;
+  touch-action: none;
+  outline: 0;
+}
+
+#scene-layer.scene-ready #scene-canvas { opacity: 1; }
+#scene-layer.scene-ready #scene-poster { opacity: 0; }
+#scene-layer:has(#scene-unavailable:not([hidden])) #scene-canvas { display: none; }
+
+#scene-unavailable {
+  position: absolute;
+  right: 16px;
+  bottom: 150px;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-s);
+  background: var(--glass-strong);
+  color: var(--text);
+  font-size: var(--type-caption);
+}
+
+.skip-link {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 1);
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: var(--space-panel-gap) var(--space-section-inset);
+  border-radius: var(--radius-s);
+  background: var(--gold-grad);
+  color: var(--bg-0);
+  font-weight: 700;
+}
+
+.skip-link:focus { transform: translateY(0); }
 
 #app { position: relative; min-height: var(--app-height); overflow: clip; }
 
@@ -139,6 +206,12 @@
 .rotate-overlay:not([hidden]) { display: grid; }
 html:not([data-rotate="needed"]) .rotate-overlay { display: none; }
 html[data-rotate="needed"] .rotate-overlay { display: grid; }
+
+.app-shell :focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
+.app-shell button:disabled { cursor: not-allowed; }
+.cash-delta { min-height: 0; font-size: var(--type-caption) !important; letter-spacing: 0 !important; }
+.cash-delta.cash-increase { color: var(--color-cash-positive); }
+.cash-delta.cash-decrease { color: var(--color-cash-negative); }
 
 @media (min-width: 1024px) and (min-height: 501px) {
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
