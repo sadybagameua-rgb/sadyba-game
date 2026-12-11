@@ -82,6 +82,7 @@ export function projectV40ToV39(state: WorldStateV40): WorldState {
   if (!home) throw new Error('FIELD_NOT_FOUND');
   const { fieldId: _fieldId, oblastId: _oblastId, tenure, leaseUntilMinute: _leaseUntilMinute,
     appliedNpk: _appliedNpk, growth: _growth, cycle: _cycle, tilled: _tilled, ...legacyField } = home;
+  void [_fieldId, _oblastId, _leaseUntilMinute, _appliedNpk, _growth, _cycle, _tilled];
   const candidate = activeTasks.find((item) => item.kind === 'DELIVERY')
     ?? activeTasks.find((item) => item.kind !== 'DELIVERY' && item.targetFieldId === home.fieldId);
   const task: ActiveTask | null = candidate?.kind === 'DELIVERY' ? candidate
@@ -106,7 +107,10 @@ export function projectV40ToV39(state: WorldStateV40): WorldState {
     schemaVersion: 39,
     field: { ...legacyField, fieldId: 'FIELD-01', leased: tenure !== 'NONE' },
     activeTask: task,
-    batches: batches.map(({ cycleRef: _cycleRef, ...batch }) => batch),
+    batches: batches.map(({ cycleRef: _cycleRef, ...batch }) => {
+      void _cycleRef;
+      return batch;
+    }),
     scheduledEvents,
   };
 }
