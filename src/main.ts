@@ -499,7 +499,7 @@ function render(): void {
       stateV40 = adviserResult.state;
       state = projectV40ToV39(stateV40);
       startChoicePending = false;
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dvir`);
       startGame();
     });
     return;
