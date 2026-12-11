@@ -153,6 +153,44 @@
 .nav-item:focus-visible, .hud-actions button:focus-visible, .panel-sheet button:focus-visible, .panel-sheet a:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .nav-divider { display: block; flex: 0 0 1px; width: 70%; margin-block: var(--space-s); background: var(--glass-sheet-border); }
+.segmented {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-xxs);
+  min-width: 0;
+  padding: var(--space-xxs);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass-strong);
+}
+.segmented-item {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--transparent);
+  border-radius: var(--radius-m);
+  background: var(--transparent);
+  color: var(--text-dim);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  font: 600 var(--type-body)/1.25 var(--font-ui);
+}
+.segmented-item.is-active,
+.segmented-item[aria-current="page"],
+.segmented-item[aria-selected="true"] {
+  border-color: var(--gold);
+  background: var(--color-accent-subtle-bg);
+  color: var(--text);
+  box-shadow: var(--gold-glow);
+}
+.segmented-item:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
 .desktop-more { display: none; width: 100%; }
 .nav-attention { position: absolute; top: 0; right: 0; display: grid; min-width: 18px; min-height: 18px; place-items: center; border-radius: var(--radius-round); background: var(--color-nav-attention); color: var(--bg-0); font-size: var(--type-caption); }
 
