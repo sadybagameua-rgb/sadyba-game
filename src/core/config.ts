@@ -11,7 +11,6 @@ export const assumptions = {
   // ASSUMPTION: колишня ставка за сезон; вартість за рік не змінена.
   leaseCostPerHaPerYearUah: 18_000,
   soilAnalysisCostUah: 4_000,
-  contractorCostPerHaUah: 3_500,
   // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.
   barleyYieldPerHaTons: 4.2,
   soybeanYieldPerHaTons: 2.8,
@@ -106,6 +105,24 @@ export const assumptions = {
     sensitive: { overload: 1.5, pay: 1.2, gain: 1 },
     diligent: { overload: 0.8, pay: 1, gain: 1.3 },
   },
+  // Source: S7 (oblasts.json rent.value); ASSUMPTION: renewal opens 30 days before the one-year lease ends.
+  fieldLeaseRenewWindowDays: 30,
+  // ASSUMPTION: available N/P/K in the 0–30 cm soil layer, kg/ha.
+  soilSupplyKgPerHa: { n: [20, 50], p: [10, 30], k: [20, 60] },
+  // ASSUMPTION: unfertilized nutrient yield floor.
+  nutrientYieldFloor: 0.7,
+  // ASSUMPTION: yield lost to untreated weeds.
+  weedYieldLossPct: 25,
+  // ASSUMPTION: deep soil moisture prevents total drought loss.
+  waterYieldFloor: 0.2,
+  // ASSUMPTION: frost damage per day and its cap.
+  frostLossPctPerDay: 10,
+  frostLossCapPct: 60,
+  // ASSUMPTION: late harvest loss per day and its cap.
+  lateHarvestLossPctPerDay: 0.5,
+  lateHarvestLossCapPct: 30,
+  // ASSUMPTION: generalized FAO-56 Kc stage boundaries.
+  kcStagePct: { iniEnd: 15, devEnd: 40, midEnd: 75 },
 } as const;
 
 export const visualAssumptions = {

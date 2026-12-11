@@ -2,7 +2,7 @@ import { assumptions } from '../../core/config';
 import { legacySeedPrice } from '../../core/legacyPrices';
 import { operatorBlockCode } from '../../core/staffing';
 import type { Command, WorldState } from '../../core/types';
-import { getCrop, getMachine, type CropDefinition } from '../../data/catalog';
+import { getCrop, getMachine, getOperation, type CropDefinition } from '../../data/catalog';
 import { COMBINE_OPERATOR_SPECIALTY_ID, CONTRACTOR_LABEL, HARVEST_COMBINE_MODEL_ID, findOwnHarvestCombine } from '../fieldConstants';
 
 export type FieldWorkType = 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SOW_CROP' | 'HARVEST_FIELD';
@@ -51,7 +51,7 @@ export function selectFieldWorks(state: WorldState, fieldId: string, cropId: Cro
   const rentCost = assumptions.initialFieldAreaHa * assumptions.leaseCostPerHaPerYearUah;
   const costPerHa = crop.seedRateKgPerHa * legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon) / 1000;
   const seedCost = costPerHa * field.areaHa;
-  const harvestCost = definition ? 0 : assumptions.contractorCostPerHaUah * field.areaHa;
+  const harvestCost = definition ? 0 : getOperation('HARVEST').contractorFeeUahPerHa * field.areaHa;
   const makeWork = (
     type: FieldWorkType, refusalCode: string | null, costs: FieldWork['costs'],
   ): FieldWork => {

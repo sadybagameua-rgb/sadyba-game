@@ -5,6 +5,7 @@ import type { Command, WorldState } from '../../core/types';
 import {
   getCrop,
   getMachine,
+  getOperation,
   getSpecialty,
 } from '../../data/catalog';
 import {
@@ -108,7 +109,7 @@ export function selectNextGoal(state: WorldState, selectedCropId: FieldCropId = 
         command: { commandKey: `harvest-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'HARVEST_FIELD', payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute },
       };
     }
-    const cost = assumptions.contractorCostPerHaUah * state.field.areaHa;
+    const cost = getOperation('HARVEST').contractorFeeUahPerHa * state.field.areaHa;
     return {
       title: 'Замовте комбайнування',
       description: `${CONTRACTOR_LABEL} збере врожай за ${formatMoney(cost)}.`,

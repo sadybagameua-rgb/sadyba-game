@@ -7,7 +7,7 @@ import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
-  getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct,
+  getAnimal, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
@@ -468,7 +468,7 @@ export function executeCommand(
     if (combineDefinition && state.fuelStockLiters + 1e-9 < requiredFuelLiters) {
       return reject(current, 'INSUFFICIENT_FUEL_STOCK');
     }
-    const contractorCost = assumptions.contractorCostPerHaUah * state.field.areaHa;
+    const contractorCost = getOperation('HARVEST').contractorFeeUahPerHa * state.field.areaHa;
     const cost = combineDefinition ? 0 : contractorCost;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     if (!combineDefinition) addLedger(state, command.commandKey, 'EXPENSE', cost, 'Підрядник на жнива');
