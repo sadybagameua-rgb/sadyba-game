@@ -20,7 +20,11 @@
 .sadyba-latest-events p { margin: 0; padding-block: var(--space-xxs); }
 .sadyba-actions { display: grid; gap: var(--space-s); }
 .sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
-.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sheet-body { overflow: hidden; padding: var(--space-m); }
+.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sheet-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-m);
+}
 .panel-sheet[data-sheet="sadyba"] .segmented { flex: 0 0 auto; }
 .adviser-bubble {
   display: flex;
