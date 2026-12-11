@@ -11,6 +11,7 @@ import { quoteOperation } from './operations';
 import { isRainBlocked, weatherForDate } from './weather';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { marketPrice } from './market';
+import { advanceOfflineTimeV40 } from '../ui/gameClock';
 
 describe('симуляція додаткових полів v40', () => {
   it('оновлює водний баланс стартового поля і в періоді без культури', () => {
@@ -202,6 +203,33 @@ describe('команди господарства v40', () => {
 
     expect(completed.fields[0]?.npk).toEqual(soilSupply(state.seed, 'FIELD-01'));
     expect(completed.eventLog.some((entry) => entry.includes('План добрив оновлено.'))).toBe(true);
+  });
+
+  it('завершує аналіз на домашньому полі через v40 годинник', () => {
+    let state = createInitialStateV40(20260301, 'UA-32');
+    const rent = executeV40SetupCommand(state, {
+      commandKey: 'clock-soil-rent', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+    state = rent.state;
+    const analysis = executeV40SetupCommand(state, {
+      commandKey: 'clock-soil-analysis', commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+
+    const completed = advanceOfflineTimeV40(
+      { ...analysis.state, lastRealTimestamp: 1_000 },
+      1_000 + 30 * 60 * 60 * 1000,
+    );
+
+    expect(completed.error).toBeNull();
+    expect(completed.state.fields[0]).toMatchObject({
+      stage: 'FALLOW',
+      soilAnalyzed: true,
+      npk: soilSupply(state.seed, 'FIELD-01'),
+    });
+    expect(completed.state.activeTasks.some((task) =>
+      task.kind === 'SOIL_ANALYSIS' && task.targetFieldId === 'FIELD-01')).toBe(false);
   });
 
   it('відхиляє закупівлю, яка не відповідає кратності паковання', () => {
