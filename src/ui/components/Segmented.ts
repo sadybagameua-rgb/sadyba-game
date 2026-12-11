@@ -7,6 +7,10 @@ export interface SegmentedItem {
   href?: string;
   active: boolean;
   attention?: number;
+  tabId?: string;
+  controlsId?: string;
+  tabIndex?: number;
+  focusKey?: string;
 }
 
 export function renderSegmented(options: {
@@ -24,9 +28,15 @@ export function renderSegmented(options: {
   const children = items.map((item) => {
     const active = item.active ? (hasLinks ? ' aria-current="page"' : ' aria-selected="true"') : '';
     const attention = item.attention ? renderBadge(String(item.attention), 'segmented-attention') : '';
+    const tabAttributes = [
+      item.tabId ? ` id="${escapeHtml(item.tabId)}"` : '',
+      item.controlsId ? ` aria-controls="${escapeHtml(item.controlsId)}"` : '',
+      item.tabIndex !== undefined ? ` tabindex="${item.tabIndex}"` : '',
+      item.focusKey ? ` data-focus-key="${escapeHtml(item.focusKey)}"` : '',
+    ].join('');
     return item.href !== undefined
-      ? `<a class="segmented-item${item.active ? ' is-active' : ''}" ${dataAttr}="${escapeHtml(item.id)}" href="${escapeHtml(item.href)}"${active}>${escapeHtml(item.label)}${attention}</a>`
-      : `<button type="button" class="segmented-item${item.active ? ' is-active' : ''}" role="tab" ${dataAttr}="${escapeHtml(item.id)}"${active}>${escapeHtml(item.label)}${attention}</button>`;
+      ? `<a class="segmented-item${item.active ? ' is-active' : ''}" ${dataAttr}="${escapeHtml(item.id)}" href="${escapeHtml(item.href)}"${active}${tabAttributes}>${escapeHtml(item.label)}${attention}</a>`
+      : `<button type="button" class="segmented-item${item.active ? ' is-active' : ''}" role="tab" ${dataAttr}="${escapeHtml(item.id)}"${active}${tabAttributes}>${escapeHtml(item.label)}${attention}</button>`;
   }).join('');
   return `<${tag} class="segmented" aria-label="${escapeHtml(label)}"${role}>${children}</${tag}>`;
 }

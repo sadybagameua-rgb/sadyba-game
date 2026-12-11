@@ -8,6 +8,7 @@ import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
+import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSadybaTab, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
 import { selectNewsTicker } from './ui/selectors/newsTicker';
@@ -54,6 +55,7 @@ let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
+let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
 let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
@@ -379,7 +381,12 @@ function render(): void {
   appRoot.innerHTML = renderAppShell(state, overlays
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
-      : `<div class="field-machines-overlay"><div class="field-machines-dialog" role="dialog" aria-modal="true" aria-label="Техніка на полі"><header class="field-machines-header"><h2>Техніка на полі</h2><button type="button" class="field-machines-close" data-action="close-field-machines" data-focus-key="field-machines-close" aria-label="Закрити вікно">${icon('close', 24)}</button></header><div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div></div></div>`
+      : `<div class="field-machines-overlay"><button type="button" class="sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>${renderSheet({
+        id: 'field-machines', title: 'Техніка на полі', titleId: 'field-machines-title',
+        state: 'full', size: 'narrow',
+        content: `<div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div>`,
+        closable: true, modal: true, closeAction: 'close-field-machines', closeLabel: 'Закрити вікно',
+      })}</div>`
       : '')
     + (settingsOpen ? renderSettingsDialog(undefined, getInstallState()) : ''), selectedFieldId,
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
@@ -389,6 +396,7 @@ function render(): void {
     moreOpen,
     selectedCropId,
     sadybaSheetState,
+    polyaSheetState,
   });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
@@ -536,9 +544,14 @@ function render(): void {
     onCropChange: (cropId) => { selectedCropId = cropId; render(); },
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-toggle]').forEach((button) => {
-    if (button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet !== 'sadyba') return;
+    const sheetId = button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet;
+    if (sheetId !== 'sadyba' && sheetId !== 'polya') return;
     button.addEventListener('click', () => {
-      sadybaSheetState = sadybaSheetState === 'peek' ? 'half' : sadybaSheetState === 'half' ? 'full' : 'half';
+      if (sheetId === 'polya') {
+        polyaSheetState = polyaSheetState === 'peek' ? 'half' : polyaSheetState === 'half' ? 'full' : 'half';
+      } else {
+        sadybaSheetState = sadybaSheetState === 'peek' ? 'half' : sadybaSheetState === 'half' ? 'full' : 'half';
+      }
       render();
     });
   });

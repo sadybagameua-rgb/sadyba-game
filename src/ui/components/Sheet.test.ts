@@ -25,4 +25,15 @@ describe('renderSheet', () => {
     expect(html).toContain('aria-modal="true"');
     expect(html).not.toContain('data-sheet-close');
   });
+
+  it('підтримує спеціальну дію закриття, зберігаючи ключ фокусу аркуша', () => {
+    const html = renderSheet({
+      id: 'field-machines', title: 'Техніка на полі', titleId: 'field-machines-title',
+      state: 'full', size: 'narrow', content: '', closable: true, modal: true,
+      closeAction: 'close-field-machines', closeLabel: 'Закрити вікно',
+    });
+    expect(html).toContain('data-sheet-close="field-machines" data-action="close-field-machines"');
+    expect(html).toContain('data-focus-key="field-machines-close"');
+    expect(html).toContain('aria-label="Закрити вікно"');
+  });
 });

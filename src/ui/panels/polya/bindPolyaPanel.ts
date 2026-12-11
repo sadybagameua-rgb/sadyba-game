@@ -35,7 +35,7 @@ export function bindPolyaPanel({
   machineDialogKeydown = null;
 
   const fieldId = selectedFieldId ?? state.field.fieldId;
-  const dialog = root.querySelector<HTMLElement>('.field-machines-dialog');
+  const dialog = root.querySelector<HTMLElement>('#field-machines-sheet');
   if (dialog) {
     machineDialogDocument = document;
     machineDialogKeydown = (event) => {
@@ -73,8 +73,10 @@ export function bindPolyaPanel({
     if (!activeFieldMachineTask(state, fieldId)) return;
     onMachineDialog(fieldId);
   });
-  root.querySelector<HTMLButtonElement>('[data-action="close-field-machines"]')?.addEventListener('click', () => {
-    onMachineDialog(null);
+  root.querySelectorAll<HTMLButtonElement>('[data-action="close-field-machines"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      onMachineDialog(null);
+    });
   });
 
   root.querySelectorAll<HTMLButtonElement>('.polya-field-area[data-field-id]').forEach((area) => {
@@ -87,7 +89,7 @@ export function bindPolyaPanel({
   });
 
   const tabList = root.querySelector<HTMLElement>('.polya-tabs');
-  tabList?.querySelectorAll<HTMLButtonElement>('[data-polya-tab]').forEach((button) => {
+  tabList?.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((button) => {
     button.addEventListener('click', () => {
       const targetHash = button.dataset.hash;
       if (targetHash && window.location.hash !== targetHash) {
@@ -98,7 +100,7 @@ export function bindPolyaPanel({
   });
   tabList?.addEventListener('keydown', (event) => {
     if (!(event.target instanceof HTMLButtonElement)) return;
-    const buttons = [...tabList.querySelectorAll<HTMLButtonElement>('[data-polya-tab]')];
+    const buttons = [...tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const currentIndex = buttons.indexOf(event.target);
     const targetIndex = event.key === 'ArrowRight'
       ? (currentIndex + 1) % buttons.length

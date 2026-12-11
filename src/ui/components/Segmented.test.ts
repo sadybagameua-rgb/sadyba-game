@@ -24,4 +24,20 @@ describe('renderSegmented', () => {
       items: [{ id: 'a', label: 'A', active: true }, { id: 'b', label: 'B', href: '#/b', active: false }],
     })).toThrow('MIXED_SEGMENTED_ITEM_KINDS');
   });
+
+  it('preserves tab relationships, focus order, and focus keys', () => {
+    const html = renderSegmented({
+      label: 'Поля', dataAttr: 'data-hash',
+      items: [{
+        id: '#/polya', label: 'Сівозміна', active: true,
+          tabId: 'polya-tab-map"&', controlsId: 'polya-tabpanel<main>', tabIndex: 0, focusKey: 'polya-tab-map"&',
+      }],
+    });
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('id="polya-tab-map&quot;&amp;"');
+    expect(html).toContain('aria-controls="polya-tabpanel&lt;main&gt;"');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('data-focus-key="polya-tab-map&quot;&amp;"');
+  });
 });

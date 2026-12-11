@@ -3,7 +3,7 @@ import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, for
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
 import { getSadybaTab, getSectionFromHash } from './router';
-import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
+import { renderPolyaPanel, renderPolyaStage, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
 import { renderBadge } from './components/Badge';
 import { renderHudChip } from './components/HudChip';
 import { renderNavItem } from './components/NavItem';
@@ -29,6 +29,7 @@ export function renderAppShell(
     moreOpen?: boolean;
     selectedCropId?: FieldCropId;
     sadybaSheetState?: 'peek' | 'half' | 'full';
+    polyaSheetState?: 'peek' | 'half' | 'full';
   } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
@@ -50,7 +51,8 @@ export function renderAppShell(
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
   } else if (activeSection === 'polya') {
-    stageContent = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions);
+    stageContent = renderPolyaStage(state, selectedFieldId);
+    sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions, notifications.polyaSheetState ?? 'half');
   } else if (activeSection in sectionName) {
     const title = sectionName[activeSection]!;
     const sectionPanel = `<div id="section-panel" data-section="${activeSection}" aria-busy="true"><h2 class="sr-only">${title}</h2><p>Завантаження…</p></div>`;

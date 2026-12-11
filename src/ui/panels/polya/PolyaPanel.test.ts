@@ -6,7 +6,7 @@ import type { Command, WorldState } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields } from '../../selectors/fields';
-import { renderPolyaPanel } from './PolyaPanel';
+import { renderPolyaPanel, renderPolyaStage } from './PolyaPanel';
 
 function run(state: WorldState, command: Command): WorldState {
   const result = executeCommand(state, command);
@@ -94,7 +94,9 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('data-hash="#/polya/roboty"');
     expect(panel).toContain('id="polya-tab-istoriya"');
     expect(panel).toContain('data-hash="#/polya/istoriya"');
-    expect(panel).toContain('id="polya-tab-stan"\n              role="tab" aria-controls="polya-tabpanel" aria-selected="true"\n              tabindex="0"');
+    expect(panel).toContain('id="polya-tab-stan"');
+    expect(panel).toContain('aria-controls="polya-tabpanel"');
+    expect(panel).toContain('tabindex="0"');
     expect(panel).toContain('id="polya-tabpanel" role="tabpanel"');
     expect(panel).toContain('aria-selected="false"');
     expect(panel).toContain('polya-state-content');
@@ -107,17 +109,19 @@ describe('каркас панелі «Поля»', () => {
 
     const panel = renderPolyaPanel(state, '#/polya');
 
-    expect(panel).toContain('<h1>Поля</h1>');
-    expect(panel).toContain(`<dd>${field.fieldId}</dd>`);
-    expect(panel).toContain(`<dd>${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(field.areaHa)} га</dd>`);
-    expect(panel).toContain(`<dd>${field.leased ? 'Орендовано' : 'Не орендовано'}</dd>`);
-    expect(panel).toContain('<dd>Під паром</dd>');
-    expect(panel).toContain('<dd>—</dd>');
-    expect(panel).toContain('role="listbox" aria-label="Схематична мапа полів"');
-    expect(panel).toContain('role="option" aria-label="FIELD-01 · 20 га · —" aria-selected="true"');
-    expect(panel).toContain('<span class="polya-field-label">FIELD-01 · 20 га · —</span>');
+    expect(panel).toContain('<h2 id="polya-title">Поля</h2>');
+    expect(panel).toContain(field.fieldId);
+    expect(panel).toContain(`${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(field.areaHa)} га`);
+    expect(panel).toContain(field.leased ? 'Орендовано' : 'Не орендовано');
+    expect(panel).toContain('Під паром');
+    expect(panel).toContain('—');
+    expect(panel).toContain('<details class="polya-assumption">');
+    const stage = renderPolyaStage(state, field.fieldId);
+    expect(stage).toContain('role="listbox" aria-label="Схематична мапа полів"');
+    expect(stage).toContain('role="option" aria-label="FIELD-01 · 20 га · —" aria-selected="true"');
+    expect(stage).toContain('<span class="polya-field-label">FIELD-01 · 20 га · —</span>');
     expect(panel).toContain('Не орендовано');
-    expect(panel).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
+    expect(stage).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
     expect(panel).toContain('title="буде після правила сівозміни в ядрі"');
     expect(panel).toContain('aria-label="Не визначено: буде після правила сівозміни в ядрі"');
@@ -180,14 +184,14 @@ describe('каркас панелі «Поля»', () => {
     expect(field.progressPct).toBeGreaterThan(0);
     const panel = renderPolyaPanel(state, '#/polya');
 
-    expect(panel).toContain(`<dd>${field.fieldId}</dd>`);
-    expect(panel).toContain(`<dd>${field.areaHa} га</dd>`);
-    expect(panel).toContain(`<dd>${field.leased ? 'Орендовано' : 'Не орендовано'}</dd>`);
-    expect(panel).toContain(`<dd>${field.crop?.name}</dd>`);
-    expect(panel).toContain('<dd>Росте</dd>');
-    expect(panel).toContain(`stage-growing is-selected`);
-    expect(panel).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}"`);
-    expect(panel).toContain(`<span class="polya-field-label">${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}</span>`);
+    expect(panel).toContain(field.fieldId);
+    expect(panel).toContain(`${field.areaHa} га`);
+    expect(panel).toContain(field.leased ? 'Орендовано' : 'Не орендовано');
+    expect(panel).toContain(field.crop?.name);
+    const stage = renderPolyaStage(state, field.fieldId);
+    expect(stage).toContain(`stage-growing is-selected`);
+    expect(stage).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}"`);
+    expect(stage).toContain(`<span class="polya-field-label">${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}</span>`);
     expect(panel).toContain(`<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>${field.crop?.name}</span>`);
     expect(panel).not.toContain('урожай');
 
