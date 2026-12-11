@@ -64,7 +64,6 @@ async function expectSceneAndNavigation(
     const nav = document.querySelector<HTMLElement>('.app-nav');
     const track = document.querySelector<HTMLElement>('.app-nav-track');
     const navRect = nav?.getBoundingClientRect();
-    const trackRect = track?.getBoundingClientRect();
     const controls = [...document.querySelectorAll<HTMLElement>('[data-nav-item], [data-nav-more]')]
       .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
       .map((element) => {
@@ -357,9 +356,9 @@ describe('ігрова розкладка при старті', () => {
       await desktop.keyboard.press('End');
       await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
       await desktop.keyboard.press('Home');
-      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
-      await desktop.keyboard.press('ArrowDown');
       await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
+      await desktop.keyboard.press('ArrowDown');
+      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
 
       await seed(phone);
       await phone.goto(`${url}#/dvir`);
