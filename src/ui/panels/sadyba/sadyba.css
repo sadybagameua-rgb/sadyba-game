@@ -20,3 +20,30 @@
 .sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
 .panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sheet-body { overflow: hidden; padding: var(--space-m); }
 .panel-sheet[data-sheet="sadyba"] .segmented { flex: 0 0 auto; }
+.adviser-bubble {
+  display: flex;
+  gap: var(--space-s);
+  max-width: min(360px, 46vw);
+  padding: var(--space-m);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass);
+  color: var(--text);
+}
+.adviser-portrait {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--color-accent-subtle-bg);
+}
+.adviser-copy { min-width: 0; }
+.adviser-copy p { margin: var(--space-xs) 0 var(--space-s); color: var(--text-dim); }
+.adviser-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.adviser-actions button { min-width: 44px; min-height: 44px; }
+@media (max-width: 600px) {
+  .adviser-bubble { max-width: min(360px, 46vw); }
+  .adviser-actions button { min-width: 44px; }
+}
