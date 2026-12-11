@@ -72,7 +72,7 @@ describe('працівники й переглядач техніки', () => {
       expect(await page.locator('.staff-detail-card').textContent()).toContain('У штаті з');
       expect(await page.locator('.staff-detail-card').textContent()).toContain('Відпрацьовано');
       expect(await page.locator('.staff-detail-card').textContent()).toContain('Виснажений');
-      expect(await page.locator('.staff-detail-card [role="progressbar"]').getAttribute('aria-valuenow')).toBe('85');
+      expect(await page.getByRole('progressbar', { name: 'Втома' }).getAttribute('aria-valuenow')).toBe('85');
       expect(images).toEqual([]);
     } finally { await page.close(); }
   }, 30_000);
@@ -196,7 +196,7 @@ describe('працівники й переглядач техніки', () => {
         await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
         const card = page.locator('.staff-detail-card');
         for (const target of [
-          card.locator('[role="progressbar"]'),
+          card.getByRole('progressbar', { name: 'Втома' }),
           card.locator('.staff-badge').filter({ hasText: 'Виснажений' }),
           card.locator('[data-staff-train]'),
           card.locator('[data-staff-fire]'),
