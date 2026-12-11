@@ -143,6 +143,7 @@
 .panel-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .panel-host > * { pointer-events: auto; }
 .map-next-step { position: absolute; left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 55vh; overflow: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.map-next-step .sadyba-next-step { max-height: calc(55vh - 2 * var(--space-m) - 2px); overflow-y: auto; overscroll-behavior: contain; }
 .app-shell:has(#mapa-sheet) .map-next-step { display: none; }
 .panel-sheet {
   position: absolute;

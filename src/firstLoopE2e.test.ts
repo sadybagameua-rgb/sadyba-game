@@ -56,7 +56,7 @@ async function performAvailableAction(page: Page): Promise<boolean> {
   const step = await card.getAttribute('data-loop-step');
   if (step === 'CROP') {
     await card.locator('[data-crop-choice]').selectOption('C-08');
-    await card.locator('[data-loop-focus-crop]').click();
+    await page.locator('.sadyba-next-step[data-loop-step="INPUTS"]').waitFor();
     return true;
   }
   const goal = card.locator('[data-action="goal"]');
