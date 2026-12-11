@@ -1,10 +1,11 @@
-import { getAgronomy, getCrop, getInput, operationCatalog } from '../../data/catalog';
+import { getAgronomy, getCrop, getInput, getOperation } from '../../data/catalog';
 import { fieldOblasts } from '../../data/fields/schema';
+import { assumptions } from '../../core/config';
 import { anchorPrice } from '../../core/market';
 import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg } from '../../core/agronomy';
 import { quoteOperation } from '../../core/operations';
-import { getField } from '../../core/fields';
-import type { CostCategory, CropId, Executor, FieldV40, WorldStateV40 } from '../../core/types';
+import { getField, taskForField } from '../../core/fields';
+import type { CostCategory, CropId, Executor, FieldV40, InputId, WorldStateV40 } from '../../core/types';
 
 export interface ForecastLine {
   category: CostCategory | 'REVENUE';
@@ -51,38 +52,65 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
     : 0;
   const sowingDate = addDays(state.calendarDate, daysUntilSowing);
   const expectedHarvestDate = addDays(sowingDate,
-    cropId === 'C-03' ? 125 : 145);
+    Math.ceil((cropId === 'C-03'
+      ? assumptions.barleyGrowthDurationGameMinutes
+      : assumptions.soybeanGrowthDurationGameMinutes) / 1440));
   const canStillSow = state.calendarDate.slice(5) <= crop.sowingWindow.end;
   const lines: ForecastLine[] = [];
   const addCost = (category: CostCategory, label: string, amount: number, note: string | null = null, source: string | null = null) => {
     if (amount > 0) lines.push({ category, label, amountUah: Math.ceil(amount), note, source });
   };
-  addCost('RENT', 'Оренда поля', field.cycle.costs.RENT || rateFor(field) * field.areaHa,
-    field.cycle.costs.RENT ? 'Уже сплачено в цьому циклі' : null, fieldOblasts.find((item) => item.id === field.oblastId)?.rent.source ?? null);
-  const fertilizer = fertilizerPlan(field, cropId);
-  if (!field.soilAnalyzed) addCost('SOIL', 'Аналіз ґрунту', 4_000, 'Зменшить витрати на добрива', 'ASSUMPTION: вартість аналізу');
-  const seedInput = getInput(crop.seedSku);
-  const seedRequired = seedNeedKg(field, cropId);
-  addCost('SEED', 'Насіння', Math.max(0, seedRequired - state.inputs[crop.seedSku as keyof typeof state.inputs].quantity) * seedInput.priceUahPerUnit, null, seedInput.source);
-  for (const item of fertilizer) {
-    const input = getInput(item.inputId);
-    const available = state.inputs[item.inputId];
-    addCost('FERTILIZER', input.name,
-      Math.max(0, item.totalKg - available.quantity) * input.priceUahPerUnit, null, input.source);
+  const task = taskForField(state, field.fieldId);
+  const activeKinds = new Set(task ? [task.kind] : []);
+  const alreadySpent = new Set<CostCategory>();
+  for (const [category, amount] of Object.entries(field.cycle.costs) as [CostCategory, number][]) {
+    if (amount > 0) {
+      addCost(category, 'Вже витрачено', amount);
+      alreadySpent.add(category);
+    }
   }
-  const herbicide = getInput('HERB-01');
-  addCost('HERBICIDE', herbicide.name, Math.max(0, herbicideNeedL(field) - state.inputs['HERB-01'].quantity) * herbicide.priceUahPerUnit, null, herbicide.source);
-  for (const operation of operationCatalog) {
-    const quote = quoteOperation(state, field.fieldId, operation.id, executor, cropId);
-    const category: CostCategory = operation.id === 'FERTILIZE' || operation.id === 'SPRAY' || operation.id === 'SOW'
-      || operation.id === 'TILL' || operation.id === 'HARVEST' ? 'SERVICES' : 'SERVICES';
+  if (!alreadySpent.has('RENT') && field.tenure !== 'OWNED') {
+    addCost('RENT', 'Оренда поля', rateFor(field) * field.areaHa, null,
+      fieldOblasts.find((item) => item.id === field.oblastId)?.rent.source ?? null);
+  }
+  const fertilizer = fertilizerPlan(field, cropId);
+  if (!field.soilAnalyzed && !activeKinds.has('SOIL_ANALYSIS')) {
+    addCost('SOIL', 'Аналіз ґрунту', 4_000, 'Зменшить витрати на добрива', 'ASSUMPTION: вартість аналізу');
+  }
+  const addInputCost = (inputId: InputId, required: number, category: CostCategory) => {
+    const input = getInput(inputId);
+    const stock = state.inputs[inputId];
+    const fromStock = Math.min(required, stock.quantity);
+    const stockCost = stock.quantity > 0 ? stock.valueUah * fromStock / stock.quantity : 0;
+    const shortfall = Math.max(0, required - stock.quantity);
+    const purchaseQuantity = shortfall > 0 ? Math.ceil(shortfall / input.packUnits) * input.packUnits : 0;
+    addCost(category, input.name, stockCost + purchaseQuantity * input.priceUahPerUnit, null, input.source);
+  };
+  if (!field.cropId && !activeKinds.has('SOWING')) {
+    addInputCost(crop.seedSku as InputId, seedNeedKg(field, cropId), 'SEED');
+  }
+  if (!activeKinds.has('FERTILIZE')) {
+    for (const item of fertilizer) addInputCost(item.inputId, item.totalKg, 'FERTILIZER');
+  }
+  const needsSpray = !field.growth?.weedsControlled && !field.growth?.weedWindowMissed;
+  if (needsSpray && !activeKinds.has('SPRAY')) {
+    addInputCost('HERB-01', herbicideNeedL(field), 'HERBICIDE');
+  }
+  const futureOperations = [
+    { id: 'TILL' as const, needed: !field.tilled && !field.cropId && !activeKinds.has('TILL') },
+    { id: 'FERTILIZE' as const, needed: fertilizer.length > 0 && !activeKinds.has('FERTILIZE') },
+    { id: 'SOW' as const, needed: !field.cropId && !activeKinds.has('SOWING') },
+    { id: 'SPRAY' as const, needed: needsSpray && !activeKinds.has('SPRAY') },
+    { id: 'HARVEST' as const, needed: !activeKinds.has('HARVEST') },
+  ];
+  for (const { id: operation, needed } of futureOperations) {
+    if (!needed) continue;
+    const quote = quoteOperation(state, field.fieldId, operation, executor, cropId);
     const amount = executor === 'CONTRACTOR'
       ? quote.feeUah
       : quote.fuelLiters * state.market.prices['SKU-55'];
-    addCost(category, operation.name, amount, executor === 'OWN' ? 'Пальне за поточною ціною' : null, operation.source);
-  }
-  for (const category of Object.keys(field.cycle.costs) as CostCategory[]) {
-    if (field.cycle.costs[category] > 0) addCost(category, 'Вже витрачено', field.cycle.costs[category]);
+    addCost(executor === 'OWN' ? 'FUEL' : 'SERVICES', getOperation(operation).name, amount,
+      executor === 'OWN' ? 'Пальне за поточною ціною' : null);
   }
   const norm = getCrop(cropId).npk;
   const afterFertilizing: FieldV40 = {

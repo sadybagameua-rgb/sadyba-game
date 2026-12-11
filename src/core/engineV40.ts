@@ -6,9 +6,9 @@ import {
 } from './agronomy';
 import { quoteOperation } from './operations';
 import { getField } from './fields';
-import { executeCommand } from './engine';
+import { executeCommand, settlePayrollArrears, unlockAfterFirstCycle } from './engine';
 import { fieldRentUah } from './lease';
-import { marketPrice } from './market';
+import { applyMarketTrade, marketPrice } from './market';
 import { createParcelField } from './fields';
 import { checkParcelAction } from './parcels';
 import { mergeV39IntoV40, projectV40ToV39 } from './saveV40Migration';
@@ -280,19 +280,49 @@ export function executeV40Sale(
   current: WorldStateV40,
   command: Extract<CommandV40, { commandType: 'SELL_BATCH' }>,
 ): CommandResultV40 {
-  const result = executeCommand(projectV40ToV39(current), command);
-  if (!result.ok) return rejectV40(current, result.code);
-  const state = mergeV39IntoV40(current, result.state);
-  const batch = current.batches.find((item) => item.batchId === command.payload.batchId);
-  if (batch?.cycleRef) {
-    const report = state.cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
-    const revenue = result.state.ledger.find((entry) => entry.key === command.commandKey)?.amount ?? 0;
+  if (current.processedCommandKeys.includes(command.commandKey)) {
+    return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
+  }
+  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
+  const state = structuredClone(current);
+  const batch = state.batches.find((item) => item.batchId === command.payload.batchId);
+  if (!batch) return rejectV40(current, 'BATCH_NOT_FOUND');
+  const quantity = command.payload.quantityTons;
+  const available = Number((batch.quantityTons - batch.reservedTons).toFixed(3));
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(quantity * 1000)
+    || quantity > available) return rejectV40(current, 'INVALID_QUANTITY');
+  const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : batch.skuCode === 'SKU-26' ? 'C-08' : null;
+  if (!cropId) return rejectV40(current, 'WRONG_PRODUCT');
+
+  const price = marketPrice(state, cropId);
+  const revenue = Number((quantity * price).toFixed(2));
+  batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(3));
+  state.market = applyMarketTrade(state.market, cropId, -quantity, state.calendarDate);
+  state.balance.UAH += revenue;
+  state.ledger.push({
+    key: command.commandKey,
+    minute: state.gameMinute,
+    kind: 'INCOME',
+    currency: 'UAH',
+    amount: revenue,
+    description: `Продаж партії ${batch.batchId}`,
+  });
+  state.processedCommandKeys.push(command.commandKey);
+
+  if (batch.cycleRef) {
+    const report = state.cycleHistory.find((item) =>
+      `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
     if (report) {
-      report.soldTons = Number((report.soldTons + command.payload.quantityTons).toFixed(3));
+      report.soldTons = Number((report.soldTons + quantity).toFixed(3));
       report.revenueUah = Number((report.revenueUah + revenue).toFixed(2));
     }
   }
-  return { ok: true, code: result.code, state, events: result.events };
+  const events = [`Продано ${quantity} т, виручка ${revenue} UAH.`];
+  const payrollEvent = settlePayrollArrears(state, command.commandKey);
+  if (payrollEvent) events.push(payrollEvent);
+  unlockAfterFirstCycle(state, events);
+  events.forEach((event) => recordWorldEvent(state, event));
+  return { ok: true, code: 'OK', state, events };
 }
 
 export function advanceV40Time(current: WorldStateV40, minutes: number): CommandResultV40 {

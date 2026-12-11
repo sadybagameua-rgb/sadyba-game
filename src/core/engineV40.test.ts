@@ -4,11 +4,13 @@ import { applyCropDay, soilSupply } from './agronomy';
 import { createInitialStateV40 } from './initialStateV40';
 import {
   advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40ParcelCommand, executeV40SetupCommand,
+  executeV40Sale,
 } from './engineV40';
 import { startFieldRentUah } from './lease';
 import { quoteOperation } from './operations';
 import { isRainBlocked, weatherForDate } from './weather';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
+import { marketPrice } from './market';
 
 describe('симуляція додаткових полів v40', () => {
   it('оновлює водний баланс стартового поля і в періоді без культури', () => {
@@ -65,6 +67,48 @@ describe('симуляція додаткових полів v40', () => {
 });
 
 describe('команди господарства v40', () => {
+  it('продає v40-партію і записує виручку до звіту циклу', () => {
+    const state = createInitialStateV40();
+    const batch = {
+      batchId: 'BATCH-V40-SALE',
+      skuCode: 'SKU-26',
+      quantityTons: 10,
+      reservedTons: 0,
+      moisturePct: 14,
+      qualityPct: 95,
+      harvestedAtMinute: state.gameMinute,
+      expiresAtMinute: state.gameMinute + 30 * 1440,
+      storageId: 'ST-LOCAL' as const,
+      cycleRef: 'FIELD-01#1',
+    };
+    state.batches.push(batch);
+    state.cycleHistory.push({
+      fieldId: 'FIELD-01',
+      cycleNo: 1,
+      cropId: 'C-08',
+      areaHa: 20,
+      sownAtMinute: 0,
+      harvestedAtMinute: state.gameMinute,
+      costs: { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 },
+      harvestedTons: 10,
+      soldTons: 0,
+      revenueUah: 0,
+      factors: { water: 1, nutrients: 1, weeds: 1, frost: 1, late: 1 },
+    });
+    const expectedRevenue = Number((5 * marketPrice(state, 'C-08')).toFixed(2));
+    const result = executeV40Sale(state, {
+      commandKey: 'sell-v40-batch',
+      commandType: 'SELL_BATCH',
+      payload: { batchId: batch.batchId, quantityTons: 5 },
+      issuedAtGameMinute: state.gameMinute,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.state.balance.UAH).toBe(state.balance.UAH + expectedRevenue);
+    expect(result.state.cycleHistory[0]).toMatchObject({ soldTons: 5, revenueUah: expectedRevenue });
+    expect(result.state.batches[0]?.quantityTons).toBe(5);
+  });
+
   it('створює v40-поле під час оренди ділянки й зберігає витрати після купівлі', () => {
     const initial = createInitialStateV40(20260301, 'UA-32');
     initial.balance.UAH = 1_000_000_000;
