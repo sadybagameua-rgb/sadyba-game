@@ -33,7 +33,7 @@
   outline-offset: var(--map-focus-offset);
 }
 .mapa-details { height: var(--map-details-min-height); overflow: hidden; padding: var(--space-s) 0; box-sizing: border-box; }
-.mapa-details h2, .mapa-details p { margin: 0 0 var(--space-s); }
+.mapa-details h2, .mapa-details p { margin: 0 0 var(--space-xxs); }
 .mapa-start-badge-row { margin-bottom: var(--space-s); }
 .mapa-field-sort { display: flex; flex-wrap: wrap; gap: var(--space-s); }
 .mapa-field-sort-button { flex: 1 1 auto; }

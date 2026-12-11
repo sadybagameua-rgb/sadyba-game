@@ -1,18 +1,20 @@
 import { z } from 'zod';
 import { assumptions } from './config';
 import {
-  animalIds, getInfrastructure, getMachine, getProcessingRecipe, getRoute, machineIds, specialtyIds,
+  animalIds, getInfrastructure, getMachine, getProcessingRecipe, getRoute, machineIds, specialtyIds, MARKET_IDS,
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
-import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, Worker, WorldState } from './types';
+import { corridor, createMarketAt } from './market';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
+import { isRainBlocked, weatherForDate } from './weather';
 
 const workerSchemaV37 = z.object({
   workerId: z.string(), specialtyId: z.enum(specialtyIds as [typeof specialtyIds[number], ...typeof specialtyIds]),
   grade: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   monthlySalaryUah: z.number().nonnegative(),
 });
-const workerSchema = workerSchemaV37.extend({
+const workerSchemaV38 = workerSchemaV37.extend({
   hiredAtMinute: z.number().int().nonnegative(),
   workedHours: z.number().nonnegative(),
   fatiguePct: z.number().min(0).max(100),
@@ -21,8 +23,21 @@ const workerSchema = workerSchemaV37.extend({
     untilMinute: z.number().int().positive(),
   }).nullable(),
 });
+const moodDefaults = { moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0, raise: null, notice: null, nextRaiseMinute: 0 };
+const workerSchema = z.preprocess((value) => {
+  if (typeof value !== 'object' || value === null) return value;
+  const worker = value as Record<string, unknown>;
+  return Object.keys(moodDefaults).every((key) => !(key in worker)) ? { ...worker, ...moodDefaults } : worker;
+}, workerSchemaV38.extend({
+  moodPct: z.number().min(0).max(100),
+  overloadDays: z.number().int().nonnegative(),
+  underpaidDays: z.number().int().nonnegative(),
+  raise: z.object({ requestedSalaryUah: z.number().positive(), sinceMinute: z.number().int().nonnegative() }).nullable(),
+  notice: z.object({ untilMinute: z.number().int().positive(), reason: z.enum(['OVERLOAD', 'PAY']) }).nullable(),
+  nextRaiseMinute: z.number().int().nonnegative(),
+}));
 
-const stateSchema = z.object({
+const stateSchemaV38 = z.object({
   schemaVersion: z.literal(38),
   catalog: catalogStateSchema,
   regionId: z.literal('R-01'),
@@ -30,6 +45,7 @@ const stateSchema = z.object({
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   deliveredTonsTotal: z.number().nonnegative(),
   gameMinute: z.number().nonnegative(),
+  legacyPriceTransition: z.object({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
   calendarDate: z.string(),
   isPaused: z.boolean(),
   timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
@@ -64,7 +80,7 @@ const stateSchema = z.object({
     conditionPct: z.number().min(0).max(100), engineHours: z.number().nonnegative(),
     hoursSinceTo250: z.number().nonnegative(),
   })),
-  workers: z.array(workerSchema),
+  workers: z.array(workerSchemaV38),
   poultryHouseOwned: z.boolean(),
   animals: z.array(z.object({
     batchId: z.string(), animalId: z.enum(animalIds as [typeof animalIds[number], ...typeof animalIds]),
@@ -110,8 +126,21 @@ const stateSchema = z.object({
   seasonYear: z.number(), weather: z.enum(['CLEAR', 'RAIN']),
   unlockedUiTabs: z.array(z.string()), eventLog: z.array(z.string()), seed: z.number(),
 });
+const marketSchema = z.strictObject({
+  dayIndex: z.number().int().nonnegative(),
+  logDeviation: z.record(z.enum(MARKET_IDS), z.number()),
+  pressure: z.record(z.enum(MARKET_IDS), z.number().min(-assumptions.marketPressureLimit).max(assumptions.marketPressureLimit)),
+  prices: z.record(z.enum(MARKET_IDS), z.number().positive()),
+  history: z.record(z.enum(MARKET_IDS), z.array(z.number().positive()).min(1).max(assumptions.marketHistoryDays)),
+});
+const stateSchemaV39Intermediate = stateSchemaV38.extend({ schemaVersion: z.literal(39), market: marketSchema, workers: z.array(workerSchema) });
+const stateSchema = stateSchemaV39Intermediate.extend({
+  field: stateSchemaV38.shape.field.extend({ waterMm: z.number().min(0).max(assumptions.soilWaterCapacityMm) }),
+  weatherDay: z.object({ tMaxC: z.number(), tMinC: z.number(), rainMm: z.number().nonnegative(), et0Mm: z.number().nonnegative() }),
+});
+type StateV38 = z.infer<typeof stateSchemaV38>;
 // Також читаємо проміжні сейви v37 з цієї гілки, де прапорець уже вилучено.
-const stateSchemaV37 = stateSchema.extend({
+const stateSchemaV37 = stateSchemaV38.extend({
   schemaVersion: z.literal(37), workers: z.array(workerSchemaV37), seasonComplete: z.boolean().optional(),
 });
 const legacyActiveTaskSchema = z.null().or(z.union([z.object({
@@ -128,18 +157,18 @@ const legacyStateSchema = stateSchemaV37.extend({
     z.literal(27), z.literal(28), z.literal(29), z.literal(30), z.literal(31), z.literal(32), z.literal(33), z.literal(34), z.literal(35),
   ]),
   catalog: z.unknown().optional(),
-  fuelStockLiters: stateSchema.shape.fuelStockLiters.optional(),
-  fuelMovements: stateSchema.shape.fuelMovements.optional(),
+  fuelStockLiters: stateSchemaV38.shape.fuelStockLiters.optional(),
+  fuelMovements: stateSchemaV38.shape.fuelMovements.optional(),
   activeTask: legacyActiveTaskSchema,
-  timeScale: stateSchema.shape.timeScale.optional(),
+  timeScale: stateSchemaV38.shape.timeScale.optional(),
   scheduledEvents: z.unknown().optional(),
-  nextScheduledEventSequence: stateSchema.shape.nextScheduledEventSequence.optional(),
+  nextScheduledEventSequence: stateSchemaV38.shape.nextScheduledEventSequence.optional(),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])).optional(),
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   deliveredTonsTotal: z.number().nonnegative().optional(),
-  field: stateSchema.shape.field.extend({ growthRemainingMinutes: z.number().nonnegative().optional() }),
+  field: stateSchemaV38.shape.field.extend({ growthRemainingMinutes: z.number().nonnegative().optional() }),
   workers: z.array(workerSchemaV37).optional(),
-  payrollArrearsUah: stateSchema.shape.payrollArrearsUah.optional(),
+  payrollArrearsUah: stateSchemaV38.shape.payrollArrearsUah.optional(),
   machines: z.array(z.object({
     unitId: z.string(), modelId: z.enum(machineIds as [typeof machineIds[number], ...typeof machineIds]),
     conditionPct: z.number().min(0).max(100), engineHours: z.number().nonnegative(),
@@ -166,7 +195,7 @@ const legacyStateSchema = stateSchemaV37.extend({
 });
 const version36Schema = stateSchemaV37.omit({ catalog: true }).extend({ schemaVersion: z.literal(36) });
 
-function migrateWorkerV37(worker: z.infer<typeof workerSchemaV37>): Worker {
+function migrateWorkerV37(worker: z.infer<typeof workerSchemaV37>): z.infer<typeof workerSchemaV38> {
   return { ...worker, hiredAtMinute: 0, workedHours: 0, fatiguePct: 0, training: null };
 }
 
@@ -177,6 +206,24 @@ function migratedCatalog(seed: number): WorldState['catalog'] {
     startOblastId: 'UA-32',
     parcels: {},
   };
+}
+
+function migrateToV39(old: StateV38): WorldState {
+  const weatherDay = weatherForDate(old.seed, old.catalog.startOblastId, old.calendarDate);
+  const migrated: WorldState = {
+    ...old,
+    schemaVersion: 39,
+    legacyPriceTransition: old.legacyPriceTransition === undefined
+      ? { startGameMinute: old.gameMinute }
+      : old.legacyPriceTransition,
+    market: createMarketAt(Math.floor(old.gameMinute / 1440), old.calendarDate),
+    workers: old.workers.map((worker) => workerSchema.parse(worker)),
+    field: { ...old.field, waterMm: Number((old.field.moisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)) },
+    weatherDay,
+    weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
+  };
+  if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+  return migrated;
 }
 
 export interface SaveEnvelope {
@@ -205,7 +252,17 @@ async function sha256(text: string): Promise<string> {
 export function validateState(value: unknown): value is WorldState {
   const parsed = stateSchema.safeParse(value);
   if (!parsed.success) return false;
+  if (parsed.data.weatherDay.tMaxC < parsed.data.weatherDay.tMinC
+    || (parsed.data.weather === 'RAIN') !== isRainBlocked(parsed.data.weatherDay)
+    || Math.abs(parsed.data.field.moisturePct - 100 * parsed.data.field.waterMm / assumptions.soilWaterCapacityMm) > 0.1) return false;
+  if (parsed.data.market.dayIndex !== Math.floor(parsed.data.gameMinute / 1440)
+    || MARKET_IDS.some((id) => {
+      const { min, max } = corridor(id);
+      return parsed.data.market.prices[id] < min || parsed.data.market.prices[id] > max
+        || parsed.data.market.history[id].at(-1) !== parsed.data.market.prices[id];
+    })) return false;
   const workers = parsed.data.workers;
+  if (workers.some((worker) => worker.raise !== null && worker.notice !== null)) return false;
   if (new Set(workers.map((worker) => worker.workerId)).size !== workers.length
     || new Set(workers.map((worker) => worker.specialtyId)).size !== workers.length
     || workers.some((worker) => worker.hiredAtMinute > parsed.data.gameMinute
@@ -326,26 +383,45 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     if (!validateState(current.data)) throw new Error('SAVE_VALIDATION_FAILED');
     return current.data;
   }
+  const intermediate = stateSchemaV39Intermediate.safeParse(envelope.state);
+  if (intermediate.success && typeof envelope.state === 'object' && envelope.state !== null
+    && !('weatherDay' in envelope.state)
+    && typeof (envelope.state as { field?: unknown }).field === 'object'
+    && (envelope.state as { field: object }).field !== null
+    && !('waterMm' in (envelope.state as { field: object }).field)) {
+    const old = intermediate.data;
+    const weatherDay = weatherForDate(old.seed, old.catalog.startOblastId, old.calendarDate);
+    const migrated: WorldState = {
+      ...old, weatherDay, weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
+      field: { ...old.field, waterMm: Number((old.field.moisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)) },
+    };
+    if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
+  }
+  const version38 = stateSchemaV38.safeParse(envelope.state);
+  if (version38.success) {
+    return migrateToV39(version38.data);
+  }
   const version37 = stateSchemaV37.safeParse(envelope.state);
   if (version37.success) {
     const rest: Omit<typeof version37.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version37.data };
     delete rest.seasonComplete;
-    const migrated: WorldState = { ...rest, schemaVersion: 38, workers: rest.workers.map(migrateWorkerV37) };
-    if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
-    return migrated;
+    const migrated: StateV38 = { ...rest, schemaVersion: 38, workers: rest.workers.map(migrateWorkerV37),
+      legacyPriceTransition: { startGameMinute: rest.gameMinute } };
+    return migrateToV39(migrated);
   }
   const version36 = version36Schema.safeParse(envelope.state);
   if (version36.success) {
     const rest: Omit<typeof version36.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version36.data };
     delete rest.seasonComplete;
-    const migrated: WorldState = {
+    const migrated: StateV38 = {
       ...rest,
       schemaVersion: 38,
+      legacyPriceTransition: { startGameMinute: rest.gameMinute },
       workers: rest.workers.map(migrateWorkerV37),
       catalog: migratedCatalog(version36.data.seed),
     };
-    if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
-    return migrated;
+    return migrateToV39(migrated);
   }
   const legacy = legacyStateSchema.safeParse(envelope.state);
   if (!legacy.success) throw new Error('SAVE_VALIDATION_FAILED');
@@ -381,9 +457,10 @@ export async function deserializeSave(text: string): Promise<WorldState> {
         : legacyTask.operationHours === undefined
           ? assumptions.harvestDurationGameMinutes
           : Math.ceil(legacyTask.operationHours * 60);
-  const migrated: WorldState = {
+  const migrated: StateV38 = {
     ...legacyRest,
     schemaVersion: 38,
+    legacyPriceTransition: { startGameMinute: legacy.data.gameMinute },
     catalog: migratedCatalog(legacy.data.seed),
     timeScale: legacy.data.timeScale ?? 1,
     fuelStockLiters: legacy.data.fuelStockLiters ?? 0,
@@ -415,6 +492,5 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     scheduledEvents: migratedEvents,
     nextScheduledEventSequence: legacy.data.activeTask ? 2 : 1,
   };
-  if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
-  return migrated;
+  return migrateToV39(migrated);
 }

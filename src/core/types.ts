@@ -15,6 +15,20 @@ export type AnimalId =
   | 'A-07' | 'A-08' | 'A-09' | 'A-10' | 'A-11' | 'A-12';
 export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
+export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
+export interface MarketState {
+  dayIndex: number;
+  logDeviation: Record<MarketId, number>;
+  pressure: Record<MarketId, number>;
+  prices: Record<MarketId, number>;
+  history: Record<MarketId, number[]>;
+}
+export interface WeatherDay {
+  tMaxC: number;
+  tMinC: number;
+  rainMm: number;
+  et0Mm: number;
+}
 export type RegionId = 'R-01' | 'R-02';
 export const TIME_SCALES = [1, 2, 5, 10, 24] as const;
 export type TimeScale = (typeof TIME_SCALES)[number];
@@ -99,6 +113,7 @@ export interface Field {
   soilAnalyzed: boolean;
   humusPct: number;
   moisturePct: number;
+  waterMm: number;
   npk: { n: number; p: number; k: number };
   cropId: 'C-03' | 'C-08' | null;
   stage: 'FALLOW' | 'SOIL_ANALYSIS' | 'SOWN' | 'GROWING' | 'READY' | 'HARVESTING';
@@ -120,6 +135,10 @@ export interface WorkerTraining {
   untilMinute: number;
 }
 
+export type Temperament = 'calm' | 'ambitious' | 'sensitive' | 'diligent';
+export interface WorkerRaiseRequest { requestedSalaryUah: number; sinceMinute: number }
+export interface WorkerNotice { untilMinute: number; reason: 'OVERLOAD' | 'PAY' }
+
 export interface Worker {
   workerId: string;
   specialtyId: SpecialtyId;
@@ -129,6 +148,12 @@ export interface Worker {
   workedHours: number;
   fatiguePct: number;
   training: WorkerTraining | null;
+  moodPct: number;
+  overloadDays: number;
+  underpaidDays: number;
+  raise: WorkerRaiseRequest | null;
+  notice: WorkerNotice | null;
+  nextRaiseMinute: number;
 }
 
 export interface HerdBatch {
@@ -154,13 +179,15 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 38;
+  schemaVersion: 39;
   catalog: CatalogState;
   regionId: 'R-01';
   unlockedRegions: RegionId[];
   developmentStage: 1 | 2 | 3;
   deliveredTonsTotal: number;
   gameMinute: number;
+  legacyPriceTransition?: { startGameMinute: number } | null;
+  market: MarketState;
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;
@@ -189,6 +216,7 @@ export interface WorldState {
   nextScheduledEventSequence: number;
   seasonYear: number;
   weather: 'CLEAR' | 'RAIN';
+  weatherDay: WeatherDay;
   unlockedUiTabs: string[];
   eventLog: string[];
   seed: number;
@@ -220,6 +248,7 @@ export type Command =
   | { commandKey: string; commandType: 'HIRE_WORKER'; payload: { specialtyId: SpecialtyId; grade: 1 | 2 | 3 | 4 | 5 }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'FIRE_WORKER'; payload: { workerId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TRAIN_WORKER'; payload: { workerId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'GRANT_RAISE' | 'DECLINE_RAISE'; payload: { workerId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SAVE_STATE'; payload: { slotId: 'main' }; issuedAtGameMinute: number };
 
 export interface CommandResult {

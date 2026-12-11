@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeWorker } from '../testUtils/workerFixture';
 import { calculateOfflineMinutes, executeCommand } from './engine';
 import { assumptions } from './config';
+import { marketPrice } from './market';
+import { weatherKind } from './weather';
 import { createInitialState } from './initialState';
 import { selectStartParcelId } from './parcels';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
@@ -109,7 +111,7 @@ describe('ядро SADYBA', () => {
     state = advance(state, assumptions.parcelRentTermGameMinutes);
     expect(state.catalog.parcels[rented.id]).toBeUndefined();
     expect(state.catalog.parcels[owned.id]?.mode).toBe('owned');
-    expect(state.eventLog.at(-1)).toContain(`Строк оренди ділянки ${rented.id} завершився.`);
+    expect(state.eventLog.some((entry) => entry.includes(`Строк оренди ділянки ${rented.id} завершився.`))).toBe(true);
   });
 
   it('обробляє чергу подій у детермінованому порядку та відхиляє дублікати', () => {
@@ -135,7 +137,7 @@ describe('ядро SADYBA', () => {
       liters: 100,
       reason: 'Закупівля дизельного пального SKU-55',
     }]);
-    expect(state.ledger.at(-1)?.amount).toBe(5600);
+    expect(state.ledger.at(-1)?.amount).toBe(9291);
 
     const restored = await deserializeSave(await serializeSave(state));
     expect(restored.fuelStockLiters).toBe(100);
@@ -149,6 +151,60 @@ describe('ядро SADYBA', () => {
     }).code).toBe('STORAGE_CAPACITY_EXCEEDED');
   });
 
+  it('плавно переводить ціни старого сейву та зберігає початок переходу', async () => {
+    const original = createInitialState();
+    const envelope = JSON.parse(await serializeSave(original));
+    envelope.state.schemaVersion = 38;
+    delete envelope.state.market;
+    delete envelope.state.legacyPriceTransition;
+    envelope.checksumSha256 = await checksumForEnvelope(envelope);
+    let restored = await deserializeSave(JSON.stringify(envelope));
+    restored.poultryHouseOwned = true;
+    restored.animals.push({ batchId: 'HENS-OLD', animalId: 'A-07', heads: 50, healthPct: 100, ageDays: 140 });
+    restored.batches.push({
+      batchId: 'BARLEY-OLD', skuCode: 'SKU-21', quantityTons: 1, reservedTons: 0,
+      moisturePct: 14, qualityPct: 100, harvestedAtMinute: restored.gameMinute,
+      expiresAtMinute: restored.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(5600);
+    restored = run(restored, {
+      commandKey: 'OLD-FEED', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-60', quantity: 1000 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(11800);
+    restored = run(restored, {
+      commandKey: 'OLD-WATER', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-59', quantity: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(45);
+    restored.eggBatches.push({
+      batchId: 'EGG-OLD', quantityThousands: 1,
+      harvestedAtMinute: restored.gameMinute, expiresAtMinute: restored.gameMinute + 20_000,
+    });
+    restored = run(restored, {
+      commandKey: 'OLD-EGGS', commandType: 'SELL_EGGS',
+      payload: { batchId: 'EGG-OLD', quantityThousands: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(4200);
+    restored = run(restored, {
+      commandKey: 'OLD-BARLEY', commandType: 'SELL_BATCH',
+      payload: { batchId: 'BARLEY-OLD', quantityTons: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(7100);
+    restored = await deserializeSave(await serializeSave(restored));
+    restored = advance(restored, 10 * 24 * 60);
+    const intermediatePrice = marketPrice(restored, 'SKU-55');
+    expect(intermediatePrice).toBeGreaterThan(56);
+    expect(intermediatePrice).toBeLessThan(restored.market.prices['SKU-55']);
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(Math.ceil(100 * intermediatePrice));
+    restored = advance(restored, 20 * 24 * 60);
+    const finalPrice = restored.market.prices['SKU-55'];
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(Math.ceil(100 * finalPrice));
+  });
+
   it('створює однаковий початковий світ для однакового seed і валідовує каталог', () => {
     const initial = createInitialState(42);
     expect(initial).toEqual(createInitialState(42));
@@ -157,7 +213,7 @@ describe('ядро SADYBA', () => {
     expect(machineryCatalog.map((machine) => machine.id)).toEqual(machineIds);
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
     expect(animalCatalog.map((animal) => animal.id)).toHaveLength(12);
-    expect(resourceCatalog[0]?.priceUah).toBe(56);
+    expect(resourceCatalog[0]?.priceUah).toBe(92.91);
     expect(processingRecipeCatalog[0]?.assumption).toBe('ASSUMPTION');
     expect(processedProductCatalog).toHaveLength(2);
   });
@@ -190,7 +246,7 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.timeScale).toBe(5);
-    expect(state.eventLog.at(-1)).toBe('2026-03-01 07:00 — Швидкість симуляції: 5x.');
+    expect(state.eventLog.at(-1)).toBe('2026-03-01 00:00 — Швидкість симуляції: 5x.');
     expect(executeCommand(state, {
       commandKey: 'PAUSED-ADVANCE',
       commandType: 'ADVANCE_TIME',
@@ -288,7 +344,7 @@ describe('ядро SADYBA', () => {
     state.feedStockKg = 1000;
     state.waterStockCubicMeters = 10;
 
-    state = advance(state, 17 * 60);
+    state = advance(state, 24 * 60);
 
     expect(state.gameMinute).toBe(1440);
     expect(state.calendarDate).toBe('2026-03-02');
@@ -296,7 +352,7 @@ describe('ядро SADYBA', () => {
     expect(state.waterStockCubicMeters).toBe(9.9875);
     expect(state.eggBatches).toHaveLength(1);
     expect(state.eventLog).toContain(
-      `2026-03-02 00:00 — Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`,
+      `2026-03-02 00:00 — Добове оновлення: ${{ CLEAR: 'ясно', RAIN: 'дощ', SNOW: 'сніг' }[weatherKind(state.weatherDay)]} · ${Math.round(state.weatherDay.tMaxC)} / ${Math.round(state.weatherDay.tMinC)} °C, опади ${state.weatherDay.rainMm.toFixed(1)} мм, вологість ґрунту ${state.field.moisturePct} %.`,
     );
     expect(state.scheduledEvents).toEqual([{
       eventId: 'EVENT-1-DAILY-2880',
@@ -363,7 +419,7 @@ describe('ядро SADYBA', () => {
     await expect(deserializeSave(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
   });
 
-  it('мігрує збереження v27 до v38 без втрати основного стану', async () => {
+  it('мігрує збереження v27 до v39 без втрати основного стану', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 27;
@@ -387,7 +443,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.catalog.startOblastId).toBe('UA-32');
     expect(restored.catalog.worldSeed).toBe(`sadyba-ua-v1:migration:${state.seed}`);
     expect(restored.catalog.parcels).toEqual({});
@@ -403,7 +459,7 @@ describe('ядро SADYBA', () => {
     expect(restored.processedBatches).toEqual([]);
   });
 
-  it('мігрує збереження v28 до v38 із порожнім пташиним господарством', async () => {
+  it('мігрує збереження v28 до v39 із порожнім пташиним господарством', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 28;
@@ -422,12 +478,12 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.animals).toEqual([]);
     expect(restored.feedStockKg).toBe(0);
   });
 
-  it('мігрує збереження v29 до v38 без втрати тваринницького стану', async () => {
+  it('мігрує збереження v29 до v39 без втрати тваринницького стану', async () => {
     const state = createInitialState();
     state.poultryHouseOwned = true;
     state.animals.push({ batchId: 'HEN-V29', animalId: 'A-07', heads: 50, healthPct: 96, ageDays: 150 });
@@ -448,13 +504,13 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.animals).toEqual(state.animals);
     expect(restored.eggBatches).toEqual(state.eggBatches);
     expect(restored.processingPlantOwned).toBe(false);
   });
 
-  it('мігрує v30 до v38 і зберігає активну доставку з резервом вантажу та подією', async () => {
+  it('мігрує v30 до v39 і зберігає активну доставку з резервом вантажу та подією', async () => {
     const original = createInitialState();
     const legacyEnvelope = JSON.parse(await serializeSave(original));
     legacyEnvelope.state.schemaVersion = 30;
@@ -466,7 +522,7 @@ describe('ядро SADYBA', () => {
     const legacyDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(legacyPayload));
     legacyEnvelope.checksumSha256 = [...new Uint8Array(legacyDigest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
     const migrated = await deserializeSave(JSON.stringify(legacyEnvelope));
-    expect(migrated.schemaVersion).toBe(38);
+    expect(migrated.schemaVersion).toBe(39);
     expect(migrated.unlockedRegions).toEqual(['R-01']);
     expect(migrated.developmentStage).toBe(1);
     expect(migrated.deliveredTonsTotal).toBe(0);
@@ -515,7 +571,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.timeScale).toBe(1);
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
@@ -548,7 +604,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = await checksumForEnvelope(envelope);
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.timeScale).toBe(5);
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
@@ -573,13 +629,13 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = await checksumForEnvelope(envelope);
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.fuelStockLiters).toBe(0);
     expect(restored.fuelMovements).toEqual([]);
     expect(restored.activeTask).toEqual(state.activeTask);
   });
 
-  it('мігрує v30 до v38 із початковими регіоном і стадією розвитку', async () => {
+  it('мігрує v30 до v39 із початковими регіоном і стадією розвитку', async () => {
     const state = createInitialState();
     const envelope = JSON.parse(await serializeSave(state));
     envelope.state.schemaVersion = 30;
@@ -592,7 +648,7 @@ describe('ядро SADYBA', () => {
     envelope.checksumSha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
     const restored = await deserializeSave(JSON.stringify(envelope));
-    expect(restored.schemaVersion).toBe(38);
+    expect(restored.schemaVersion).toBe(39);
     expect(restored.unlockedRegions).toEqual(['R-01']);
     expect(restored.developmentStage).toBe(1);
     expect(restored.deliveredTonsTotal).toBe(0);
@@ -625,13 +681,14 @@ describe('ядро SADYBA', () => {
     expect(state.waterStockCubicMeters).toBe(9.9875);
     expect(state.eggBatches[0]?.quantityThousands).toBe(0.0425);
 
+    const eggPrice = marketPrice(state, 'SKU-64');
     state = run(state, {
       commandKey: 'EGG-SALE', commandType: 'SELL_EGGS',
       payload: { batchId: state.eggBatches[0]!.batchId, quantityThousands: 0.0425 },
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.eggBatches).toEqual([]);
-    expect(state.ledger.at(-1)?.amount).toBe(178.5);
+    expect(state.ledger.at(-1)?.amount).toBe(Number((0.0425 * eggPrice).toFixed(2)));
     expect(state.ledger.reduce((sum, entry) => sum + (entry.kind === 'INCOME' ? entry.amount : -entry.amount), 0))
       .toBeCloseTo(state.balance.UAH - assumptions.startBalanceUah);
   });
@@ -719,8 +776,8 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.processedBatches).toEqual([]);
-    expect(state.ledger.at(-2)?.amount).toBe(45_000);
-    expect(state.ledger.at(-1)?.amount).toBe(73_150);
+    expect(state.ledger.at(-2)?.amount).toBe(53_010);
+    expect(state.ledger.at(-1)?.amount).toBe(80_850);
     expect(await deserializeSave(await serializeSave(state))).toEqual(state);
 
     state = advance(state, 24 * 60);
@@ -822,13 +879,14 @@ describe('ядро SADYBA', () => {
       moisturePct: 14, qualityPct: 100, harvestedAtMinute: state.gameMinute,
       expiresAtMinute: state.gameMinute + 100_000, storageId: 'ST-LOCAL',
     });
+    const barleyPrice = marketPrice(state, 'C-03');
     state = run(state, {
       commandKey: 'ARREARS-SALE', commandType: 'SELL_BATCH',
       payload: { batchId: 'ARREARS-BATCH', quantityTons: 4 },
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.payrollArrearsUah).toBe(0);
-    expect(state.balance.UAH).toBe(5_400);
+    expect(state.balance.UAH).toBe(Number((4 * barleyPrice).toFixed(2)) - 23_000);
   });
 
   it('використовує власний комбайн лише з оператором, списує пальне та нараховує мотогодини', () => {

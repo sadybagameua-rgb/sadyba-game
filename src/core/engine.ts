@@ -1,4 +1,8 @@
 import { assumptions } from './config';
+import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, weatherKind } from './weather';
+import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
+import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
+import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
@@ -111,6 +115,8 @@ function completeActiveTask(state: WorldState): void {
     }
     batch.reservedTons = Number((batch.reservedTons - task.quantityTons).toFixed(3));
     batch.quantityTons = Number((batch.quantityTons - task.quantityTons).toFixed(3));
+    const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
+    state.market = applyMarketTrade(state.market, cropId, -task.quantityTons, state.calendarDate);
     const incomeKey = `SALE-${task.taskId}`;
     const revenue = Number((task.quantityTons * task.salePriceUahPerTon).toFixed(2));
     state.processedCommandKeys.push(incomeKey);
@@ -205,14 +211,36 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
   state.scheduledEvents = remaining;
   for (const event of due) {
     if (event.kind === 'DAILY_WORLD_UPDATE') {
-      const previousDate = dateForMinute(state.gameMinute - 1);
+      const previousDate = dateForGameMinute(state.gameMinute - 1);
       updateWeatherAndSoil(state, previousDate);
-      const dailySummary = `Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`;
+      state.market = catchUpMarket(state.market, state.seed, Math.floor(state.gameMinute / 1440),
+        (day) => dateForGameMinute(day * 1440));
+      const label = { CLEAR: 'ясно', RAIN: 'дощ', SNOW: 'сніг' }[weatherKind(state.weatherDay)];
+      const dailySummary = `Добове оновлення: ${label} · ${Math.round(state.weatherDay.tMaxC)} / ${Math.round(state.weatherDay.tMinC)} °C, опади ${state.weatherDay.rainMm.toFixed(1)} мм, вологість ґрунту ${state.field.moisturePct} %.`;
       events.push(dailySummary);
       recordWorldEvent(state, dailySummary);
       for (const animalEvent of processAnimalDay(state)) {
         events.push(animalEvent);
         recordWorldEvent(state, animalEvent);
+      }
+      const mood = evaluateMoodDay(state);
+      state.workers = mood.workers;
+      for (const moodEvent of mood.events) {
+        events.push(moodEvent);
+        recordWorldEvent(state, moodEvent);
+      }
+      for (const workerId of mood.quitWorkerIds) {
+        const worker = state.workers.find((item) => item.workerId === workerId);
+        if (!worker) throw new Error(`QUIT_WORKER_MISSING:${workerId}`);
+        const settlement = finalSettlementUah(state, worker);
+        const paid = Number(Math.min(state.balance.UAH, settlement).toFixed(2));
+        if (paid > 0) {
+          const key = `QUIT-${worker.workerId}-${state.calendarDate}`;
+          state.processedCommandKeys.push(key);
+          addLedger(state, key, 'EXPENSE', paid, `Розрахунок при звільненні за власним бажанням · ${getSpecialty(worker.specialtyId).name}`);
+        }
+        state.payrollArrearsUah = Number((state.payrollArrearsUah + settlement - paid).toFixed(2));
+        state.workers = state.workers.filter((item) => item.workerId !== workerId);
       }
       for (const workersEvent of processWorkersDay(state)) {
         events.push(workersEvent);
@@ -234,10 +262,6 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
   }
 }
 
-function dateForMinute(gameMinute: number): string {
-  return dateForGameMinute(gameMinute);
-}
-
 function isWithinSowingWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
   const monthDay = date.slice(5);
   const { sowingWindow } = getCrop(cropId);
@@ -252,12 +276,10 @@ function isWithinHarvestWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
 
 function updateWeatherAndSoil(state: WorldState, previousDate: string): void {
   if (state.calendarDate === previousDate) return;
-  const day = Math.floor(state.gameMinute / (24 * 60));
-  const mixed = Math.imul((state.seed ^ day) >>> 0, 0x45d9f3b) >>> 0;
-  const rain = mixed % 100 < assumptions.rainProbabilityPercent;
-  state.weather = rain ? 'RAIN' : 'CLEAR';
-  state.field.moisturePct = Math.max(0, Math.min(100,
-    state.field.moisturePct + (rain ? assumptions.rainMoistureIncreasePct : -assumptions.dailyMoistureDryingPct)));
+  state.weatherDay = weatherForDate(state.seed, state.catalog.startOblastId, state.calendarDate);
+  state.weather = isRainBlocked(state.weatherDay) ? 'RAIN' : 'CLEAR';
+  state.field.waterMm = applyDailyWater(state.field.waterMm, state.weatherDay);
+  state.field.moisturePct = moisturePctFromWater(state.field.waterMm);
 }
 
 function processAnimalDay(state: WorldState): string[] {
@@ -342,7 +364,7 @@ export function executeCommand(
         state.field.progressPct = Number((((totalGrowth - state.field.growthRemainingMinutes) / totalGrowth) * 100).toFixed(1));
         if (state.field.growthRemainingMinutes === 0) state.field.stage = 'READY';
       }
-      state.calendarDate = dateForMinute(state.gameMinute);
+      state.calendarDate = dateForGameMinute(state.gameMinute);
       for (const [parcelId, parcel] of Object.entries(state.catalog.parcels)) {
         if (parcel.mode !== 'rented' || parcel.since + assumptions.parcelRentTermGameMinutes > state.gameMinute) continue;
         delete state.catalog.parcels[parcelId];
@@ -404,7 +426,7 @@ export function executeCommand(
     if (!isWithinSowingWindow(command.payload.cropId, state.calendarDate)) return reject(current, 'OUTSIDE_SOWING_WINDOW');
     if (state.weather === 'RAIN' || state.field.moisturePct > 85) return reject(current, 'WEATHER_BLOCKED');
     const crop = getCrop(command.payload.cropId);
-    const costPerHa = crop.seedRateKgPerHa * crop.seedPriceUahPerTon / 1000;
+    const costPerHa = crop.seedRateKgPerHa * legacySeedPrice(state, crop.id, crop.seedPriceUahPerTon) / 1000;
     const cost = costPerHa * state.field.areaHa;
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.cropId = command.payload.cropId;
@@ -474,11 +496,13 @@ export function executeCommand(
     if (state.fuelStockLiters + liters > assumptions.fuelStoreCapacityLiters + 1e-9) {
       return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     }
-    const cost = Math.ceil(liters * getResource('SKU-55').priceUah);
+    const unitPrice = marketPrice(state, 'SKU-55');
+    const cost = Math.ceil(liters * unitPrice);
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
-    events = [`Закуплено дизель: ${liters.toFixed(1)} л.`];
+    state.market = applyMarketTrade(state.market, 'SKU-55', liters, state.calendarDate);
+    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toFixed(2)} грн/л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
     const code = checkServiceMachine(state, command.payload.unitId, command.payload.serviceType);
     if (code) return reject(current, code);
@@ -529,7 +553,8 @@ export function executeCommand(
     if (state.fuelStockLiters + 1e-9 < fuelLiters) return reject(current, 'INSUFFICIENT_FUEL_STOCK');
     batch.reservedTons = Number((batch.reservedTons + command.payload.quantityTons).toFixed(3));
     recordFuelMovement(state, command.commandKey, 'OUT', fuelLiters, `Рейс M-22 · ${fuelLiters.toFixed(1)} л`);
-    const salePriceUahPerTon = Number((crop.basePriceUahPerTon * route.marketPriceMultiplier).toFixed(2));
+    const unitPrice = marketPrice(state, crop.id);
+    const salePriceUahPerTon = Number((unitPrice * route.marketPriceMultiplier).toFixed(2));
     scheduleActiveTask(state, {
       taskId: `DELIVERY-${command.commandKey}`,
       kind: 'DELIVERY',
@@ -551,9 +576,10 @@ export function executeCommand(
       return reject(current, 'INVALID_QUANTITY');
     }
     const crop = batch.skuCode === 'SKU-21' ? getCrop('C-03') : getCrop('C-08');
-    const price = crop.basePriceUahPerTon;
+    const price = marketPrice(state, crop.id);
     const revenue = Number((command.payload.quantityTons * price).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
+    state.market = applyMarketTrade(state.market, crop.id, -command.payload.quantityTons, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityTons} т, виручка ${revenue} UAH.`];
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
@@ -587,6 +613,8 @@ export function executeCommand(
       workedHours: 0,
       fatiguePct: 0,
       training: null,
+      moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0,
+      raise: null, notice: null, nextRaiseMinute: 0,
     });
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
   } else if (command.commandType === 'FIRE_WORKER') {
@@ -611,6 +639,25 @@ export function executeCommand(
     worker.training = { targetGrade, untilMinute: trainingEndMinute(state.gameMinute) };
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Навчання · ${specialty.name}`);
     events = [`Навчання розпочато: ${specialty.name} → розряд ${targetGrade}, до ${dateForGameMinute(worker.training.untilMinute)}.`];
+  } else if (command.commandType === 'GRANT_RAISE' || command.commandType === 'DECLINE_RAISE') {
+    const grant = command.commandType === 'GRANT_RAISE';
+    const code = grant ? checkGrantRaise(state, command.payload.workerId) : checkDeclineRaise(state, command.payload.workerId);
+    if (code) return reject(current, code);
+    const worker = state.workers.find((item) => item.workerId === command.payload.workerId)!;
+    if (grant) {
+      worker.monthlySalaryUah = Math.max(worker.monthlySalaryUah, worker.raise?.requestedSalaryUah ?? raiseTargetUah(worker));
+      worker.raise = null;
+      worker.notice = null;
+      worker.underpaidDays = 0;
+      worker.moodPct = Math.min(100, worker.moodPct + assumptions.raiseGrantedMoodGain);
+      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah} грн/міс.`];
+    } else {
+      worker.raise = null;
+      worker.underpaidDays = 0;
+      worker.nextRaiseMinute = state.gameMinute + assumptions.raiseCooldownDays * 1440;
+      worker.moodPct = Math.max(0, worker.moodPct - assumptions.raiseDeclinedMoodLoss);
+      events = [`Відмовлено в підвищенні: ${workerLabel(worker)}.`];
+    }
   } else if (command.commandType === 'BUILD_POULTRY_HOUSE') {
     if (state.poultryHouseOwned) return reject(current, 'POULTRY_HOUSE_ALREADY_OWNED');
     const building = getInfrastructure(command.payload.infrastructureId);
@@ -644,11 +691,12 @@ export function executeCommand(
     const capacity = isFeed ? assumptions.feedStoreCapacityKg : assumptions.waterStoreCapacityCubicMeters;
     if (currentQuantity + command.payload.quantity > capacity + 1e-9) return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     const price = isFeed
-      ? command.payload.quantity / 1000 * resource.priceUah
-      : command.payload.quantity * resource.priceUah;
+      ? command.payload.quantity / 1000 * marketPrice(state, 'SKU-60')
+      : command.payload.quantity * legacyWaterPrice(state, resource.priceUah);
     if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
     if (isFeed) state.feedStockKg = Number((state.feedStockKg + command.payload.quantity).toFixed(3));
     else state.waterStockCubicMeters = Number((state.waterStockCubicMeters + command.payload.quantity).toFixed(6));
+    if (isFeed) state.market = applyMarketTrade(state.market, 'SKU-60', command.payload.quantity / 1000, state.calendarDate);
     addLedger(state, command.commandKey, 'EXPENSE', price, `Закупівля ресурсу ${resource.id}`);
     events = [`Закуплено ${command.payload.quantity} ${isFeed ? 'кг корму' : 'м³ води'}.`];
   } else if (command.commandType === 'SELL_EGGS') {
@@ -656,9 +704,10 @@ export function executeCommand(
     if (!batch) return reject(current, 'EGG_BATCH_NOT_FOUND');
     if (!Number.isFinite(command.payload.quantityThousands) || command.payload.quantityThousands <= 0
       || command.payload.quantityThousands > batch.quantityThousands) return reject(current, 'INVALID_QUANTITY');
-    const price = getResource('SKU-64').priceUah;
+    const price = marketPrice(state, 'SKU-64');
     const revenue = Number((command.payload.quantityThousands * price).toFixed(2));
     batch.quantityThousands = Number((batch.quantityThousands - command.payload.quantityThousands).toFixed(6));
+    state.market = applyMarketTrade(state.market, 'SKU-64', -command.payload.quantityThousands, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
     if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
@@ -706,8 +755,9 @@ export function executeCommand(
     const quantity = command.payload.quantityTons;
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > batch.quantityTons) return reject(current, 'INVALID_QUANTITY');
     const product = getProcessedProduct(batch.skuCode);
-    const revenue = Number((quantity * product.priceUahPerTon).toFixed(2));
+    const revenue = Number((quantity * marketPrice(state, batch.skuCode)).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(6));
+    state.market = applyMarketTrade(state.market, batch.skuCode, -quantity, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж ${product.name} · партія ${batch.batchId}`);
     events = [`Продано ${quantity.toFixed(3)} т · ${product.name} за ${revenue} UAH.`];
     if (batch.quantityTons === 0) state.processedBatches = state.processedBatches.filter((item) => item.batchId !== batch.batchId);

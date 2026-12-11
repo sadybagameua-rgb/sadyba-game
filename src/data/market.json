@@ -1,0 +1,119 @@
+{
+  "asOf": "2026-12-04",
+  "fxUahPerUsd": {
+    "value": 45.3078,
+    "source": "офіційний курс НБУ на 04.12.2026 (index.minfin.com.ua/ua/exchange/archive/nbu/2026-12-04/)"
+  },
+  "parametersNote": "ASSUMPTION (джерела немає): minMultiplier, maxMultiplier, dailySigma (крім SKU-55), season.amplitude і depthUnits. Для SKU-55 dailySigma пораховано з ряду minfin.",
+  "entries": [
+    {
+      "id": "C-03",
+      "kind": "crop",
+      "unit": "т",
+      "seedPriceUah": 6700,
+      "minMultiplier": 0.7,
+      "maxMultiplier": 1.5,
+      "dailySigma": 0.02,
+      "season": {
+        "amplitude": 0.06,
+        "troughMonthDay": "08-02"
+      },
+      "source": "Ячмінь пивоварний, CPT переробник, 6 700 грн/т — https://superagronom.com/news/23979-tsini-na-zerno-v-ukrayini-na-30-listopada-scho-po-sonyashniku-kukurudzi-pshenitsi-soyi-ta-ripaku (за даними GrainTrade, станом на 30.11.2026)",
+      "asOf": "2026-11-30",
+      "assumption": false,
+      "depthUnits": 500
+    },
+    {
+      "id": "C-08",
+      "kind": "crop",
+      "unit": "т",
+      "seedPriceUah": 16997,
+      "minMultiplier": 0.7,
+      "maxMultiplier": 1.5,
+      "dailySigma": 0.02,
+      "season": {
+        "amplitude": 0.06,
+        "troughMonthDay": "09-23"
+      },
+      "source": "Соя, середня внутрішня ціна 16 997,09 грн/т за 24–30.11.2026 — Українська універсальна біржа, AgroMarket UUB, за повідомленням agronews.ua (https://my.ua/news/cluster/2026-12-02-ctalo-vidomo-iak-zminilisia-tsini-na-zernovi-ta-oliini-kulturi)",
+      "asOf": "2026-11-30",
+      "assumption": false,
+      "depthUnits": 300
+    },
+    {
+      "id": "SKU-55",
+      "kind": "fuel",
+      "unit": "л",
+      "seedPriceUah": 92.91,
+      "minMultiplier": 0.8,
+      "maxMultiplier": 1.4,
+      "dailySigma": 0.0054,
+      "observedBounds": {
+        "min": 58.12,
+        "max": 104.68,
+        "source": "https://index.minfin.com.ua/ua/markets/fuel/dt/2025-12/ 26.12.2025; https://azs-ua.com/history/dp/2026 05.11.2026; ASSUMPTION: знайдені екстремуми двох оглядів використано як ігровий коридор"
+      },
+      "season": null,
+      "source": "Середня ціна ДП по Україні 92,91 грн/л на 10.12.2026 — https://index.minfin.com.ua/ua/markets/fuel/2026-12/. dailySigma: стандартне відхилення добових логарифмічних змін за 05.10–04.12.2026 (44 зміни) з ряду https://index.minfin.com.ua/ua/markets/fuel/dt/",
+      "asOf": "2026-12-10",
+      "assumption": false,
+      "depthUnits": 5000
+    },
+    {
+      "id": "SKU-60",
+      "kind": "feed",
+      "unit": "т",
+      "seedPriceUah": 17900,
+      "minMultiplier": 0.8,
+      "maxMultiplier": 1.4,
+      "dailySigma": 0.012,
+      "season": null,
+      "source": "Комбікорм для високопродуктивних курей-несучок (20–40 тижнів), мішок 25 кг, гуртова ціна 17 900 грн/т — прайс kombikorm.org від 02.10.2026 (kombikorm.org/api/download-price/6/2)",
+      "asOf": "2026-10-02",
+      "assumption": false,
+      "depthUnits": 200
+    },
+    {
+      "id": "SKU-64",
+      "kind": "eggs",
+      "unit": "1000 шт",
+      "seedPriceUah": 3500,
+      "minMultiplier": 0.75,
+      "maxMultiplier": 1.5,
+      "dailySigma": 0.012,
+      "season": null,
+      "source": "Яйця курячі І категорії, оптово-відпускна ціна ТОВ «Птахофабрика Крупець» 3,50 грн/шт — Рівненська ОДА (rv.gov.ua), станом на 06.11.2026",
+      "asOf": "2026-11-06",
+      "assumption": false,
+      "depthUnits": 100
+    },
+    {
+      "id": "SKU-74",
+      "kind": "oil",
+      "unit": "т",
+      "seedPriceUah": 58900,
+      "minMultiplier": 0.7,
+      "maxMultiplier": 1.5,
+      "dailySigma": 0.02,
+      "season": null,
+      "source": "Соєва олія FCA 1 300 $/т — GrainTrade, https://graintrade.com.ua/novosti/zakupivelni-tcini-na-zerno-v-ukraini-na-26-listopada-2026-roku.html (26.11.2026) × курс НБУ 45,3078 = 58 900,14 грн/т, округлено до 58 900",
+      "asOf": "2026-11-26",
+      "assumption": false,
+      "depthUnits": 100
+    },
+    {
+      "id": "SKU-75",
+      "kind": "meal",
+      "unit": "т",
+      "seedPriceUah": 21000,
+      "minMultiplier": 0.7,
+      "maxMultiplier": 1.5,
+      "dailySigma": 0.02,
+      "season": null,
+      "source": "Шрот соєвий FCA 21 000 грн/т — GrainTrade, https://graintrade.com.ua/ru/novosti/zakupivelni-tcini-na-zerno-v-ukraini-na-27-listopada-2026-roku.html (27.11.2026)",
+      "asOf": "2026-11-27",
+      "assumption": false,
+      "depthUnits": 300
+    }
+  ]
+}

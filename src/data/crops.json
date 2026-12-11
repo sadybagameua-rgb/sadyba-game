@@ -9,9 +9,11 @@
     "protectionSkus": ["SKU-43", "SKU-44"],
     "targetMoisturePct": 14,
     "storageMonths": 18,
-    "basePriceUahPerTon": 7100,
+    "basePriceUahPerTon": 6700,
     "seedSku": "SKU-02",
-    "seedPriceUahPerTon": 13800
+    "seedPriceUahPerTon": 14700,
+    "seedPriceSource": "https://tdagrotrade.com.ua/tsiny/ прайс 2026, від 14700 грн/т; перевірено 06.12.2026",
+    "source": "Насіння: https://tdagrotrade.com.ua/tsiny/; врожай: https://superagronom.com/news/23979-tsini-na-zerno-v-ukrayini-na-30-listopada-scho-po-sonyashniku-kukurudzi-pshenitsi-soyi-ta-ripaku; інші параметри ASSUMPTION: ігровий баланс."
   },
   {
     "id": "C-08",
@@ -23,8 +25,10 @@
     "protectionSkus": ["SKU-43", "SKU-44"],
     "targetMoisturePct": 12,
     "storageMonths": 18,
-    "basePriceUahPerTon": 16900,
+    "basePriceUahPerTon": 16997,
     "seedSku": "SKU-05",
-    "seedPriceUahPerTon": 32000
+    "seedPriceUahPerTon": 32000,
+    "seedPriceSource": "ASSUMPTION: збережено попередню ігрову ціну, актуальне джерело ціни насіння сої не знайдено",
+    "source": "Насіння ASSUMPTION: актуальне джерело не знайдено; врожай: https://my.ua/news/cluster/2026-12-02-ctalo-vidomo-iak-zminilisia-tsini-na-zernovi-ta-oliini-kulturi; інші параметри ASSUMPTION: ігровий баланс."
   }
 ]

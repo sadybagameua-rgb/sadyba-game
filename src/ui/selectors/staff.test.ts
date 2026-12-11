@@ -5,6 +5,21 @@ import { selectStaff, selectHireOffers } from './staff';
 import { executeCommand } from '../../core/engine';
 
 describe('селектор персоналу', () => {
+  it('показує доступні дії для прохання та заяви', () => {
+    const state = createStaffedState();
+    const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
+    worker.raise = { requestedSalaryUah: 30000, sinceMinute: state.gameMinute };
+    let member = selectStaff(state).members.find((item) => item.workerId === worker.workerId)!;
+    expect(member.raise?.daysLeft).toBe(7);
+    expect(member.raise?.grant.enabled).toBe(true);
+    expect(member.raise?.decline.enabled).toBe(true);
+    worker.raise = null;
+    worker.notice = { reason: 'PAY', untilMinute: state.gameMinute + 14 * 1440 };
+    member = selectStaff(state).members.find((item) => item.workerId === worker.workerId)!;
+    expect(member.notice?.retain?.enabled).toBe(true);
+    worker.notice.reason = 'OVERLOAD';
+    expect(selectStaff(state).members.find((item) => item.workerId === worker.workerId)?.notice?.retain).toBeNull();
+  });
   it('підсумовує фонд, зарплату й наступну виплату', () => {
     const state = createStaffedState();
     const view = selectStaff(state);

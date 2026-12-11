@@ -1,17 +1,15 @@
 import { assumptions } from './config';
+import { isRainBlocked, weatherForDate } from './weather';
+import { createInitialMarket } from './market';
 import type { WorldState } from './types';
 import type { OblastId } from '../data/fields/schema';
 
 export const INITIAL_SEASON_YEAR = 2026;
 
 export function createInitialState(seed = 20260301, startOblastId: OblastId = 'UA-32'): WorldState {
-  let value = seed >>> 0;
-  value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
-  value = (Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0);
-  const deterministicWeather = (value ^ (value >>> 16)) & 1;
-
+  const weatherDay = weatherForDate(seed, startOblastId, assumptions.newGameStartDate);
   return {
-    schemaVersion: 38,
+    schemaVersion: 39,
     catalog: {
       generatorVersion: 'fieldgen-2',
       worldSeed: `sadyba-ua-v1:${seed}`,
@@ -22,8 +20,10 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     unlockedRegions: ['R-01'],
     developmentStage: 1,
     deliveredTonsTotal: 0,
-    gameMinute: 7 * 60,
-    calendarDate: '2026-03-01',
+    gameMinute: 0,
+    legacyPriceTransition: null,
+    market: createInitialMarket(),
+    calendarDate: assumptions.newGameStartDate,
     isPaused: false,
     timeScale: 1,
     lastRealTimestamp: 0,
@@ -39,6 +39,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
       soilAnalyzed: false,
       humusPct: assumptions.initialHumusPct,
       moisturePct: assumptions.initialMoisturePct,
+      waterMm: Number((assumptions.initialMoisturePct / 100 * assumptions.soilWaterCapacityMm).toFixed(2)),
       npk: { n: 0, p: 0, k: 0 },
       cropId: null,
       stage: 'FALLOW',
@@ -69,7 +70,8 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     }],
     nextScheduledEventSequence: 1,
     seasonYear: INITIAL_SEASON_YEAR,
-    weather: deterministicWeather === 0 ? 'CLEAR' : 'RAIN',
+    weather: isRainBlocked(weatherDay) ? 'RAIN' : 'CLEAR',
+    weatherDay,
     unlockedUiTabs: ['UI-01', 'UI-02', 'UI-03', 'UI-09', 'UI-12'],
     eventLog: ['Господарство створено: Лісостеп, 1 березня 2026 року.'],
     seed,

@@ -1,10 +1,11 @@
 import { APP_SECTIONS, getSectionFromHash, type SectionId } from '../router';
+import type { WorldState } from '../../core/types';
 
 export type SectionStatus = 'ready' | 'soon' | 'transitional';
 export const NAV_ORDER = ['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'tvaryny', 'roslyny', 'komora', 'bazar', 'budivli', 'dovidka'] as const satisfies readonly SectionId[];
 export const SECTION_STATUS: Record<SectionId, SectionStatus> = {
   mapa: 'ready', polya: 'ready', tekhnika: 'ready', pratsivnyky: 'ready',
-  tvaryny: 'soon', roslyny: 'soon', komora: 'soon', bazar: 'soon', budivli: 'soon', dovidka: 'soon',
+  tvaryny: 'soon', roslyny: 'soon', komora: 'soon', bazar: 'ready', budivli: 'soon', dovidka: 'soon',
   dvir: 'transitional', rada: 'transitional', meriia: 'transitional',
 };
 
@@ -12,6 +13,10 @@ export interface NavItemView { id: SectionId; label: string; status: SectionStat
 export interface SectionStubView { id: SectionId; eyebrow: string; title: string; hint: string; roadmap: string }
 
 const labels = Object.fromEntries(APP_SECTIONS.map(({ id, label }) => [id, label])) as Record<SectionId, string>;
+export function selectNavAttention(state: WorldState): Partial<Record<SectionId, number>> {
+  const count = state.workers.filter((worker) => worker.raise !== null || worker.notice !== null).length;
+  return count ? { pratsivnyky: count } : {};
+}
 
 export function selectNavigation(hash: string): NavItemView[] {
   const active = getSectionFromHash(hash);

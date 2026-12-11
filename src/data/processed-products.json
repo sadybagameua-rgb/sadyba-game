@@ -3,14 +3,14 @@
     "skuCode": "SKU-74",
     "name": "Олія соєва сира",
     "unit": "т",
-    "priceUahPerTon": 50000,
-    "assumption": "ASSUMPTION"
+    "priceUahPerTon": 58900,
+    "assumption": "SOURCE"
   },
   {
     "skuCode": "SKU-75",
     "name": "Шрот соєвий",
     "unit": "т",
-    "priceUahPerTon": 19000,
-    "assumption": "ASSUMPTION"
+    "priceUahPerTon": 21000,
+    "assumption": "SOURCE"
   }
 ]

@@ -58,7 +58,7 @@ async function clickRegion(page: Page, id: string): Promise<void> {
 }
 
 async function savedState(page: Page): Promise<ReturnType<typeof createInitialState> | null> {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v38'));
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v39'));
   return text === null ? null : JSON.parse(text).state as ReturnType<typeof createInitialState>;
 }
 
@@ -88,7 +88,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       const svg = page.locator('.mapa-svg');
@@ -134,7 +134,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
@@ -161,7 +161,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       const point = await page.locator('.mapa-svg').evaluate((svg) => {
@@ -195,7 +195,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const button = page.locator('[data-region-pick="UA-46"]');
       await button.click();
@@ -209,7 +209,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
@@ -255,7 +255,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
@@ -324,7 +324,7 @@ describe('інтерактивна мапа', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       const save = await serializeSave(createInitialState(42, 'UA-05'));
-      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v38', value), save);
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();
       await clickRegion(page, 'UA-05');
@@ -359,7 +359,7 @@ describe('інтерактивна мапа', () => {
       const t4 = catalog.find((field) => field.oblastId === 'UA-05' && field.tier === 'T4')!;
       const rentCost = firstT1.rentRef!.totalUahYear!;
       await page.addInitScript((value) => {
-        if (!localStorage.getItem('sadyba.save.v38')) localStorage.setItem('sadyba.save.v38', value);
+        if (!localStorage.getItem('sadyba.save.v39')) localStorage.setItem('sadyba.save.v39', value);
       }, await serializeSave(initial));
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor();

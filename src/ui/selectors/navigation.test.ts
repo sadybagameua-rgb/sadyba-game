@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getSectionFromHash } from '../router';
-import { NAV_ORDER, selectNavigation, selectSectionStub } from './navigation';
+import { NAV_ORDER, selectNavAttention, selectNavigation, selectSectionStub } from './navigation';
+import { createInitialState } from '../../core/initialState';
+import { makeWorker } from '../../testUtils/workerFixture';
 
 describe('навігація v2', () => {
   it('показує десять розділів у визначеному порядку', () => {
@@ -18,5 +20,12 @@ describe('навігація v2', () => {
     expect(selectSectionStub('rada')?.roadmap).toBe('Перехідний розділ');
     expect(selectSectionStub('roslyny')?.roadmap).toBe('Епік (f)');
     expect(selectSectionStub('polya')).toBeNull();
+    expect(selectSectionStub('bazar')).toBeNull();
+  });
+  it('показує увагу, коли працівник очікує відповіді', () => {
+    const state = createInitialState();
+    expect(selectNavAttention(state)).toEqual({});
+    state.workers = [makeWorker({ workerId: 'w1', specialtyId: 'S-01', raise: { requestedSalaryUah: 30000, sinceMinute: 0 } })];
+    expect(selectNavAttention(state)).toEqual({ pratsivnyky: 1 });
   });
 });

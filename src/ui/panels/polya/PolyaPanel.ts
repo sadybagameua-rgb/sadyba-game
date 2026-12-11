@@ -3,6 +3,7 @@ import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { activeFieldMachineTask, isFieldCropId } from '../../fieldConstants';
 import { formatGameDateTime, formatMoney } from '../../format';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
+import { formatRain, formatTemperature, selectHomeWeather } from '../../selectors/weather';
 import { renderFieldPlan } from './renderFieldPlan';
 import { renderFieldProgress } from './renderFieldProgress';
 import { renderFieldWorks } from './renderFieldWorks';
@@ -145,7 +146,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     ['Вікно сівби', `${formatWindowDate(field.crop.sowingWindow.start)} — ${formatWindowDate(field.crop.sowingWindow.end)}`],
     ['Вікно жнив', `${formatWindowDate(field.crop.harvestWindow.start)} — ${formatWindowDate(field.crop.harvestWindow.end)}`],
     ['Норма висіву', `${formatNumber(field.crop.seedRateKgPerHa)} кг/га`],
-    ['Ціна за тонну', `${formatMoney(field.crop.basePriceUahPerTon)} / т`],
+    ['Ринкова ціна сьогодні', `${formatMoney(field.crop.marketPriceUahPerTon)} / т`],
     ['Цільова вологість', formatPercent(field.crop.targetMoisturePct)],
     ['Зберігання', `${formatNumber(field.crop.storageMonths)} міс.`],
   ] : [
@@ -175,7 +176,8 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
           <h2>Ґрунт</h2>
           <dl>${renderStateRows([
     ['Гумус', formatPercent(field.humusPct)],
-    ['Вологість', formatPercent(field.moisturePct)],
+    ['Вологість', field.moistureText ?? '—'],
+    ['Погода сьогодні', `${selectHomeWeather(state).label} · ${formatTemperature(state.weatherDay.tMaxC)} / ${formatTemperature(state.weatherDay.tMinC)} · ${formatRain(state.weatherDay.rainMm)}`],
     ['N', field.npk ? formatNumber(field.npk.n) : '—'],
     ['P', field.npk ? formatNumber(field.npk.p) : '—'],
     ['K', field.npk ? formatNumber(field.npk.k) : '—'],

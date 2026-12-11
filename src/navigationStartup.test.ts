@@ -5,7 +5,7 @@ import { serializeSave } from './core/save';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
-const key = 'sadyba.save.v38';
+const key = 'sadyba.save.v39';
 let server: ViteDevServer;
 let browser: Browser;
 let url: string;
@@ -135,7 +135,7 @@ describe('навігація v2 та налаштування', () => {
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
       await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull();
       const state = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key))!).state;
-      expect(state.schemaVersion).toBe(38);
+      expect(state.schemaVersion).toBe(39);
       expect(state).not.toHaveProperty('seasonComplete');
       expect(state.workers.every((worker: { hiredAtMinute: number }) => worker.hiredAtMinute === 0)).toBe(true);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v37'))).toBe(legacy);

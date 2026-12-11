@@ -19,6 +19,7 @@ export function messageForCode(code: string): string {
     WORKER_EXHAUSTED: 'Працівник втомився: потрібен відпочинок до наступної доби.',
     WORKER_TRAINING: 'Працівник на навчанні.',
     GRADE_MAX: 'Досягнуто найвищого розряду.',
+    NO_RAISE_REQUEST: 'Немає запиту на підвищення від цього працівника.',
     ROUTE_LOCKED: 'Спочатку відкрийте потрібний рівень розвитку та регіон.',
     FREIGHT_TRUCK_REQUIRED: 'Для цього рейсу потрібна справна вантажівка M-22.',
     DRIVER_REQUIRED: 'Найміть водія вантажного транспорту S-04.',

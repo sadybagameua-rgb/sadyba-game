@@ -10,7 +10,57 @@ import processedProductData from './processed-products.json';
 import regionData from './regions.json';
 import routeData from './routes.json';
 import developmentStageData from './development-stages.json';
-import type { AnimalId, MachineId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
+import marketData from './market.json';
+import climateData from './climate.json';
+import type { AnimalId, MachineId, MarketId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
+
+export const MARKET_IDS = ['C-03', 'C-08', 'SKU-55', 'SKU-60', 'SKU-64', 'SKU-74', 'SKU-75'] as const satisfies readonly MarketId[];
+const marketEntrySchema = z.strictObject({
+  id: z.enum(MARKET_IDS),
+  kind: z.enum(['crop', 'fuel', 'feed', 'eggs', 'oil', 'meal']),
+  unit: z.string().min(1),
+  seedPriceUah: z.number().positive(),
+  minMultiplier: z.number().positive().lt(1),
+  maxMultiplier: z.number().gt(1),
+  dailySigma: z.number().positive(),
+  observedBounds: z.strictObject({
+    min: z.number().positive(), max: z.number().positive(), source: z.string().min(1),
+  }).optional(),
+  season: z.strictObject({ amplitude: z.number().min(0).max(0.3), troughMonthDay: z.string().regex(/^\d{2}-\d{2}$/) }).nullable(),
+  source: z.string().min(1),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  assumption: z.literal(false),
+  depthUnits: z.number().positive(),
+});
+export const marketEntries = z.array(marketEntrySchema).parse(marketData.entries);
+export type MarketEntry = z.infer<typeof marketEntrySchema>;
+export function getMarketEntry(id: MarketId): MarketEntry {
+  const entry = marketEntries.find((item) => item.id === id);
+  if (!entry) throw new Error(`UNKNOWN_MARKET_ENTRY:${id}`);
+  return entry;
+}
+
+const climateStationSchema = z.strictObject({
+  oblastId: z.string().regex(/^UA-\d{2}$/),
+  station: z.string().min(1),
+  source: z.string().min(1),
+  latDeg: z.number().min(-90).max(90),
+  period: z.string().min(1),
+  periodAssumed: z.literal(true).optional(),
+  tMaxC: z.array(z.number()).length(12),
+  tMinC: z.array(z.number()).length(12),
+  precipMm: z.array(z.number().nonnegative()).length(12),
+}).refine((station) => station.tMaxC.every((max, index) => max > station.tMinC[index]!));
+const climateSchema = z.strictObject({
+  source: z.string().min(1), asOf: z.string().min(1), note: z.string().min(1),
+  stations: z.array(climateStationSchema).length(27),
+}).refine(({ stations }) => new Set(stations.map((station) => station.oblastId)).size === stations.length);
+export const climateStations = climateSchema.parse(climateData).stations;
+export function getClimate(oblastId: string) {
+  const station = climateStations.find((item) => item.oblastId === oblastId);
+  if (!station) throw new Error(`CLIMATE_MISSING:${oblastId}`);
+  return station;
+}
 
 const cropSchema = z.object({
   id: z.enum(['C-03', 'C-08']),
@@ -25,6 +75,8 @@ const cropSchema = z.object({
   basePriceUahPerTon: z.number().positive(),
   seedSku: z.string().regex(/^SKU-\d{2}$/),
   seedPriceUahPerTon: z.number().positive(),
+  seedPriceSource: z.string().min(1),
+  source: z.string().min(1),
 });
 
 export const cropCatalog = z.array(cropSchema).parse(cropData);
@@ -68,6 +120,7 @@ const resourceSchema = z.object({
   name: z.string().min(1),
   unit: z.string().min(1),
   priceUah: z.number().positive(),
+  source: z.string().min(1),
 });
 
 const animalSchema = z.object({
@@ -94,7 +147,7 @@ const processedProductSchema = z.object({
   name: z.string().min(1),
   unit: z.string().min(1),
   priceUahPerTon: z.number().positive(),
-  assumption: z.literal('ASSUMPTION'),
+  assumption: z.enum(['SOURCE', 'ASSUMPTION']),
 });
 
 const processingRecipeSchema = z.object({

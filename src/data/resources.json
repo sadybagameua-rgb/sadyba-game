@@ -1,6 +1,6 @@
 [
-  { "id": "SKU-55", "name": "Дизельне паливо (ДП)", "unit": "л", "priceUah": 56 },
-  { "id": "SKU-59", "name": "Вода технічна / для напування", "unit": "м³", "priceUah": 45 },
-  { "id": "SKU-60", "name": "Комбікорм збалансований гранульований", "unit": "т", "priceUah": 11800 },
-  { "id": "SKU-64", "name": "Яйця курячі харчові", "unit": "1000 шт", "priceUah": 4200 }
+  { "id": "SKU-55", "name": "Дизельне паливо (ДП)", "unit": "л", "priceUah": 92.91, "source": "https://index.minfin.com.ua/ua/markets/fuel/2026-12/ станом на 10.12.2026" },
+  { "id": "SKU-59", "name": "Вода технічна / для напування", "unit": "м³", "priceUah": 20.36, "source": "ASSUMPTION: тариф Києва як єдиний ігровий орієнтир, без водовідведення; https://index.minfin.com.ua/ua/tariff/water/deal/2026/ з 01.01.2026" },
+  { "id": "SKU-60", "name": "Комбікорм збалансований гранульований", "unit": "т", "priceUah": 17900, "source": "https://kombikorm.org/api/download-price/6/2 від 02.10.2026, новішого джерела не знайдено" },
+  { "id": "SKU-64", "name": "Яйця курячі харчові", "unit": "1000 шт", "priceUah": 3500, "source": "https://rv.gov.ua/ станом на 06.11.2026; відпускна ціна 3,50 грн/шт за джерелом ринку" }
 ]

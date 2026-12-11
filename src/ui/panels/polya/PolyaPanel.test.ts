@@ -199,7 +199,7 @@ describe('каркас панелі «Поля»', () => {
     expect(statePanel).toContain('<dt>Вікно сівби</dt>\n      <dd>05.03 — 20.04</dd>');
     expect(statePanel).toContain(`<dt>Вікно жнив</dt>\n      <dd>15.07 — 20.08</dd>`);
     expect(statePanel).toContain(`<dt>Норма висіву</dt>\n      <dd>${crop.seedRateKgPerHa} кг/га</dd>`);
-    expect(statePanel).toContain(`<dt>Ціна за тонну</dt>\n      <dd>${formatMoney(crop.basePriceUahPerTon)} / т</dd>`);
+    expect(statePanel).toContain(`<dt>Ринкова ціна сьогодні</dt>\n      <dd>${formatMoney(field.crop!.marketPriceUahPerTon)} / т</dd>`);
     expect(statePanel).toContain(`<dt>Цільова вологість</dt>\n      <dd>${crop.targetMoisturePct} %</dd>`);
     expect(statePanel).toContain(`<dt>Зберігання</dt>\n      <dd>${crop.storageMonths} міс.</dd>`);
     expect(statePanel).not.toContain('ASSUMPTION');

@@ -10,6 +10,7 @@ import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/m
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from '../../../core/parcels';
+import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { Command } from '../../../core/types';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapView, type Point, type PointPair } from '../../selectors/mapView';
@@ -126,7 +127,9 @@ function renderDetails(): string {
   const catalog = selectFieldCatalog(state);
   const summary = selectOblastFieldSummary(state, catalog, selectedId);
   const refs = selectOblastLandRefs(selectedId);
+  const weather = selectOblastWeather(state, selectedId);
   return `<h2>${escapeHtml(details.name)}</h2>${details.isStart ? `<div class="mapa-start-badge-row">${renderBadge('Стартова область', 'pause-badge mapa-start-badge')}</div>` : ''}
+    <section data-oblast-weather="${escapeHtml(selectedId)}"><p><strong>Погода сьогодні · ${escapeHtml(weather.stationName)}</strong> · ${weather.label} · ${formatTemperature(weather.tMaxC)} / ${formatTemperature(weather.tMinC)} · ${formatRain(weather.rainMm)} · ${weather.normalLine} · (припущення) ${weather.isHome ? renderBadge('Ваша область', 'pause-badge') : ''}</p></section>
     <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
     <p title="${escapeHtml(`${refs.price.source}, ${refs.price.asOf}`)}">Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
     <p title="${escapeHtml(`${refs.rent.source}, ${refs.rent.asOf}`)}">Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>`;

@@ -1,0 +1,35 @@
+[
+  {
+    "crop": "Пшениця озима",
+    "unit": "грн/т",
+    "minimum": 12500,
+    "source": "https://tdagrotrade.com.ua/tsiny/ — прайс насіння 2026, перевірено 06.12.2026; ціна від, залежить від сорту та партії"
+  },
+  {
+    "crop": "Ячмінь ярий",
+    "unit": "грн/т",
+    "minimum": 14700,
+    "source": "https://tdagrotrade.com.ua/tsiny/ — прайс насіння 2026, перевірено 06.12.2026; ціна від, залежить від сорту та партії"
+  },
+  {
+    "crop": "Кукурудза",
+    "unit": "грн/посівну одиницю",
+    "minimum": 1800,
+    "maximum": 3500,
+    "source": "https://pulse-agro.com/tsina-nasinnya-kukurudzy-na-1-ga/ — 01.10.2026; одиниця містить 80000 насінин"
+  },
+  {
+    "crop": "Соняшник",
+    "unit": "грн/посівну одиницю",
+    "minimum": 2800,
+    "maximum": 3800,
+    "source": "https://agro7trade.com.ua/files/prais-agro7trade-2026.pdf — прайс з 19.10.2026; одиниця містить 150000 насінин"
+  },
+  {
+    "crop": "Ріпак озимий",
+    "unit": "грн/посівну одиницю",
+    "minimum": 9475,
+    "maximum": 9787,
+    "source": "https://sac-agro.com.ua/catalog/seed-winter-rapeseed/brand-pioneer — пропозиції перевірено 05.12.2026; дата затвердження не вказана"
+  }
+]

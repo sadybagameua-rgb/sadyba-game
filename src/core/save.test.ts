@@ -3,6 +3,8 @@ import { createInitialState } from './initialState';
 import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { makeWorker } from '../testUtils/workerFixture';
+import { executeCommand } from './engine';
+import { marketPrice } from './market';
 
 async function checksum(envelope: { state: unknown; checksumSha256: string }): Promise<string> {
   const payload = JSON.stringify({ ...envelope, checksumSha256: '' });
@@ -11,6 +13,61 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('доповнює погоду та воду в проміжному збереженні v39', async () => {
+    const state = createInitialState(42);
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown> & { field: Record<string, unknown> }; checksumSha256: string;
+    };
+    delete envelope.state.weatherDay;
+    delete envelope.state.field.waterMm;
+    envelope.checksumSha256 = await checksum(envelope);
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.weatherDay).toEqual(state.weatherDay);
+    expect(restored.field.waterMm).toBe(48);
+  });
+  it.each([38, 39])('відкриває v%i без полів настрою і зберігає дані працівника', async (version) => {
+    const initial = createInitialState(42);
+    initial.workers = [makeWorker({ workerId: 'w1', specialtyId: 'S-01', monthlySalaryUah: 24000, workedHours: 100 })];
+    const envelope = JSON.parse(await serializeSave(initial)) as {
+      state: Record<string, unknown> & { workers: Record<string, unknown>[] }; checksumSha256: string;
+    };
+    envelope.state.schemaVersion = version;
+    if (version === 38) delete envelope.state.market;
+    for (const key of ['moodPct', 'overloadDays', 'underpaidDays', 'raise', 'notice', 'nextRaiseMinute']) delete envelope.state.workers[0]![key];
+    envelope.checksumSha256 = await checksum(envelope);
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.workers[0]).toMatchObject({ workerId: 'w1', workedHours: 100, moodPct: 70, overloadDays: 0, underpaidDays: 0, raise: null, notice: null, nextRaiseMinute: 0 });
+  });
+  it('відкриває v38 на поточну дату, продовжує гру і зберігає ринок', async () => {
+    const initial = createInitialState(42);
+    const advanced = executeCommand(initial, {
+      commandKey: 'ДОБИ', commandType: 'ADVANCE_TIME',
+      payload: { minutes: 3 * 1440 }, issuedAtGameMinute: initial.gameMinute,
+    });
+    expect(advanced.ok).toBe(true);
+    const envelope = JSON.parse(await serializeSave(advanced.state)) as {
+      state: Record<string, unknown>; checksumSha256: string;
+    };
+    envelope.state.schemaVersion = 38;
+    delete envelope.state.market;
+    delete envelope.state.legacyPriceTransition;
+    envelope.checksumSha256 = await checksum(envelope);
+    const restored = await deserializeSave(JSON.stringify(envelope));
+    expect(restored.schemaVersion).toBe(39);
+    expect(restored.calendarDate).toBe(advanced.state.calendarDate);
+    expect(restored.balance).toEqual(advanced.state.balance);
+    expect(restored.market.dayIndex).toBe(3);
+    expect(restored.market.prices['SKU-55']).toBe(92.91);
+    expect(marketPrice(restored, 'SKU-55')).toBe(56);
+    const next = executeCommand(restored, {
+      commandKey: 'ЩЕ-ДОБА', commandType: 'ADVANCE_TIME',
+      payload: { minutes: 1440 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(next.ok).toBe(true);
+    expect(next.state.market.dayIndex).toBe(4);
+    expect(await deserializeSave(await serializeSave(next.state))).toEqual(next.state);
+  });
+
   it.each([37, 36, 35])('мігрує працівників v%i та відкидає прапорець сезону', async (version) => {
     const state = createInitialState();
     state.workers = [
@@ -32,8 +89,8 @@ describe('каталог у збереженні', () => {
     envelope.checksumSha256 = await checksum(envelope);
     const text = JSON.stringify(envelope);
     const storage = { getItem: (key: string) => key === 'sadyba.save.v37' ? text : null };
-    const migrated = await deserializeSave(readStoredSave(storage, 'sadyba.save.v38', ['sadyba.save.v37'])!);
-    expect(migrated.schemaVersion).toBe(38);
+    const migrated = await deserializeSave(readStoredSave(storage, 'sadyba.save.v39', ['sadyba.save.v37'])!);
+    expect(migrated.schemaVersion).toBe(39);
     expect(migrated).not.toHaveProperty('seasonComplete');
     expect(migrated.workers).toHaveLength(2);
     expect(migrated.workers.every((worker) => worker.hiredAtMinute === 0 && worker.workedHours === 0 && worker.fatiguePct === 0 && worker.training === null)).toBe(true);
@@ -64,18 +121,18 @@ describe('каталог у збереженні', () => {
     const original = JSON.stringify(envelope);
     const values = new Map<string, string>([['sadyba.save.v36', original]]);
     const storage = { getItem: (key: string) => values.get(key) ?? null };
-    const saved = readStoredSave(storage, 'sadyba.save.v38', ['sadyba.save.v37', 'sadyba.save.v36']);
+    const saved = readStoredSave(storage, 'sadyba.save.v39', ['sadyba.save.v37', 'sadyba.save.v36']);
 
     expect(saved).toBe(original);
     expect(await deserializeSave(saved!)).toMatchObject({
-      schemaVersion: 38,
+      schemaVersion: 39,
       catalog: { worldSeed: 'sadyba-ua-v1:migration:42' },
     });
     expect(values.get('sadyba.save.v36')).toBe(original);
-    expect(values.has('sadyba.save.v38')).toBe(false);
+    expect(values.has('sadyba.save.v39')).toBe(false);
   });
 
-  it('мігрує v36 до v38 з детермінованою конфігурацією каталогу', async () => {
+  it('мігрує v36 до v39 з детермінованою конфігурацією каталогу', async () => {
     const state = createInitialState(42);
     state.scheduledEvents[0]!.eventId = 'CUSTOM-DAILY';
     state.scheduledEvents[0]!.sequence = 7;
@@ -89,7 +146,7 @@ describe('каталог у збереженні', () => {
     envelope.checksumSha256 = await checksum(envelope);
 
     const migrated = await deserializeSave(JSON.stringify(envelope));
-    expect(migrated.schemaVersion).toBe(38);
+    expect(migrated.schemaVersion).toBe(39);
     expect(migrated.scheduledEvents).toEqual(state.scheduledEvents);
     expect(migrated.nextScheduledEventSequence).toBe(8);
     expect(migrated.catalog).toEqual({
