@@ -196,7 +196,7 @@ describe('економічний баланс першого циклу', () => 
     const noAnalysisFertilizer = noAnalysis.lines.filter((line) => line.category === 'FERTILIZER')
       .reduce((sum, line) => sum + line.amountUah, 0);
     expect(soy.profitUah - actualNoAnalysisProfit)
-      .toBe(noAnalysisFertilizer - analyzedFertilizer - assumptions.soilAnalysisCostUah);
+      .toBeCloseTo(noAnalysisFertilizer - analyzedFertilizer - assumptions.soilAnalysisCostUah, 2);
 
     expect(selectCropForecast(kyiv, 'FIELD-01', 'C-03').profitUah).toBeLessThan(0);
     expect(selectCropForecast(fullCareState('UA-51'), 'FIELD-01', 'C-03').profitUah).toBeGreaterThan(0);
@@ -211,7 +211,7 @@ describe('економічний баланс першого циклу', () => 
     const noHerbicideProfit = Number((forecast.revenueUah * 0.75
       - (forecast.costsUah - herbicideCost - sprayService)).toFixed(2));
     expect(forecast.profitUah - noHerbicideProfit)
-      .toBe(Number((forecast.revenueUah * 0.25 - herbicideCost - sprayService).toFixed(2)));
+      .toBeCloseTo(Number((forecast.revenueUah * 0.25 - herbicideCost - sprayService).toFixed(2)), 2);
     expect(Number((forecast.revenueUah * 0.6 - forecast.costsUah).toFixed(2))).toBeLessThan(0);
   });
 
