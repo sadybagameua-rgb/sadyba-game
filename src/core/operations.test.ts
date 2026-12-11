@@ -1,23 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createStartField } from './fields';
 import { quoteOperation } from './operations';
-import { createInitialState } from './initialState';
-import type { WorldStateV40 } from './types';
+import { createInitialStateV40 } from './initialStateV40';
+import { assumptions } from './config';
 
 function quoteState() {
-  const legacy = createInitialState(20260301, 'UA-32');
-  const field = createStartField('UA-32');
+  const state = createInitialStateV40(20260301, 'UA-32');
+  const field = state.fields[0]!;
   field.tenure = 'LEASED';
-  return {
-    ...legacy,
-    fields: [field],
-    activeTasks: [],
-    inputs: {
-      'SKU-02': { quantity: 0, valueUah: 0 }, 'SKU-05': { quantity: 0, valueUah: 0 },
-      'FERT-AN': { quantity: 0, valueUah: 0 }, 'FERT-TSP': { quantity: 0, valueUah: 0 },
-      'FERT-MOP': { quantity: 0, valueUah: 0 }, 'HERB-01': { quantity: 0, valueUah: 0 },
-    },
-  } as unknown as WorldStateV40;
+  field.leaseUntilMinute = state.gameMinute + assumptions.parcelRentTermGameMinutes;
+  return state;
 }
 
 describe('оцінка польових операцій', () => {
@@ -25,8 +16,10 @@ describe('оцінка польових операцій', () => {
     const state = quoteState();
     const field = state.fields[0]!;
     field.tenure = 'NONE';
+    field.leaseUntilMinute = null;
     expect(quoteOperation(state, field.fieldId, 'TILL', 'CONTRACTOR').code).toBe('FIELD_NOT_RENTED');
     field.tenure = 'LEASED';
+    field.leaseUntilMinute = state.gameMinute + assumptions.parcelRentTermGameMinutes;
     const quote = quoteOperation(state, field.fieldId, 'TILL', 'CONTRACTOR');
     expect(quote.ok).toBe(true);
     expect(quote.feeUah).toBeGreaterThan(0);
