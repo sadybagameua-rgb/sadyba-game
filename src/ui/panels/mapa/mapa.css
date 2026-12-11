@@ -9,7 +9,7 @@
   pointer-events: none;
 }
 
-.mapa-stage .sr-only {
+#mapa-panel .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
