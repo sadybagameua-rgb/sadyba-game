@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { createInitialState } from './core/initialState';
-import { serializeSave } from './core/save';
+import { createInitialStateV40 } from './core/initialStateV40';
+import { serializeSaveV40 } from './core/save';
 import { getFreePort } from './testUtils/freePort';
 
 const saveKey = 'sadyba.save.v40';
@@ -47,7 +47,7 @@ describe('запуск із відкладеним каталогом', () => {
     const page = await browser.newPage();
     try {
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: saveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       const warnings: string[] = [];
@@ -75,7 +75,7 @@ describe('запуск із відкладеним каталогом', () => {
     const page = await browser.newPage();
     try {
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: saveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       let retryUrl = '';
@@ -104,9 +104,9 @@ describe('запуск із відкладеним каталогом', () => {
   it('вимикає наступні збереження, якщо каталог не пройшов валідацію', async () => {
     const page = await browser.newPage();
     try {
-      const state = createInitialState();
+      const state = createInitialStateV40();
       state.catalog.parcels['UA-30-F9999'] = { mode: 'owned', since: 0 };
-      const initialSave = await serializeSave(state);
+      const initialSave = await serializeSaveV40(state);
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
       const errors: string[] = [];
       page.on('console', (message) => {
@@ -129,7 +129,7 @@ describe('запуск із відкладеним каталогом', () => {
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
     try {
-      const initialSave = await serializeSave(createInitialState());
+      const initialSave = await serializeSaveV40(createInitialStateV40());
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
       let requested = false;
       await page.addInitScript(() => {

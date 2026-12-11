@@ -24,7 +24,10 @@ describe('відтворення каталогу із сейва', () => {
 
   it('відхиляє дельту невідомої ділянки', () => {
     const state = createInitialState();
+    const initial = selectFieldCatalog(state);
     state.catalog.parcels['UA-30-F9999'] = { mode: 'owned', since: 0 };
     expect(() => selectFieldCatalog(state)).toThrow('FIELD_CATALOG_UNKNOWN_PARCEL:UA-30-F9999');
+    delete state.catalog.parcels['UA-30-F9999'];
+    expect(selectFieldCatalog(state)).toBe(initial);
   });
 });

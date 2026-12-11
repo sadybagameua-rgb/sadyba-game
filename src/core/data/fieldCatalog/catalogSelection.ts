@@ -28,7 +28,7 @@ export function selectFieldCatalog(state: Pick<WorldState, 'catalog'>): readonly
   const parcelKey = JSON.stringify(parcels);
   if (cachedParcels !== parcelKey) {
     const deltas = new Map(Object.entries(parcels));
-    cachedSelection = Object.freeze(cachedCatalog.map((field) => {
+    const selection = Object.freeze(cachedCatalog.map((field) => {
       const delta = deltas.get(field.id);
       if (!delta) return field;
       deltas.delete(field.id);
@@ -36,6 +36,7 @@ export function selectFieldCatalog(state: Pick<WorldState, 'catalog'>): readonly
     }));
     const unknownParcelId = deltas.keys().next().value;
     if (unknownParcelId) throw new Error(`FIELD_CATALOG_UNKNOWN_PARCEL:${unknownParcelId}`);
+    cachedSelection = selection;
     cachedParcels = parcelKey;
   }
   return cachedSelection;
