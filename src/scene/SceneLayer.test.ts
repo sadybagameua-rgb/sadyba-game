@@ -147,7 +147,7 @@ describe('SceneLayer lifecycle', () => {
   it('stops while hidden or paused and resumes without accumulating loops', () => {
     layer.mountOnce(canvas as unknown as HTMLCanvasElement);
     tick(0);
-    expect(frames.size).toBe(1);
+    expect(frames.size).toBe(0);
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
     expect(frames.size).toBe(0);
@@ -165,7 +165,7 @@ describe('SceneLayer lifecycle', () => {
     expect(frames.size).toBe(1);
   });
 
-  it('renders only on events with reduced motion and caps mobile frames', () => {
+  it('renders only on events with or without reduced motion and caps mobile frames', () => {
     motion.matches = true;
     layer.setQuality('mobile');
     layer.mountOnce(canvas as unknown as HTMLCanvasElement);
@@ -182,7 +182,9 @@ describe('SceneLayer lifecycle', () => {
     tick(50);
     tick(66);
     tick(84);
-    expect(rendererMocks.instances[0]!.render).toHaveBeenCalledTimes(4);
+    expect(rendererMocks.instances[0]!.render).toHaveBeenCalledTimes(3);
+    expect(layer.framesRendered).toBe(3);
+    expect(frames.size).toBe(0);
   });
 
   it('only creates the non-interactive performance overlay when requested and removes it', () => {
@@ -200,6 +202,7 @@ describe('SceneLayer lifecycle', () => {
     expect(renderer.info.autoReset).toBe(false);
     tick(0);
     expect(overlay.textContent).toMatch(/FPS — · Frame [\d.]+ ms CPU · Calls 2/);
+    layer.update({ field: state.field, weather: 'CLEAR' });
     tick(500);
     expect(overlay.textContent).toMatch(/FPS 2\.0 · Frame [\d.]+ ms CPU · Calls 2/);
     layer.setQuality('mobile');

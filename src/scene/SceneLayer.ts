@@ -10,6 +10,7 @@ export interface SceneState {
 }
 
 export class SceneLayer {
+  framesRendered = 0;
   private canvas: HTMLCanvasElement | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
   private visuals: FarmVisuals | null = null;
@@ -236,9 +237,6 @@ export class SceneLayer {
       return;
     }
     const reduced = this.motion?.matches ?? false;
-    if (!reduced && !this.dragging && this.lastFrame !== null) {
-      this.azimuth += Math.min(time - this.lastFrame, 100) * 0.00002;
-    }
     this.lastFrame = time;
     const horizontal = this.distance * Math.cos(this.elevation);
     this.camera.position.set(
@@ -257,6 +255,7 @@ export class SceneLayer {
     } else {
       this.renderer.render(this.visuals.scene, this.camera);
     }
+    this.framesRendered += 1;
     if (this.perfOverlay) {
       if (!reduced) {
         if (this.perfStart === null) this.perfStart = time;
@@ -277,7 +276,6 @@ export class SceneLayer {
         this.updatePerfVisibility();
       }
     }
-    if (!reduced) this.schedule();
   };
 
   private onVisibilityChange = (): void => {
