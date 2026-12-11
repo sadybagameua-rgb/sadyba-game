@@ -147,6 +147,9 @@
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { max-height: 44px; padding-block: var(--space-xs); overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step { display: flex; align-items: center; overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3) { display: none; }
+@media (max-width: 1023px), (max-height: 500px) {
+  .app-shell:has(#mapa-sheet) .map-next-step { bottom: calc(46vh + var(--space-s)); }
+}
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);

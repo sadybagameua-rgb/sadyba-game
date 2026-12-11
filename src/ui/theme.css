@@ -6,6 +6,9 @@
   --color-map-field-owned: #b797ed;
   --color-map-field-busy: #ef806c;
   --color-map-field-selected: #fff1bd;
+  --map-yard-pin: var(--color-map-label);
+  --map-yard-pin-ring: var(--color-map-label-halo);
+  --map-yard-attention: var(--color-map-field-busy);
   --color-map-border: #f3ebd3;
   --color-map-selected: #e8b54a;
   --color-map-river: #83c7df;

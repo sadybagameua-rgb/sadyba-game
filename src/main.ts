@@ -321,6 +321,7 @@ function updateMap(): void {
         onMapSelect: () => {
           if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateToSection('mapa');
         },
+        onOpenFarm: () => { window.location.hash = '#/mapa/hospodarstvo'; },
         focusParcelId: sessionStorage.getItem(FOCUS_PARCEL_KEY),
         openField: (fieldId) => {
           selectedFieldId = fieldId;

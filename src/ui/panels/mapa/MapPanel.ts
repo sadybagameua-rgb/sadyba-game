@@ -11,6 +11,7 @@ import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/m
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
+import { selectYardPin } from '../../selectors/yardPin';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { WorldStateV40 } from '../../../core/types';
@@ -31,6 +32,7 @@ let downRect: DOMRect | null = null;
 let gestureView = view;
 let pinch: { view: MapView; points: PointPair } | null = null;
 let dragged = false;
+let downOnYard = false;
 let getWorldState: (() => WorldState) | null = null;
 let getWorldStateV40: (() => WorldStateV40) | null = null;
 let openField: ((fieldId: string) => void) | null = null;
@@ -46,7 +48,7 @@ const MAP_HINT_KEY = 'sadyba.ui.mapHintSeen';
 let hasInitialView = false;
 type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: string } | null };
 let pendingFieldsPanelState: FieldsPanelState | null = null;
-let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void } | null = null;
+let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void; openYard: () => void } | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 
 function suppressClickOutsideMap(event: MouseEvent): void {
@@ -118,7 +120,8 @@ function finishPointer(event: PointerEvent): void {
     if (rect.width > 0) {
       const world = screenToWorld(view, rect, point.x, point.y);
       guardNextClick();
-      active.select(pickRegion(map.regions, world.x, world.y, 22, pixelsPerMapUnit(active.svg)));
+      if (downOnYard) active.openYard();
+      else active.select(pickRegion(map.regions, world.x, world.y, 22, pixelsPerMapUnit(active.svg)));
       active.svg.focus({ preventScroll: true });
     }
   }
@@ -128,6 +131,7 @@ function finishPointer(event: PointerEvent): void {
   gestureView = view;
   if (down) dragged = true;
   else {
+    downOnYard = false;
     downRect = null;
     window.removeEventListener('pointermove', movePointer);
     window.removeEventListener('pointerup', finishPointer);
@@ -316,8 +320,18 @@ function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
     ? markerPath([selected], (tier) => (sizes.get(tier) ?? 1) * 1.5) : '');
 }
 
+export function renderYardPin(pin: ReturnType<typeof selectYardPin>): string {
+  const [x, y] = map.project(pin.anchor);
+  const label = [pin.label, ...pin.hints].join('. ');
+  return `<g class="mapa-yard" data-yard-pin data-yard-x="${x}" data-yard-y="${y}" role="button" tabindex="0" data-focus-key="yard-pin" aria-label="${escapeHtml(label)}">
+    <circle class="mapa-yard-target" r="22"/><circle class="mapa-yard-ring" r="17"/>
+    <g transform="translate(-12 -12)">${icon('house', 24)}</g>
+    ${pin.attention ? `<circle class="mapa-yard-attention" cx="15" cy="-15" r="10"/><text x="15" y="-11" text-anchor="middle">${pin.attention}</text>` : ''}
+  </g>`;
+}
+
 export function renderMapPanel(options: {
-  state?: WorldState; startOblastId?: string; selectedOblastId?: string | null;
+  state?: WorldState; stateV40?: WorldStateV40; startOblastId?: string; selectedOblastId?: string | null;
 } = {}): string {
   const startOblastId = options.startOblastId ?? startId ?? 'UA-32';
   const selectedOblastId = options.selectedOblastId === undefined
@@ -328,6 +342,7 @@ export function renderMapPanel(options: {
     { action: 'zoom-in', label: 'Збільшити', content: '+' },
     { action: 'zoom-out', label: 'Зменшити', content: '−' },
     { action: 'reset', label: 'Уся мапа', content: icon('map', 20) },
+    { action: 'yard', label: 'Господарство', content: icon('house', 20) },
   ].map(({ action, label, content }) => renderButton({
     className: 'mapa-control mapa-map-control',
     attributes: ` data-map-control="${action}" aria-label="${label}" title="${label}"`,
@@ -341,10 +356,10 @@ export function renderMapPanel(options: {
   const sheet = selectedOblastId ? renderMapSheet(selectedOblastId) : '';
   const hintSeen = typeof window === 'undefined' || window.sessionStorage.getItem(MAP_HINT_KEY) === 'true';
   return `<h1 class="sr-only">Мапа України</h1>
-    <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа.</p>
+    <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа, H — господарство.</p>
     <svg class="mapa-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="Області України" aria-describedby="mapa-keyboard-help">
       ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
-      <g class="mapa-labels" aria-hidden="true">${labels}</g>
+      <g class="mapa-labels" aria-hidden="true">${labels}</g>${options.stateV40 ? renderYardPin(selectYardPin(options.stateV40)) : ''}
     </svg>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">${controls}
       ${renderButton({ className: 'mapa-control mapa-map-control', attributes: ` data-map-legend-toggle aria-expanded="${legendOpen}" aria-controls="mapa-legend" aria-label="Легенда мапи"`, content: 'i' })}
@@ -370,10 +385,12 @@ function visibleMapPixels(svg: SVGSVGElement, panel: HTMLElement): MapRect {
   const nav = panel.closest('.app-shell')?.querySelector<HTMLElement>('.app-nav')?.getBoundingClientRect();
   const hud = panel.closest('.app-shell')?.querySelector<HTMLElement>('.app-hud')?.getBoundingClientRect();
   const controls = panel.querySelector<HTMLElement>('.mapa-controls')?.getBoundingClientRect();
-  const sheet = panel.querySelector<HTMLElement>('#mapa-sheet')?.getBoundingClientRect();
+  const sheet = (panel.querySelector<HTMLElement>('#mapa-sheet')
+    ?? panel.closest('.app-shell')?.querySelector<HTMLElement>('#hospodarstvo-sheet'))?.getBoundingClientRect();
   const left = Math.max(bounds.left, nav?.right ?? bounds.left);
   const top = Math.max(bounds.top, hud?.bottom ?? bounds.top);
-  let right = Math.min(bounds.right, controls?.left ?? bounds.right);
+  let right = controls && controls.left > bounds.left + bounds.width / 2
+    ? Math.min(bounds.right, controls.left) : bounds.right;
   let bottom = bounds.bottom;
   if (sheet && sheet.width > 0 && sheet.height > 0) {
     if (sheet.width >= bounds.width * 0.65) bottom = Math.min(bottom, sheet.top);
@@ -414,7 +431,7 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect,
+  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect, onOpenFarm,
 }: {
   startOblastId: string;
   getState: () => WorldState;
@@ -424,6 +441,7 @@ export function mountMapPanel(panel: HTMLElement, {
   issue: (command: Command) => boolean;
   farmOpen?: boolean;
   onMapSelect?: () => void;
+  onOpenFarm?: () => void;
 }): void {
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -449,7 +467,7 @@ export function mountMapPanel(panel: HTMLElement, {
     sessionStorage.removeItem('sadyba.ui.focusParcelId');
   }
   selectedId = displayedOblastId;
-  panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
+  panel.innerHTML = renderMapPanel({ state: getState(), stateV40: getStateV40?.(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');
   const sheetHost = panel.querySelector<HTMLElement>('[data-map-sheet-host]');
   const hint = panel.querySelector<HTMLElement>('[data-map-hint]');
@@ -478,6 +496,8 @@ export function mountMapPanel(panel: HTMLElement, {
       }
     });
     updateFieldMarkers(svg, scale);
+    const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
+    if (yard) yard.setAttribute('transform', `translate(${yard.dataset.yardX} ${yard.dataset.yardY}) scale(${1 / scale})`);
   };
   const updateView = (): void => {
     view = clampView(view);
@@ -485,6 +505,11 @@ export function mountMapPanel(panel: HTMLElement, {
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     svg.classList.toggle('is-zoomed', view.zoom > 1);
     updateLabels();
+  };
+  let cameraFrame: number | null = null;
+  const stopCamera = (): void => {
+    if (cameraFrame !== null) cancelAnimationFrame(cameraFrame);
+    cameraFrame = null;
   };
   const bindFieldControls = (root: HTMLElement): void => {
     root.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
@@ -650,7 +675,43 @@ export function mountMapPanel(panel: HTMLElement, {
     pendingParcelAction = null;
     refreshFieldsPanel();
   });
-  mounted = { svg, updateView, select };
+  const openYard = (): void => {
+    onOpenFarm?.();
+  };
+  mounted = { svg, updateView, select, openYard };
+  const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
+  yard?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      openYard();
+    }
+  });
+  yard?.addEventListener('click', (event) => {
+    if (event.detail === 0) openYard();
+  });
+  if (farmOpen && yard && pixelsPerMapUnit(svg) > 0) {
+    const x = Number(yard.dataset.yardX);
+    const y = Number(yard.dataset.yardY);
+    const radius = 22 / pixelsPerMapUnit(svg);
+    const from = view;
+    const destination = ensureVisible(view, { left: x - radius, top: y - radius, width: 2 * radius, height: 2 * radius }, visibleWorldRect(svg, panel));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      view = destination;
+      updateView();
+    } else if (from.cx !== destination.cx || from.cy !== destination.cy) {
+      const start = performance.now();
+      const animate = (now: number): void => {
+        if (!svg.isConnected) { cameraFrame = null; return; }
+        const progress = Math.min(1, (now - start) / 300);
+        const eased = 1 - (1 - progress) ** 3;
+        view = { zoom: from.zoom, cx: from.cx + (destination.cx - from.cx) * eased, cy: from.cy + (destination.cy - from.cy) * eased };
+        updateView();
+        cameraFrame = progress < 1 ? requestAnimationFrame(animate) : null;
+      };
+      cameraFrame = requestAnimationFrame(animate);
+    }
+  }
   panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
@@ -664,6 +725,7 @@ export function mountMapPanel(panel: HTMLElement, {
   const pxPerUnit = (): number => pixelsPerMapUnit(svg);
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    stopCamera();
     event.preventDefault();
     if (pointers.size === 0) {
       window.addEventListener('pointermove', movePointer);
@@ -673,6 +735,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
     if (pointers.size === 1) {
+      downOnYard = event.target instanceof Element && Boolean(event.target.closest('[data-yard-pin]'));
       down = point;
       downRect = svg.getBoundingClientRect();
       gestureView = view;
@@ -686,12 +749,14 @@ export function mountMapPanel(panel: HTMLElement, {
   });
   svg.addEventListener('wheel', (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
+    stopCamera();
     event.preventDefault();
     const anchor = screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY);
     view = zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor);
     updateView();
   }, { passive: false });
   const action = (name: string): void => {
+    stopCamera();
     const scale = pxPerUnit();
     const rect = svg.getBoundingClientRect();
     switch (name) {
@@ -703,6 +768,7 @@ export function mountMapPanel(panel: HTMLElement, {
       case 'down': view = panByPixels(view, 0, -rect.height * 0.1, scale); break;
       case 'reset': view = fullView(mapInsets(svg, panel)); break;
       case 'clear': select(null); break;
+      case 'yard': openYard(); break;
     }
     if (displayedOblastId) {
       const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(displayedOblastId)}"]`);
@@ -714,6 +780,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const keys: Record<string, string> = {
       '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', ArrowLeft: 'left', ArrowRight: 'right',
       ArrowUp: 'up', ArrowDown: 'down', '0': 'reset', Home: 'reset', Escape: 'clear',
+      h: 'yard', H: 'yard',
     };
     const name = keys[event.key];
     if (name) { event.preventDefault(); action(name); }

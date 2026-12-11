@@ -55,8 +55,9 @@ async function visibleRegionPoint(page: Page, id: string, accepts: (x: number, y
     if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
     for (const point of points) {
       const screen = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+      const target = document.elementFromPoint(screen.x, screen.y);
       if (screen.x >= 0 && screen.x < innerWidth && screen.y >= 0 && screen.y < innerHeight
-        && document.elementFromPoint(screen.x, screen.y)?.closest('.mapa-svg')) {
+        && target?.closest('.mapa-svg') && !target.closest('[data-yard-pin]')) {
         return { x: screen.x, y: screen.y };
       }
     }
@@ -103,6 +104,22 @@ describe('інтерактивна мапа', () => {
     await browser?.close();
     await server?.close();
   });
+
+  it('відкриває господарство клавішею H і закриває шухляду клавішею Escape', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('[data-yard-pin]').waitFor();
+      await page.locator('.mapa-svg').focus();
+      await page.keyboard.press('h');
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
+      await page.locator('[data-sheet="hospodarstvo"]').waitFor();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
+    } finally { await page.close(); }
+  }, 30_000);
 
   it('вибирає області, зберігає вибір під час панорамування і підтримує масштаб', async () => {
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

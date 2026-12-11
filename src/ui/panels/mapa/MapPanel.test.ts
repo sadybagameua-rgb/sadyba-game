@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderMapPanel } from './MapPanel';
+import { renderMapPanel, renderYardPin } from './MapPanel';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import { createInitialState } from '../../../core/initialState';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
@@ -47,5 +47,17 @@ describe('мапа України', () => {
     expect(selected).toContain('Стартова область');
     expect(selected).toContain('data-map-legend-toggle');
     expect(selected).toContain('aria-label="Уся мапа"');
+  });
+
+  it('показує доступний пін і лічильник причин уваги', () => {
+    const html = renderYardPin({
+      oblastId: 'UA-32', anchor: [30.5, 50.4], label: 'Господарство',
+      attention: 1, hints: ['Є непроданий урожай'],
+    });
+    expect(html).toContain('data-yard-pin');
+    expect(html).toContain('role="button" tabindex="0"');
+    expect(html).toContain('aria-label="Господарство. Є непроданий урожай"');
+    expect(html).toContain('class="mapa-yard-attention"');
+    expect(html).toContain('>1</text>');
   });
 });
