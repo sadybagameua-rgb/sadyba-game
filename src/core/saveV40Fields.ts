@@ -68,7 +68,8 @@ const activeTaskV40Schema = z.discriminatedUnion('kind', [
     targetFieldId: z.string().min(1),
     durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),
     executor: z.enum(['CONTRACTOR', 'OWN']), cropId: z.enum(['C-03', 'C-08']).optional(),
-    machineUnitId: z.string().optional(), operationHours: z.number().nonnegative().optional(),
+    machineUnitId: z.string().optional(), machineUnitIds: z.array(z.string()).optional(),
+    operatorWorkerId: z.string().optional(), operationHours: z.number().nonnegative().optional(),
   }),
   z.strictObject({
     taskId: z.string().min(1), kind: z.literal('DELIVERY'),

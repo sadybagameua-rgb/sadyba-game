@@ -46,23 +46,32 @@ export function ownExecutorFor(
   state: Pick<WorldStateV40, 'machines' | 'activeTasks'>,
   operation: OperationId,
 ): { tractor: OwnedMachine | null; implement: OwnedMachine | null; reason: string | null } {
+  const busyMachineIds = new Set(state.activeTasks.flatMap((task) => task.kind === 'DELIVERY'
+    ? [task.truckUnitId]
+    : [...(task.machineUnitIds ?? []), ...(task.machineUnitId ? [task.machineUnitId] : [])]));
+  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId);
   const definition = getOperation(operation);
   if (operation === 'HARVEST') {
-    const combine = state.machines.find((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10) ?? null;
-    return { tractor: combine, implement: null, reason: combine ? null : 'NO_IMPLEMENT' };
+    const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10);
+    const combine = combines.find(available) ?? null;
+    return { tractor: combine, implement: null, reason: combine ? null : combines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
   }
   const implementDefinition = getMachine(definition.implementModelId as OwnedMachine['modelId']);
-  const implement = state.machines.find((machine) =>
-    machine.modelId === definition.implementModelId && machine.conditionPct > 10) ?? null;
-  if (!implement) return { tractor: null, implement: null, reason: 'NO_IMPLEMENT' };
+  const availableImplements = state.machines.filter((machine) =>
+    machine.modelId === definition.implementModelId && machine.conditionPct > 10);
+  const implement = availableImplements.find(available) ?? null;
+  if (!implement) return { tractor: null, implement: null, reason: availableImplements.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
   const tractors = state.machines
-    .filter((machine) => getMachine(machine.modelId).powerHp !== undefined && machine.conditionPct > 10)
+    .filter((machine) => /^M-0[1-5]$/.test(machine.modelId)
+      && getMachine(machine.modelId).powerHp !== undefined && machine.conditionPct > 10)
     .sort((a, b) => (getMachine(a.modelId).powerHp ?? 0) - (getMachine(b.modelId).powerHp ?? 0));
-  const tractor = tractors.find((machine) => canHitch(getMachine(machine.modelId), implementDefinition)) ?? null;
+  const capable = tractors.filter((machine) => canHitch(getMachine(machine.modelId), implementDefinition));
+  const tractor = capable.find(available) ?? null;
   return {
     tractor,
     implement,
-    reason: tractor ? null : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
+    reason: tractor ? null : capable.length
+      ? 'MACHINE_BUSY' : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
   };
 }
 
@@ -134,6 +143,8 @@ export function quoteOperation(
         const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty);
         operatorWorkerId = worker?.workerId ?? null;
         if (!code && !worker) code = 'NO_OPERATOR';
+        if (!code && worker && state.activeTasks.some((task) =>
+          task.kind !== 'DELIVERY' && task.operatorWorkerId === worker.workerId)) code = 'OPERATOR_BUSY';
         if (!code && worker && worker.fatiguePct >= assumptions.fatigueBlockPct) code = 'WORKER_EXHAUSTED';
         const tractorModel = getMachine(equipment.tractor.modelId);
         if (tractorModel.fuelLitersPerHour === undefined) throw new Error(`OPERATION_FUEL_RATE_MISSING:${tractorModel.id}`);

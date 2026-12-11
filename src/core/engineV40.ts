@@ -1,14 +1,21 @@
-import { getInput } from '../data/catalog';
+import { getCrop, getInput } from '../data/catalog';
 import { assumptions } from './config';
 import { dateForGameMinute } from './calendar';
-import { applyCropDay } from './agronomy';
+import { applyCropDay, expectedYieldT, fertilizerNeedKgAiPerHa, soilSupply, yieldFactors } from './agronomy';
+import { quoteOperation } from './operations';
 import { getField } from './fields';
 import { fieldRentUah } from './lease';
+import { marketPrice } from './market';
 import { weatherForDate } from './weather';
-import type { CommandV40, FieldTaskV40, InputId, WorldStateV40 } from './types';
+import type {
+  CommandV40, FieldTaskV40, InputId, OperationId, WorldStateV40,
+} from './types';
 
 type SetupCommand = Extract<CommandV40, {
   commandType: 'BUY_INPUT' | 'RENT_FIELD' | 'ANALYZE_SOIL' | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
+}>;
+type FieldOperationCommand = Extract<CommandV40, {
+  commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
 }>;
 
 export interface CommandResultV40 {
@@ -18,10 +25,10 @@ export interface CommandResultV40 {
   events: string[];
 }
 
-function recordWorldEvent(state: WorldStateV40, message: string): void {
-  const minuteOfDay = state.gameMinute % 1440;
+function recordWorldEvent(state: WorldStateV40, message: string, atMinute = state.gameMinute): void {
+  const minuteOfDay = atMinute % 1440;
   const time = `${String(Math.floor(minuteOfDay / 60)).padStart(2, '0')}:${String(minuteOfDay % 60).padStart(2, '0')}`;
-  state.eventLog.push(`${state.calendarDate} ${time} — ${message}`);
+  state.eventLog.push(`${dateForGameMinute(atMinute)} ${time} — ${message}`);
 }
 
 function rejectV40(state: WorldStateV40, code: string): CommandResultV40 {
@@ -137,20 +144,108 @@ export function executeV40SetupCommand(
   return { ok: true, code: 'OK', state, events: [event] };
 }
 
+export function executeV40FieldOperation(
+  current: WorldStateV40,
+  command: FieldOperationCommand,
+): CommandResultV40 {
+  if (current.processedCommandKeys.includes(command.commandKey)) {
+    return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
+  }
+  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
+  const operation: OperationId = command.commandType === 'TILL_FIELD' ? 'TILL'
+    : command.commandType === 'FERTILIZE_FIELD' ? 'FERTILIZE'
+      : command.commandType === 'SPRAY_FIELD' ? 'SPRAY'
+        : command.commandType === 'SOW_CROP' ? 'SOW' : 'HARVEST';
+  const fieldId = command.payload.fieldId;
+  const executor = command.payload.executor;
+  const cropId = command.commandType === 'SOW_CROP' ? command.payload.cropId : undefined;
+  const quote = quoteOperation(current, fieldId, operation, executor, cropId);
+  if (!quote.ok) return rejectV40(current, quote.code ?? 'OPERATION_BLOCKED');
+
+  const state = structuredClone(current);
+  const field = getField(state, fieldId);
+  state.processedCommandKeys.push(command.commandKey);
+  const costCategory = operation === 'SOW' ? 'SEED'
+    : operation === 'FERTILIZE' ? 'FERTILIZER' : operation === 'SPRAY' ? 'HERBICIDE' : null;
+  for (const input of quote.inputs) {
+    const cost = consumeInput(state, input.inputId, input.quantity);
+    if (costCategory) field.cycle.costs[costCategory] += cost;
+  }
+
+  if (executor === 'CONTRACTOR') {
+    const fee = Number(quote.feeUah.toFixed(2));
+    state.balance.UAH -= fee;
+    state.ledger.push({
+      key: command.commandKey, minute: state.gameMinute, kind: 'EXPENSE', currency: 'UAH',
+      amount: fee, description: `Підрядник: ${operation} · ${field.fieldId}`,
+    });
+    field.cycle.costs.SERVICES += fee;
+  } else {
+    const fuelCost = Number((quote.fuelLiters * marketPrice(state, 'SKU-55')).toFixed(2));
+    state.fuelStockLiters = Number((state.fuelStockLiters - quote.fuelLiters).toFixed(3));
+    state.fuelMovements.push({
+      movementId: command.commandKey, minute: state.gameMinute, direction: 'OUT',
+      liters: quote.fuelLiters, reason: `${operation} · ${field.fieldId}`,
+    });
+    field.cycle.costs.FUEL += fuelCost;
+  }
+
+  const taskKind: FieldTaskV40['kind'] = operation === 'SOW' ? 'SOWING' : operation;
+  const task: FieldTaskV40 = {
+    taskId: `TASK-${state.gameMinute}-${operation}-${field.fieldId}-${state.processedCommandKeys.length}`,
+    kind: taskKind,
+    targetFieldId: field.fieldId,
+    durationMinutes: quote.durationMinutes,
+    remainingMinutes: quote.durationMinutes,
+    executor,
+    machineUnitId: quote.machineUnitIds[0],
+    machineUnitIds: quote.machineUnitIds,
+    operatorWorkerId: quote.operatorWorkerId ?? undefined,
+    operationHours: quote.hours,
+    ...(cropId ? { cropId } : field.cropId ? { cropId: field.cropId } : {}),
+  };
+  const sequence = state.nextScheduledEventSequence++;
+  state.activeTasks.push(task);
+  state.scheduledEvents.push({
+    eventId: `EVENT-${sequence}-${task.taskId}`,
+    dueGameMinute: state.gameMinute + task.remainingMinutes,
+    priority: 1, sequence, kind: 'TASK_COMPLETION', taskId: task.taskId,
+  });
+  state.scheduledEvents.sort((a, b) =>
+    a.dueGameMinute - b.dueGameMinute || a.priority - b.priority || a.sequence - b.sequence);
+  if (operation === 'SOW') {
+    field.cropId = cropId!;
+    field.stage = 'SOWN';
+  } else if (operation === 'HARVEST') {
+    field.stage = 'HARVESTING';
+  }
+  const event = `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operation} на ${field.fieldId} · до ${dateForGameMinute(state.gameMinute + task.durationMinutes)}.`;
+  recordWorldEvent(state, event);
+  return { ok: true, code: 'OK', state, events: [event] };
+}
+
 export function advanceNonHomeFields(
   current: WorldStateV40,
   fromMinute: number,
   toMinute: number,
+  excludedTaskIds: ReadonlySet<string> = new Set(),
 ): WorldStateV40 {
-  if (toMinute <= fromMinute || current.fields.length < 2) return current;
+  if (toMinute <= fromMinute) return current;
   const state = structuredClone(current);
-  for (const field of state.fields.slice(1)) {
+  const homeWasGrowing = state.fields[0]?.stage === 'GROWING';
+  for (const field of state.fields) {
+    const isHome = field.fieldId === state.fields[0]?.fieldId;
+    let task = state.activeTasks.find((item) =>
+      item.kind !== 'DELIVERY' && item.targetFieldId === field.fieldId
+      && !excludedTaskIds.has(item.taskId));
+    if (isHome && !task) continue;
     let minute = fromMinute;
     while (minute < toMinute) {
       const nextDay = (Math.floor(minute / 1440) + 1) * 1440;
-      const nextMinute = Math.min(toMinute, nextDay);
+      const taskDue = task ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
+      const nextMinute = Math.min(toMinute, nextDay, taskDue);
       const elapsed = nextMinute - minute;
-      if (field.stage === 'GROWING') {
+      if ((!isHome || !homeWasGrowing) && field.stage === 'GROWING') {
         field.growthRemainingMinutes = Math.max(0, field.growthRemainingMinutes - elapsed);
         const totalGrowth = field.cropId === 'C-03'
           ? assumptions.barleyGrowthDurationGameMinutes
@@ -158,15 +253,125 @@ export function advanceNonHomeFields(
         field.progressPct = Number((((totalGrowth - field.growthRemainingMinutes) / totalGrowth) * 100).toFixed(1));
         if (field.growthRemainingMinutes === 0) field.stage = 'READY';
       }
+      if (task) task.remainingMinutes = Math.max(0, task.remainingMinutes - elapsed);
       minute = nextMinute;
-      if (minute === nextDay) {
+      if (!isHome && minute === nextDay) {
         const day = weatherForDate(state.seed, field.oblastId, dateForGameMinute(minute));
         const result = applyCropDay(field, day);
         field.waterMm = result.field.waterMm;
         field.moisturePct = result.field.moisturePct;
         if (field.stage === 'GROWING' && result.field.growth) field.growth = result.field.growth;
       }
+      if (task && task.kind !== 'DELIVERY' && task.remainingMinutes === 0) {
+        completeV40FieldTask(state, task, minute);
+        task = undefined;
+      }
     }
   }
+  const activeTaskIds = new Set(state.activeTasks.map((task) => task.taskId));
+  state.scheduledEvents = state.scheduledEvents
+    .filter((event) => event.kind === 'DAILY_WORLD_UPDATE' || activeTaskIds.has(event.taskId))
+    .map((event) => {
+      if (event.kind !== 'TASK_COMPLETION') return event;
+      const task = state.activeTasks.find((item) => item.taskId === event.taskId);
+      return task ? { ...event, dueGameMinute: toMinute + task.remainingMinutes } : event;
+    })
+    .sort((a, b) => a.dueGameMinute - b.dueGameMinute || a.priority - b.priority || a.sequence - b.sequence);
   return state;
+}
+
+function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute: number): void {
+  const field = getField(state, task.targetFieldId);
+  const cropId = task.cropId ?? field.cropId;
+  let event: string;
+  if (task.kind === 'SOIL_ANALYSIS') {
+    field.npk = soilSupply(state.seed, field.fieldId);
+    field.soilAnalyzed = true;
+    field.stage = 'FALLOW';
+    event = `Аналіз ґрунту: N ${field.npk.n} · P ${field.npk.p} · K ${field.npk.k} кг/га.`;
+  } else if (task.kind === 'TILL') {
+    field.tilled = true;
+    event = `Поле ${field.fieldId} культивовано.`;
+  } else if (task.kind === 'FERTILIZE') {
+    if (!cropId) throw new Error('FERTILIZER_CROP_MISSING');
+    const need = fertilizerNeedKgAiPerHa(field, cropId);
+    field.appliedNpk.n += need.n;
+    field.appliedNpk.p += need.p;
+    field.appliedNpk.k += need.k;
+    event = `Добрива внесено: N ${need.n} · P ${need.p} · K ${need.k} кг/га.`;
+  } else if (task.kind === 'SOWING') {
+    if (!cropId) throw new Error('SOWING_CROP_MISSING');
+    field.cropId = cropId;
+    field.stage = 'GROWING';
+    field.progressPct = 0;
+    field.growthRemainingMinutes = cropId === 'C-03'
+      ? assumptions.barleyGrowthDurationGameMinutes : assumptions.soybeanGrowthDurationGameMinutes;
+    field.growth = {
+      sownAtMinute: atMinute, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0, lateLossPct: 0,
+      weedsControlled: false, weedWindowMissed: false, lastPhaseIndex: 0,
+    };
+    event = `${getCrop(cropId).name} посіяно на ${field.fieldId}.`;
+  } else if (task.kind === 'SPRAY') {
+    if (!field.growth) throw new Error('FIELD_GROWTH_MISSING');
+    field.growth.weedsControlled = true;
+    event = `Посіви на ${field.fieldId} оброблено від бур'янів.`;
+  } else if (task.kind === 'HARVEST') {
+    if (!cropId || !field.growth) throw new Error('HARVEST_CROP_MISSING');
+    const quantity = expectedYieldT(field, state.seed);
+    const cycleRef = `${field.fieldId}#${field.cycle.no}`;
+    const crop = getCrop(cropId);
+    state.batches.push({
+      batchId: `BATCH-${atMinute}-${field.fieldId}-${cropId}`,
+      skuCode: cropId === 'C-03' ? 'SKU-21' : 'SKU-26',
+      quantityTons: quantity, reservedTons: 0, moisturePct: crop.targetMoisturePct,
+      qualityPct: 95, harvestedAtMinute: atMinute,
+      expiresAtMinute: atMinute + crop.storageMonths * 30 * 1440,
+      storageId: 'ST-LOCAL', cycleRef,
+    });
+    state.cycleHistory.push({
+      fieldId: field.fieldId, cycleNo: field.cycle.no, cropId, areaHa: field.areaHa,
+      sownAtMinute: field.growth.sownAtMinute, harvestedAtMinute: atMinute,
+      costs: { ...field.cycle.costs }, harvestedTons: quantity, soldTons: 0, revenueUah: 0,
+      factors: yieldFactors(field, state.seed),
+    });
+    field.previousCropId = cropId;
+    field.cropId = null;
+    field.stage = 'FALLOW';
+    field.progressPct = 0;
+    field.growthRemainingMinutes = 0;
+    field.tilled = false;
+    field.appliedNpk = { n: 0, p: 0, k: 0 };
+    field.growth = null;
+    field.cycle = {
+      no: field.cycle.no + 1, openedAtMinute: atMinute,
+      costs: { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 },
+    };
+    event = `Зібрано ${quantity} т ${crop.name.toLowerCase()} на ${field.fieldId}.`;
+  } else {
+    throw new Error(`UNSUPPORTED_FIELD_TASK:${task.kind}`);
+  }
+  creditOwnWork(state, task);
+  state.activeTasks = state.activeTasks.filter((active) => active.taskId !== task.taskId);
+  state.scheduledEvents = state.scheduledEvents.filter((scheduled) =>
+    scheduled.kind !== 'TASK_COMPLETION' || scheduled.taskId !== task.taskId);
+  recordWorldEvent(state, event, atMinute);
+}
+
+function creditOwnWork(state: WorldStateV40, task: FieldTaskV40): void {
+  if (task.executor !== 'OWN' || task.operationHours === undefined) return;
+  for (const unitId of task.machineUnitIds ?? (task.machineUnitId ? [task.machineUnitId] : [])) {
+    const machine = state.machines.find((item) => item.unitId === unitId);
+    if (!machine) throw new Error(`OPERATION_MACHINE_MISSING:${unitId}`);
+    machine.engineHours = Number((machine.engineHours + task.operationHours).toFixed(2));
+    machine.hoursSinceTo250 = Number((machine.hoursSinceTo250 + task.operationHours).toFixed(2));
+    machine.conditionPct = Math.max(10, Number((machine.conditionPct
+      - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+  }
+  if (task.operatorWorkerId) {
+    const worker = state.workers.find((item) => item.workerId === task.operatorWorkerId);
+    if (!worker) throw new Error(`OPERATION_OPERATOR_MISSING:${task.operatorWorkerId}`);
+    worker.workedHours = Number((worker.workedHours + task.operationHours).toFixed(2));
+    worker.fatiguePct = Math.min(100, Number((worker.fatiguePct
+      + task.operationHours / assumptions.shiftNormHours * assumptions.fatiguePctPerNormShift).toFixed(2)));
+  }
 }

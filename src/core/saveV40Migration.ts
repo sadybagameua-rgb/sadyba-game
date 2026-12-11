@@ -83,7 +83,8 @@ export function projectV40ToV39(state: WorldStateV40): WorldState {
   const candidate = activeTasks.find((item) => item.kind === 'DELIVERY')
     ?? activeTasks.find((item) => item.kind !== 'DELIVERY' && item.targetFieldId === home.fieldId);
   const task: ActiveTask | null = candidate?.kind === 'DELIVERY' ? candidate
-    : candidate && (candidate.kind === 'SOIL_ANALYSIS' || candidate.kind === 'SOWING' || candidate.kind === 'HARVEST')
+    : candidate && (candidate.kind === 'SOIL_ANALYSIS'
+      || ((candidate.kind === 'SOWING' || candidate.kind === 'HARVEST') && candidate.cropId === undefined))
       ? { ...candidate, kind: candidate.kind as FieldTask['kind'], targetFieldId: 'FIELD-01' } : null;
   const scheduledEvents = rest.scheduledEvents.filter((event) =>
     event.kind === 'DAILY_WORLD_UPDATE' || (task !== null && event.kind === 'TASK_COMPLETION' && event.taskId === task.taskId));
@@ -126,7 +127,8 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
   const homeTask = migrated.activeTasks.find((task) => task.kind !== 'DELIVERY')
     ?? previous.activeTasks.find((task) =>
       task.kind !== 'DELIVERY' && task.targetFieldId === previousHome.fieldId
-      && (task.kind === 'TILL' || task.kind === 'FERTILIZE' || task.kind === 'SPRAY'));
+      && (task.kind === 'TILL' || task.kind === 'FERTILIZE' || task.kind === 'SPRAY'
+        || ((task.kind === 'SOWING' || task.kind === 'HARVEST') && task.cropId !== undefined)));
   const delivery = updated.activeTask?.kind === 'DELIVERY'
     ? migrated.activeTasks.find((task) => task.kind === 'DELIVERY') : undefined;
   const activeTasks = [

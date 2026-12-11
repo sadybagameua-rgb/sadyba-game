@@ -2,7 +2,7 @@ import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { readStoredSave, writeSaveAtomically, deserializeSaveV40, serializeSaveV40 } from './core/save';
 import { mergeV39IntoV40, projectV40ToV39 } from './core/saveV40Migration';
-import type { Command, WorldState, WorldStateV40 } from './core/types';
+import type { Command, CommandV40, WorldState, WorldStateV40 } from './core/types';
 import type { SceneLayer } from './scene/SceneLayer';
 import type { SceneViewInsets } from './scene/viewOffset';
 import { selectSceneActivity, selectSceneModel } from './scene/sceneModel';
@@ -10,7 +10,9 @@ import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
-import { advanceNonHomeFields, executeV40SetupCommand } from './core/engineV40';
+import {
+  advanceNonHomeFields, executeV40FieldOperation, executeV40SetupCommand,
+} from './core/engineV40';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
@@ -354,6 +356,7 @@ function persist(): Promise<void> {
 
 function syncClock(now: number): boolean {
   const previousMinute = state.gameMinute;
+  const projectedTaskId = projectV40ToV39(stateV40).activeTask?.taskId;
   const result = advanceElapsedTime(state, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
@@ -362,11 +365,55 @@ function syncClock(now: number): boolean {
   }
   state = result.state;
   stateV40 = mergeV39IntoV40(stateV40, state);
-  stateV40 = advanceNonHomeFields(stateV40, previousMinute, state.gameMinute);
+  stateV40 = advanceNonHomeFields(
+    stateV40, previousMinute, state.gameMinute,
+    new Set(projectedTaskId ? [projectedTaskId] : []),
+  );
+  state = projectV40ToV39(stateV40);
   return true;
 }
 
-function issue(command: Command, refresh = true, save = true): boolean {
+function executeAppCommand(command: Command | CommandV40) {
+  if (command.commandType === 'BUY_INPUT' || command.commandType === 'ADVISER_SET'
+    || command.commandType === 'ADVISER_TIP_SEEN') {
+    return executeV40SetupCommand(stateV40, command);
+  }
+  if (command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL') {
+    return executeV40SetupCommand(stateV40, command);
+  }
+  if (command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
+    || command.commandType === 'SPRAY_FIELD') {
+    return executeV40FieldOperation(stateV40, command);
+  }
+  if (command.commandType === 'SOW_CROP') {
+    return executeV40FieldOperation(stateV40, {
+      commandKey: command.commandKey,
+      commandType: 'SOW_CROP',
+      payload: {
+        fieldId: command.payload.fieldId,
+        cropId: command.payload.cropId,
+        executor: 'executor' in command.payload ? command.payload.executor : 'CONTRACTOR',
+      },
+      issuedAtGameMinute: command.issuedAtGameMinute,
+    });
+  }
+  if (command.commandType === 'HARVEST_FIELD') {
+    return executeV40FieldOperation(stateV40, {
+      commandKey: command.commandKey,
+      commandType: 'HARVEST_FIELD',
+      payload: {
+        fieldId: command.payload.fieldId,
+        executor: 'executor' in command.payload ? command.payload.executor : 'CONTRACTOR',
+      },
+      issuedAtGameMinute: command.issuedAtGameMinute,
+    });
+  }
+  return executeCommand(state, command, {
+    catalog: fieldCatalogModule?.selectFieldCatalog(state),
+  });
+}
+
+function issue(command: Command | CommandV40, refresh = true, save = true): boolean {
   const now = Date.now();
   const previousMinute = state.gameMinute;
   offlineSummary = '';
@@ -374,11 +421,7 @@ function issue(command: Command, refresh = true, save = true): boolean {
     if (refresh) render();
     return false;
   }
-  const result = command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL'
-    ? executeV40SetupCommand(stateV40, command)
-    : executeCommand(state, command, {
-      catalog: fieldCatalogModule?.selectFieldCatalog(state),
-    });
+  const result = executeAppCommand(command);
   if (result.ok) {
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
@@ -819,9 +862,14 @@ function startGame(): void {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
     const previousMinute = state.gameMinute;
+    const projectedTaskId = projectV40ToV39(stateV40).activeTask?.taskId;
     state = offline.state;
     stateV40 = mergeV39IntoV40(stateV40, state);
-    stateV40 = advanceNonHomeFields(stateV40, previousMinute, state.gameMinute);
+    stateV40 = advanceNonHomeFields(
+      stateV40, previousMinute, state.gameMinute,
+      new Set(projectedTaskId ? [projectedTaskId] : []),
+    );
+    state = projectV40ToV39(stateV40);
     offlineSummary = offline.summary ?? '';
     if (offlineSummary) {
       enqueueToast({

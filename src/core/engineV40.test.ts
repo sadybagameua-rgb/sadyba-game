@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
 import { createInitialStateV40 } from './initialStateV40';
-import { advanceNonHomeFields, consumeInput, executeV40SetupCommand } from './engineV40';
+import { advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40SetupCommand } from './engineV40';
 import { startFieldRentUah } from './lease';
+import { quoteOperation } from './operations';
+import { isRainBlocked, weatherForDate } from './weather';
 
 describe('симуляція додаткових полів v40', () => {
   it('просуває ріст і водний баланс поля за його добовими кроками', () => {
@@ -76,5 +78,30 @@ describe('команди господарства v40', () => {
       payload: { inputId: 'HERB-01', quantity: 6 }, issuedAtGameMinute: 0,
     });
     expect(result).toMatchObject({ ok: false, code: 'INVALID_QUANTITY', state });
+  });
+
+  it('виконує культивацію підрядником як польову задачу та завершує її за розкладом', () => {
+    let state = createInitialStateV40();
+    const rent = executeV40SetupCommand(state, {
+      commandKey: 'rent-till', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+    state = rent.state;
+    state.calendarDate = Array.from({ length: 31 }, (_, index) => `2026-03-${String(index + 1).padStart(2, '0')}`)
+      .find((date) => !isRainBlocked(weatherForDate(state.seed, state.fields[0]!.oblastId, date)))!;
+
+    const quote = quoteOperation(state, 'FIELD-01', 'TILL', 'CONTRACTOR');
+    const started = executeV40FieldOperation(state, {
+      commandKey: 'till-start', commandType: 'TILL_FIELD',
+      payload: { fieldId: 'FIELD-01', executor: 'CONTRACTOR' }, issuedAtGameMinute: 0,
+    });
+    expect(quote.ok).toBe(true);
+    expect(started.ok).toBe(true);
+    expect(started.state.fields[0]?.cycle.costs.SERVICES).toBe(quote.feeUah);
+
+    const finishMinute = quote.durationMinutes;
+    const completed = advanceNonHomeFields(started.state, 0, finishMinute);
+    expect(completed.fields[0]?.tilled).toBe(true);
+    expect(completed.activeTasks).toHaveLength(0);
   });
 });
