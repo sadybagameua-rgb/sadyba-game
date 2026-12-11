@@ -10,7 +10,7 @@ import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
-import { advanceNonHomeFields } from './core/engineV40';
+import { advanceNonHomeFields, executeV40SetupCommand } from './core/engineV40';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
@@ -374,19 +374,26 @@ function issue(command: Command, refresh = true, save = true): boolean {
     if (refresh) render();
     return false;
   }
-  const result = executeCommand(state, command, {
-    catalog: fieldCatalogModule?.selectFieldCatalog(state),
-  });
+  const result = command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL'
+    ? executeV40SetupCommand(stateV40, command)
+    : executeCommand(state, command, {
+      catalog: fieldCatalogModule?.selectFieldCatalog(state),
+    });
   if (result.ok) {
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
     }
-    state = result.state;
-    if (command.commandType === 'TOGGLE_PAUSE') {
-      state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
-      if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
+    if (result.state.schemaVersion === 40) {
+      stateV40 = result.state;
+      state = projectV40ToV39(stateV40);
+    } else {
+      state = result.state;
+      if (command.commandType === 'TOGGLE_PAUSE') {
+        state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
+        if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
+      }
+      stateV40 = mergeV39IntoV40(stateV40, state);
     }
-    stateV40 = mergeV39IntoV40(stateV40, state);
     const commandNotice = result.events.at(-1);
     if (commandNotice) {
       notice = commandNotice;

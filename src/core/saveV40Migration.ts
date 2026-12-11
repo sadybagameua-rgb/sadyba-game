@@ -99,7 +99,7 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
       ...home,
       tenure: previousHome.tenure,
       leaseUntilMinute: previousHome.leaseUntilMinute,
-      npk: previousHome.npk,
+      npk: !previousHome.soilAnalyzed && home.soilAnalyzed ? home.npk : previousHome.npk,
       tilled: previousHome.tilled,
       growth: homeGrowth,
       cycle: previousHome.cycle,

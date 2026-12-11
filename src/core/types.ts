@@ -194,6 +194,19 @@ export interface WorldStateV40 extends Omit<WorldState, 'schemaVersion' | 'field
   adviser: { enabled: boolean; seenTipIds: string[] };
 }
 
+export type CommandV40 =
+  | { commandKey: string; commandType: 'ADVANCE_TIME'; payload: { minutes: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'RENT_FIELD'; payload: { fieldId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'RENT_PARCEL' | 'BUY_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'ANALYZE_SOIL'; payload: { fieldId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'ADVISER_SET'; payload: { enabled: boolean; resetSeen?: boolean }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'ADVISER_TIP_SEEN'; payload: { tipId: string }; issuedAtGameMinute: number };
+
 export interface OwnedMachine {
   unitId: string;
   modelId: MachineId;
