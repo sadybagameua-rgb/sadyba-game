@@ -1,7 +1,7 @@
 import type { HireOfferView, StaffMemberView } from '../../selectors/staff';
 import type { WorldState } from '../../../core/types';
-import { formatMoney } from '../../format';
-import { renderBadge, renderButton, renderCard, renderPortrait, renderProgress } from '../../components';
+import { formatGameDate, formatMoney } from '../../format';
+import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 import { assumptions } from '../../../core/config';
 
 export interface PratsivnykyUiState {
@@ -19,7 +19,14 @@ export function renderPratsivnykyPanel(
   hash: string = window.location.hash,
 ): string {
   const hiring = hash === '#/pratsivnyky/naimannia';
-  const tabs = `<nav class="staff-tabs" aria-label="Розділи працівників"><a class="staff-tab" href="#/pratsivnyky" ${!hiring ? 'aria-current="page"' : ''}>Штат (${staff.members.length})</a><a class="staff-tab" href="#/pratsivnyky/naimannia" ${hiring ? 'aria-current="page"' : ''}>Наймання</a></nav>`;
+  const tabs = `<div class="staff-tabs">${renderSegmented({
+    label: 'Розділи працівників',
+    dataAttr: 'data-section-hash',
+    items: [
+      { id: '#/pratsivnyky', label: `Штат (${staff.members.length})`, href: '#/pratsivnyky', active: !hiring },
+      { id: '#/pratsivnyky/naimannia', label: 'Наймання', href: '#/pratsivnyky/naimannia', active: hiring },
+    ],
+  })}</div>`;
   if (!hiring) {
     if (ui.selectedWorkerId && !staff.members.some((member) => member.workerId === ui.selectedWorkerId)) ui.selectedWorkerId = staff.members[0]?.workerId ?? null;
     const selected = staff.members.find((member) => member.workerId === ui.selectedWorkerId) ?? staff.members[0];
@@ -53,8 +60,8 @@ export function renderPratsivnykyPanel(
         ${ui.confirmWorkerId === selected.workerId ? `<div class="staff-confirm" role="alert"><p>Звільнити ${selected.fullName}: розрахунок ${formatMoney(selected.fire.settlementUah)} · залишок після: ${formatMoney(state.balance.UAH - selected.fire.settlementUah)}</p>${renderButton({ className: 'staff-action', attributes: ' data-staff-confirm', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-staff-cancel', content: 'Скасувати' })}</div>` : ''}
         ${renderButton({ className: 'staff-action danger', attributes: ` data-staff-fire="${selected.workerId}" ${selected.fire.enabled ? '' : 'disabled'} aria-describedby="fire-${selected.workerId}"`, content: 'Звільнити' })}
         ${selected.fire.reason ? `<small id="fire-${selected.workerId}">${selected.fire.reason}</small>` : ''}
-      </section>` : `<section class="staff-detail-card staff-empty"><h2>У штаті поки нікого.</h2><p><a href="#/pratsivnyky/naimannia">Перейти до наймання</a></p></section>`;
-    return `<section class="staff-panel"><header><h1>Працівники</h1><p>Фонд оплати: ${formatMoney(staff.monthlyPayrollUah)}/міс. · наступна виплата ${staff.nextPayrollDate}</p><p class="${staff.payrollArrearsUah > 0 ? 'staff-arrears' : ''}">Борг із зарплати ${formatMoney(staff.payrollArrearsUah)}</p></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Працівники">${list}</div>${card}</div></section>`;
+      </section>` : `<section class="staff-detail-card staff-empty"><h2>У штаті поки нікого.</h2>${renderLinkButton({ className: 'staff-action', href: '#/pratsivnyky/naimannia', content: 'До наймання' })}</section>`;
+    return `<section class="staff-panel"><header><h2 class="sr-only">Працівники</h2><div class="section-summary-grid">${renderStatTile({ label: 'Фонд оплати', value: `${formatMoney(staff.monthlyPayrollUah)}/міс.`, hint: `Наступна виплата: ${formatGameDate(staff.nextPayrollDate)}` })}${renderStatTile({ label: 'Борг із зарплати', value: formatMoney(staff.payrollArrearsUah) })}</div></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Працівники">${list}</div>${card}</div></section>`;
   }
   const rows = offers.map((offer) => `
     ${renderCard(`
@@ -65,5 +72,5 @@ export function renderPratsivnykyPanel(
       ${offer.hire.reason ? `<small id="hire-${offer.specialtyId}">${offer.hire.reason}</small>` : ''}
     `, 'staff-offer-row', 'section', ` data-staff-offer="${offer.specialtyId}"`)}
   `).join('');
-  return `<section class="staff-panel"><header><h1>Працівники</h1></header>${tabs}<div class="staff-hire-list">${rows}</div></section>`;
+  return `<section class="staff-panel"><header><h2 class="sr-only">Працівники</h2><div class="section-summary-grid">${renderStatTile({ label: 'Фонд оплати', value: `${formatMoney(staff.monthlyPayrollUah)}/міс.` })}${renderStatTile({ label: 'Борг із зарплати', value: formatMoney(staff.payrollArrearsUah) })}</div></header>${tabs}<div class="staff-hire-list">${rows}</div></section>`;
 }

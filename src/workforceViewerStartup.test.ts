@@ -27,16 +27,13 @@ async function savedState(page: Page): Promise<WorldState | null> {
   return value ? JSON.parse(value).state as WorldState : null;
 }
 
-async function expectClearOfBottomPanels(target: Locator): Promise<void> {
+async function expectClearOfSheetEdges(target: Locator): Promise<void> {
   await target.scrollIntoViewIfNeeded();
   await expect.poll(() => target.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
-    const content = element.closest('.app-content')!.getBoundingClientRect();
-    const ticker = document.querySelector('.news-ticker')!.getBoundingClientRect();
-    const navigation = document.querySelector('.bottom-nav')!.getBoundingClientRect();
+    const navigation = document.querySelector('.app-nav')!.getBoundingClientRect();
     const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-    return bounds.top >= content.top && bounds.bottom <= content.bottom
-      && bounds.bottom <= ticker.top && bounds.bottom <= navigation.top
+    return bounds.left >= navigation.right && bounds.right <= innerWidth && bounds.bottom <= innerHeight
       && !!hit && (hit === element || element.contains(hit));
   })).toBe(true);
 }
@@ -159,14 +156,14 @@ describe('працівники й переглядач техніки', () => {
         await canvas.scrollIntoViewIfNeeded();
         const canvasBox = (await canvas.boundingBox())!;
         await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-        const scrollBefore = await page.evaluate(() => ({ page: window.scrollY, content: document.querySelector('.app-content')!.scrollTop }));
+        const scrollBefore = await page.evaluate(() => ({ page: window.scrollY, content: document.querySelector('.sheet-body')!.scrollTop }));
         await page.keyboard.down('Control');
         await page.mouse.wheel(0, 100);
         await page.keyboard.up('Control');
         expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore.page);
-        expect(await page.locator('.app-content').evaluate((el) => el.scrollTop)).toBe(scrollBefore.content);
+        expect(await page.locator('.sheet-body').evaluate((el) => el.scrollTop)).toBe(scrollBefore.content);
         await page.mouse.wheel(0, 100);
-        await expect.poll(() => page.locator('.app-content').evaluate((el) => el.scrollTop)).toBeGreaterThan(scrollBefore.content);
+        await expect.poll(() => page.locator('.sheet-body').evaluate((el) => el.scrollTop)).toBeGreaterThan(scrollBefore.content);
         await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
         expect(await page.locator('canvas[data-viewer-canvas]').getAttribute('data-test-mark')).toBe('1');
         await page.locator('[data-fleet-unit="M-22-01"]').click();
@@ -183,13 +180,13 @@ describe('працівники й переглядач техніки', () => {
     } finally { await page.close(); }
   }, 30_000);
 
-  it.each([{ width: 1280, height: 800 }, { width: 390, height: 844 }])(
-    'залишає картку й 3D доступними над нижніми панелями при $width px',
+  it.each([{ width: 1280, height: 800 }, { width: 852, height: 393 }])(
+    'залишає картку й 3D доступними у шухляді при $width px',
     async (viewport) => {
       const state = createStaffedState();
       const worker = state.workers.find((item) => item.specialtyId === 'S-04')!;
       worker.fatiguePct = 85;
-      const page = await browser.newPage({ viewport, hasTouch: viewport.width === 390 });
+      const page = await browser.newPage({ viewport, hasTouch: viewport.width === 852 });
       try {
         await seed(page, state);
         await page.goto(`${url}#/pratsivnyky`);
@@ -200,12 +197,12 @@ describe('працівники й переглядач техніки', () => {
           card.locator('.staff-badge').filter({ hasText: 'Виснажений' }),
           card.locator('[data-staff-train]'),
           card.locator('[data-staff-fire]'),
-        ]) await expectClearOfBottomPanels(target);
+        ]) await expectClearOfSheetEdges(target);
         await page.goto(`${url}#/tekhnika`);
         await page.locator('[data-viewer-toggle]').click();
         const viewer = page.locator('[data-viewer-mode]');
         await viewer.waitFor();
-        await expectClearOfBottomPanels(
+        await expectClearOfSheetEdges(
           await viewer.getAttribute('data-viewer-mode') === 'webgl'
             ? viewer.locator('canvas[data-viewer-canvas]')
             : viewer.locator('svg'),
@@ -233,7 +230,7 @@ describe('працівники й переглядач техніки', () => {
   }, 30_000);
 
   it('вміщується на телефоні й має достатні цілі', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, hasTouch: true });
     try {
       await seed(page, createStaffedState());
       await page.goto(`${url}#/pratsivnyky`);

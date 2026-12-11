@@ -30,6 +30,7 @@ export function renderAppShell(
     selectedCropId?: FieldCropId;
     sadybaSheetState?: 'peek' | 'half' | 'full';
     polyaSheetState?: 'peek' | 'half' | 'full';
+    sectionSheetStates?: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>>;
   } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
@@ -55,10 +56,12 @@ export function renderAppShell(
     sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions, notifications.polyaSheetState ?? 'half');
   } else if (activeSection in sectionName) {
     const title = sectionName[activeSection]!;
-    const sectionPanel = `<div id="section-panel" data-section="${activeSection}" aria-busy="true"><h2 class="sr-only">${title}</h2><p>Завантаження…</p></div>`;
+    const sectionPanel = `<div id="section-panel" data-section="${activeSection}" aria-busy="true"><p>Завантаження…</p></div>`;
     sheets = renderSheet({
-      id: activeSection, title, titleId: `${activeSection}-title`, state: 'full',
-      size: 'wide', content: sectionPanel, closable: false,
+      id: activeSection, title, titleId: `${activeSection}-title`,
+      state: notifications.sectionSheetStates?.[activeSection as 'tekhnika' | 'pratsivnyky' | 'bazar'] ?? 'full',
+      size: 'wide', tabs: '<div class="section-sheet-tabs" data-section-tabs></div>',
+      content: sectionPanel, closable: false,
     });
   } else {
     const tab = getSadybaTab(window.location.hash);

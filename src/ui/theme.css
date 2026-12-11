@@ -411,6 +411,10 @@
   :root { --viewer-height: 16rem; }
 }
 
+@media (max-height: 500px) {
+  :root { --viewer-height: min(16rem, 42dvh); }
+}
+
 :root {
   --shell-ticker-height: 40px;
   --shell-navigation-height: 64px;

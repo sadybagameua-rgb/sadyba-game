@@ -56,6 +56,7 @@ let selectedCropId: FieldCropId = 'C-03';
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
+let sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
 let selectedFieldId: string | null = null;
 let fieldMachinesOpenId: string | null = null;
 let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
@@ -397,6 +398,7 @@ function render(): void {
     selectedCropId,
     sadybaSheetState,
     polyaSheetState,
+    sectionSheetStates,
   });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
@@ -545,10 +547,14 @@ function render(): void {
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-toggle]').forEach((button) => {
     const sheetId = button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet;
-    if (sheetId !== 'sadyba' && sheetId !== 'polya') return;
+    if (sheetId !== 'sadyba' && sheetId !== 'polya'
+      && sheetId !== 'tekhnika' && sheetId !== 'pratsivnyky' && sheetId !== 'bazar') return;
     button.addEventListener('click', () => {
       if (sheetId === 'polya') {
         polyaSheetState = polyaSheetState === 'peek' ? 'half' : polyaSheetState === 'half' ? 'full' : 'half';
+      } else if (sheetId === 'tekhnika' || sheetId === 'pratsivnyky' || sheetId === 'bazar') {
+        const current = sectionSheetStates[sheetId] ?? 'full';
+        sectionSheetStates[sheetId] = current === 'full' ? 'half' : current === 'half' ? 'peek' : 'half';
       } else {
         sadybaSheetState = sadybaSheetState === 'peek' ? 'half' : sadybaSheetState === 'half' ? 'full' : 'half';
       }
