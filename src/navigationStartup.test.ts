@@ -221,6 +221,8 @@ describe('навігація v3 та налаштування', () => {
       moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,
       expiresAtMinute: legacy.gameMinute + 90_000, storageId: 'ST-LOCAL',
     });
+    const activeTask = legacy.activeTask;
+    if (!activeTask) throw new Error('LEGACY_SOWING_TASK_MISSING');
     const serialized = JSON.stringify(legacy);
     try {
       await seed(page, key, serialized);
@@ -236,7 +238,7 @@ describe('навігація v3 та налаштування', () => {
       expect(state.fields[0]).toMatchObject({
         fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-03', stage: 'SOWN',
       });
-      expect(state.activeTasks[0]).toMatchObject(legacy.activeTask);
+      expect(state.activeTasks[0]).toMatchObject(activeTask);
       expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
     } finally { await page.close(); }
