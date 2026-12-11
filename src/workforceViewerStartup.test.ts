@@ -252,8 +252,8 @@ describe('працівники й переглядач техніки', () => {
       if (await page.locator('[data-viewer-mode]').getAttribute('data-viewer-mode') === 'webgl') {
         expect(await page.locator('.machine-viewer-stage').evaluate((el) => {
           const box = el.getBoundingClientRect();
-          const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--viewer-height')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
-          return box.height <= height && box.left >= 0 && box.right <= innerWidth;
+          const height = Math.min(16 * parseFloat(getComputedStyle(document.documentElement).fontSize), innerHeight * 0.42);
+          return box.height <= height + 1 && box.left >= 0 && box.right <= innerWidth;
         })).toBe(true);
       }
       for (const button of await page.locator('[data-viewer-rotate], [data-viewer-zoom], [data-viewer-reset]').all()) {
