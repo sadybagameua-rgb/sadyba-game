@@ -68,6 +68,7 @@ let estateDrawerOpen = false;
 let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
+let moreOpen = false;
 let toastQueue: ToastEntry[] = [];
 let toastTimer: number | null = null;
 let toastSequence = 0;
@@ -76,6 +77,7 @@ let eventPillSignature = '';
 let eventPillText = '';
 let lastToastSaveError = '';
 let journalReturnFocusKey = 'journal-open';
+let settingsReturnFocusKey = 'settings-open';
 let drawerReturnFocusKey = 'estate-open';
 let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
 let tickerIndex = 0;
@@ -624,11 +626,12 @@ function render(): void {
     unreadJournal,
     toasts: toastMarkup,
     eventPill: canShowEventPill ? eventPillText : '',
+    moreOpen,
   });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId || settingsOpen || journalOpen) {
-    appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .panel-host, .app-nav')
+  if (fieldMachinesOpenId || settingsOpen || journalOpen || moreOpen) {
+    appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });
   }
   const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
@@ -716,8 +719,21 @@ function render(): void {
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
     button.addEventListener('click', () => {
+      moreOpen = false;
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
       if (section) navigateToSection(section.id);
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-nav-more]')?.addEventListener('click', () => {
+    moreOpen = true;
+    render();
+    appRoot.querySelector<HTMLElement>('#more-sheet [data-nav-item]')?.focus({ preventScroll: true });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-close="more"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      moreOpen = false;
+      focusAfterRenderKey = 'nav-more';
+      render();
     });
   });
 
@@ -780,14 +796,18 @@ function render(): void {
         render();
       })();
     });
-    appRoot.querySelector<HTMLButtonElement>('[data-action="open-settings"]')?.addEventListener('click', () => {
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-settings"]').forEach((settingsButton) => {
+      settingsButton.addEventListener('click', () => {
+      settingsReturnFocusKey = settingsButton?.closest('[data-more-sheet]') ? 'nav-more' : 'settings-open';
+      moreOpen = false;
       settingsOpen = true;
       focusAfterRenderKey = 'settings-close';
       render();
+      });
     });
     appRoot.querySelector<HTMLButtonElement>('[data-action="close-settings"]')?.addEventListener('click', () => {
       settingsOpen = false;
-      focusAfterRenderKey = 'settings-open';
+      focusAfterRenderKey = settingsReturnFocusKey;
       render();
     });
   });
@@ -811,7 +831,8 @@ function render(): void {
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-journal"]').forEach((button) => {
     button.addEventListener('click', () => {
-      journalReturnFocusKey = button.dataset.focusKey ?? 'journal-open';
+      moreOpen = false;
+      journalReturnFocusKey = button.closest('[data-more-sheet]') ? 'nav-more' : button.dataset.focusKey ?? 'journal-open';
       markJournalSeen();
       journalOpen = true;
       focusAfterRenderKey = 'journal-close';
@@ -836,11 +857,12 @@ function render(): void {
   });
   navTrack?.addEventListener('keydown', (event) => {
     if (!(event.target instanceof HTMLButtonElement)) return;
-    const buttons = [...navTrack.querySelectorAll<HTMLButtonElement>('[data-route]')];
+    const buttons = [...navTrack.querySelectorAll<HTMLButtonElement>('[data-nav-item], [data-nav-more]')]
+      .filter((button) => button.getClientRects().length > 0 && !button.disabled);
     const currentIndex = buttons.indexOf(event.target);
-    const destinationIndex = event.key === 'ArrowRight'
+    const destinationIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
       ? (currentIndex + 1) % buttons.length
-      : event.key === 'ArrowLeft'
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
         ? (currentIndex - 1 + buttons.length) % buttons.length
         : event.key === 'Home'
           ? 0
@@ -852,10 +874,6 @@ function render(): void {
     const destination = buttons[destinationIndex];
     if (!destination) return;
     destination.focus();
-    if (window.location.hash !== `#/${destination.dataset.route}`) {
-      focusAfterRenderKey = destination.dataset.focusKey ?? null;
-    }
-    destination.click();
   });
   appRoot.querySelector<HTMLButtonElement>('[data-action="save"]')?.addEventListener('click', () => {
     issue({
@@ -1059,6 +1077,12 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (moreOpen) {
+      moreOpen = false;
+      focusAfterRenderKey = 'nav-more';
+      render();
+      return;
+    }
     if (hudDetailsOpen) {
       hudDetailsOpen = false;
       render();
@@ -1084,9 +1108,9 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
-  if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !estateDrawerOpen)) return;
+  if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !estateDrawerOpen && !moreOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
-    settingsOpen ? '.settings-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
+    moreOpen ? '#more-sheet' : settingsOpen ? '.settings-dialog' : journalOpen ? '.journal-dialog' : '.estate-dialog',
   );
   const controls = dialog
     ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')]
@@ -1153,6 +1177,7 @@ mobileQuality.addEventListener('change', (event) => {
 });
 window.addEventListener('hashchange', () => {
   hudDetailsOpen = false;
+  moreOpen = false;
   const legacyRoute = resolveLegacyRoute(window.location.hash);
   if (legacyRoute) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);

@@ -117,9 +117,9 @@
 .sheet-header h2 { margin: 0; color: var(--text); font-size: var(--type-panel-title); }
 .sheet-close { display: inline-grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; color: var(--text); }
 .sheet-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-l); container: sheet / inline-size; }
-.panel-sheet[aria-modal="true"]::before { position: fixed; z-index: -1; inset: 0; background: var(--color-scrim); content: ""; }
 .panel-sheet[aria-modal="true"] { z-index: var(--z-modal); }
 [data-more-sheet][hidden] { display: none; }
+.sheet-scrim { position: fixed; z-index: 0; inset: 0; border: 0; background: var(--color-scrim); }
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
 .nav-item-tile { flex-direction: column; min-height: 96px; border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); color: var(--text); }
 .nav-item-tile .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }

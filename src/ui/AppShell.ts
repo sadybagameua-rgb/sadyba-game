@@ -21,7 +21,7 @@ export function renderAppShell(
   selectedFieldId?: string | null,
   polyaOptions: PolyaPanelOptions = {},
   hudExpanded = false,
-  notifications: { unreadJournal?: number; toasts?: string; eventPill?: string } = {},
+  notifications: { unreadJournal?: number; toasts?: string; eventPill?: string; moreOpen?: boolean } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
@@ -62,7 +62,7 @@ export function renderAppShell(
   const homeWeather = selectHomeWeather(state);
   const fullFuel = formatLiters(resources.fuel.capacityLiters);
   const moreTiles = navigation.more.map((item) => renderNavItem(item, 'tile')).join('');
-  const moreSheet = `<div id="more-sheet" data-more-sheet hidden>${renderSheet({
+  const moreSheet = `<div data-more-sheet${notifications.moreOpen ? '' : ' hidden'}><button type="button" class="sheet-scrim" data-sheet-close="more" aria-label="Закрити меню «Ще»"></button>${renderSheet({
     id: 'more', title: 'Ще', titleId: 'more-title', state: 'half', size: 'narrow',
     content: `<div class="more-grid">${moreTiles}</div>`, closable: true, modal: true,
   })}</div>`;
@@ -97,7 +97,7 @@ export function renderAppShell(
 
   const primaryItems = navigation.primary.map((item) => renderNavItem(item, 'rail')).join('');
   const desktopMoreItems = navigation.more.map((item) => renderNavItem(item, 'rail')).join('');
-  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more aria-expanded="false" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
+  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more data-focus-key="nav-more" aria-expanded="${notifications.moreOpen === true}" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>
