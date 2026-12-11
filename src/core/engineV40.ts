@@ -301,7 +301,7 @@ export function executeV40Sale(
   if (!batch) return rejectV40(current, 'BATCH_NOT_FOUND');
   const quantity = command.payload.quantityTons;
   const available = Number((batch.quantityTons - batch.reservedTons).toFixed(3));
-  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(quantity * 1000)
+  if (!Number.isFinite(quantity) || quantity <= 0 || Math.abs(quantity * 1000 - Math.round(quantity * 1000)) > 1e-8
     || quantity > available) return rejectV40(current, 'INVALID_QUANTITY');
   const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : batch.skuCode === 'SKU-26' ? 'C-08' : null;
   if (!cropId) return rejectV40(current, 'WRONG_PRODUCT');
