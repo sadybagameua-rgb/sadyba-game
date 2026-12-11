@@ -21,6 +21,6 @@ export function createMoodState() {
   requester.raise = { requestedSalaryUah: raiseTargetUah(requester), sinceMinute: state.gameMinute };
   resigning.moodPct = 35;
   resigning.notice = { reason: 'PAY', untilMinute: state.gameMinute + 14 * 1440 };
-  state.isPaused = true;
+  state.isPaused = false;
   return state;
 }
