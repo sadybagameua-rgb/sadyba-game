@@ -120,7 +120,10 @@ export function renderPolyaStage(state: WorldState, selectedFieldId?: string | n
   const selectedField = fields.find((field) => field.fieldId === selectedFieldId) ?? fields[0];
   if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
   return `<section class="polya-scene" aria-label="План поля">
-    ${renderFieldMap(fields, selectedField.fieldId, false)}
+    <div class="polya-map-content">
+      ${renderFieldMap(fields, selectedField.fieldId, false)}
+      ${renderRotationStrip(selectedField)}
+    </div>
     ${renderMapCrop(selectedField, state)}
   </section>`;
 }

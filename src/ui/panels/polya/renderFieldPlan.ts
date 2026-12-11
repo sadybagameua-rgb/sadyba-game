@@ -40,7 +40,7 @@ export function renderFieldPlan(field: FieldViewModel, outline?: FieldOutline): 
       <path class="polya-plan-pattern" d="${shape.path}" fill="url(#${patternId})" />
     </g>`;
 
-  return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}" viewBox="0 0 ${shape.width} ${shape.height}" aria-hidden="true" focusable="false">
+  return `<svg class="polya-field-plan stage-${field.stage.toLowerCase()}${knownCrop ? '' : ' is-unknown-crop'}" viewBox="0 0 ${shape.width} ${shape.height}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="${id}-outline"><path d="${shape.path}" /></clipPath>
     ${done === null ? '' : `<clipPath id="${id}-done"><rect x="0" y="0" width="${shape.width * done}" height="${shape.height}" /></clipPath>

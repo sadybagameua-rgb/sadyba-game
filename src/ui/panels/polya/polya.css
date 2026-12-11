@@ -37,6 +37,12 @@
   gap: var(--space-l);
 }
 
+.polya-map-content {
+  display: grid;
+  gap: var(--space-l);
+  width: min(100%, 640px);
+}
+
 .polya-tabs .segmented {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -143,10 +149,10 @@
   gap: var(--space-s);
   min-width: 0;
   min-height: 44px;
-  padding: var(--space-s);
-  border: 2px solid var(--transparent);
-  border-radius: var(--radius);
-  background: var(--bg-0);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
 }
@@ -225,7 +231,7 @@
 }
 
 .polya-field-area.is-selected {
-  border-color: var(--gold);
+  color: var(--gold-strong);
 }
 
 .polya-field-area:focus-visible {
@@ -281,14 +287,11 @@
 }
 
 #field-machines-sheet {
-  position: fixed;
-  top: 50%;
-  right: auto;
-  bottom: auto;
-  left: 50%;
-  width: min(900px, calc(100vw - 2 * var(--space-xl)));
-  max-height: calc(100dvh - 2 * var(--space-xl));
-  transform: translate(-50%, -50%);
+  top: calc(var(--hud-height-phone) + var(--safe-top));
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: var(--drawer-width-phone);
 }
 
 .field-machines-content {
@@ -533,17 +536,6 @@
 }
 
 @media (max-width: 600px) {
-  #field-machines-sheet {
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: var(--radius-none);
-    transform: none;
-  }
-
   .field-machine-card {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -567,6 +559,11 @@
 @media (min-width: 1024px) and (min-height: 501px) {
   .polya-scene {
     inset: calc(var(--hud-height-desktop) + var(--safe-top)) 0 0 calc(var(--nav-rail-width-desktop) + var(--safe-left));
+  }
+
+  #field-machines-sheet {
+    top: calc(var(--hud-height-desktop) + var(--safe-top));
+    width: var(--drawer-width);
   }
 }
 

@@ -86,7 +86,8 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('role="tablist"');
     expect(panel).toContain('role="tabpanel"');
     expect(panel).toContain('id="polya-tab-map"');
-    expect(panel).toContain('Мапа й сівозміна');
+    expect(panel).toContain('Сівозміна');
+    expect(panel).not.toContain('Мапа й сівозміна');
     expect(panel).toContain('data-hash="#/polya"');
     expect(panel).toContain('id="polya-tab-stan"');
     expect(panel).toContain('data-hash="#/polya/stan"');
@@ -118,8 +119,10 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('<details class="polya-assumption">');
     const stage = renderPolyaStage(state, field.fieldId);
     expect(stage).toContain('role="listbox" aria-label="Схематична мапа полів"');
+    expect(stage).toContain('preserveAspectRatio="xMidYMid meet"');
     expect(stage).toContain('role="option" aria-label="FIELD-01 · 20 га · —" aria-selected="true"');
     expect(stage).toContain('<span class="polya-field-label">FIELD-01 · 20 га · —</span>');
+    expect(stage).toContain('class="polya-rotation-strip"');
     expect(panel).toContain('Не орендовано');
     expect(stage).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
