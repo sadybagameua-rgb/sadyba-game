@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderSheet } from './Sheet';
+import { expectNoInlineColors } from './testUtils';
 
 describe('renderSheet', () => {
   it('рендерить доступний аркуш із заголовком, станом і вмістом', () => {
@@ -14,6 +15,7 @@ describe('renderSheet', () => {
     expect(html).toContain('data-sheet-toggle');
     expect(html).toContain('data-sheet-close="sadyba"');
     expect(html).toContain('<p>Зміст</p>');
+    expectNoInlineColors(html);
   });
 
   it('екранує заголовок і підтримує модальний стан', () => {
@@ -24,6 +26,7 @@ describe('renderSheet', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('aria-modal="true"');
     expect(html).not.toContain('data-sheet-close');
+    expectNoInlineColors(html);
   });
 
   it('підтримує спеціальну дію закриття, зберігаючи ключ фокусу аркуша', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToast } from './Toast';
+import { expectNoInlineColors } from './testUtils';
 
 describe('renderToast', () => {
   it('escapes text and emits status, timeout, action, and close controls', () => {
@@ -12,6 +13,7 @@ describe('renderToast', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('data-action="open-journal"');
     expect(html).toContain('aria-label="Закрити"');
+    expectNoInlineColors(html);
   });
 
   it('uses alert semantics for errors and rejects malformed action attributes', () => {
@@ -20,5 +22,6 @@ describe('renderToast', () => {
     expect(() => renderToast({
       id: 'bad', kind: 'info', text: 'Помилка', actionLabel: 'Open', actionAttr: 'onclick="bad()"', autoDismissMs: 0,
     })).toThrow('INVALID_TOAST_ACTION_ATTRIBUTE');
+    expectNoInlineColors(renderToast({ id: 'plain', kind: 'info', text: 'Текст', autoDismissMs: 0 }));
   });
 });

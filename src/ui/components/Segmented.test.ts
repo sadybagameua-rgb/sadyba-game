@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderSegmented } from './Segmented';
+import { expectNoInlineColors } from './testUtils';
 
 describe('renderSegmented', () => {
   it('renders route links with current-page semantics', () => {
@@ -10,6 +11,7 @@ describe('renderSegmented', () => {
     expect(html).toContain('<nav class="segmented" aria-label="Підвкладки">');
     expect(html).toContain('href="#/dvir/sklad"');
     expect(html).toContain('aria-current="page"');
+    expectNoInlineColors(html);
   });
 
   it('renders escaped tab labels and rejects a mixed control group', () => {
@@ -19,6 +21,7 @@ describe('renderSegmented', () => {
     });
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('role="tablist"');
+    expectNoInlineColors(html);
     expect(() => renderSegmented({
       label: 'Tabs', dataAttr: 'data-tab',
       items: [{ id: 'a', label: 'A', active: true }, { id: 'b', label: 'B', href: '#/b', active: false }],
