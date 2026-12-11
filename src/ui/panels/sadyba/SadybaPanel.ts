@@ -1,8 +1,10 @@
 import type { WorldState, WorldStateV40 } from '../../../core/types';
+import { migrateToV40 } from '../../../core/saveV40Migration';
 import type { FieldCropId } from '../../fieldConstants';
 import { renderSegmented, renderSheet } from '../../components';
 import { SADYBA_TABS, type SadybaTab } from '../../router';
 import { selectAnimals, selectDevelopment, selectProcessing, selectSadybaOverview, selectStorage } from '../../selectors/sadyba';
+import { selectInputStorage } from '../../selectors/inputStorage';
 import { renderAnimals } from './renderAnimals';
 import { renderDevelopment } from './renderDevelopment';
 import { renderProcessing } from './renderProcessing';
@@ -17,8 +19,13 @@ export function renderSadybaPanel(
   sheetState: 'peek' | 'half' | 'full',
   stateV40?: WorldStateV40,
   cropChoiceConfirmed = false,
+  selectedFieldId?: string | null,
 ): string {
-  const overview = selectSadybaOverview(state, selectedCropId, stateV40, cropChoiceConfirmed);
+  const activeStateV40 = stateV40 ?? migrateToV40(state);
+  const activeFieldId = selectedFieldId && activeStateV40.fields.some((field) => field.fieldId === selectedFieldId)
+    ? selectedFieldId
+    : activeStateV40.fields[0]?.fieldId ?? 'FIELD-01';
+  const overview = selectSadybaOverview(state, selectedCropId, activeStateV40, cropChoiceConfirmed);
   const tabs = sheetState === 'peek' ? '' : renderSegmented({
     label: 'Підвкладки садиби',
     dataAttr: 'data-sadyba-tab',
@@ -34,7 +41,10 @@ export function renderSadybaPanel(
     : tab === 'oglyad'
       ? renderSadybaOverview(overview)
       : tab === 'sklad'
-        ? renderStorage(selectStorage(state))
+        ? renderStorage(
+          selectStorage(state),
+          selectInputStorage(activeStateV40, activeFieldId, selectedCropId),
+        )
         : tab === 'tvaryny'
           ? renderAnimals(selectAnimals(state))
           : tab === 'pererobka'

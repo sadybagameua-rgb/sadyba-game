@@ -1,6 +1,7 @@
 import { assumptions } from '../../core/config';
 import { legacyWaterPrice } from '../../core/legacyPrices';
 import { marketPrice } from '../../core/market';
+import { effectiveHistory } from './market';
 import { migrateToV40 } from '../../core/saveV40Migration';
 import type { WorldState, WorldStateV40 } from '../../core/types';
 import {
@@ -32,7 +33,10 @@ export interface StorageView {
     pricePerLiter: number;
     buy: ActionView & { liters: number; costText: string; priceText: string };
   };
-  grainBatches: Array<{ batchId: string; cropName: string; availableTons: number; reservedTons: number; qualityPct: number; sell: ActionView }>;
+  grainBatches: Array<{
+    batchId: string; cropName: string; availableTons: number; reservedTons: number; qualityPct: number;
+    priceTodayUahPerTon: number; average30DayUahPerTon: number; sell: ActionView;
+  }>;
   eggBatches: Array<{ batchId: string; quantityThousands: number; expiresAtMinute: number; sell: ActionView }>;
   processed: Array<{ batchId: string; name: string; skuCode: string; quantityTons: number; priceText: string; sell: ActionView }>;
 }
@@ -134,14 +138,23 @@ export function selectStorage(state: WorldState): StorageView {
         priceText: `${pricePerLiter.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴/л`,
       },
     },
-    grainBatches: state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => ({
-      batchId: batch.batchId,
-      cropName: getCrop(batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08').name,
-      availableTons: Number((batch.quantityTons - batch.reservedTons).toFixed(3)),
-      reservedTons: batch.reservedTons,
-      qualityPct: batch.qualityPct,
-      sell: action(batch.quantityTons > batch.reservedTons, 'SELL_BATCH', 'Уся партія вже зарезервована.'),
-    })),
+    grainBatches: state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => {
+      const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
+      const history = effectiveHistory(state, cropId).slice(-30);
+      const priceTodayUahPerTon = marketPrice(state, cropId);
+      return {
+        batchId: batch.batchId,
+        cropName: getCrop(cropId).name,
+        availableTons: Number((batch.quantityTons - batch.reservedTons).toFixed(3)),
+        reservedTons: batch.reservedTons,
+        qualityPct: batch.qualityPct,
+        priceTodayUahPerTon,
+        average30DayUahPerTon: history.length
+          ? Number((history.reduce((sum, price) => sum + price, 0) / history.length).toFixed(2))
+          : priceTodayUahPerTon,
+        sell: action(batch.quantityTons > batch.reservedTons, 'SELL_BATCH', 'Уся партія вже зарезервована.'),
+      };
+    }),
     eggBatches: state.eggBatches.map((batch) => ({
       batchId: batch.batchId,
       quantityThousands: batch.quantityThousands,

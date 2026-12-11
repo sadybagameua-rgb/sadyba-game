@@ -731,6 +731,8 @@ function render(): void {
   bindSadybaPanel({
     root: appRoot.querySelector<HTMLElement>('.app-shell') ?? appRoot,
     state,
+    stateV40,
+    selectedFieldId,
     loopStep: selectLoopStep(loopStateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed),
     selectedCropId,
     issue,

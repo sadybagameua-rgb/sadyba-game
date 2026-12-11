@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../../core/initialState';
+import { createInitialStateV40 } from '../../../core/initialStateV40';
 import { makeWorker } from '../../../testUtils/workerFixture';
 import { selectAnimals, selectDevelopment, selectProcessing, selectStorage } from '../../selectors/sadyba';
 import { renderSadybaPanel } from './SadybaPanel';
@@ -9,6 +10,14 @@ import { renderProcessing } from './renderProcessing';
 import { renderStorage } from './renderStorage';
 
 describe('панель «Садиба»', () => {
+  it('показує план вводів і кнопки закупівлі на складі', () => {
+    const html = renderSadybaPanel(createInitialState(), 'sklad', 'C-08', 'half', createInitialStateV40());
+
+    expect(html).toContain('Насіння, добрива, засоби захисту');
+    expect(html).toContain('data-buy-input="SKU-05"');
+    expect(html).toContain('data-buy-all-inputs');
+  });
+
   it('у стані peek показує одну дію цілі та чотири індикатори кроку', () => {
     const html = renderSadybaPanel(createInitialState(), 'oglyad', 'C-03', 'peek');
 
@@ -52,6 +61,8 @@ describe('панель «Садиба»', () => {
     for (const attr of ['data-buy-fuel=', 'data-sell=', 'data-sell-eggs=', 'data-sell-processed=']) {
       expect(storage).toContain(attr);
     }
+    expect(storage).toContain('Ціна сьогодні');
+    expect(storage).toContain('середня за 30 діб');
 
     state.poultryHouseOwned = true;
     state.animals.push({ batchId: 'HERD-1', animalId: 'A-07', heads: 10, healthPct: 100, ageDays: 140 });

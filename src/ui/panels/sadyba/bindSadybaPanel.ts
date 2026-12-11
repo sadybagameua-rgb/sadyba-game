@@ -1,12 +1,16 @@
-import type { Command, CommandV40, WorldState } from '../../../core/types';
+import type { Command, CommandV40, WorldState, WorldStateV40 } from '../../../core/types';
+import { migrateToV40 } from '../../../core/saveV40Migration';
 import type { FieldCropId } from '../../fieldConstants';
 import type { LoopStepView } from '../../selectors/loopStep';
+import { selectInputStorage } from '../../selectors/inputStorage';
 
 export function bindSadybaPanel(options: {
   root: HTMLElement;
   state: WorldState;
   loopStep: LoopStepView;
   selectedCropId: FieldCropId;
+  selectedFieldId?: string | null;
+  stateV40?: WorldStateV40;
   issue: (command: Command | CommandV40) => boolean;
   onSkipSoil: () => void;
   onConfirmCrop: () => void;
@@ -14,13 +18,15 @@ export function bindSadybaPanel(options: {
   onOpenCropForecast?: (fieldId: string) => void;
 }): void {
   const { root, state, issue } = options;
+  const stateV40 = options.stateV40 ?? migrateToV40(state);
+  const fieldId = options.selectedFieldId ?? 'FIELD-01';
   root.addEventListener('change', (event) => {
     if (!(event.target instanceof HTMLSelectElement) || !event.target.matches('[data-crop-choice]')) return;
     if (event.target.value === 'C-03' || event.target.value === 'C-08') options.onCropChange(event.target.value);
   });
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
+    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-buy-input], [data-buy-all-inputs], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
     if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
 
     if (button.hasAttribute('data-loop-skip-soil')) {
@@ -45,6 +51,22 @@ export function bindSadybaPanel(options: {
       const commands = options.loopStep.primary.commands
         ?? (options.loopStep.primary.command ? [options.loopStep.primary.command] : []);
       for (const command of commands) {
+        if (!issue(command)) break;
+      }
+      return;
+    }
+    if (button.hasAttribute('data-buy-input') || button.hasAttribute('data-buy-all-inputs')) {
+      const storage = selectInputStorage(stateV40, fieldId, options.selectedCropId);
+      const lines = button.hasAttribute('data-buy-all-inputs')
+        ? storage.canBuyAll ? storage.lines.filter((line) => line.buyQuantity > 0) : []
+        : storage.lines.filter((line) => line.inputId === button.dataset.buyInput && line.enabled);
+      for (const [index, line] of lines.entries()) {
+        const command: CommandV40 = {
+          commandKey: `loop-BUY_INPUT-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length + index}`,
+          commandType: 'BUY_INPUT',
+          payload: { inputId: line.inputId, quantity: line.buyQuantity },
+          issuedAtGameMinute: stateV40.gameMinute,
+        };
         if (!issue(command)) break;
       }
       return;

@@ -57,7 +57,7 @@ export function renderAppShell(
   if (activeSection === 'dvir') {
     const tab = getSadybaTab(window.location.hash);
     const sheetState = notifications.sadybaSheetState ?? (tab === 'oglyad' ? 'peek' : 'half');
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, loopStateV40, notifications.cropChoiceConfirmed);
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
@@ -76,7 +76,7 @@ export function renderAppShell(
     });
   } else {
     const tab = getSadybaTab(window.location.hash);
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', notifications.sadybaSheetState ?? 'peek');
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', notifications.sadybaSheetState ?? 'peek', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
   }
 
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);

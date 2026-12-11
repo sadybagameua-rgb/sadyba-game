@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../core/initialState';
 import { createStartField } from '../../core/fields';
+import { fertilizerPlan, seedNeedKg } from '../../core/agronomy';
 import type { WorldStateV40 } from '../../core/types';
 import { selectInputStorage } from './inputStorage';
 
@@ -16,7 +17,12 @@ describe('склад вводів', () => {
     } as unknown as WorldStateV40;
     state.balance.UAH = 0;
     const view = selectInputStorage(state, 'FIELD-01', 'C-08');
-    expect(view.lines.find((line) => line.inputId === 'SKU-05')?.neededQuantity).toBeGreaterThan(0);
+    expect(view.lines).toHaveLength(6);
+    expect(view.lines.find((line) => line.inputId === 'SKU-05')?.neededQuantity).toBe(seedNeedKg(state.fields[0]!, 'C-08'));
+    for (const fertilizer of fertilizerPlan(state.fields[0]!, 'C-08')) {
+      expect(view.lines.find((line) => line.inputId === fertilizer.inputId)?.neededQuantity).toBe(fertilizer.totalKg);
+    }
     expect(view.canBuyAll).toBe(false);
+    expect(view.lines.filter((line) => line.buyQuantity > 0).every((line) => !line.enabled)).toBe(true);
   });
 });
