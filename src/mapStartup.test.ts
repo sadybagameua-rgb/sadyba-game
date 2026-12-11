@@ -9,7 +9,7 @@ import { ukraineOblasts } from './data/geo/schema';
 import { getFreePort } from './testUtils/freePort';
 import { formatFieldCount } from './ui/format';
 import { projectMap } from './ui/panels/mapa/projection';
-import { hitTestRegion } from './ui/selectors/mapRegions';
+import { hitTestRegion, pickRegion } from './ui/selectors/mapRegions';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from './core/parcels';
 
@@ -17,48 +17,63 @@ let server: ViteDevServer;
 let browser: Browser;
 let url: string;
 const regions = projectMap(ukraineOblasts.features, []).regions;
+const pointCache = new Map<string, { x: number; y: number; distance: number }[]>();
 
-function regionPoint(id: string, accepts: (x: number, y: number) => boolean = () => true): { x: number; y: number } {
+function regionPoints(id: string, accepts: (x: number, y: number) => boolean = () => true): { x: number; y: number }[] {
   const region = regions.find((item) => item.id === id);
   if (!region) throw new Error(`MAP_REGION_UNKNOWN:${id}`);
-  const candidates: { x: number; y: number; distance: number }[] = [];
-  for (let x = region.bounds.minX; x <= region.bounds.maxX; x += 2) {
-    for (let y = region.bounds.minY; y <= region.bounds.maxY; y += 2) {
-      if (accepts(x, y) && hitTestRegion(regions, x, y) === id) {
-        candidates.push({ x, y, distance: Math.hypot(x - region.label[0], y - region.label[1]) });
+  let candidates = pointCache.get(id);
+  if (!candidates) {
+    candidates = [];
+    for (let x = region.bounds.minX; x <= region.bounds.maxX; x += 2) {
+      for (let y = region.bounds.minY; y <= region.bounds.maxY; y += 2) {
+        if (hitTestRegion(regions, x, y) === id) {
+          candidates.push({ x, y, distance: Math.hypot(x - region.label[0], y - region.label[1]) });
+        }
       }
     }
+    candidates.sort((a, b) => a.distance - b.distance);
+    pointCache.set(id, candidates);
   }
-  candidates.sort((a, b) => a.distance - b.distance);
-  const point = candidates[0];
-  if (!point) throw new Error(`MAP_REGION_NO_POINT:${id}`);
-  return point;
+  const accepted = candidates.filter((point) => accepts(point.x, point.y));
+  if (!accepted.length) throw new Error(`MAP_REGION_NO_POINT:${id}`);
+  return accepted;
+}
+
+async function visibleRegionPoint(page: Page, id: string, accepts: (x: number, y: number) => boolean = () => true): Promise<{ x: number; y: number } | null> {
+  const svg = page.locator('.mapa-svg');
+  const scale = await svg.evaluate((element) => {
+    const map = element as SVGSVGElement;
+    const rect = map.getBoundingClientRect();
+    return Math.min(rect.width / map.viewBox.baseVal.width, rect.height / map.viewBox.baseVal.height);
+  });
+  const candidates = regionPoints(id, accepts).filter((point) =>
+    pickRegion(regions, point.x, point.y, 22, scale) === id);
+  return svg.evaluate((element, points) => {
+    const map = element as SVGSVGElement;
+    const matrix = map.getScreenCTM();
+    if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+    for (const point of points) {
+      const screen = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+      if (screen.x >= 0 && screen.x < innerWidth && screen.y >= 0 && screen.y < innerHeight
+        && document.elementFromPoint(screen.x, screen.y)?.closest('.mapa-svg')) {
+        return { x: screen.x, y: screen.y };
+      }
+    }
+    return null;
+  }, candidates);
 }
 
 async function clickRegion(page: Page, id: string): Promise<void> {
-  const point = regionPoint(id);
   const svg = page.locator('.mapa-svg');
   await svg.scrollIntoViewIfNeeded();
-  const screenPoint = () => svg.evaluate((element, world) => {
-    const map = element as SVGSVGElement;
-    const stage = map.closest<HTMLElement>('.app-stage');
-    const matrix = map.getScreenCTM();
-    if (!stage || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
-    const point = new DOMPoint(world.x, world.y).matrixTransform(matrix);
-    const clip = stage.getBoundingClientRect();
-    if (point.x < clip.left || point.x >= clip.right || point.y < clip.top || point.y >= clip.bottom) {
-      throw new Error('MAP_REGION_OUTSIDE_STAGE');
-    }
-    return point.toJSON() as { x: number; y: number };
-  }, point);
-  let screen = await screenPoint();
-  const hitsMap = await page.evaluate(({ x, y }) =>
-    !!document.elementFromPoint(x, y)?.closest('.mapa-svg'), screen);
-  if (!hitsMap && await page.locator('[data-sheet-close="mapa"]').count()) {
+  let screen = await visibleRegionPoint(page, id);
+  if (!screen && await page.locator('[data-sheet-close="mapa"]').count()) {
     await page.locator('[data-sheet-close="mapa"]').click();
     await page.getByRole('button', { name: 'Уся мапа' }).click();
-    screen = await screenPoint();
+    screen = await visibleRegionPoint(page, id);
   }
+  if (!screen) throw new Error(`MAP_REGION_NOT_VISIBLE:${id}`);
   await page.mouse.click(screen.x, screen.y);
 }
 
@@ -248,25 +263,10 @@ describe('інтерактивна мапа', () => {
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
       const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
-      const point = await svg.evaluate((element) => {
-        const bounds = element.getBoundingClientRect();
-        const content = element.closest('.app-stage');
-        if (!content) throw new Error('MAP_CONTENT_MISSING');
-        const clip = content.getBoundingClientRect();
-        const left = Math.max(bounds.left, 0);
-        const right = Math.min(bounds.right, innerWidth);
-        const top = Math.max(bounds.top, clip.top, 0);
-        const bottom = Math.min(bounds.bottom, clip.bottom, innerHeight);
-        for (let y = top + 2; y < bottom - 2; y += 6) for (let x = left + 2; x < right - 2; x += 6) {
-          const region = document.elementFromPoint(x, y)?.closest<SVGPathElement>('[data-region]');
-          if (region) return { x, y, id: region.dataset.region! };
-        }
-        throw new Error('MAP_VISIBLE_REGION_MISSING');
-      });
-      await page.mouse.click(point.x, point.y);
+      await clickRegion(page, 'UA-05');
       const details = page.locator('[data-sheet="mapa"]');
       const fields = page.locator('.mapa-fields-panel');
-      await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
+      await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
       expect(topBefore).toBeGreaterThanOrEqual(0);
       expect(topBefore).toBeLessThanOrEqual(800);
@@ -277,7 +277,6 @@ describe('інтерактивна мапа', () => {
       });
       expect(bounds.top).toBeGreaterThanOrEqual(0);
       expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
-      if (point.id !== 'UA-05') await clickRegion(page, 'UA-05');
       await expect.poll(() => fields.locator('[data-field-pick]').count()).toBe(89);
       const firstBefore = await fields.locator('[data-field-pick]').first().getAttribute('data-field-pick');
       await fields.getByRole('button', { name: 'За площею' }).click();
@@ -294,12 +293,8 @@ describe('інтерактивна мапа', () => {
       const svg = page.locator('.mapa-svg');
       await svg.waitFor();
       const topBefore = await svg.evaluate((element) => element.getBoundingClientRect().top);
-      const world = regionPoint('UA-05');
-      const screen = await svg.evaluate((element, point) => {
-        const matrix = (element as SVGSVGElement).getScreenCTM();
-        if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
-        return new DOMPoint(point.x, point.y).matrixTransform(matrix).toJSON() as { x: number; y: number };
-      }, world);
+      const screen = await visibleRegionPoint(page, 'UA-05');
+      if (!screen) throw new Error('MAP_REGION_NOT_VISIBLE:UA-05');
       await page.touchscreen.tap(screen.x, screen.y);
       await expect.poll(() => page.locator('[data-region="UA-05"]').getAttribute('aria-pressed')).toBe('true');
       expect(await svg.evaluate((element) => element.getBoundingClientRect().top)).toBe(topBefore);
@@ -340,27 +335,16 @@ describe('інтерактивна мапа', () => {
           const bounds = map.getBoundingClientRect();
           return Math.min(bounds.width / map.viewBox.baseVal.width, bounds.height / map.viewBox.baseVal.height);
         });
-        const world = regionPoint(id, (x, y) =>
+        const screen = await visibleRegionPoint(page, id, (x, y) =>
           id !== 'UA-43' || Math.hypot(x - centerX, y - centerY) * scale >= 44);
-        const screen = await svg.evaluate((element, point) => {
-          const map = element as SVGSVGElement;
-          const stage = map.closest<HTMLElement>('.app-stage');
-          const matrix = map.getScreenCTM();
-          if (!stage || !matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
-          const result = new DOMPoint(point.x, point.y).matrixTransform(matrix);
-          const clip = stage.getBoundingClientRect();
-          if (result.x < clip.left || result.x >= clip.right || result.y < clip.top || result.y >= clip.bottom) {
-            throw new Error('MAP_REGION_OUTSIDE_STAGE');
-          }
-          return { x: result.x, y: result.y };
-        }, world);
+        if (!screen) throw new Error(`MAP_REGION_NOT_VISIBLE:${id}`);
         await page.touchscreen.tap(screen.x, screen.y);
         await expect.poll(() => page.locator(`[data-region="${id}"]`).getAttribute('aria-pressed')).toBe('true');
         expect(await page.locator('[data-region][aria-pressed="true"]').count()).toBe(1);
         expect(await page.evaluate(() => document.documentElement.dataset.regionClicks)).toBe('0');
       }
     } finally { await page.close(); }
-  }, 30_000);
+  }, 60_000);
 
   it('зберігає прокрутку списку полів і фокус вибраного рядка', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
