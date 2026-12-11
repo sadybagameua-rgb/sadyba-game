@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
+import type { WorldStateV40 } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -11,9 +12,9 @@ let browser: Browser;
 let url: string;
 
 async function savedState(page: Page) {
-  const text = await page.evaluate((saveKey) => localStorage.getItem(saveKey), key);
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
   if (!text) return null;
-  return JSON.parse(text).state as ReturnType<typeof createStaffedState>;
+  return JSON.parse(text).state as WorldStateV40;
 }
 
 describe('старт техніки й працівників', () => {
@@ -82,6 +83,7 @@ describe('старт техніки й працівників', () => {
       await page.addInitScript((data) => localStorage.setItem(data.key, data.value), { key, value: save });
       await page.goto(`${url}#/tekhnika/kupivlia`);
       await page.locator('[data-fleet-offer="M-11"]').waitFor();
+      await expect.poll(() => savedState(page)).not.toBeNull();
       const before = (await savedState(page))!;
       expect(await page.locator('[data-fleet-buy="M-11"]').evaluate((button) => getComputedStyle(button).pointerEvents)).toBe('auto');
       await page.locator('[data-fleet-buy="M-11"]').click();
