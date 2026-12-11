@@ -160,7 +160,7 @@ export function selectLoopStep(
   const agronomy = getAgronomy(selectedCropId);
   let id: LoopStepId;
   if (field.tenure === 'NONE') id = 'RENT';
-  else if (!field.soilAnalyzed) id = 'SOIL';
+  else if (!field.soilAnalyzed && !field.soilAnalysisSkipped) id = 'SOIL';
   else if (field.stage === 'READY' || field.stage === 'HARVESTING') id = 'HARVEST';
   else if (unsoldBatch) id = 'SELL';
   else if (field.stage === 'GROWING' || field.stage === 'SOWN') {
