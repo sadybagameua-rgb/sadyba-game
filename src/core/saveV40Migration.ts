@@ -1,7 +1,7 @@
 import { getAgronomy, getCrop } from '../data/catalog';
 import { soilSupply } from './agronomy';
 import { assumptions } from './config';
-import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
+import { selectFieldCatalog } from './data/fieldCatalog/catalogSelection';
 import { createParcelField, zeroCosts } from './fields';
 import type { ActiveTask, CropGrowth, FieldTask, FieldV40, InputId, InputStock, WorldState, WorldStateV40 } from './types';
 
