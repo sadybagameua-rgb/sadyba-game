@@ -1,5 +1,5 @@
 import { getCrop, getMachine } from '../../data/catalog';
-import { selectFieldCatalog } from '../../core/data/fieldCatalog/selectFieldCatalog';
+import { selectFieldCatalog } from '../../core/data/fieldCatalog/catalogSelection';
 import { createParcelField } from '../../core/fields';
 import { fieldRentUah } from '../../core/lease';
 import { dateForGameMinute } from '../../core/calendar';
