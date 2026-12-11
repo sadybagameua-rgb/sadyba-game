@@ -1,5 +1,6 @@
 import { assumptions } from './config';
 import { legacyTransitionPrice } from './legacyPrices';
+import { isRainBlocked, weatherForDate } from './weather';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
@@ -249,9 +250,7 @@ function isWithinHarvestWindow(cropId: 'C-03' | 'C-08', date: string): boolean {
 
 function updateWeatherAndSoil(state: WorldState, previousDate: string): void {
   if (state.calendarDate === previousDate) return;
-  const day = Math.floor(state.gameMinute / (24 * 60));
-  const mixed = Math.imul((state.seed ^ day) >>> 0, 0x45d9f3b) >>> 0;
-  const rain = mixed % 100 < assumptions.rainProbabilityPercent;
+  const rain = isRainBlocked(weatherForDate(state.seed, state.catalog.startOblastId, state.calendarDate));
   state.weather = rain ? 'RAIN' : 'CLEAR';
   state.field.moisturePct = Math.max(0, Math.min(100,
     state.field.moisturePct + (rain ? assumptions.rainMoistureIncreasePct : -assumptions.dailyMoistureDryingPct)));
