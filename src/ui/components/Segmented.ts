@@ -26,7 +26,9 @@ export function renderSegmented(options: {
   const tag = hasLinks ? 'nav' : 'div';
   const role = hasLinks ? '' : ' role="tablist"';
   const children = items.map((item) => {
-    const active = item.active ? (hasLinks ? ' aria-current="page"' : ' aria-selected="true"') : '';
+    const active = hasLinks
+      ? (item.active ? ' aria-current="page"' : '')
+      : ` aria-selected="${item.active}"`;
     const attention = item.attention ? renderBadge(String(item.attention), 'segmented-attention') : '';
     const tabAttributes = [
       item.tabId ? ` id="${escapeHtml(item.tabId)}"` : '',

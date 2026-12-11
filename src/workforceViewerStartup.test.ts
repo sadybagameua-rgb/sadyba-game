@@ -156,14 +156,15 @@ describe('працівники й переглядач техніки', () => {
         await canvas.scrollIntoViewIfNeeded();
         const canvasBox = (await canvas.boundingBox())!;
         await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2);
-        const scrollBefore = await page.evaluate(() => ({ page: window.scrollY, content: document.querySelector('.sheet-body')!.scrollTop }));
+        const sheetBody = page.locator('[data-sheet="tekhnika"] .sheet-body');
+        const scrollBefore = { page: await page.evaluate(() => window.scrollY), content: await sheetBody.evaluate((el) => el.scrollTop) };
         await page.keyboard.down('Control');
         await page.mouse.wheel(0, 100);
         await page.keyboard.up('Control');
         expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore.page);
-        expect(await page.locator('.sheet-body').evaluate((el) => el.scrollTop)).toBe(scrollBefore.content);
+        expect(await sheetBody.evaluate((el) => el.scrollTop)).toBe(scrollBefore.content);
         await page.mouse.wheel(0, 100);
-        await expect.poll(() => page.locator('.sheet-body').evaluate((el) => el.scrollTop)).toBeGreaterThan(scrollBefore.content);
+        await expect.poll(() => sheetBody.evaluate((el) => el.scrollTop)).toBeGreaterThan(scrollBefore.content);
         await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
         expect(await page.locator('canvas[data-viewer-canvas]').getAttribute('data-test-mark')).toBe('1');
         await page.locator('[data-fleet-unit="M-22-01"]').click();

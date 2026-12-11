@@ -17,10 +17,11 @@ describe('renderSegmented', () => {
   it('renders escaped tab labels and rejects a mixed control group', () => {
     const html = renderSegmented({
       label: 'Tabs', dataAttr: 'data-tab',
-      items: [{ id: 'a', label: '<script>', active: true }],
+      items: [{ id: 'a', label: '<script>', active: true }, { id: 'b', label: 'B', active: false }],
     });
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-selected="false"');
     expectNoInlineColors(html);
     expect(() => renderSegmented({
       label: 'Tabs', dataAttr: 'data-tab',

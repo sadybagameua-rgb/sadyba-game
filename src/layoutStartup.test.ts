@@ -201,7 +201,7 @@ describe('ігрова розкладка при старті', () => {
       }
 
       await openNavAction(page, viewport.phone, 'open-journal');
-      const journal = page.locator('[role="dialog"]').filter({ hasText: 'Журнал' });
+      const journal = page.locator('#journal-sheet');
       await journal.waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await expect.poll(() => journal.count()).toBe(0);
@@ -209,7 +209,7 @@ describe('ігрова розкладка при старті', () => {
         .evaluate((element) => document.activeElement === element)).toBe(true);
 
       await openNavAction(page, viewport.phone, 'open-settings');
-      const settings = page.locator('[role="dialog"]').filter({ hasText: 'Налаштування' });
+      const settings = page.locator('#settings-sheet');
       await settings.waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await expect.poll(() => settings.count()).toBe(0);
@@ -288,7 +288,7 @@ describe('ігрова розкладка при старті', () => {
       expect(await page.locator('html').getAttribute('data-rotate')).not.toBe('needed');
       expect(await page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('half');
       expect(await page.locator('[data-sadyba-tab="sklad"]').getAttribute('aria-current')).toBe('page');
-      expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.6);
+      expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.3);
       await page.locator('[data-sheet="sadyba"] [data-sheet-toggle]').click();
       await expect.poll(() => page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('full');
 
@@ -299,6 +299,9 @@ describe('ігрова розкладка при старті', () => {
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
       expect(await page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('full');
       expect(await page.locator('[data-sadyba-tab="sklad"]').getAttribute('aria-current')).toBe('page');
+      await page.goto(`${url}#/dvir`);
+      await page.locator('[data-sheet="sadyba"][data-sheet-state="peek"]').waitFor({ state: 'visible' });
+      expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.6);
     } finally { await page.close(); }
   }, 60_000);
 

@@ -116,6 +116,7 @@ function finishPointer(event: PointerEvent): void {
       const world = screenToWorld(view, rect, point.x, point.y);
       guardNextClick();
       active.select(pickRegion(map.regions, world.x, world.y, 22, pixelsPerMapUnit(active.svg)));
+      active.svg.focus({ preventScroll: true });
     }
   }
   pointers.delete(event.pointerId);
@@ -357,8 +358,8 @@ function visibleMapPixels(svg: SVGSVGElement, panel: HTMLElement): MapRect {
   const controls = panel.querySelector<HTMLElement>('.mapa-controls')?.getBoundingClientRect();
   const sheet = panel.querySelector<HTMLElement>('#mapa-sheet')?.getBoundingClientRect();
   const left = Math.max(bounds.left, nav?.right ?? bounds.left);
-  const top = Math.max(bounds.top, hud?.bottom ?? bounds.top, controls?.bottom ?? bounds.top);
-  let right = bounds.right;
+  const top = Math.max(bounds.top, hud?.bottom ?? bounds.top);
+  let right = Math.min(bounds.right, controls?.left ?? bounds.right);
   let bottom = bounds.bottom;
   if (sheet && sheet.width > 0 && sheet.height > 0) {
     if (sheet.width >= bounds.width * 0.65) bottom = Math.min(bottom, sheet.top);

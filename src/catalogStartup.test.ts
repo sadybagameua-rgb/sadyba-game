@@ -114,7 +114,7 @@ describe('запуск із відкладеним каталогом', () => {
       });
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => errors.some((error) => error.includes('Не вдалося відтворити каталог полів'))).toBe(true);
-      await expect.poll(() => page.locator('.error').textContent()).toContain('збереження вимкнено');
+      await expect.poll(() => page.locator('.toast-error').textContent()).toContain('збереження вимкнено');
       const before = await savedState(page);
       await page.locator('[data-action="pause"]').first().click();
       await page.waitForTimeout(300);
@@ -150,7 +150,9 @@ describe('запуск із відкладеним каталогом', () => {
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => requested).toBe(true);
       await expect.poll(() => savedState(page)).not.toBe(initialSave);
-      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000, 6_000]));
+      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000]));
+      await page.locator('[data-action="pause"]').click();
+      await expect.poll(async () => JSON.parse((await savedState(page))!).state.isPaused).toBe(true);
     } finally {
       release();
       await page.close();

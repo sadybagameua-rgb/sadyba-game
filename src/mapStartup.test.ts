@@ -38,7 +38,7 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   const point = regionPoint(id);
   const svg = page.locator('.mapa-svg');
   await svg.scrollIntoViewIfNeeded();
-  const screen = await svg.evaluate((element, world) => {
+  const screenPoint = () => svg.evaluate((element, world) => {
     const map = element as SVGSVGElement;
     const stage = map.closest<HTMLElement>('.app-stage');
     const matrix = map.getScreenCTM();
@@ -50,6 +50,14 @@ async function clickRegion(page: Page, id: string): Promise<void> {
     }
     return point.toJSON() as { x: number; y: number };
   }, point);
+  let screen = await screenPoint();
+  const hitsMap = await page.evaluate(({ x, y }) =>
+    !!document.elementFromPoint(x, y)?.closest('.mapa-svg'), screen);
+  if (!hitsMap && await page.locator('[data-sheet-close="mapa"]').count()) {
+    await page.locator('[data-sheet-close="mapa"]').click();
+    await page.getByRole('button', { name: 'Уся мапа' }).click();
+    screen = await screenPoint();
+  }
   await page.mouse.click(screen.x, screen.y);
 }
 
@@ -321,6 +329,8 @@ describe('інтерактивна мапа', () => {
         document.documentElement.dataset.regionClicks = '0';
       });
       for (const id of ['UA-43', 'UA-40', 'UA-05']) {
+        await page.locator('[data-sheet-close="mapa"]').click();
+        await page.getByRole('button', { name: 'Уся мапа' }).click();
         const sevastopol = regions.find((item) => item.id === 'UA-40')!;
         const centerX = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2;
         const centerY = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;

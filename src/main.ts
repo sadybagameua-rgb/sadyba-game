@@ -841,6 +841,7 @@ void (async () => {
     loadedCatalogModule.selectFieldCatalog(state);
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);
+    fieldCatalogModule = null;
     saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
     saveDisabled = true;
     render();

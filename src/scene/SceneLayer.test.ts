@@ -36,6 +36,7 @@ class MockCanvas extends EventTarget {
   dataset: Record<string, string> = {};
   isConnected = true;
   getClientRects = () => [{}];
+  getContext = vi.fn(() => ({}));
   setPointerCapture = vi.fn();
   hasPointerCapture = vi.fn(() => false);
 }
@@ -109,6 +110,13 @@ describe('SceneLayer lifecycle', () => {
   });
 
   afterEach(() => { layer.dispose(); vi.unstubAllGlobals(); });
+
+  it('uses the fallback when WebGL is unavailable', () => {
+    canvas.getContext.mockReturnValueOnce(null as unknown as object);
+    expect(layer.mountOnce(canvas as unknown as HTMLCanvasElement)).toBe(false);
+    expect(canvas.dataset.sceneError).toContain('недоступна');
+    expect(rendererMocks.instances).toHaveLength(0);
+  });
 
   it('mounts once, updates without replacing the renderer, and applies quality settings', () => {
     layer.update({ field: state.field, weather: 'CLEAR' });

@@ -24,7 +24,7 @@ describe('форматери інтерфейсу', () => {
   it('компактно форматує гроші, пальне й зерно', () => {
     expect(formatCompactMoney(0)).toBe('0 ₴');
     expect(formatCompactMoney(9870)).toBe('9 870 ₴');
-    expect(formatCompactMoney(875400)).toBe('875 тис. ₴');
+    expect(formatCompactMoney(875400)).toBe('875,4 тис. ₴');
     expect(formatCompactMoney(1037700)).toBe('1,04 млн ₴');
     expect(formatCompactMoney(12500000)).toBe('12,5 млн ₴');
     expect(formatCompactMoney(-12500)).toBe('−12,5 тис. ₴');

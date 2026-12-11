@@ -69,7 +69,7 @@ describe('навігація v3 та налаштування', () => {
 
       const settings = page.locator('.desktop-more [data-action="open-settings"]');
       await settings.click();
-      const dialog = page.locator('[role="dialog"]').filter({ hasText: 'Налаштування' });
+      const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
       expect(await dialog.locator('[data-donate]').getAttribute('data-donate-mode')).toBe('soon');
       expect(await dialog.locator('a[href]').count()).toBe(0);
@@ -79,7 +79,7 @@ describe('навігація v3 та налаштування', () => {
 
       const journal = page.locator('.desktop-more [data-action="open-journal"]');
       await journal.click();
-      const journalDialog = page.locator('[role="dialog"]').filter({ hasText: 'Журнал' });
+      const journalDialog = page.locator('#journal-sheet');
       await journalDialog.waitFor();
       await page.keyboard.press('Escape');
       await expect.poll(() => journalDialog.count()).toBe(0);
@@ -104,7 +104,7 @@ describe('навігація v3 та налаштування', () => {
 
       await page.locator('[data-nav-more]').click();
       await page.locator('#more-sheet [data-action="open-settings"]').click();
-      const dialog = page.locator('[role="dialog"]').filter({ hasText: 'Налаштування' });
+      const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
       for (const locator of [page.locator('[data-nav-more]'), dialog.locator('[data-donate]'), dialog.locator('[data-action="close-settings"]')]) {
         const box = await locator.boundingBox();

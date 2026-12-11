@@ -33,7 +33,7 @@
   outline: var(--start-focus-width) solid var(--gold-strong);
   outline-offset: var(--start-focus-offset);
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) {
   .start-screen {
     min-height: 100dvh;
     height: 100dvh;

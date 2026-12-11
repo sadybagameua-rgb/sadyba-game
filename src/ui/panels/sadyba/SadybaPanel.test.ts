@@ -13,7 +13,7 @@ describe('панель «Садиба»', () => {
     const html = renderSadybaPanel(createInitialState(), 'oglyad', 'C-03', 'peek');
 
     expect(html.match(/data-action="goal"/g)).toHaveLength(1);
-    expect(html.match(/class="is-complete"/g)?.length).toBe(0);
+    expect(html.match(/class="is-complete"/g) ?? []).toHaveLength(0);
     expect(html.match(/<div class="sadyba-step-dots">[\s\S]*?<\/div>/)?.[0].match(/<span/g)).toHaveLength(4);
     expect(html).toContain('data-focus-key="goal-action"');
     expect(html).not.toContain('Населення');

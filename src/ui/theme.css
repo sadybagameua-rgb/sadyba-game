@@ -378,7 +378,7 @@
   --sheet-peek-max-height: 45%;
   --sheet-radius: var(--radius-lg);
   --sheet-handle-width: 4px;
-  --sheet-handle-height: 40px;
+  --sheet-handle-height: 44px;
   --drawer-width: 420px;
   --drawer-width-phone: min(420px, 52vw);
   --drawer-width-wide: min(1040px, calc(100vw - var(--nav-rail-width-desktop) - 48px));

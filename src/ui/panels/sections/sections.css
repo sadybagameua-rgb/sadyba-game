@@ -73,7 +73,7 @@
 .machine-viewer-stage { width: 100%; height: var(--viewer-height); }
 .machine-viewer-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .machine-viewer-controls { display: flex; flex-wrap: wrap; gap: var(--space-s); }
-.machine-viewer-controls button { min-width: var(--viewer-control-size); min-height: var(--viewer-control-size); }
+.machine-viewer-controls button { flex: 0 0 auto; min-width: var(--viewer-control-size); min-height: var(--viewer-control-size); }
 .machine-viewer-stage canvas:focus-visible { outline: var(--map-focus-width) solid var(--gold-strong); outline-offset: var(--map-focus-offset); }
 .machine-viewer-fallback svg { width: var(--portrait-size-lg); max-width: 100%; }
 @container sheet (min-width: 720px) { .staff-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

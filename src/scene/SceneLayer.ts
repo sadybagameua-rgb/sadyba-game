@@ -47,8 +47,13 @@ export class SceneLayer {
     if (this.canvas) return this.canvas === canvas && this.renderer !== null;
     this.canvas = canvas;
     try {
+      const context = canvas.getContext('webgl2', { antialias: false, alpha: false });
+      if (!context) {
+        canvas.dataset.sceneError = '3D-сцена недоступна у цьому браузері.';
+        return false;
+      }
       // A multisampled offscreen target enables changing antialiasing without replacing the context.
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
+      this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, alpha: false });
     } catch {
       canvas.dataset.sceneError = '3D-сцена недоступна у цьому браузері.';
       return false;

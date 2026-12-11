@@ -17,7 +17,7 @@ describe('базар у браузері', () => {
       await page.goto(`${environment.url}#/bazar`);
       await page.locator('[data-market-item="SKU-55"]').waitFor();
       expect(await page.locator('[data-market-item]').count()).toBe(7);
-      expect(await page.locator('[data-route="bazar"]').getAttribute('data-section-status')).toBe('ready');
+      expect(await page.locator('.desktop-more [data-route="bazar"]').getAttribute('aria-current')).toBe('page');
       expect(await page.locator('[data-price-chart="SKU-55"] polyline.price-chart-line').getAttribute('points')).toBeTruthy();
       await page.locator('[data-market-range="30"]').click();
       expect(await page.locator('[data-market-range="30"]').getAttribute('aria-pressed')).toBe('true');

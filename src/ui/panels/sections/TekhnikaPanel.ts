@@ -16,8 +16,9 @@ export function renderTekhnikaPanel(
   offers: { kind: string; label: string; offers: MachineOfferView[] }[],
   state: WorldState,
   ui: TekhnikaUiState,
+  hash: string = typeof window === 'undefined' ? '#/tekhnika' : window.location.hash,
 ): string {
-  const buying = window.location.hash === '#/tekhnika/kupivlia';
+  const buying = hash === '#/tekhnika/kupivlia';
   const tabs = `<div class="staff-tabs">${renderSegmented({
     label: 'Розділи техніки',
     dataAttr: 'data-section-hash',
