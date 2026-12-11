@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Field } from '../core/types';
 import { createFarmVisuals, type FarmVisuals } from './FarmScene';
 import { viewOffsetFor, type SceneViewInsets } from './viewOffset';
+import { readSceneCamera, writeSceneCamera } from './cameraState';
 
 export type SceneQuality = 'desktop' | 'mobile';
 export interface SceneState {
@@ -60,6 +61,16 @@ export class SceneLayer {
       return false;
     }
     delete canvas.dataset.sceneError;
+    try {
+      const saved = readSceneCamera(window.sessionStorage);
+      if (saved) {
+        this.azimuth = saved.azimuth;
+        this.elevation = saved.elevation;
+        this.distance = saved.distance;
+      }
+    } catch {
+      // Session storage can be blocked by browser privacy settings.
+    }
     if (new URLSearchParams(window.location.search).get('perf') === '1') {
       const overlay = document.createElement('div');
       overlay.dataset.scenePerf = '';
@@ -311,10 +322,22 @@ export class SceneLayer {
     if (event.pointerId !== this.pointerId) return;
     this.dragging = false;
     this.pointerId = null;
+    this.saveCamera();
   };
 
   private onWheel = (event: WheelEvent): void => {
-    this.distance = THREE.MathUtils.clamp(this.distance + event.deltaY * 0.018, 19, 48);
+    this.distance = THREE.MathUtils.clamp(this.distance + event.deltaY * 0.018, 14, 48);
+    this.saveCamera();
     this.invalidate();
   };
+
+  private saveCamera(): void {
+    try {
+      writeSceneCamera(window.sessionStorage, {
+        azimuth: this.azimuth, elevation: this.elevation, distance: this.distance,
+      });
+    } catch {
+      // Session storage can be blocked by browser privacy settings.
+    }
+  }
 }
