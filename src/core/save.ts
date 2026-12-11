@@ -30,6 +30,7 @@ const stateSchema = z.object({
   developmentStage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   deliveredTonsTotal: z.number().nonnegative(),
   gameMinute: z.number().nonnegative(),
+  legacyPriceTransition: z.object({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
   calendarDate: z.string(),
   isPaused: z.boolean(),
   timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
@@ -324,13 +325,19 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   const current = stateSchema.safeParse(envelope.state);
   if (current.success) {
     if (!validateState(current.data)) throw new Error('SAVE_VALIDATION_FAILED');
-    return current.data;
+    return {
+      ...current.data,
+      legacyPriceTransition: current.data.legacyPriceTransition === undefined
+        ? { startGameMinute: current.data.gameMinute }
+        : current.data.legacyPriceTransition,
+    };
   }
   const version37 = stateSchemaV37.safeParse(envelope.state);
   if (version37.success) {
     const rest: Omit<typeof version37.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version37.data };
     delete rest.seasonComplete;
-    const migrated: WorldState = { ...rest, schemaVersion: 38, workers: rest.workers.map(migrateWorkerV37) };
+    const migrated: WorldState = { ...rest, schemaVersion: 38, workers: rest.workers.map(migrateWorkerV37),
+      legacyPriceTransition: { startGameMinute: rest.gameMinute } };
     if (!validateState(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
     return migrated;
   }
@@ -341,6 +348,7 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     const migrated: WorldState = {
       ...rest,
       schemaVersion: 38,
+      legacyPriceTransition: { startGameMinute: rest.gameMinute },
       workers: rest.workers.map(migrateWorkerV37),
       catalog: migratedCatalog(version36.data.seed),
     };
@@ -384,6 +392,7 @@ export async function deserializeSave(text: string): Promise<WorldState> {
   const migrated: WorldState = {
     ...legacyRest,
     schemaVersion: 38,
+    legacyPriceTransition: { startGameMinute: legacy.data.gameMinute },
     catalog: migratedCatalog(legacy.data.seed),
     timeScale: legacy.data.timeScale ?? 1,
     fuelStockLiters: legacy.data.fuelStockLiters ?? 0,

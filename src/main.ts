@@ -1,5 +1,6 @@
 import { executeCommand } from './core/engine';
 import { assumptions } from './core/config';
+import { legacyTransitionPrice } from './core/legacyPrices';
 import { createInitialState } from './core/initialState';
 import { deserializeSave, readStoredSave, serializeSave, writeSaveAtomically } from './core/save';
 import type { Command, WorldState } from './core/types';
@@ -283,13 +284,13 @@ function render(): void {
   const truckPayloadTons = truckDefinition.payloadTons;
   const routeFuelLiters = Number((route.distanceKmOneWay * 2 * truckDefinition.fuelLitersPer100Km / 100).toFixed(3));
   const routeFuelCost = Math.ceil(
-    routeFuelLiters * getResource('SKU-55').priceUah,
+    routeFuelLiters * legacyTransitionPrice(state, 'SKU-55', getResource('SKU-55').priceUah),
   );
   const fuelPurchaseLiters = Number(Math.min(
     assumptions.fuelPurchaseLotLiters,
     assumptions.fuelStoreCapacityLiters - state.fuelStockLiters,
   ).toFixed(3));
-  const fuelPurchaseCost = Math.ceil(fuelPurchaseLiters * getResource('SKU-55').priceUah);
+  const fuelPurchaseCost = Math.ceil(fuelPurchaseLiters * legacyTransitionPrice(state, 'SKU-55', getResource('SKU-55').priceUah));
   const driverHired = state.workers.some((worker) => worker.specialtyId === 'S-04');
   const freightTruck = state.machines.find((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
   const nextStageNumber: 2 | 3 | null = state.developmentStage === 1 ? 2 : state.developmentStage === 2 ? 3 : null;
@@ -379,7 +380,7 @@ function render(): void {
             <div class="animal-stocks"><span>Поголів’я <strong>${state.animals.reduce((sum, herd) => sum + herd.heads, 0)} гол.</strong></span><span>Корм <strong>${state.feedStockKg.toFixed(1)} кг</strong></span><span>Вода <strong>${state.waterStockCubicMeters.toFixed(2)} м³</strong></span><span>Здоров’я <strong>${state.animals.length ? `${Math.round(state.animals.reduce((sum, herd) => sum + herd.healthPct * herd.heads, 0) / state.animals.reduce((sum, herd) => sum + herd.heads, 0))}%` : '—'}</strong></span></div>
             <div class="animal-actions">
               <button class="sell-button" data-buy-layers="${Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0))}" ${state.animals.reduce((sum, herd) => sum + herd.heads, 0) >= getInfrastructure('INF-11').capacityHeads || state.balance.UAH < assumptions.layerHenPriceUahEach * Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0)) ? 'disabled' : ''}>Придбати несучок · до ${Math.min(50, getInfrastructure('INF-11').capacityHeads - state.animals.reduce((sum, herd) => sum + herd.heads, 0))} гол.</button>
-              <button class="sell-button" data-buy-feed="${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg)}" ${state.animals.length === 0 || state.feedStockKg >= assumptions.feedStoreCapacityKg || state.balance.UAH < Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg) / 1000 * getResource('SKU-60').priceUah ? 'disabled' : ''}>Купити корм · до ${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg).toFixed(0)} кг</button>
+              <button class="sell-button" data-buy-feed="${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg)}" ${state.animals.length === 0 || state.feedStockKg >= assumptions.feedStoreCapacityKg || state.balance.UAH < Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg) / 1000 * legacyTransitionPrice(state, 'SKU-60', getResource('SKU-60').priceUah) ? 'disabled' : ''}>Купити корм · до ${Math.min(1000, assumptions.feedStoreCapacityKg - state.feedStockKg).toFixed(0)} кг</button>
               <button class="sell-button" data-buy-water="${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters)}" ${state.animals.length === 0 || state.waterStockCubicMeters >= assumptions.waterStoreCapacityCubicMeters || state.balance.UAH < Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters) * getResource('SKU-59').priceUah ? 'disabled' : ''}>Купити воду · до ${Math.min(10, assumptions.waterStoreCapacityCubicMeters - state.waterStockCubicMeters).toFixed(1)} м³</button>
             </div>
             <div class="egg-list"><h3>Яйця на складі · FIFO</h3>${state.eggBatches.length ? state.eggBatches.map((batch) => `<div class="batch-row"><div><strong>SKU-64 · харчові яйця</strong><small>Придатні до ${formatCalendarDate(new Date(Date.UTC(2026, 2, 1) + batch.expiresAtMinute * 60_000).toISOString().slice(0, 10))}</small></div><strong>${batch.quantityThousands.toFixed(3)} тис.</strong><button class="sell-button" data-sell-eggs="${batch.batchId}">Продати</button></div>`).join('') : '<p class="empty-state">Після щоденного годування придатні кури нестимуть яйця.</p>'}</div>`}
@@ -410,12 +411,13 @@ function render(): void {
               const availableTons = Number((batch.quantityTons - batch.reservedTons).toFixed(3));
               const quantity = Math.min(availableTons, truckPayloadTons);
               const crop = getCrop(batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08');
-              return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${availableTons.toFixed(3)} т вільно · до ${truckPayloadTons} т за рейс</small></div><strong>${currency(crop.basePriceUahPerTon * route.marketPriceMultiplier)}/т у пункті призначення</strong><button class="sell-button" data-deliver="${batch.batchId}" data-deliver-quantity="${quantity}" ${!freightTruck || !driverHired || state.activeTask || state.fuelStockLiters < routeFuelLiters ? 'disabled' : ''}>Відправити ${quantity.toFixed(3)} т</button></div>`;
+              const price = crop.id === 'C-03' ? legacyTransitionPrice(state, 'C-03', crop.basePriceUahPerTon) : crop.basePriceUahPerTon;
+              return `<div class="batch-row"><div><strong>${crop.name}</strong><small>${availableTons.toFixed(3)} т вільно · до ${truckPayloadTons} т за рейс</small></div><strong>${currency(price * route.marketPriceMultiplier)}/т у пункті призначення</strong><button class="sell-button" data-deliver="${batch.batchId}" data-deliver-quantity="${quantity}" ${!freightTruck || !driverHired || state.activeTask || state.fuelStockLiters < routeFuelLiters ? 'disabled' : ''}>Відправити ${quantity.toFixed(3)} т</button></div>`;
             }).join('') || '<p class="empty-state">Немає вільного зерна для доставки.</p>'}`}
         </section>
       <section class="bottom-grid">
         <section class="panel inventory-panel"><div class="panel-heading"><div><p class="eyebrow">СКЛАД FIFO</p><h2>Врожай і запаси</h2></div><span class="inventory-count">${state.batches.filter((batch) => batch.quantityTons > 0).length} партій</span></div>
-          <div class="asset-row"><div><strong>Дизельне пальне · SKU-55</strong><small>${state.fuelStockLiters.toFixed(1)} / ${assumptions.fuelStoreCapacityLiters} л · ${currency(getResource('SKU-55').priceUah)}/л</small></div><button class="sell-button" data-buy-fuel="${fuelPurchaseLiters}" ${fuelPurchaseLiters <= 0 || state.balance.UAH < fuelPurchaseCost ? 'disabled' : ''}>${fuelPurchaseLiters > 0 ? `Закупити ${fuelPurchaseLiters.toFixed(3)} л · ${currency(fuelPurchaseCost)}` : 'Бак заповнений'}</button></div>
+          <div class="asset-row"><div><strong>Дизельне пальне · SKU-55</strong><small>${state.fuelStockLiters.toFixed(1)} / ${assumptions.fuelStoreCapacityLiters} л · ${currency(legacyTransitionPrice(state, 'SKU-55', getResource('SKU-55').priceUah))}/л</small></div><button class="sell-button" data-buy-fuel="${fuelPurchaseLiters}" ${fuelPurchaseLiters <= 0 || state.balance.UAH < fuelPurchaseCost ? 'disabled' : ''}>${fuelPurchaseLiters > 0 ? `Закупити ${fuelPurchaseLiters.toFixed(3)} л · ${currency(fuelPurchaseCost)}` : 'Бак заповнений'}</button></div>
           ${state.batches.some((batch) => batch.quantityTons > 0) ? state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => {
             const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
             const crop = getCrop(cropId);

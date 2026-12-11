@@ -23,6 +23,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     developmentStage: 1,
     deliveredTonsTotal: 0,
     gameMinute: 7 * 60,
+    legacyPriceTransition: null,
     calendarDate: assumptions.newGameStartDate,
     isPaused: false,
     timeScale: 1,

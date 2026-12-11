@@ -175,6 +175,7 @@ export interface WorldState {
   developmentStage: 1 | 2 | 3;
   deliveredTonsTotal: number;
   gameMinute: number;
+  legacyPriceTransition?: { startGameMinute: number } | null;
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;

@@ -149,6 +149,40 @@ describe('ядро SADYBA', () => {
     }).code).toBe('STORAGE_CAPACITY_EXCEEDED');
   });
 
+  it('плавно переводить ціни старого сейву та зберігає початок переходу', async () => {
+    const original = createInitialState();
+    const envelope = JSON.parse(await serializeSave(original));
+    delete envelope.state.legacyPriceTransition;
+    envelope.checksumSha256 = await checksumForEnvelope(envelope);
+    let restored = await deserializeSave(JSON.stringify(envelope));
+    restored.poultryHouseOwned = true;
+    restored.animals.push({ batchId: 'HENS-OLD', animalId: 'A-07', heads: 50, healthPct: 100, ageDays: 140 });
+    restored.batches.push({
+      batchId: 'BARLEY-OLD', skuCode: 'SKU-21', quantityTons: 1, reservedTons: 0,
+      moisturePct: 14, qualityPct: 100, harvestedAtMinute: restored.gameMinute,
+      expiresAtMinute: restored.gameMinute + 100_000, storageId: 'ST-LOCAL',
+    });
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(5600);
+    restored = run(restored, {
+      commandKey: 'OLD-FEED', commandType: 'BUY_ANIMAL_RESOURCE',
+      payload: { skuCode: 'SKU-60', quantity: 1000 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(11800);
+    restored = run(restored, {
+      commandKey: 'OLD-BARLEY', commandType: 'SELL_BATCH',
+      payload: { batchId: 'BARLEY-OLD', quantityTons: 1 }, issuedAtGameMinute: restored.gameMinute,
+    });
+    expect(restored.ledger.at(-1)?.amount).toBe(7100);
+    restored = await deserializeSave(await serializeSave(restored));
+    restored = advance(restored, 10 * 24 * 60);
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(Math.ceil(100 * 68.59));
+    restored = advance(restored, 20 * 24 * 60);
+    restored = purchaseFuel(restored, 100);
+    expect(restored.ledger.at(-1)?.amount).toBe(9377);
+  });
+
   it('створює однаковий початковий світ для однакового seed і валідовує каталог', () => {
     const initial = createInitialState(42);
     expect(initial).toEqual(createInitialState(42));

@@ -1,4 +1,5 @@
 import { assumptions } from './config';
+import { legacyTransitionPrice } from './legacyPrices';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
@@ -470,7 +471,7 @@ export function executeCommand(
     if (state.fuelStockLiters + liters > assumptions.fuelStoreCapacityLiters + 1e-9) {
       return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     }
-    const cost = Math.ceil(liters * getResource('SKU-55').priceUah);
+    const cost = Math.ceil(liters * legacyTransitionPrice(state, 'SKU-55', getResource('SKU-55').priceUah));
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
@@ -525,7 +526,8 @@ export function executeCommand(
     if (state.fuelStockLiters + 1e-9 < fuelLiters) return reject(current, 'INSUFFICIENT_FUEL_STOCK');
     batch.reservedTons = Number((batch.reservedTons + command.payload.quantityTons).toFixed(3));
     recordFuelMovement(state, command.commandKey, 'OUT', fuelLiters, `Рейс M-22 · ${fuelLiters.toFixed(1)} л`);
-    const salePriceUahPerTon = Number((crop.basePriceUahPerTon * route.marketPriceMultiplier).toFixed(2));
+    const unitPrice = crop.id === 'C-03' ? legacyTransitionPrice(state, 'C-03', crop.basePriceUahPerTon) : crop.basePriceUahPerTon;
+    const salePriceUahPerTon = Number((unitPrice * route.marketPriceMultiplier).toFixed(2));
     scheduleActiveTask(state, {
       taskId: `DELIVERY-${command.commandKey}`,
       kind: 'DELIVERY',
@@ -547,7 +549,7 @@ export function executeCommand(
       return reject(current, 'INVALID_QUANTITY');
     }
     const crop = batch.skuCode === 'SKU-21' ? getCrop('C-03') : getCrop('C-08');
-    const price = crop.basePriceUahPerTon;
+    const price = crop.id === 'C-03' ? legacyTransitionPrice(state, 'C-03', crop.basePriceUahPerTon) : crop.basePriceUahPerTon;
     const revenue = Number((command.payload.quantityTons * price).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
@@ -640,7 +642,7 @@ export function executeCommand(
     const capacity = isFeed ? assumptions.feedStoreCapacityKg : assumptions.waterStoreCapacityCubicMeters;
     if (currentQuantity + command.payload.quantity > capacity + 1e-9) return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     const price = isFeed
-      ? command.payload.quantity / 1000 * resource.priceUah
+      ? command.payload.quantity / 1000 * legacyTransitionPrice(state, 'SKU-60', resource.priceUah)
       : command.payload.quantity * resource.priceUah;
     if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
     if (isFeed) state.feedStockKg = Number((state.feedStockKg + command.payload.quantity).toFixed(3));
