@@ -21,9 +21,9 @@
   z-index: 2;
   inset: 30% 20% 5%;
   background:
-    radial-gradient(circle at 42% 72%, rgb(226 198 142 / 70%) 0 2px, transparent 4px),
-    radial-gradient(circle at 55% 78%, rgb(226 198 142 / 55%) 0 3px, transparent 6px),
-    radial-gradient(circle at 63% 68%, rgb(226 198 142 / 60%) 0 2px, transparent 5px);
+    radial-gradient(circle at 42% 72%, var(--color-operation-dust-strong) 0 2px, var(--transparent) 4px),
+    radial-gradient(circle at 55% 78%, var(--color-operation-dust-medium) 0 3px, var(--transparent) 6px),
+    radial-gradient(circle at 63% 68%, var(--color-operation-dust-light) 0 2px, var(--transparent) 5px);
   content: "";
   opacity: 0;
   pointer-events: none;
@@ -280,7 +280,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   to { opacity: 0; transform: translateY(0); }
 }
 @keyframes new-day-highlight {
-  0%, 100% { background-color: transparent; }
+  0%, 100% { background-color: var(--transparent); }
   45% { background-color: var(--color-accent-subtle-bg); }
 }
 @keyframes profit-reveal {

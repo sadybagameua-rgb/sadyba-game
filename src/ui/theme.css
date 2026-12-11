@@ -137,6 +137,9 @@
   --color-disabled-bg-soft: rgba(243, 235, 211, 0.08);
   --color-idle-step-bg: rgba(243, 235, 211, 0.12);
   --color-progress-track: rgba(243, 235, 211, 0.16);
+  --color-operation-dust-strong: rgba(226, 198, 142, 0.7);
+  --color-operation-dust-medium: rgba(226, 198, 142, 0.55);
+  --color-operation-dust-light: rgba(226, 198, 142, 0.6);
   --color-disabled-border: rgba(243, 235, 211, 0.18);
   --color-fuel-track: rgba(243,235,211,.2);
   --color-disabled-button-border: rgba(243, 235, 211, 0.32);

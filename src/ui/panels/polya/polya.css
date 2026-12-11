@@ -433,7 +433,7 @@
 
 .polya-phase-indicator i {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-status-pill);
   background: var(--surface-raised);
 }
 
@@ -457,7 +457,7 @@
   display: block;
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-status-pill);
   background: var(--surface-raised);
 }
 
