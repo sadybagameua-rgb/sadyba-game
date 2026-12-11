@@ -708,6 +708,9 @@ function render(): void {
   }
   const focusableElements = appRoot.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]');
   focusableElements.forEach((element, index) => {
+    if (element.closest('.desktop-more') && element.dataset.action) {
+      element.dataset.focusKey = `nav-${element.dataset.action}`;
+    }
     if (!element.dataset.focusKey) {
       const signature = Object.entries(element.dataset).sort(([a], [b]) => a.localeCompare(b))
         .map(([key, value]) => `${key}-${value ?? ''}`).join('-');
@@ -1013,7 +1016,7 @@ function render(): void {
     });
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-settings"]').forEach((settingsButton) => {
       settingsButton.addEventListener('click', () => {
-      settingsReturnFocusKey = settingsButton?.closest('[data-more-sheet]') ? 'nav-more' : 'settings-open';
+      settingsReturnFocusKey = settingsButton.closest('[data-more-sheet]') ? 'nav-more' : settingsButton.dataset.focusKey ?? 'settings-open';
       moreOpen = false;
       settingsOpen = true;
       focusAfterRenderKey = 'settings-close';
