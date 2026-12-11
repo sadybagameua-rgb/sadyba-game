@@ -16,6 +16,47 @@ export type AnimalId =
 export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
+export type CropId = 'C-03' | 'C-08';
+export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01';
+export type OperationId = 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
+export type Executor = 'CONTRACTOR' | 'OWN';
+export type CostCategory = 'RENT' | 'SOIL' | 'SEED' | 'FERTILIZER' | 'HERBICIDE' | 'SERVICES' | 'FUEL';
+
+export interface CropGrowth {
+  sownAtMinute: number;
+  sumEtcMm: number;
+  sumEtaMm: number;
+  frostLossPct: number;
+  lateLossPct: number;
+  weedsControlled: boolean;
+  weedWindowMissed: boolean;
+  lastPhaseIndex: number;
+}
+
+export interface FieldCycle {
+  no: number;
+  openedAtMinute: number;
+  costs: Record<CostCategory, number>;
+}
+
+export interface InputStock {
+  quantity: number;
+  valueUah: number;
+}
+
+export interface CycleReport {
+  fieldId: string;
+  cycleNo: number;
+  cropId: CropId;
+  areaHa: number;
+  sownAtMinute: number;
+  harvestedAtMinute: number;
+  costs: Record<CostCategory, number>;
+  harvestedTons: number;
+  soldTons: number;
+  revenueUah: number;
+  factors: { water: number; nutrients: number; weeds: number; frost: number; late: number };
+}
 export interface MarketState {
   dayIndex: number;
   logDeviation: Record<MarketId, number>;
@@ -120,6 +161,36 @@ export interface Field {
   progressPct: number;
   growthRemainingMinutes: number;
   previousCropId: string | null;
+}
+
+export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
+  fieldId: string;
+  oblastId: string;
+  tenure: 'NONE' | 'LEASED' | 'OWNED';
+  leaseUntilMinute: number | null;
+  tilled: boolean;
+  appliedNpk: { n: number; p: number; k: number };
+  growth: CropGrowth | null;
+  cycle: FieldCycle;
+}
+
+export interface FieldTaskV40 extends Omit<FieldTask, 'kind' | 'targetFieldId'> {
+  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY';
+  targetFieldId: string;
+  executor: Executor;
+  cropId?: CropId;
+}
+
+export type ActiveTaskV40 = FieldTaskV40 | DeliveryTask;
+
+export interface WorldStateV40 extends Omit<WorldState, 'schemaVersion' | 'field' | 'activeTask' | 'batches'> {
+  schemaVersion: 40;
+  fields: FieldV40[];
+  activeTasks: ActiveTaskV40[];
+  batches: (Batch & { cycleRef: string | null })[];
+  inputs: Record<InputId, InputStock>;
+  cycleHistory: CycleReport[];
+  adviser: { enabled: boolean; seenTipIds: string[] };
 }
 
 export interface OwnedMachine {

@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { assumptions } from './config';
+import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
+import { createInitialState } from './initialState';
+import { migrateToV40 } from './saveV40Migration';
+
+describe('міграція полів до v40', () => {
+  it('зберігає посів, задачу, баланс і відновлює запаси проаналізованого ґрунту', () => {
+    const old = createInitialState();
+    old.gameMinute = 123;
+    old.field = {
+      ...old.field, leased: true, soilAnalyzed: true, cropId: 'C-08',
+      stage: 'GROWING', progressPct: 60, growthRemainingMinutes: 456,
+    };
+    old.activeTask = {
+      taskId: 'task-1', kind: 'SOWING', targetFieldId: 'FIELD-01',
+      durationMinutes: 50, remainingMinutes: 12, machineUnitId: 'machine-1',
+    };
+    const migrated = migrateToV40(old);
+    expect(migrated.schemaVersion).toBe(40);
+    expect(migrated.balance).toEqual(old.balance);
+    expect(migrated.fields[0]).toMatchObject({
+      fieldId: 'FIELD-01', tenure: 'LEASED', leaseUntilMinute: 123 + assumptions.parcelRentTermGameMinutes,
+      cropId: 'C-08', growthRemainingMinutes: 456,
+      appliedNpk: { n: 40, p: 60, k: 60 },
+      growth: { sownAtMinute: 123, weedsControlled: true, lastPhaseIndex: 3 },
+    });
+    expect(migrated.fields[0]!.npk.n).toBeGreaterThan(0);
+    expect(migrated.activeTasks[0]).toMatchObject({ remainingMinutes: 12, executor: 'OWN' });
+    expect(migrated.adviser.enabled).toBe(false);
+  });
+
+  it('переносить орендовані та придбані ділянки і не ділить змінні запаси', () => {
+    const old = createInitialState();
+    const [first, second] = selectFieldCatalog(old);
+    old.catalog.parcels[first!.id] = { mode: 'rented', since: 20 };
+    old.catalog.parcels[second!.id] = { mode: 'owned', since: 30 };
+    const migrated = migrateToV40(old);
+    expect(migrated.fields).toHaveLength(3);
+    expect(migrated.fields.find((field) => field.fieldId === first!.id)).toMatchObject({
+      tenure: 'LEASED', leaseUntilMinute: 20 + assumptions.parcelRentTermGameMinutes,
+    });
+    expect(migrated.fields.find((field) => field.fieldId === second!.id)).toMatchObject({
+      tenure: 'OWNED', leaseUntilMinute: null,
+    });
+    migrated.inputs['SKU-02'].quantity = 10;
+    expect(migrated.inputs['SKU-05'].quantity).toBe(0);
+    expect(old.field.leased).toBe(false);
+  });
+});

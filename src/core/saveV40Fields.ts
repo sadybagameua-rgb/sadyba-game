@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { assumptions } from './config';
+import type { CropGrowth, FieldCycle, FieldV40, InputStock } from './types';
+
+const npkSchema = z.strictObject({
+  n: z.number().nonnegative(),
+  p: z.number().nonnegative(),
+  k: z.number().nonnegative(),
+});
+
+export const cropGrowthSchema: z.ZodType<CropGrowth> = z.strictObject({
+  sownAtMinute: z.number().nonnegative(),
+  sumEtcMm: z.number().nonnegative(),
+  sumEtaMm: z.number().nonnegative(),
+  frostLossPct: z.number().min(0).max(100),
+  lateLossPct: z.number().min(0).max(100),
+  weedsControlled: z.boolean(),
+  weedWindowMissed: z.boolean(),
+  lastPhaseIndex: z.number().int().nonnegative(),
+});
+
+const costsSchema = z.strictObject({
+  RENT: z.number().nonnegative(),
+  SOIL: z.number().nonnegative(),
+  SEED: z.number().nonnegative(),
+  FERTILIZER: z.number().nonnegative(),
+  HERBICIDE: z.number().nonnegative(),
+  SERVICES: z.number().nonnegative(),
+  FUEL: z.number().nonnegative(),
+});
+
+export const fieldCycleSchema: z.ZodType<FieldCycle> = z.strictObject({
+  no: z.number().int().positive(),
+  openedAtMinute: z.number().nonnegative(),
+  costs: costsSchema,
+});
+
+export const inputStockSchema: z.ZodType<InputStock> = z.strictObject({
+  quantity: z.number().nonnegative(),
+  valueUah: z.number().nonnegative(),
+});
+
+export const fieldV40Schema: z.ZodType<FieldV40> = z.strictObject({
+  fieldId: z.string().min(1),
+  oblastId: z.string().regex(/^UA-\d{2}$/),
+  areaHa: z.number().positive(),
+  tenure: z.enum(['NONE', 'LEASED', 'OWNED']),
+  leaseUntilMinute: z.number().nonnegative().nullable(),
+  soilAnalyzed: z.boolean(),
+  humusPct: z.number(),
+  moisturePct: z.number(),
+  waterMm: z.number().min(0).max(assumptions.soilWaterCapacityMm),
+  npk: npkSchema,
+  tilled: z.boolean(),
+  appliedNpk: npkSchema,
+  cropId: z.enum(['C-03', 'C-08']).nullable(),
+  stage: z.enum(['FALLOW', 'SOIL_ANALYSIS', 'SOWN', 'GROWING', 'READY', 'HARVESTING']),
+  progressPct: z.number().min(0).max(100),
+  growthRemainingMinutes: z.number().nonnegative(),
+  growth: cropGrowthSchema.nullable(),
+  previousCropId: z.string().nullable(),
+  cycle: fieldCycleSchema,
+}).refine((field) => field.tenure === 'LEASED' ? field.leaseUntilMinute !== null : field.leaseUntilMinute === null);
+
+const activeTaskV40Schema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    taskId: z.string().min(1), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST', 'TILL', 'FERTILIZE', 'SPRAY']),
+    targetFieldId: z.string().min(1),
+    durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),
+    executor: z.enum(['CONTRACTOR', 'OWN']), cropId: z.enum(['C-03', 'C-08']).optional(),
+    machineUnitId: z.string().optional(), operationHours: z.number().nonnegative().optional(),
+  }),
+  z.strictObject({
+    taskId: z.string().min(1), kind: z.literal('DELIVERY'),
+    durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),
+    batchId: z.string(), quantityTons: z.number().positive(), routeId: z.literal('RT-01'),
+    salePriceUahPerTon: z.number().positive(), truckUnitId: z.string(), operationHours: z.number().positive(),
+  }),
+]);
+
+export const stateV40FieldsSchema = z.strictObject({
+  fields: z.array(fieldV40Schema).min(1),
+  activeTasks: z.array(activeTaskV40Schema),
+  inputs: z.record(z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01']), inputStockSchema),
+  cycleHistory: z.array(z.strictObject({
+    fieldId: z.string().min(1), cycleNo: z.number().int().positive(), cropId: z.enum(['C-03', 'C-08']),
+    areaHa: z.number().positive(), sownAtMinute: z.number().nonnegative(), harvestedAtMinute: z.number().nonnegative(),
+    costs: costsSchema,
+    harvestedTons: z.number().nonnegative(), soldTons: z.number().nonnegative(), revenueUah: z.number().nonnegative(),
+    factors: z.strictObject({
+      water: z.number().min(0).max(1), nutrients: z.number().min(0).max(1),
+      weeds: z.number().min(0).max(1), frost: z.number().min(0).max(1), late: z.number().min(0).max(1),
+    }),
+  })),
+  adviser: z.strictObject({ enabled: z.boolean(), seenTipIds: z.array(z.string()) }),
+}).superRefine((state, ctx) => {
+  const fieldIds = state.fields.map((field) => field.fieldId);
+  const fieldTasks = state.activeTasks.filter((task) => task.kind !== 'DELIVERY');
+  if (fieldIds[0] !== 'FIELD-01' || new Set(fieldIds).size !== fieldIds.length
+    || new Set(fieldTasks.map((task) => task.targetFieldId)).size !== fieldTasks.length
+    || fieldTasks.some((task) => !fieldIds.includes(task.targetFieldId))
+    || state.activeTasks.filter((task) => task.kind === 'DELIVERY').length > 1
+    || new Set(state.activeTasks.map((task) => task.taskId)).size !== state.activeTasks.length
+    || state.activeTasks.some((task) => task.remainingMinutes > task.durationMinutes)) {
+    ctx.addIssue({ code: 'custom', message: 'Invalid fields or active tasks' });
+  }
+});
