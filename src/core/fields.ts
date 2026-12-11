@@ -1,6 +1,27 @@
 import type { FieldInstance } from '../data/fields/schema';
 import { assumptions } from './config';
-import type { CostCategory, FieldV40 } from './types';
+import type { ActiveTaskV40, CostCategory, FieldV40, WorldStateV40 } from './types';
+
+export function getField(state: Pick<WorldStateV40, 'fields'>, fieldId: string): FieldV40 {
+  const field = state.fields.find((candidate) => candidate.fieldId === fieldId);
+  if (!field) throw new Error('FIELD_NOT_FOUND');
+  return field;
+}
+
+export function homeField(state: Pick<WorldStateV40, 'fields'>): FieldV40 {
+  const field = state.fields[0];
+  if (!field) throw new Error('FIELD_NOT_FOUND');
+  return field;
+}
+
+export function taskForField(
+  state: Pick<WorldStateV40, 'activeTasks'>,
+  fieldId: string,
+): ActiveTaskV40 | null {
+  return state.activeTasks.find(
+    (task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId,
+  ) ?? null;
+}
 
 export function zeroCosts(): Record<CostCategory, number> {
   return { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 };

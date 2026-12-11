@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
-import { createParcelField, createStartField, zeroCosts } from './fields';
+import { createParcelField, createStartField, getField, homeField, taskForField, zeroCosts } from './fields';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createInitialState } from './initialState';
 
@@ -24,5 +24,23 @@ describe('створення полів', () => {
     expect(rented.leaseUntilMinute).toBe(100 + assumptions.parcelRentTermGameMinutes);
     expect(owned.tenure).toBe('OWNED');
     expect(owned.leaseUntilMinute).toBeNull();
+  });
+
+  it('шукає поле й задачу за ідентифікатором та не підміняє домашнє поле', () => {
+    const home = createStartField('UA-32');
+    const parcel = createParcelField(selectFieldCatalog(createInitialState())[0]!, 'rented', 0);
+    const state = {
+      fields: [home, parcel],
+      activeTasks: [{
+        taskId: 'task-1', kind: 'TILL' as const, targetFieldId: parcel.fieldId,
+        executor: 'CONTRACTOR' as const, durationMinutes: 60, remainingMinutes: 60,
+      }],
+    };
+
+    expect(homeField(state)).toBe(home);
+    expect(getField(state, parcel.fieldId)).toBe(parcel);
+    expect(taskForField(state, parcel.fieldId)?.taskId).toBe('task-1');
+    expect(taskForField(state, home.fieldId)).toBeNull();
+    expect(() => getField(state, 'missing')).toThrow('FIELD_NOT_FOUND');
   });
 });
