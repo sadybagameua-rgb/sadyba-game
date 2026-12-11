@@ -3,8 +3,22 @@ import { assumptions } from './config';
 import { createParcelField, createStartField, getField, homeField, taskForField, zeroCosts } from './fields';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createInitialState } from './initialState';
+import { createInitialStateV40 } from './initialStateV40';
+import { soilSupply } from './agronomy';
 
 describe('створення полів', () => {
+  it('створює нову гру v40 з ґрунтом із зерна гри та увімкненим радником', () => {
+    const state = createInitialStateV40(12345, 'UA-51');
+    expect(state.schemaVersion).toBe(40);
+    expect(state.fields).toHaveLength(1);
+    expect(state.fields[0]).toMatchObject({
+      fieldId: 'FIELD-01', oblastId: 'UA-51', tenure: 'NONE',
+      npk: soilSupply(12345, 'FIELD-01'),
+    });
+    expect(state.activeTasks).toEqual([]);
+    expect(state.adviser).toEqual({ enabled: true, seenTipIds: [] });
+  });
+
   it('створює незалежні цикли з початковими властивостями', () => {
     const first = createStartField('UA-32');
     const second = createStartField('UA-51');
