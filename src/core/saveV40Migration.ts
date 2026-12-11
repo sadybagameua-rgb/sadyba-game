@@ -81,8 +81,9 @@ export function projectV40ToV39(state: WorldStateV40): WorldState {
   const home = fields[0];
   if (!home) throw new Error('FIELD_NOT_FOUND');
   const { fieldId: _fieldId, oblastId: _oblastId, tenure, leaseUntilMinute: _leaseUntilMinute,
-    appliedNpk: _appliedNpk, growth: _growth, cycle: _cycle, tilled: _tilled, ...legacyField } = home;
-  void [_fieldId, _oblastId, _leaseUntilMinute, _appliedNpk, _growth, _cycle, _tilled];
+    appliedNpk: _appliedNpk, growth: _growth, cycle: _cycle, tilled: _tilled,
+    soilAnalysisSkipped: _soilAnalysisSkipped, ...legacyField } = home;
+  void [_fieldId, _oblastId, _leaseUntilMinute, _appliedNpk, _growth, _cycle, _tilled, _soilAnalysisSkipped];
   const candidate = activeTasks.find((item) => item.kind === 'DELIVERY')
     ?? activeTasks.find((item) => item.kind !== 'DELIVERY' && item.targetFieldId === home.fieldId);
   const task: ActiveTask | null = candidate?.kind === 'DELIVERY' ? candidate
@@ -128,6 +129,7 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
       leaseUntilMinute: previousHome.leaseUntilMinute,
       npk: !previousHome.soilAnalyzed && home.soilAnalyzed ? home.npk : previousHome.npk,
       tilled: previousHome.tilled,
+      ...(previousHome.soilAnalysisSkipped !== undefined ? { soilAnalysisSkipped: previousHome.soilAnalysisSkipped } : {}),
       growth: homeGrowth,
       cycle: previousHome.cycle,
       appliedNpk: previousHome.appliedNpk,
