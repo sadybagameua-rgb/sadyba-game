@@ -19,7 +19,8 @@ import type {
 } from './types';
 
 type SetupCommand = Extract<CommandV40, {
-  commandType: 'BUY_INPUT' | 'RENT_FIELD' | 'ANALYZE_SOIL' | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
+  commandType: 'BUY_INPUT' | 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SKIP_SOIL_ANALYSIS'
+    | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
 }>;
 type FieldOperationCommand = Extract<CommandV40, {
   commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
@@ -136,6 +137,17 @@ export function executeV40SetupCommand(
     field.cycle.costs.SOIL += assumptions.soilAnalysisCostUah;
     field.stage = 'SOIL_ANALYSIS';
     event = `Аналіз ґрунту на ${field.fieldId} розпочато.`;
+  } else if (command.commandType === 'SKIP_SOIL_ANALYSIS') {
+    const field = getField(state, command.payload.fieldId);
+    if (field.tenure === 'NONE') return rejectV40(current, 'FIELD_NOT_RENTED');
+    if (field.soilAnalyzed) return rejectV40(current, 'SOIL_ALREADY_ANALYZED');
+    if (field.stage !== 'FALLOW') return rejectV40(current, 'FIELD_NOT_AVAILABLE');
+    if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId)) {
+      return rejectV40(current, 'FIELD_BUSY');
+    }
+    field.soilAnalyzed = true;
+    field.stage = 'FALLOW';
+    event = `Аналіз ґрунту на ${field.fieldId} пропущено; для плану використано розрахункові запаси.`;
   } else if (command.commandType === 'ADVISER_SET') {
     state.adviser.enabled = command.payload.enabled;
     if (command.payload.resetSeen) state.adviser.seenTipIds = [];

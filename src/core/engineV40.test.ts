@@ -230,6 +230,25 @@ describe('команди господарства v40', () => {
     });
     expect(completed.state.activeTasks.some((task) =>
       task.kind === 'SOIL_ANALYSIS' && task.targetFieldId === 'FIELD-01')).toBe(false);
+    expect(completed.state.eventLog.some((entry) => entry.includes('План добрив оновлено.'))).toBe(true);
+  });
+
+  it('пропускає аналіз ґрунту як збережену дію без витрат і очікування', () => {
+    const state = createInitialStateV40();
+    const rented = executeV40SetupCommand(state, {
+      commandKey: 'skip-soil-rent', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+    const skipped = executeV40SetupCommand(rented.state, {
+      commandKey: 'skip-soil', commandType: 'SKIP_SOIL_ANALYSIS',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+
+    expect(skipped.ok).toBe(true);
+    expect(skipped.state.fields[0]).toMatchObject({ stage: 'FALLOW', soilAnalyzed: true });
+    expect(skipped.state.balance.UAH).toBe(rented.state.balance.UAH);
+    expect(skipped.state.activeTasks).toHaveLength(0);
+    expect(skipped.events[0]).toContain('пропущено');
   });
 
   it('відхиляє закупівлю, яка не відповідає кратності паковання', () => {

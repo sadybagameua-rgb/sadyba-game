@@ -198,7 +198,10 @@ export function selectLoopStep(
       busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED'
         : amountAvailable >= 4_000 ? null : 'INSUFFICIENT_FUNDS', '4 000 ₴',
       { commandKey: commandKey(state, 'ANALYZE_SOIL'), commandType: 'ANALYZE_SOIL', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
-    secondary = [action('Пропустити аналіз', 'data-loop-skip-soil')];
+    secondary = [action('Пропустити аналіз', 'data-loop-skip-soil', !state.isPaused && !busy,
+      busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : null, null,
+      { commandKey: commandKey(state, 'SKIP_SOIL_ANALYSIS'), commandType: 'SKIP_SOIL_ANALYSIS',
+        payload: { fieldId }, issuedAtGameMinute: state.gameMinute })];
   } else if (id === 'CROP') {
     const forecast = selectCropForecast(state, fieldId, selectedCropId);
     title = 'Оберіть культуру';

@@ -72,7 +72,6 @@ let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let cropChoiceConfirmed = false;
-let soilAnalysisSkippedFieldId: string | null = null;
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
@@ -474,7 +473,8 @@ function executeAppCommand(command: Command | CommandV40) {
       stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40),
     );
   }
-  if (command.commandType === 'BUY_INPUT' || command.commandType === 'ADVISER_SET'
+  if (command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
+    || command.commandType === 'ADVISER_SET'
     || command.commandType === 'ADVISER_TIP_SEEN') {
     return executeV40SetupCommand(stateV40, command);
   }
@@ -609,14 +609,7 @@ function render(): void {
   const loopFieldId = stateV40.fields.some((field) => field.fieldId === selectedFieldId)
     ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
     : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
-  const loopField = stateV40.fields.find((field) => field.fieldId === loopFieldId);
-  const loopStateV40 = soilAnalysisSkippedFieldId === loopFieldId && loopField && !loopField.soilAnalyzed
-    ? structuredClone(stateV40)
-    : stateV40;
-  if (loopStateV40 !== stateV40) {
-    const skippedField = loopStateV40.fields.find((field) => field.fieldId === loopFieldId);
-    if (skippedField) skippedField.soilAnalyzed = true;
-  }
+  const loopStateV40 = stateV40;
   const adviserTip = activeSection === 'dvir' && sadybaSheetState === 'peek'
     ? selectAdviserTip(
       loopStateV40,
@@ -840,7 +833,6 @@ function render(): void {
     loopStep: selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed),
     selectedCropId,
     issue,
-    onSkipSoil: () => { soilAnalysisSkippedFieldId = loopFieldId; render(); },
     onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
     onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
     onOpenCropForecast: openCropForecast,

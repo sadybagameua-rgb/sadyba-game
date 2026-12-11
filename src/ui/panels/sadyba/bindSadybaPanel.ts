@@ -12,7 +12,6 @@ export function bindSadybaPanel(options: {
   selectedFieldId?: string | null;
   stateV40?: WorldStateV40;
   issue: (command: Command | CommandV40) => boolean;
-  onSkipSoil: () => void;
   onConfirmCrop: () => void;
   onCropChange: (cropId: FieldCropId) => void;
   onOpenCropForecast?: (fieldId: string) => void;
@@ -32,7 +31,8 @@ export function bindSadybaPanel(options: {
     if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
 
     if (button.hasAttribute('data-loop-skip-soil')) {
-      options.onSkipSoil();
+      const skip = options.loopStep.secondary.find((item) => item.attr === 'data-loop-skip-soil');
+      if (skip?.command) issue(skip.command);
       return;
     }
     if (button.hasAttribute('data-loop-focus-crop')) {
