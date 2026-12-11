@@ -36,6 +36,7 @@ class MockCanvas extends EventTarget {
   dataset: Record<string, string> = {};
   isConnected = true;
   getClientRects = () => [{}];
+  closest = vi.fn(() => null);
   getContext = vi.fn(() => ({}));
   setPointerCapture = vi.fn();
   hasPointerCapture = vi.fn(() => false);

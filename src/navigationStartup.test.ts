@@ -53,19 +53,19 @@ describe('навігація v3 та налаштування', () => {
       await page.goto(`${url}#/dvir`);
       const visibleRoutes = await page.locator('.app-nav [data-route]').evaluateAll((items) =>
         items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-route')));
-      expect(visibleRoutes).toEqual(['dvir', 'mapa', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
+      expect(visibleRoutes).toEqual(['mapa', 'dvir', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
       expect(await page.locator('[data-section-stub], [data-section-status="soon"], [data-section-status="transitional"]').count()).toBe(0);
       expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
       expect(await page.locator('.app-brand').getAttribute('href')).toBe('#/dvir');
 
-      const first = page.locator('.app-nav [data-route="dvir"]');
+      const first = page.locator('.app-nav [data-route="mapa"]');
       await first.focus();
       await page.keyboard.press('End');
       await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
       await page.keyboard.press('Home');
-      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
-      await page.keyboard.press('ArrowDown');
       await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
 
       const settings = page.locator('.desktop-more [data-action="open-settings"]');
       await settings.click();

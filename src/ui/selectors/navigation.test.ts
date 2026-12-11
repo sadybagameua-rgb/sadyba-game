@@ -8,7 +8,7 @@ describe('навігація v3', () => {
     const navigation = selectNavigation(createInitialState(), '#/dvir', { unreadJournal: 0 });
     expect(navigation.primary.map((item) => item.id)).toEqual(PRIMARY_NAV);
     expect(navigation.more.map((item) => item.id)).toEqual(MORE_NAV);
-    expect(navigation.primary.map((item) => item.label)).toEqual(['Садиба', 'Мапа', 'Поля', 'Техніка', 'Працівники']);
+    expect(navigation.primary.map((item) => item.label)).toEqual(['Мапа', 'Садиба', 'Поля', 'Техніка', 'Працівники']);
     expect(navigation.primary[4]?.shortLabel).toBe('Люди');
   });
 

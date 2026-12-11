@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { getSadybaTab, getSectionFromHash, resolveLegacyRoute } from './router';
 
 describe('маршрути розділів', () => {
-  it('відкриває «Двір» за замовчуванням і для невідомих маршрутів', () => {
-    expect(getSectionFromHash('')).toBe('dvir');
-    expect(getSectionFromHash('#/unknown')).toBe('dvir');
+  it('відкриває «Мапу» за замовчуванням і для невідомих маршрутів', () => {
+    expect(getSectionFromHash('')).toBe('mapa');
+    expect(getSectionFromHash('#/unknown')).toBe('mapa');
   });
 
   it('розпізнає розділ і підмаршрут', () => {
