@@ -19,7 +19,7 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
     const july = Number(option.dataset.july);
     set('[data-oblast-july]', `${july > 0 ? '+' : ''}${july} °C`);
     set('[data-oblast-crop]', option.dataset.crop ?? '');
-    set('[data-oblast-profit]', `${formatMoney(Number(option.dataset.profit))} грн`);
+    set('[data-oblast-profit]', formatMoney(Number(option.dataset.profit)));
   };
   for (const option of options) {
     option.addEventListener('click', () => {

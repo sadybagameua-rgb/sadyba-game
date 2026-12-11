@@ -20,7 +20,7 @@ export function renderStartOblastScreen(): string {
         <h2 data-oblast-name>${escapeHtml(selected.name)}</h2>
         <p>Оренда <strong data-oblast-rent>${formatMoney(selected.rentUahPerHaYear)}/га на рік</strong> <span data-oblast-rent-label>(${escapeHtml(selected.rentLabel)})</span></p>
         <p>Опади <strong data-oblast-precip>${selected.annualPrecipMm} мм/рік</strong> · липень <strong data-oblast-july>${selected.julyMeanC > 0 ? '+' : ''}${selected.julyMeanC} °C</strong></p>
-        <p>Найвигідніший старт: <strong data-oblast-crop>${escapeHtml(selected.bestCrop.name)}</strong> ≈ <strong data-oblast-profit>${formatMoney(selected.bestCrop.profitUah)} грн</strong> за перший урожай (прогноз)</p>
+        <p>Найвигідніший старт: <strong data-oblast-crop>${escapeHtml(selected.bestCrop.name)}</strong> ≈ <strong data-oblast-profit>${formatMoney(selected.bestCrop.profitUah)}</strong> за перший урожай (прогноз)</p>
         <label class="start-adviser-toggle"><input type="checkbox" data-adviser-toggle checked> Поради агронома</label>
       </section>
     </div>
