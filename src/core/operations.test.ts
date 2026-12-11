@@ -32,4 +32,13 @@ describe('оцінка польових операцій', () => {
     expect(quote.feeUah).toBeGreaterThan(0);
     expect(quote.durationMinutes % 15).toBe(0);
   });
+
+  it('округлює тривалість після розрахунку точних годин роботи', () => {
+    const state = quoteState();
+    const field = state.fields[0]!;
+    field.areaHa = 1.601;
+    const quote = quoteOperation(state, field.fieldId, 'TILL', 'CONTRACTOR');
+    expect(quote.hours).toBe(0.25);
+    expect(quote.durationMinutes).toBe(270);
+  });
 });

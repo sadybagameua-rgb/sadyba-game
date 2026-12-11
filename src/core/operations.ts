@@ -1,4 +1,4 @@
-import { getCrop, getInput, getMachine, getOperation } from '../data/catalog';
+import { contractorLeadMinutes, getCrop, getInput, getMachine, getOperation } from '../data/catalog';
 import { assumptions } from './config';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { getField } from './fields';
@@ -121,8 +121,10 @@ export function quoteOperation(
 
   if (field) {
     const machineModel = getMachine(definition.implementModelId as OwnedMachine['modelId']);
-    const rate = operation === 'HARVEST' ? machineModel.workRateHaPerHour : machineModel.workRateHaPerHour;
-    hours = rate ? Number((field.areaHa / rate).toFixed(2)) : 0;
+    const rate = machineModel.workRateHaPerHour;
+    if (!rate || rate <= 0) throw new Error(`OPERATION_WORK_RATE_MISSING:${definition.implementModelId}`);
+    const exactHours = field.areaHa / rate;
+    hours = Number(exactHours.toFixed(2));
     if (executor === 'OWN') {
       const equipment = ownExecutorFor(state, operation);
       if (!code && equipment.reason) code = equipment.reason;
@@ -134,14 +136,14 @@ export function quoteOperation(
         if (!code && !worker) code = 'NO_OPERATOR';
         if (!code && worker && worker.fatiguePct >= assumptions.fatigueBlockPct) code = 'WORKER_EXHAUSTED';
         const tractorModel = getMachine(equipment.tractor.modelId);
-        fuelLiters = Number((hours * (tractorModel.fuelLitersPerHour ?? 0)).toFixed(3));
+        if (tractorModel.fuelLitersPerHour === undefined) throw new Error(`OPERATION_FUEL_RATE_MISSING:${tractorModel.id}`);
+        fuelLiters = Number((exactHours * tractorModel.fuelLitersPerHour).toFixed(3));
         if (!code && state.fuelStockLiters < fuelLiters) code = 'INSUFFICIENT_FUEL_STOCK';
       }
       if (equipment.implement) machineUnitIds.push(equipment.implement.unitId);
     }
-    const workMinutes = Math.ceil(hours * 60);
-    durationMinutes = Math.ceil((workMinutes + (executor === 'CONTRACTOR' ? 240 : 0)) / 15) * 15;
-    if (executor === 'CONTRACTOR') durationMinutes = Math.ceil((workMinutes + 240) / 15) * 15;
+    const workMinutes = Math.ceil(exactHours * 60);
+    durationMinutes = Math.ceil((workMinutes + (executor === 'CONTRACTOR' ? contractorLeadMinutes : 0)) / 15) * 15;
   }
   return {
     operation, fieldId, executor, ok: code === null, code, feeUah, fuelLiters, hours, durationMinutes,

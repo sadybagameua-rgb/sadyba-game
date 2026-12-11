@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-11",
   "inputs": [
-    { "id": "SKU-02", "kind": "seed", "cropId": "C-03", "name": "Насіння ячменю ярого", "unit": "кг", "priceUahPerUnit": 13.8, "packUnits": 25, "source": "crops.json seedPriceUahPerTon 13 800 грн/т (наявне значення каталогу)", "assumption": false },
+    { "id": "SKU-02", "kind": "seed", "cropId": "C-03", "name": "Насіння ячменю ярого", "unit": "кг", "priceUahPerUnit": 13.8, "packUnits": 25, "source": "ASSUMPTION: ціна 13 800 грн/т задана у специфікації етапу M (#32); у crops.json зазначено 14 700 грн/т, джерело ціни 13 800 грн/т потребує перевірки", "assumption": true },
     { "id": "SKU-05", "kind": "seed", "cropId": "C-08", "name": "Насіння сої", "unit": "кг", "priceUahPerUnit": 32, "packUnits": 25, "source": "crops.json seedPriceUahPerTon 32 000 грн/т (наявне значення каталогу)", "assumption": false },
     { "id": "FERT-AN", "kind": "fertilizer", "name": "Аміачна селітра N34,4", "unit": "кг", "priceUahPerUnit": 27.8, "packUnits": 50, "nutrient": "n", "activeShare": 0.344, "source": "Оптові ціни УАПГ, листопад 2026: аміачна селітра N34,4 — 27 800 грн/т, https://agro-dobryva.com/blog/tsiny-dobryv-lystopad-2026/ (переглянуто 11.12.2026)", "assumption": false },
     { "id": "FERT-TSP", "kind": "fertilizer", "name": "Суперфосфат потрійний P46", "unit": "кг", "priceUahPerUnit": 44.2, "packUnits": 50, "nutrient": "p", "activeShare": 0.46, "source": "Там само: TSP P46 — 44 200 грн/т", "assumption": false },
