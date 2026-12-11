@@ -10,6 +10,7 @@ import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
+import { advanceNonHomeFields } from './core/engineV40';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
@@ -352,6 +353,7 @@ function persist(): Promise<void> {
 }
 
 function syncClock(now: number): boolean {
+  const previousMinute = state.gameMinute;
   const result = advanceElapsedTime(state, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
@@ -360,6 +362,7 @@ function syncClock(now: number): boolean {
   }
   state = result.state;
   stateV40 = mergeV39IntoV40(stateV40, state);
+  stateV40 = advanceNonHomeFields(stateV40, previousMinute, state.gameMinute);
   return true;
 }
 
@@ -808,8 +811,10 @@ function startGame(): void {
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
+    const previousMinute = state.gameMinute;
     state = offline.state;
     stateV40 = mergeV39IntoV40(stateV40, state);
+    stateV40 = advanceNonHomeFields(stateV40, previousMinute, state.gameMinute);
     offlineSummary = offline.summary ?? '';
     if (offlineSummary) {
       enqueueToast({
