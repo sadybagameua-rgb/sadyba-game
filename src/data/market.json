@@ -44,13 +44,18 @@
       "id": "SKU-55",
       "kind": "fuel",
       "unit": "л",
-      "seedPriceUah": 93.77,
+      "seedPriceUah": 92.91,
       "minMultiplier": 0.8,
       "maxMultiplier": 1.4,
       "dailySigma": 0.0054,
+      "observedBounds": {
+        "min": 58.12,
+        "max": 104.68,
+        "source": "https://index.minfin.com.ua/ua/markets/fuel/dt/2025-12/ 26.12.2025; https://azs-ua.com/history/dp/2026 05.11.2026; ASSUMPTION: знайдені екстремуми двох оглядів використано як ігровий коридор"
+      },
       "season": null,
-      "source": "Середня ціна ДП по Україні 93,77 грн/л на 04.12.2026, з акцизом і ПДВ — index.minfin.com.ua/ua/markets/fuel/dt/ (Консалтингова група А-95). dailySigma = стандартне відхилення добових логарифмічних змін за 05.10–04.12.2026 (44 зміни) з того ж ряду",
-      "asOf": "2026-12-04",
+      "source": "Середня ціна ДП по Україні 92,91 грн/л на 10.12.2026 — https://index.minfin.com.ua/ua/markets/fuel/2026-12/. dailySigma: стандартне відхилення добових логарифмічних змін за 05.10–04.12.2026 (44 зміни) з ряду https://index.minfin.com.ua/ua/markets/fuel/dt/",
+      "asOf": "2026-12-10",
       "assumption": false,
       "depthUnits": 5000
     },

@@ -135,7 +135,7 @@ describe('ядро SADYBA', () => {
       liters: 100,
       reason: 'Закупівля дизельного пального SKU-55',
     }]);
-    expect(state.ledger.at(-1)?.amount).toBe(9377);
+    expect(state.ledger.at(-1)?.amount).toBe(9291);
 
     const restored = await deserializeSave(await serializeSave(state));
     expect(restored.fuelStockLiters).toBe(100);
@@ -177,10 +177,10 @@ describe('ядро SADYBA', () => {
     restored = await deserializeSave(await serializeSave(restored));
     restored = advance(restored, 10 * 24 * 60);
     restored = purchaseFuel(restored, 100);
-    expect(restored.ledger.at(-1)?.amount).toBe(Math.ceil(100 * 68.59));
+    expect(restored.ledger.at(-1)?.amount).toBe(Math.ceil(100 * 68.3));
     restored = advance(restored, 20 * 24 * 60);
     restored = purchaseFuel(restored, 100);
-    expect(restored.ledger.at(-1)?.amount).toBe(9377);
+    expect(restored.ledger.at(-1)?.amount).toBe(9291);
   });
 
   it('створює однаковий початковий світ для однакового seed і валідовує каталог', () => {
@@ -191,7 +191,7 @@ describe('ядро SADYBA', () => {
     expect(machineryCatalog.map((machine) => machine.id)).toEqual(machineIds);
     expect(staffCatalog.map((worker) => worker.id)).toEqual(specialtyIds);
     expect(animalCatalog.map((animal) => animal.id)).toHaveLength(12);
-    expect(resourceCatalog[0]?.priceUah).toBe(93.77);
+    expect(resourceCatalog[0]?.priceUah).toBe(92.91);
     expect(processingRecipeCatalog[0]?.assumption).toBe('ASSUMPTION');
     expect(processedProductCatalog).toHaveLength(2);
   });

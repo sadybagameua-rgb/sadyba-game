@@ -22,6 +22,9 @@ const marketEntrySchema = z.strictObject({
   minMultiplier: z.number().positive().lt(1),
   maxMultiplier: z.number().gt(1),
   dailySigma: z.number().positive(),
+  observedBounds: z.strictObject({
+    min: z.number().positive(), max: z.number().positive(), source: z.string().min(1),
+  }).optional(),
   season: z.strictObject({ amplitude: z.number().min(0).max(0.3), troughMonthDay: z.string().regex(/^\d{2}-\d{2}$/) }).nullable(),
   source: z.string().min(1),
   asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -49,6 +52,7 @@ const cropSchema = z.object({
   basePriceUahPerTon: z.number().positive(),
   seedSku: z.string().regex(/^SKU-\d{2}$/),
   seedPriceUahPerTon: z.number().positive(),
+  seedPriceSource: z.string().min(1),
 });
 
 export const cropCatalog = z.array(cropSchema).parse(cropData);
@@ -92,6 +96,7 @@ const resourceSchema = z.object({
   name: z.string().min(1),
   unit: z.string().min(1),
   priceUah: z.number().positive(),
+  source: z.string().min(1),
 });
 
 const animalSchema = z.object({

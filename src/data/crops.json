@@ -11,7 +11,8 @@
     "storageMonths": 18,
     "basePriceUahPerTon": 6700,
     "seedSku": "SKU-02",
-    "seedPriceUahPerTon": 13800
+    "seedPriceUahPerTon": 14700,
+    "seedPriceSource": "https://tdagrotrade.com.ua/tsiny/ прайс 2026, від 14700 грн/т; перевірено 06.12.2026"
   },
   {
     "id": "C-08",
@@ -25,6 +26,7 @@
     "storageMonths": 18,
     "basePriceUahPerTon": 16997,
     "seedSku": "SKU-05",
-    "seedPriceUahPerTon": 32000
+    "seedPriceUahPerTon": 32000,
+    "seedPriceSource": "ASSUMPTION: збережено попередню ігрову ціну, актуальне джерело ціни насіння сої не знайдено"
   }
 ]

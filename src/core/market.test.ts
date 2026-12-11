@@ -15,9 +15,9 @@ describe('живий ринок', () => {
     expect(seasonFactor(getMarketEntry('C-08').season, '2026-09-23')).toBeCloseTo(0.94);
     expect(anchorPrice('C-03', barley.asOf)).toBe(6700);
     expect(anchorPrice('C-08', '2026-11-30')).toBe(16997);
-    expect(anchorPrice('SKU-55', dateOf(0))).toBe(93.77);
+    expect(anchorPrice('SKU-55', dateOf(0))).toBe(92.91);
     const market = createInitialMarket();
-    expect(market.history['SKU-55']).toEqual([93.77]);
+    expect(market.history['SKU-55']).toEqual([92.91]);
     expect(market.prices['C-03']).toBe(Number(anchorPrice('C-03', dateOf(0)).toFixed(2)));
     for (let day = 0; day < 365; day += 1) {
       expect(seasonFactor(barley.season, dateOf(day))).toBeGreaterThanOrEqual(0.94);
@@ -31,8 +31,8 @@ describe('живий ринок', () => {
     const bought = applyMarketTrade(initial, 'SKU-55', 2000, dateOf(0));
     expect(initial).toEqual(copy);
     expect(bought.pressure['SKU-55']).toBe(0.4);
-    expect(bought.prices['SKU-55']).toBe(97.52);
-    expect(bought.history['SKU-55']).toEqual([97.52]);
+    expect(bought.prices['SKU-55']).toBe(96.63);
+    expect(bought.history['SKU-55']).toEqual([96.63]);
     const sold = applyMarketTrade(bought, 'C-03', -70, dateOf(0));
     expect(sold.pressure['C-03']).toBe(-0.14);
     expect(sold.prices['C-03']).toBeLessThan(initial.prices['C-03']);
@@ -103,7 +103,7 @@ describe('живий ринок', () => {
       soyAnchorTotal += anchorPrice('C-08', dateOf(day));
       fuelChanges.push(Math.log(market.prices['SKU-55'] / previousFuel));
     }
-    expect(Math.abs(fuelTotal / 3000 / 93.77 - 1)).toBeLessThan(0.08);
+    expect(Math.abs(fuelTotal / 3000 / 92.91 - 1)).toBeLessThan(0.08);
     expect(Math.abs(soyTotal / soyAnchorTotal - 1)).toBeLessThan(0.08);
     const mean = fuelChanges.reduce((sum, value) => sum + value, 0) / fuelChanges.length;
     const sigma = Math.sqrt(fuelChanges.reduce((sum, value) => sum + (value - mean) ** 2, 0) / fuelChanges.length);

@@ -31,6 +31,7 @@ export function anchorPrice(id: MarketId, date: string): number {
 
 export function corridor(id: MarketId): { min: number; max: number } {
   const entry = getMarketEntry(id);
+  if (entry.observedBounds) return { min: entry.observedBounds.min, max: entry.observedBounds.max };
   return { min: entry.seedPriceUah * entry.minMultiplier, max: entry.seedPriceUah * entry.maxMultiplier };
 }
 
