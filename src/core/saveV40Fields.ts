@@ -47,6 +47,7 @@ export const fieldV40Schema: z.ZodType<FieldV40> = z.strictObject({
   tenure: z.enum(['NONE', 'LEASED', 'OWNED']),
   leaseUntilMinute: z.number().nonnegative().nullable(),
   soilAnalyzed: z.boolean(),
+  soilAnalysisSkipped: z.boolean().optional(),
   humusPct: z.number(),
   moisturePct: z.number(),
   waterMm: z.number().min(0).max(assumptions.soilWaterCapacityMm),
