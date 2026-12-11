@@ -11,7 +11,7 @@ describe('PWA у браузері', () => {
     const page = await environment.browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seedLivingWorld(page, await serializeSave(createStaffedState()));
-      await page.goto(`${environment.url}#/dvir`);
+      await page.goto(`${environment.url}#/mapa`);
       const manifest = await page.request.get(`${environment.url}manifest.webmanifest`);
       expect(manifest.ok()).toBe(true);
       expect(await manifest.json()).toMatchObject({ name: 'Садиба', lang: 'uk', display: 'standalone', orientation: 'landscape' });

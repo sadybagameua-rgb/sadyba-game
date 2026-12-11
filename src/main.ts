@@ -3,9 +3,6 @@ import { createInitialStateV40 } from './core/initialStateV40';
 import { readStoredSave, writeSaveAtomically, deserializeSaveV40, serializeSaveV40 } from './core/save';
 import { mergeV39IntoV40, projectV40ToV39 } from './core/saveV40Migration';
 import type { Command, CommandV40, WorldState, WorldStateV40 } from './core/types';
-import type { SceneLayer } from './scene/SceneLayer';
-import type { SceneViewInsets } from './scene/viewOffset';
-import { selectSceneActivity, selectSceneModel } from './scene/sceneModel';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
@@ -71,7 +68,7 @@ let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
 let cropChoiceConfirmed = false;
-let sadybaSheetState: 'peek' | 'half' | 'full' = 'half';
+let farmSheetState: 'half' | 'full' = 'half';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
 const sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
 let selectedFieldId: string | null = sessionStorage.getItem(SELECTED_FIELD_KEY);
@@ -105,9 +102,6 @@ let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
-let sceneLayer: SceneLayer | null = null;
-let sceneLoading: Promise<void> | null = null;
-let sceneFailed = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
@@ -340,71 +334,6 @@ function updateMap(): void {
   });
 }
 
-function updateScene(): void {
-  const section = getSectionFromHash(window.location.hash);
-  const isYard = false;
-  const isVisible = isYard || section === 'tekhnika' || section === 'pratsivnyky' || section === 'bazar';
-  const layerElement = document.querySelector<HTMLElement>('#scene-layer');
-  if (!layerElement) throw new Error('SCENE_LAYER_MISSING');
-  layerElement.hidden = !isVisible;
-  layerElement.classList.toggle('scene-dimmed', isVisible && !isYard);
-  const quality = selectLayoutMode(window.innerWidth, window.innerHeight) === 'desktop' ? 'desktop' : 'mobile';
-  const insets = isYard ? getSceneViewInsets(layerElement) : null;
-  if (sceneLayer) {
-    sceneLayer.update(selectSceneModel(stateV40));
-    sceneLayer.setQuality(quality);
-    if (insets) sceneLayer.setViewInsets(insets);
-    if (isYard && sadybaSheetState !== 'full') sceneLayer.resume();
-    else sceneLayer.pause();
-    return;
-  }
-  if (!isVisible || sceneLoading || sceneFailed) return;
-  const canvas = document.querySelector<HTMLCanvasElement>('#scene-canvas');
-  const unavailable = document.querySelector<HTMLElement>('#scene-unavailable');
-  if (!canvas || !unavailable) throw new Error('SCENE_ELEMENTS_MISSING');
-  sceneLoading = import('./scene/SceneLayer').then(({ SceneLayer: Layer }) => {
-    const layer = new Layer();
-    layer.setQuality(quality);
-    if (insets) layer.setViewInsets(insets);
-    layer.update(selectSceneModel(stateV40));
-    if (!layer.mountOnce(canvas)) {
-      layer.dispose();
-      sceneFailed = true;
-      unavailable.hidden = false;
-      return;
-    }
-    sceneLayer = layer;
-    layerElement.classList.add('scene-ready');
-    updateScene();
-  }).catch((error: unknown) => {
-    sceneFailed = true;
-    unavailable.hidden = false;
-    console.error('Не вдалося завантажити 3D-сцену:', error);
-  }).finally(() => { sceneLoading = null; });
-}
-
-function getSceneViewInsets(layerElement: HTMLElement): SceneViewInsets {
-  const sceneRect = layerElement.getBoundingClientRect();
-  const insets: SceneViewInsets = { top: 0, bottom: 0, left: 0, right: 0 };
-  const appRoot = getRoot();
-  const hud = appRoot.querySelector<HTMLElement>('.app-hud');
-  if (hud) insets.top = Math.max(0, hud.getBoundingClientRect().bottom - sceneRect.top);
-  const hudDetails = appRoot.querySelector<HTMLElement>('#hud-details:not([hidden])');
-  if (hudDetails) insets.top = Math.max(insets.top, hudDetails.getBoundingClientRect().bottom - sceneRect.top);
-  const navigation = appRoot.querySelector<HTMLElement>('.app-nav');
-  if (navigation) insets.left = Math.max(0, navigation.getBoundingClientRect().right - sceneRect.left);
-  const sheet = appRoot.querySelector<HTMLElement>('#sadyba-sheet');
-  if (sheet) {
-    const rect = sheet.getBoundingClientRect();
-    if (sheet.dataset.sheetState === 'peek') {
-      insets.bottom = Math.max(0, sceneRect.bottom - rect.top);
-    } else {
-      insets.right = Math.max(0, sceneRect.right - rect.left);
-    }
-  }
-  return insets;
-}
-
 async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   const saved = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
   const backup = readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS);
@@ -566,8 +495,6 @@ function render(): void {
   maybeOpenCycleSummary();
   scheduleToastExpiry();
   if (startChoicePending) {
-    const scene = document.querySelector<HTMLElement>('#scene-layer');
-    if (scene) scene.hidden = true;
     appRoot.innerHTML = renderStartOblastScreen();
     bindStartOblastScreen(appRoot, (id, adviserEnabled) => {
       stateV40 = createInitialStateV40(state.seed, id);
@@ -659,7 +586,7 @@ function render(): void {
     stateV40,
     loopStateV40,
     cropChoiceConfirmed,
-    sadybaSheetState,
+    farmSheetState,
     polyaSheetState,
     sectionSheetStates,
   });
@@ -973,7 +900,7 @@ function render(): void {
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-toggle]').forEach((button) => {
     const sheetId = button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet;
-    if (sheetId !== 'sadyba' && sheetId !== 'polya'
+    if (sheetId !== 'hospodarstvo' && sheetId !== 'polya'
       && sheetId !== 'tekhnika' && sheetId !== 'pratsivnyky' && sheetId !== 'bazar') return;
     button.addEventListener('click', () => {
       if (sheetId === 'polya') {
@@ -982,7 +909,7 @@ function render(): void {
         const current = sectionSheetStates[sheetId] ?? 'full';
         sectionSheetStates[sheetId] = current === 'full' ? 'half' : current === 'half' ? 'peek' : 'half';
       } else {
-        sadybaSheetState = sadybaSheetState === 'peek' ? 'half' : sadybaSheetState === 'half' ? 'full' : 'half';
+        farmSheetState = farmSheetState === 'half' ? 'full' : 'half';
       }
       render();
     });
@@ -1096,7 +1023,6 @@ function render(): void {
       issuedAtGameMinute: state.gameMinute,
     });
   });
-  updateScene();
   const renderedShell = appRoot.querySelector('.app-shell');
   queueMicrotask(() => {
     if (!renderedShell?.isConnected || !focusKeyToRestore?.startsWith('route-')
@@ -1136,9 +1062,9 @@ document.addEventListener('keydown', (event) => {
       return;
     }
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      if (sadybaSheetState === 'full') {
-        sadybaSheetState = 'half';
-        focusAfterRenderKey = 'sadyba-toggle';
+      if (farmSheetState === 'full') {
+        farmSheetState = 'half';
+        focusAfterRenderKey = 'hospodarstvo-toggle';
         render();
       } else {
         navigateToSection('mapa');
@@ -1184,7 +1110,7 @@ function startGame(): void {
   else if (startField?.previousCropId === 'C-03' || startField?.previousCropId === 'C-08') selectedCropId = startField.previousCropId;
   cropChoiceConfirmed = Boolean(startField?.cropId || startField?.previousCropId);
   normalizeInitialRoute();
-  sadybaSheetState = 'half';
+  farmSheetState = 'half';
   const now = Date.now();
   const offline = advanceOfflineTimeV40(stateV40, now);
   if (offline.error) {
@@ -1223,7 +1149,7 @@ window.addEventListener('hashchange', () => {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
   }
   if (window.location.hash.startsWith('#/mapa/hospodarstvo')) {
-    sadybaSheetState = 'half';
+    farmSheetState = 'half';
   }
   render();
 });
@@ -1257,7 +1183,12 @@ function startGameTimer(): void {
   window.setInterval(() => {
     if (state.isPaused) return;
     const previousDate = state.calendarDate;
-    const previousActivity = selectSceneActivity(stateV40);
+    const previousField = stateV40.fields[0];
+    const previousStage = previousField?.stage;
+    const previousTask = stateV40.activeTasks.find((task) =>
+      'targetFieldId' in task && task.targetFieldId === previousField?.fieldId);
+    const previousTaskId = previousTask?.taskId;
+    const previousRemaining = previousTask?.remainingMinutes;
     const previousMinute = state.gameMinute;
     if (!syncClock(Date.now())) {
       render();
@@ -1280,9 +1211,10 @@ function startGameTimer(): void {
         void import('./ui/sound/sfx').then(({ playCue }) => playCue('day')).catch(() => undefined);
       }
     }
-    const activity = selectSceneActivity(stateV40);
-    if (state.calendarDate !== previousDate || activity.stage !== previousActivity.stage
-      || activity.taskId !== previousActivity.taskId || activity.taskRemaining !== previousActivity.taskRemaining
-      || activity.harvestProgressPct !== previousActivity.harvestProgressPct) render();
+    const field = stateV40.fields[0];
+    const task = stateV40.activeTasks.find((candidate) =>
+      'targetFieldId' in candidate && candidate.targetFieldId === field?.fieldId);
+    if (state.calendarDate !== previousDate || field?.stage !== previousStage
+      || task?.taskId !== previousTaskId || task?.remainingMinutes !== previousRemaining) render();
   }, 1_000);
 }

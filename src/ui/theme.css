@@ -57,7 +57,6 @@
   --space-l: 16px;
   --space-xl: 24px;
   --space-xxl: 32px;
-  --z-scene: 0;
   --z-ui: 1;
   --z-hud: 5;
   --z-modal: 20;
@@ -137,9 +136,6 @@
   --color-disabled-bg-soft: rgba(243, 235, 211, 0.08);
   --color-idle-step-bg: rgba(243, 235, 211, 0.12);
   --color-progress-track: rgba(243, 235, 211, 0.16);
-  --color-operation-dust-strong: rgba(226, 198, 142, 0.7);
-  --color-operation-dust-medium: rgba(226, 198, 142, 0.55);
-  --color-operation-dust-light: rgba(226, 198, 142, 0.6);
   --color-disabled-border: rgba(243, 235, 211, 0.18);
   --color-fuel-track: rgba(243,235,211,.2);
   --color-disabled-button-border: rgba(243, 235, 211, 0.32);
@@ -149,49 +145,6 @@
 }
 
 :root {
-  --scene-color-tree-crown: #56764a;
-  --scene-color-barn-door: #573b2e;
-  --scene-color-planted-soil: #5d633e;
-  --scene-color-barn-roof: #614738;
-  --scene-color-farmhouse-door: #624b38;
-  --scene-color-soybean-leaf: #688848;
-  --scene-color-silo-cap: #6a7c69;
-  --scene-color-bare-soil: #6d5a3f;
-  --scene-color-village-roof-west: #705048;
-  --scene-color-ground-light: #70694f;
-  --scene-color-tree-trunk: #75563a;
-  --scene-color-planted-ground: #756342;
-  --scene-color-village-roof-east: #76513d;
-  --scene-color-village-roof-center: #79564a;
-  --scene-color-farmhouse-roof: #7b4938;
-  --scene-color-ground: #82976b;
-  --scene-color-barley-leaf: #91a54d;
-  --scene-color-rain: #91bfd0;
-  --scene-color-village-roof-northwest: #925941;
-  --scene-color-bare-field: #947b54;
-  --scene-color-tilled-soil: #5b4935;
-  --scene-color-village-roof-north: #9a6249;
-  --scene-color-barn-wall: #9c5e40;
-  --scene-color-soybean-ready: #a4b962;
-  --scene-color-farmhouse-window: #a6c8c0;
-  --scene-color-village-window: #acc5bb;
-  --scene-color-cloud: #aeb9bb;
-  --scene-color-road: #b19c79;
-  --scene-color-sky-rain: #b3bfc0;
-  --scene-color-silo: #b9c2b1;
-  --scene-color-village-wall-center: #cbb99a;
-  --scene-color-village-wall-east: #cfc2a1;
-  --scene-color-farmhouse-handle: #d4b267;
-  --scene-color-barley-ready: #d8bd62;
-  --scene-color-village-wall-west: #d8c6a1;
-  --scene-color-sky-clear: #d8cbb1;
-  --scene-color-village-wall-north: #e3d7ba;
-  --scene-color-village-wall-northwest: #e6d4ad;
-  --scene-color-village-wall-northeast: #e8d8ae;
-  --scene-color-farmhouse-wall: #e9e0ca;
-  --scene-color-sunlight: #ffd5a5;
-  --scene-color-sky-light: #ffeed6;
-  --scene-color-instance-base: #ffffff;
 }
 
 :root {

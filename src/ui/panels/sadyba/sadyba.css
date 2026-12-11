@@ -20,12 +20,18 @@
 .sadyba-latest-events p { margin: 0; padding-block: var(--space-xxs); }
 .sadyba-actions { display: grid; gap: var(--space-s); }
 .sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
-.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sheet-body {
+@media (max-width: 1023px), (max-height: 500px) {
+  .panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="half"] {
+    left: auto;
+    width: min(420px, calc(54vw - var(--nav-rail-width) - var(--safe-left)));
+  }
+}
+.panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="peek"] .sheet-body {
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--space-m);
 }
-.panel-sheet[data-sheet="sadyba"][data-sheet-state="peek"] .sadyba-next-step {
+.panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="peek"] .sadyba-next-step {
   max-height: 100%;
   overflow-y: auto;
 }
@@ -34,13 +40,13 @@
   min-width: 44px;
   min-height: 44px;
 }
-.panel-sheet[data-sheet="sadyba"] .segmented {
+.panel-sheet[data-sheet="hospodarstvo"] .segmented {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   flex: 0 0 auto;
   gap: var(--space-xxs);
 }
-.panel-sheet[data-sheet="sadyba"] .segmented-item {
+.panel-sheet[data-sheet="hospodarstvo"] .segmented-item {
   padding-inline: var(--space-xxs);
   font-size: var(--type-caption);
   white-space: normal;

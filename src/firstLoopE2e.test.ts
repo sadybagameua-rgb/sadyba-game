@@ -149,7 +149,7 @@ describe('перша повна петля v40', () => {
   it.each(viewportCases())('проходить повну петлю на $name', async (viewport) => {
     const page = await newGamePage(viewport);
     try {
-      expect(new URL(page.url()).hash).toBe('#/dvir');
+      expect(new URL(page.url()).hash).toBe('#/mapa');
       let firstThirtyMinuteActions = 0;
       await page.locator('.sadyba-next-step[data-loop-step="RENT"] [data-action="goal"]').click();
       firstThirtyMinuteActions += 1;

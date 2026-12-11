@@ -27,7 +27,7 @@ export function renderSadybaPanel(
     : activeStateV40.fields[0]?.fieldId ?? 'FIELD-01';
   const overview = selectSadybaOverview(state, selectedCropId, activeStateV40, cropChoiceConfirmed, activeFieldId);
   const tabs = sheetState === 'peek' ? '' : renderSegmented({
-    label: 'Підвкладки садиби',
+    label: 'Підвкладки господарства',
     dataAttr: 'data-sadyba-tab',
     items: HOSPODARSTVO_TABS.map((item) => ({
       id: item.id,
@@ -51,9 +51,9 @@ export function renderSadybaPanel(
             ? renderProcessing(selectProcessing(state))
             : renderDevelopment(selectDevelopment(state));
   return renderSheet({
-    id: 'sadyba',
-    title: 'Садиба',
-    titleId: 'sadyba-title',
+    id: 'hospodarstvo',
+    title: 'Господарство',
+    titleId: 'hospodarstvo-title',
     state: sheetState,
     size: 'narrow',
     tabs,

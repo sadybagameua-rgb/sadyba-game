@@ -48,7 +48,7 @@ async function chromeCoverage(page: Page): Promise<number> {
   });
 }
 
-async function expectSceneAndNavigation(
+async function expectMapAndNavigation(
   page: Page,
   layout: 'phone' | 'desktop',
 ): Promise<void> {
@@ -56,10 +56,7 @@ async function expectSceneAndNavigation(
     const root = document.documentElement;
     const overlay = document.querySelector<HTMLElement>('[data-rotate-overlay]');
     const overlayRect = overlay?.getBoundingClientRect();
-    const sceneLayer = document.querySelector<HTMLElement>('#scene-layer');
-    const canvas = document.querySelector<HTMLElement>('#scene-canvas');
-    const poster = document.querySelector<HTMLElement>('#scene-poster');
-    const visual = canvas && canvas.getBoundingClientRect().width > 0 ? canvas : poster;
+    const visual = document.querySelector<HTMLElement>('.mapa-svg');
     const visualRect = visual?.getBoundingClientRect();
     const nav = document.querySelector<HTMLElement>('.app-nav');
     const track = document.querySelector<HTMLElement>('.app-nav-track');
@@ -80,7 +77,6 @@ async function expectSceneAndNavigation(
       rotate: root.dataset.rotate,
       overlayVisible: !!overlay && !overlay.hidden && getComputedStyle(overlay).display !== 'none'
         && getComputedStyle(overlay).visibility !== 'hidden' && !!overlayRect && overlayRect.width > 0 && overlayRect.height > 0,
-      sceneHidden: !sceneLayer || sceneLayer.hidden,
       visual: visualRect && { x: visualRect.x, y: visualRect.y, width: visualRect.width, height: visualRect.height },
       nav: navRect && { x: navRect.x, y: navRect.y, width: navRect.width, height: navRect.height },
       track: track && { scrollWidth: track.scrollWidth, clientWidth: track.clientWidth, scrollHeight: track.scrollHeight, clientHeight: track.clientHeight },
@@ -94,7 +90,6 @@ async function expectSceneAndNavigation(
   expect(geometry.rotate).not.toBe('needed');
   expect(geometry.overlayVisible).toBe(false);
   expect(geometry.hudHeight).toBeLessThanOrEqual(layout === 'phone' ? 48 : 60);
-  expect(geometry.sceneHidden).toBe(false);
   expect(geometry.visual).toBeDefined();
   expect(Math.abs(geometry.visual!.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(geometry.visual!.y)).toBeLessThanOrEqual(1);
@@ -161,20 +156,27 @@ describe('ігрова розкладка при старті', () => {
     await server?.close();
   });
 
-  it.each(viewports)('вміщує сцену, рейку та вкладки при $width×$height', async (viewport) => {
+  it.each(viewports)('вміщує мапу, рейку та вкладки при $width×$height', async (viewport) => {
     const page = await openPage(viewport, viewport.phone);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     try {
       await seed(page);
-      await page.goto(`${url}#/dvir`);
-      await page.locator('[data-sheet="sadyba"][data-sheet-state="peek"]').waitFor();
-      await page.locator('#scene-layer').waitFor();
-      await expectSceneAndNavigation(page, viewport.layout);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      await expectMapAndNavigation(page, viewport.layout);
+      await page.goto(`${url}#/mapa/hospodarstvo`);
+      const farm = page.locator('[data-sheet="hospodarstvo"][data-sheet-state="half"]');
+      await farm.waitFor({ state: 'visible' });
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      const uncoveredWidthRatio = await farm.evaluate((element) => {
+        const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
+        return (element.getBoundingClientRect().left - nav.right) / innerWidth;
+      });
+      expect(uncoveredWidthRatio).toBeGreaterThanOrEqual(viewport.phone ? 0.45 : 0.55);
 
       const routes = [
-        { id: 'dvir', sheet: 'sadyba' },
         { id: 'mapa', sheet: null },
         { id: 'polya', sheet: 'polya' },
         { id: 'tekhnika', sheet: 'tekhnika' },
@@ -250,8 +252,8 @@ describe('ігрова розкладка при старті', () => {
     try {
       await seed(page);
       for (const tab of ['sklad', 'tvaryny', 'pererobka', 'rozvytok']) {
-        await page.goto(`${url}#/dvir/${tab}`);
-        const sheet = page.locator('[data-sheet="sadyba"]');
+        await page.goto(`${url}#/mapa/hospodarstvo/${tab}`);
+        const sheet = page.locator('[data-sheet="hospodarstvo"]');
         await sheet.waitFor({ state: 'visible' });
         await expect.poll(() => sheet.getAttribute('data-sheet-state')).toMatch(/^(half|full)$/);
         expect(await page.locator(`[data-sadyba-tab="${tab}"]`).getAttribute('aria-current')).toBe('page');
@@ -264,7 +266,7 @@ describe('ігрова розкладка при старті', () => {
     const page = await openPage({ width: 393, height: 852 }, true);
     try {
       await seed(page);
-      await page.goto(`${url}#/dvir/sklad`);
+      await page.goto(`${url}#/mapa/hospodarstvo/sklad`);
       const overlay = page.locator('[data-rotate-overlay]');
       await overlay.waitFor({ state: 'visible' });
       expect(await overlay.textContent()).toContain('Поверніть телефон');
@@ -285,21 +287,21 @@ describe('ігрова розкладка при старті', () => {
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
       expect(await page.locator('html').getAttribute('data-layout')).toBe('phone');
       expect(await page.locator('html').getAttribute('data-rotate')).not.toBe('needed');
-      expect(await page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('half');
+      expect(await page.locator('[data-sheet="hospodarstvo"]').getAttribute('data-sheet-state')).toBe('half');
       expect(await page.locator('[data-sadyba-tab="sklad"]').getAttribute('aria-current')).toBe('page');
       expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.3);
-      await page.locator('[data-sheet="sadyba"] [data-sheet-toggle]').click();
-      await expect.poll(() => page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('full');
+      await page.locator('[data-sheet="hospodarstvo"] [data-sheet-toggle]').click();
+      await expect.poll(() => page.locator('[data-sheet="hospodarstvo"]').getAttribute('data-sheet-state')).toBe('full');
 
       await page.setViewportSize({ width: 393, height: 852 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(true);
       expect(await page.locator('[data-action="pause"]').getAttribute('aria-label')).toBe('Поставити час на паузу');
       await page.setViewportSize({ width: 852, height: 393 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
-      expect(await page.locator('[data-sheet="sadyba"]').getAttribute('data-sheet-state')).toBe('full');
+      expect(await page.locator('[data-sheet="hospodarstvo"]').getAttribute('data-sheet-state')).toBe('full');
       expect(await page.locator('[data-sadyba-tab="sklad"]').getAttribute('aria-current')).toBe('page');
-      await page.goto(`${url}#/dvir`);
-      await page.locator('[data-sheet="sadyba"][data-sheet-state="peek"]').waitFor({ state: 'visible' });
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
       expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.6);
     } finally { await page.close(); }
   }, 60_000);
@@ -308,8 +310,8 @@ describe('ігрова розкладка при старті', () => {
     const page = await openPage({ width: 800, height: 1280 }, false);
     try {
       await seed(page);
-      await page.goto(`${url}#/dvir`);
-      await page.locator('[data-sheet="sadyba"]').waitFor({ state: 'visible' });
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
       expect(await page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
       expect(await page.locator('html').getAttribute('data-layout')).toBe('phone');
       expect(await page.locator('.app-nav').isVisible()).toBe(true);
@@ -322,7 +324,7 @@ describe('ігрова розкладка при старті', () => {
     state.lastRealTimestamp = Date.now() - 30 * 60_000;
     try {
       await seed(page, state);
-      await page.goto(`${url}#/dvir`);
+      await page.goto(`${url}#/mapa`);
       const toast = page.locator('.toast-region [data-toast]');
       await toast.waitFor({ state: 'visible' });
       expect(await toast.textContent()).toContain('Поки вас не було');
@@ -334,10 +336,10 @@ describe('ігрова розкладка при старті', () => {
 
   it('перенаправляє застарілі маршрути та перевіряє клавіатуру й маніфест', async () => {
     for (const [legacy, canonical] of [
-      ['komora', 'dvir/sklad'],
-      ['tvaryny', 'dvir/tvaryny'],
+      ['komora', 'mapa/hospodarstvo/sklad'],
+      ['tvaryny', 'mapa/hospodarstvo/tvaryny'],
       ['roslyny', 'polya'],
-      ['rada', 'dvir'],
+      ['rada', 'mapa'],
     ]) {
       const page = await openPage({ width: 852, height: 393 }, true);
       try {
@@ -351,18 +353,18 @@ describe('ігрова розкладка при старті', () => {
     const phone = await openPage({ width: 852, height: 393 }, true);
     try {
       await seed(desktop);
-      await desktop.goto(`${url}#/dvir`);
-      await desktop.locator('.app-nav [data-route="dvir"]').focus();
+      await desktop.goto(`${url}#/mapa`);
+      await desktop.locator('.app-nav [data-route="mapa"]').focus();
       await desktop.keyboard.press('End');
       await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
       await desktop.keyboard.press('Home');
       await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
       await desktop.keyboard.press('ArrowDown');
-      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('dvir');
+      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('polya');
 
       await seed(phone);
-      await phone.goto(`${url}#/dvir`);
-      await phone.locator('.app-nav [data-route="dvir"]').focus();
+      await phone.goto(`${url}#/mapa`);
+      await phone.locator('.app-nav [data-route="mapa"]').focus();
       await phone.keyboard.press('End');
       expect(await phone.locator('[data-nav-more]').evaluate((element) => document.activeElement === element)).toBe(true);
       const manifest = await desktop.request.get(`${url}manifest.webmanifest`);

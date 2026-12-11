@@ -28,7 +28,7 @@ export function bindSadybaPanel(options: {
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-cycle-summary], [data-buy-input], [data-buy-all-inputs], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
-    if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
+    if (!button || !button.closest('[data-sheet="hospodarstvo"], [data-map-next-step], .adviser-bubble')) return;
 
     if (button.hasAttribute('data-loop-skip-soil')) {
       const skip = options.loopStep.secondary.find((item) => item.attr === 'data-loop-skip-soil');

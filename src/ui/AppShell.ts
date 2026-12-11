@@ -35,7 +35,7 @@ export function renderAppShell(
     stateV40?: WorldStateV40;
     loopStateV40?: WorldStateV40;
     cropChoiceConfirmed?: boolean;
-    sadybaSheetState?: 'peek' | 'half' | 'full';
+    farmSheetState?: 'half' | 'full';
     polyaSheetState?: 'peek' | 'half' | 'full';
     sectionSheetStates?: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>>;
   } = {},
@@ -61,7 +61,7 @@ export function renderAppShell(
     const cropId = notifications.selectedCropId ?? 'C-03';
     sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      sheets += renderSadybaPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.sadybaSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
+      sheets += renderSadybaPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
     }
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId, stateV40);

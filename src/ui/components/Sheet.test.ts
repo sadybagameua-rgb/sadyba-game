@@ -5,15 +5,15 @@ import { expectNoInlineColors } from './testUtils';
 describe('renderSheet', () => {
   it('рендерить доступний аркуш із заголовком, станом і вмістом', () => {
     const html = renderSheet({
-      id: 'sadyba', title: 'Садиба', titleId: 'sadyba-title', state: 'peek',
+      id: 'hospodarstvo', title: 'Господарство', titleId: 'hospodarstvo-title', state: 'half',
       size: 'narrow', content: '<p>Зміст</p>', closable: true,
     });
-    expect(html).toContain('data-sheet="sadyba"');
-    expect(html).toContain('data-sheet-state="peek"');
+    expect(html).toContain('data-sheet="hospodarstvo"');
+    expect(html).toContain('data-sheet-state="half"');
     expect(html).toContain('role="dialog" aria-modal="false"');
-    expect(html).toContain('aria-labelledby="sadyba-title"');
+    expect(html).toContain('aria-labelledby="hospodarstvo-title"');
     expect(html).toContain('data-sheet-toggle');
-    expect(html).toContain('data-sheet-close="sadyba"');
+    expect(html).toContain('data-sheet-close="hospodarstvo"');
     expect(html).toContain('<p>Зміст</p>');
     expectNoInlineColors(html);
   });

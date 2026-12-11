@@ -29,7 +29,7 @@ describe('базар у браузері', () => {
     const page = await environment.browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seedLivingWorld(page, await serializeSave(createInitialState()));
-      await page.goto(`${environment.url}#/dvir`);
+      await page.goto(`${environment.url}#/mapa`);
       await page.locator('[data-nav-more]').click();
       await page.locator('#more-sheet [data-route="bazar"]').click();
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
