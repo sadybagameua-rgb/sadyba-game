@@ -444,3 +444,48 @@
   --color-mood-critical: #ffb6a9;
   --color-attention: #f0c867;
 }
+
+:root {
+  --hud-height-phone: 40px;
+  --hud-height-desktop: 56px;
+  --hud-chip-gap: var(--space-s);
+  --hud-chip-pad: var(--space-s);
+  --type-hud-compact: 13px;
+  --type-hud-compact-strong: 14px;
+  --nav-rail-width: 64px;
+  --nav-rail-width-desktop: 88px;
+  --nav-icon-size: 22px;
+  --type-nav-label: 11px;
+  --sheet-peek-width: min(340px, 44vw);
+  --sheet-peek-max-height: 45%;
+  --sheet-radius: var(--radius-lg);
+  --sheet-handle-width: 4px;
+  --sheet-handle-height: 40px;
+  --drawer-width: 420px;
+  --drawer-width-phone: min(420px, 52vw);
+  --drawer-width-wide: min(1040px, calc(100vw - var(--nav-rail-width-desktop) - 48px));
+  --toast-width: min(420px, calc(100vw - 24px));
+  --toast-gap: var(--space-s);
+  --glass-hud: rgba(14, 32, 22, 0.76);
+  --glass-sheet: rgba(14, 32, 22, 0.94);
+  --glass-sheet-border: rgba(232, 181, 74, 0.28);
+  --shadow-sheet: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --color-scrim: rgba(8, 24, 16, 0.35);
+  --color-rotate-scrim: rgba(8, 24, 16, 0.94);
+  --color-nav-attention: var(--color-attention);
+  --color-link: var(--gold);
+  --z-stage: 1;
+  --z-chrome: 6;
+  --z-sheet: 8;
+  --z-toast: 15;
+  --z-rotate: 40;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --app-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root { --app-height: 100dvh; }
+}

@@ -2,7 +2,7 @@
 <html lang="uk">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#182719" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -35,6 +35,10 @@
       <div id="scene-unavailable" hidden>3D-вигляд недоступний у цьому браузері</div>
     </div>
     <div id="app"></div>
+    <div class="rotate-overlay" data-rotate-overlay role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-describedby="rotate-copy" hidden>
+      <p id="rotate-title">Поверніть телефон</p>
+      <p id="rotate-copy">Гра відкривається лише в горизонтальному положенні.</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,25 @@
+import { escapeHtml } from '../html';
+import { icon } from '../icons';
+
+export interface SheetOptions {
+  id: string;
+  title: string;
+  titleId: string;
+  state: 'peek' | 'half' | 'full';
+  size: 'narrow' | 'wide';
+  headerExtra?: string;
+  tabs?: string;
+  content: string;
+  closable: boolean;
+  modal?: boolean;
+}
+
+export function renderSheet(options: SheetOptions): string {
+  const { id, title, titleId, state, size, headerExtra = '', tabs = '', content, closable, modal = false } = options;
+  return `<section class="panel-sheet" data-sheet="${escapeHtml(id)}" data-sheet-state="${state}" data-sheet-size="${size}" data-ui-chrome role="dialog" aria-modal="${modal}" aria-labelledby="${escapeHtml(titleId)}">
+    <button type="button" class="sheet-handle" data-sheet-toggle aria-expanded="${state !== 'peek'}" aria-label="${state === 'full' ? 'Згорнути панель' : 'Розгорнути панель'}"><span aria-hidden="true"></span></button>
+    <header class="sheet-header"><h2 id="${escapeHtml(titleId)}">${escapeHtml(title)}</h2>${headerExtra}${closable ? `<button type="button" class="sheet-close" data-sheet-close="${escapeHtml(id)}" aria-label="Закрити панель">${icon('close')}</button>` : ''}</header>
+    ${tabs}
+    <div class="sheet-body" data-sheet-body>${content}</div>
+  </section>`;
+}

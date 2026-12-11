@@ -38,7 +38,7 @@ main { max-width: 1200px; margin: auto; padding: var(--space-legacy-page-block) 
 .welcome { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-xl); margin-bottom: var(--space-legacy-welcome-gap); }
 .eyebrow { color: var(--color-legacy-eyebrow); font-size: var(--type-legacy-caption); font-weight: 700; letter-spacing: var(--tracking-eyebrow-positive); margin: 0 0 var(--space-control-inset); }
 h1, h2, p { margin-top: 0; }
-h1 { color: var(--green-dark); font: 700 clamp(var(--type-legacy-hero-min), 3.2vw, var(--type-legacy-hero-max))/1.2 var(--font-ui); letter-spacing: var(--tracking-heading-tight); margin-bottom: var(--space-control-inset); }
+h1 { color: var(--text); font: 700 clamp(var(--type-legacy-hero-min), 3.2vw, var(--type-legacy-hero-max))/1.2 var(--font-ui); letter-spacing: var(--tracking-heading-tight); margin-bottom: var(--space-control-inset); }
 .welcome-copy { color: var(--muted); font-size: var(--type-secondary-body); margin-bottom: 0; }
 .date-card { min-width: 225px; padding: var(--space-legacy-card-inset) var(--space-legacy-section-gap); border: 1px solid var(--color-legacy-date-border); border-radius: var(--radius-legacy-date); background: var(--color-legacy-panel-bg); display: grid; gap: var(--space-date-gap); }
 .date-card span { font-size: var(--type-legacy-label); letter-spacing: var(--tracking-date-positive); color: var(--color-legacy-date-label); font-weight: 700; }
