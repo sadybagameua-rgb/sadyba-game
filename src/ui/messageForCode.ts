@@ -5,6 +5,8 @@ export function messageForCode(code: string): string {
     SOIL_NOT_ANALYZED: 'Спочатку завершіть аналіз ґрунту.',
     SOIL_ALREADY_ANALYZED: 'Ґрунт уже проаналізовано.',
     FIELD_NOT_AVAILABLE: 'Поле зараз недоступне для сівби.',
+    FIELD_BUSY: 'Завершіть активну роботу на цьому полі.',
+    WAITING_FOR_CROP_GROWTH: 'Посіви ростуть; чекаємо наступної фази.',
     NO_CROP: 'На полі немає культури для збирання.',
     INSUFFICIENT_FUEL_STOCK: 'Недостатньо дизельного пального на складі.',
     ACTIVE_TASK_EXISTS: 'Спочатку завершіть поточну роботу.',

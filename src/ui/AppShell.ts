@@ -1,4 +1,5 @@
-import type { WorldState } from '../core/types';
+import { migrateToV40 } from '../core/saveV40Migration';
+import type { WorldState, WorldStateV40 } from '../core/types';
 import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
@@ -31,6 +32,8 @@ export function renderAppShell(
     moreOpen?: boolean;
     selectedCropId?: FieldCropId;
     adviserBubble?: string;
+    stateV40?: WorldStateV40;
+    cropChoiceConfirmed?: boolean;
     sadybaSheetState?: 'peek' | 'half' | 'full';
     polyaSheetState?: 'peek' | 'half' | 'full';
     sectionSheetStates?: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>>;
@@ -38,6 +41,7 @@ export function renderAppShell(
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
+  const stateV40 = notifications.stateV40 ?? migrateToV40(state);
   const navigation = selectNavigation(state, window.location.hash, { unreadJournal: notifications.unreadJournal ?? 0 });
   const isDesktop = document.documentElement.dataset.layout === 'desktop';
   const sectionName: Record<string, string> = {
@@ -51,11 +55,11 @@ export function renderAppShell(
   if (activeSection === 'dvir') {
     const tab = getSadybaTab(window.location.hash);
     const sheetState = notifications.sadybaSheetState ?? (tab === 'oglyad' ? 'peek' : 'half');
-    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState);
+    sheets = renderSadybaPanel(state, tab, notifications.selectedCropId ?? 'C-03', sheetState, stateV40, notifications.cropChoiceConfirmed);
   } else if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
-    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId), cropId)}</div>`;
+    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, stateV40, notifications.cropChoiceConfirmed).loopStep, cropId)}</div>`;
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId);
     sheets = renderPolyaPanel(state, window.location.hash, selectedFieldId, polyaOptions, notifications.polyaSheetState ?? 'half');

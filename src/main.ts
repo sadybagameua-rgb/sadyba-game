@@ -67,6 +67,8 @@ let saveError = '';
 let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
+let cropChoiceConfirmed = false;
+let soilAnalysisSkipped = false;
 let sadybaSheetState: 'peek' | 'half' | 'full' = getSectionFromHash(window.location.hash) === 'dvir'
   && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
@@ -525,10 +527,14 @@ function render(): void {
     actionAttr: toast.action?.attr,
     autoDismissMs: toast.autoDismissMs,
   })).join('');
+  const loopStateV40 = soilAnalysisSkipped && !stateV40.fields[0]?.soilAnalyzed
+    ? structuredClone(stateV40)
+    : stateV40;
+  if (loopStateV40 !== stateV40 && loopStateV40.fields[0]) loopStateV40.fields[0].soilAnalyzed = true;
   const adviserBubble = activeSection === 'dvir' && sadybaSheetState === 'peek'
     ? renderAdviserBubble(selectAdviserTip(
-      stateV40,
-      selectLoopStep(stateV40, selectedCropId).id,
+      loopStateV40,
+      selectLoopStep(loopStateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed).id,
       selectedCropId,
     ))
     : '';
@@ -557,6 +563,8 @@ function render(): void {
     moreOpen,
     selectedCropId,
     adviserBubble,
+    stateV40: loopStateV40,
+    cropChoiceConfirmed,
     sadybaSheetState,
     polyaSheetState,
     sectionSheetStates,
@@ -684,9 +692,12 @@ function render(): void {
   bindSadybaPanel({
     root: appRoot.querySelector<HTMLElement>('.app-shell') ?? appRoot,
     state,
+    loopStep: selectLoopStep(loopStateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed),
     selectedCropId,
     issue,
-    onCropChange: (cropId) => { selectedCropId = cropId; render(); },
+    onSkipSoil: () => { soilAnalysisSkipped = true; render(); },
+    onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
+    onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-action]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -955,6 +966,10 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function startGame(): void {
+  const startField = stateV40.fields[0];
+  if (startField?.cropId === 'C-03' || startField?.cropId === 'C-08') selectedCropId = startField.cropId;
+  else if (startField?.previousCropId === 'C-03' || startField?.previousCropId === 'C-08') selectedCropId = startField.previousCropId;
+  cropChoiceConfirmed = Boolean(startField?.cropId || Object.values(stateV40.inputs).some((input) => input.quantity > 0));
   normalizeInitialRoute();
   sadybaSheetState = getSectionFromHash(window.location.hash) === 'dvir'
     && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';

@@ -1,12 +1,15 @@
-import type { Command, WorldState } from '../../../core/types';
+import type { Command, CommandV40, WorldState } from '../../../core/types';
 import type { FieldCropId } from '../../fieldConstants';
-import { selectNextGoal } from '../../selectors/nextGoal';
+import type { LoopStepView } from '../../selectors/loopStep';
 
 export function bindSadybaPanel(options: {
   root: HTMLElement;
   state: WorldState;
+  loopStep: LoopStepView;
   selectedCropId: FieldCropId;
-  issue: (command: Command) => boolean;
+  issue: (command: Command | CommandV40) => boolean;
+  onSkipSoil: () => void;
+  onConfirmCrop: () => void;
   onCropChange: (cropId: FieldCropId) => void;
 }): void {
   const { root, state, issue } = options;
@@ -16,12 +19,30 @@ export function bindSadybaPanel(options: {
   });
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
+    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
     if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
 
+    if (button.hasAttribute('data-loop-skip-soil')) {
+      options.onSkipSoil();
+      return;
+    }
+    if (button.hasAttribute('data-loop-focus-crop')) {
+      options.onConfirmCrop();
+      root.querySelector<HTMLSelectElement>('[data-crop-choice]')?.focus();
+      return;
+    }
+    if (button.hasAttribute('data-loop-alternative')) {
+      const alternative = options.loopStep.secondary.find((item) => item.attr === 'data-loop-alternative');
+      if (alternative?.command) issue(alternative.command);
+      return;
+    }
+    if (button.hasAttribute('data-open-crop-forecast')) return;
     if (button.matches('[data-action="goal"]')) {
-      const goal = selectNextGoal(state, options.selectedCropId);
-      if (goal.command) issue(goal.command);
+      const commands = options.loopStep.primary.commands
+        ?? (options.loopStep.primary.command ? [options.loopStep.primary.command] : []);
+      for (const command of commands) {
+        if (!issue(command)) break;
+      }
       return;
     }
     if (button.hasAttribute('data-sell')) {

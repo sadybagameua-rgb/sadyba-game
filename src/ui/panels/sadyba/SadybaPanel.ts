@@ -1,4 +1,4 @@
-import type { WorldState } from '../../../core/types';
+import type { WorldState, WorldStateV40 } from '../../../core/types';
 import type { FieldCropId } from '../../fieldConstants';
 import { renderSegmented, renderSheet } from '../../components';
 import { SADYBA_TABS, type SadybaTab } from '../../router';
@@ -15,8 +15,10 @@ export function renderSadybaPanel(
   tab: SadybaTab,
   selectedCropId: FieldCropId,
   sheetState: 'peek' | 'half' | 'full',
+  stateV40?: WorldStateV40,
+  cropChoiceConfirmed = false,
 ): string {
-  const overview = selectSadybaOverview(state, selectedCropId);
+  const overview = selectSadybaOverview(state, selectedCropId, stateV40, cropChoiceConfirmed);
   const tabs = sheetState === 'peek' ? '' : renderSegmented({
     label: 'Підвкладки садиби',
     dataAttr: 'data-sadyba-tab',
@@ -28,7 +30,7 @@ export function renderSadybaPanel(
     })),
   });
   const content = sheetState === 'peek'
-    ? renderSadybaPeek(overview, selectedCropId)
+    ? renderSadybaPeek(overview.loopStep, selectedCropId)
     : tab === 'oglyad'
       ? renderSadybaOverview(overview)
       : tab === 'sklad'

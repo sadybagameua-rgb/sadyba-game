@@ -1,7 +1,8 @@
 import { assumptions } from '../../core/config';
 import { legacyWaterPrice } from '../../core/legacyPrices';
 import { marketPrice } from '../../core/market';
-import type { WorldState } from '../../core/types';
+import { migrateToV40 } from '../../core/saveV40Migration';
+import type { WorldState, WorldStateV40 } from '../../core/types';
 import {
   getCrop, getDevelopmentStage, getInfrastructure, getMachine, getProcessedProduct, getProcessingRecipe,
   getRegion, getResource, getRoute,
@@ -13,13 +14,11 @@ import { selectActiveQuests } from './activeQuests';
 import { selectFarmStatistics } from './farmStatistics';
 import type { NewsTickerItem } from './newsTicker';
 import { selectNewsTicker } from './newsTicker';
-import type { NextGoal } from './nextGoal';
-import { selectNextGoal } from './nextGoal';
+import { selectLoopStep, type LoopStepView } from './loopStep';
 
 export interface ActionView { enabled: boolean; code: string; message: string }
 export interface SadybaOverviewView {
-  goal: NextGoal;
-  step: { index: 0 | 1 | 2 | 3 | 4; total: 4; label: string };
+  loopStep: LoopStepView;
   work: null | { label: string; progressPct: number };
   canChooseCrop: boolean;
   activeTasks: ActiveQuest[];
@@ -84,21 +83,14 @@ function action(enabled: boolean, code: string, message: string): ActionView {
   return { enabled, code, message };
 }
 
-function getHarvestStep(state: WorldState): 0 | 1 | 2 | 3 | 4 {
-  if (state.batches.some((batch) => batch.quantityTons > 0)) return 4;
-  if (state.field.cropId) {
-    if (state.field.stage === 'READY' || state.field.stage === 'HARVESTING') return 4;
-    return state.field.stage === 'GROWING' ? 3 : 2;
-  }
-  if (state.field.soilAnalyzed) return 2;
-  if (state.field.leased) return 1;
-  return 0;
-}
-
-export function selectSadybaOverview(state: WorldState, selectedCropId: FieldCropId): SadybaOverviewView {
+export function selectSadybaOverview(
+  state: WorldState,
+  selectedCropId: FieldCropId,
+  stateV40: WorldStateV40 = migrateToV40(state),
+  cropChoiceConfirmed = false,
+): SadybaOverviewView {
   const statistics = selectFarmStatistics(state);
-  const step = getHarvestStep(state);
-  const goal = selectNextGoal(state, selectedCropId);
+  const loopStep = selectLoopStep(stateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed);
   const task = state.activeTask;
   const work = task
     ? {
@@ -109,11 +101,10 @@ export function selectSadybaOverview(state: WorldState, selectedCropId: FieldCro
       ? { label: `Ріст · ${state.field.progressPct.toFixed(1)} %`, progressPct: state.field.progressPct }
       : null;
   return {
-    goal,
-    step: { index: step, total: 4, label: `Крок ${step}/4` },
+    loopStep,
     work,
     canChooseCrop: !state.field.cropId && state.field.soilAnalyzed,
-    activeTasks: selectActiveQuests(state, selectedCropId),
+    activeTasks: selectActiveQuests(state),
     stats: [
       { label: 'Земельний банк', value: `${statistics.landBankHa.toLocaleString('uk-UA')} га` },
       { label: 'Зерно на складі', value: formatTons(state.batches.reduce((sum, batch) => sum + batch.quantityTons, 0)) },

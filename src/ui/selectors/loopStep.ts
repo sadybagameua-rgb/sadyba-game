@@ -1,19 +1,22 @@
-import { getCrop } from '../../data/catalog';
+import { getAgronomy, getCrop, getInput } from '../../data/catalog';
 import { dateForGameMinute } from '../../core/calendar';
+import { fertilizerPlan, herbicideNeedL, seedNeedKg } from '../../core/agronomy';
 import { getField, taskForField } from '../../core/fields';
+import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
-import type { Command, CropId, Executor, WorldStateV40 } from '../../core/types';
+import type { CommandV40, CropId, Executor, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
 export type LoopStepId = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
   | 'SOW' | 'SPRAY' | 'GROW' | 'HARVEST' | 'SELL' | 'REVIEW';
 export interface LoopAction {
   label: string;
   attr: string;
-  command?: Command;
+  command?: CommandV40;
   enabled: boolean;
   code: string | null;
   costText: string | null;
+  commands?: CommandV40[];
 }
 export interface NextEventHint { text: string; date: string; inDays: number }
 export interface LoopStepView {
@@ -30,13 +33,24 @@ export interface LoopStepView {
 
 const ORDER: LoopStepId[] = ['RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW'];
 
-function command(state: WorldStateV40, commandType: Command['commandType'], payload: Command['payload']): Command {
+function action(
+  label: string,
+  attr: string,
+  enabled = true,
+  code: string | null = null,
+  costText: string | null = null,
+  command?: CommandV40,
+  commands?: CommandV40[],
+): LoopAction {
   return {
-    commandKey: `loop-${commandType}-${state.gameMinute}-${state.processedCommandKeys.length}`,
-    commandType,
-    payload,
-    issuedAtGameMinute: state.gameMinute,
-  } as Command;
+    label, attr, enabled, code, costText,
+    ...(command ? { command } : {}),
+    ...(commands ? { commands } : {}),
+  };
+}
+
+function commandKey(state: WorldStateV40, commandType: CommandV40['commandType']): string {
+  return `loop-${commandType}-${state.gameMinute}-${state.processedCommandKeys.length}`;
 }
 
 function eventHint(state: WorldStateV40, text: string, minute: number): NextEventHint {
@@ -44,67 +58,198 @@ function eventHint(state: WorldStateV40, text: string, minute: number): NextEven
   return { text, date, inDays: Math.max(0, Math.ceil((minute - state.gameMinute) / 1440)) };
 }
 
-function executorFor(state: WorldStateV40, fieldId: string, operation: Parameters<typeof quoteOperation>[2], cropId: CropId): Executor {
-  return quoteOperation(state, fieldId, operation, 'OWN', cropId).ok ? 'OWN' : 'CONTRACTOR';
+function quoteFor(state: WorldStateV40, fieldId: string, operation: OperationId, cropId: CropId) {
+  const own = quoteOperation(state, fieldId, operation, 'OWN', cropId);
+  const contractor = quoteOperation(state, fieldId, operation, 'CONTRACTOR', cropId);
+  const executor: Executor = own.ok ? 'OWN' : 'CONTRACTOR';
+  return { executor, selected: executor === 'OWN' ? own : contractor, own, contractor };
+}
+
+function hasAllInputs(state: WorldStateV40, fieldId: string, cropId: CropId): boolean {
+  const field = getField(state, fieldId);
+  const seedId = getCrop(cropId).seedSku as InputId;
+  if (state.inputs[seedId].quantity < seedNeedKg(field, cropId)) return false;
+  if (fertilizerPlan(field, cropId).some((item) => state.inputs[item.inputId].quantity < item.totalKg)) return false;
+  return state.inputs['HERB-01'].quantity >= herbicideNeedL(field);
+}
+
+function inputPurchasePlan(state: WorldStateV40, fieldId: string, cropId: CropId): Array<{
+  inputId: InputId;
+  quantity: number;
+  cost: number;
+  command: CommandV40;
+}> {
+  const field = getField(state, fieldId);
+  const crop = getCrop(cropId);
+  const requirements: Array<{ inputId: InputId; quantity: number }> = [
+    { inputId: crop.seedSku as InputId, quantity: seedNeedKg(field, cropId) },
+    ...fertilizerPlan(field, cropId).map((item) => ({ inputId: item.inputId, quantity: item.totalKg })),
+    { inputId: 'HERB-01', quantity: herbicideNeedL(field) },
+  ];
+  const plan: Array<{ inputId: InputId; quantity: number; cost: number; command: CommandV40 }> = [];
+  for (const requirement of requirements) {
+    const shortfall = requirement.quantity - state.inputs[requirement.inputId].quantity;
+    if (shortfall <= 0) continue;
+    const item = getInput(requirement.inputId);
+    const quantity = Math.ceil(shortfall / item.packUnits) * item.packUnits;
+    const cost = Math.ceil(quantity * item.priceUahPerUnit);
+    const offset = plan.length;
+    plan.push({
+      inputId: requirement.inputId,
+      quantity,
+      cost,
+      command: {
+        commandKey: `loop-BUY_INPUT-${state.gameMinute}-${state.processedCommandKeys.length + offset}`,
+        commandType: 'BUY_INPUT',
+        payload: { inputId: requirement.inputId, quantity },
+        issuedAtGameMinute: state.gameMinute,
+      },
+    });
+  }
+  return plan;
+}
+
+function fieldOperationCommand(
+  state: WorldStateV40,
+  operation: OperationId,
+  fieldId: string,
+  cropId: CropId,
+  executor: Executor,
+): CommandV40 {
+  const common = {
+    commandKey: commandKey(state, operation === 'SOW' ? 'SOW_CROP'
+      : operation === 'HARVEST' ? 'HARVEST_FIELD'
+        : operation === 'FERTILIZE' ? 'FERTILIZE_FIELD'
+          : operation === 'TILL' ? 'TILL_FIELD' : 'SPRAY_FIELD'),
+    issuedAtGameMinute: state.gameMinute,
+  };
+  if (operation === 'SOW') {
+    return { ...common, commandType: 'SOW_CROP', payload: { fieldId, cropId, executor } };
+  }
+  if (operation === 'HARVEST') {
+    return { ...common, commandType: 'HARVEST_FIELD', payload: { fieldId, executor } };
+  }
+  if (operation === 'FERTILIZE') {
+    return { ...common, commandType: 'FERTILIZE_FIELD', payload: { fieldId, executor, cropId } };
+  }
+  if (operation === 'TILL') {
+    return { ...common, commandType: 'TILL_FIELD', payload: { fieldId, executor } };
+  }
+  return { ...common, commandType: 'SPRAY_FIELD', payload: { fieldId, executor } };
 }
 
 export function selectLoopStep(
   state: WorldStateV40,
   selectedCropId: CropId,
   fieldId = 'FIELD-01',
+  cropChoiceConfirmed = false,
 ): LoopStepView {
   const field = getField(state, fieldId);
   const task = taskForField(state, fieldId);
+  const unsoldBatch = state.batches.find((batch) => batch.quantityTons > batch.reservedTons);
+  const unreviewedCycle = state.cycleHistory.some((report) =>
+    report.fieldId === fieldId
+    && report.soldTons >= report.harvestedTons
+    && !state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`));
+  const stepHasInputs = Object.values(state.inputs).some((input) => input.quantity > 0);
+  const crop = getCrop(selectedCropId);
+  const agronomy = getAgronomy(selectedCropId);
   let id: LoopStepId;
   if (field.tenure === 'NONE') id = 'RENT';
   else if (!field.soilAnalyzed) id = 'SOIL';
   else if (field.stage === 'READY' || field.stage === 'HARVESTING') id = 'HARVEST';
-  else if (field.stage === 'GROWING') id = field.growth?.weedsControlled ? 'GROW' : 'SPRAY';
-  else if (field.stage === 'SOWN') id = 'GROW';
-  else if (field.stage === 'FALLOW' && !field.cropId
-    && state.inputs[selectedCropId === 'C-03' ? 'SKU-02' : 'SKU-05']?.quantity === 0) id = 'CROP';
-  else if (field.stage === 'FALLOW' && !field.tilled) id = 'TILL';
-  else if (field.stage === 'FALLOW' && field.appliedNpk.n === 0 && field.appliedNpk.p === 0 && field.appliedNpk.k === 0) id = 'FERTILIZE';
+  else if (unsoldBatch) id = 'SELL';
+  else if (field.stage === 'GROWING' || field.stage === 'SOWN') {
+    const weedWindowOpen = field.progressPct >= agronomy.weedWindowPct[0];
+    id = field.growth && !field.growth.weedsControlled && !field.growth.weedWindowMissed && weedWindowOpen
+      ? 'SPRAY' : 'GROW';
+  } else if (unreviewedCycle && !field.cropId) id = 'REVIEW';
+  else if (!field.cropId && !cropChoiceConfirmed && !stepHasInputs) id = 'CROP';
+  else if (!hasAllInputs(state, fieldId, selectedCropId)) id = 'INPUTS';
+  else if (!field.tilled) id = 'TILL';
+  else if (fertilizerPlan(field, selectedCropId).length > 0
+    && field.appliedNpk.n === 0 && field.appliedNpk.p === 0 && field.appliedNpk.k === 0) id = 'FERTILIZE';
   else id = 'SOW';
 
   const index = ORDER.indexOf(id) + 1;
-  const crop = getCrop(selectedCropId);
-  const isBusy = Boolean(task);
+  const busy = Boolean(task);
+  const rent = fieldRentUah(field);
+  const amountAvailable = state.balance.UAH;
   let title = '';
   let detail = '';
-  let primary: LoopAction = { label: 'Продовжити', attr: 'data-action="goal"', enabled: false, code: null, costText: null };
+  let primary = action('Посіви ростуть', 'data-action="goal"', false, 'WAITING_FOR_CROP_GROWTH');
   let secondary: LoopAction[] = [];
   let nextEvent: NextEventHint | null = null;
+
   if (id === 'RENT') {
     title = 'Орендуйте перше поле';
-    const rent = Math.round(field.areaHa * 13_000);
-    primary = { label: `Орендувати · ${rent.toLocaleString('uk-UA')} ₴`, attr: 'data-action="goal"', command: command(state, 'RENT_FIELD', { fieldId: 'FIELD-01' }), enabled: state.balance.UAH >= rent, code: state.balance.UAH >= rent ? null : 'INSUFFICIENT_FUNDS', costText: `${rent} ₴` };
+    primary = action(`Орендувати · ${rent.toLocaleString('uk-UA')} ₴`, 'data-action="goal"',
+      amountAvailable >= rent, amountAvailable >= rent ? null : 'INSUFFICIENT_FUNDS', `${rent} ₴`,
+      { commandKey: commandKey(state, 'RENT_FIELD'), commandType: 'RENT_FIELD', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
   } else if (id === 'SOIL') {
-    title = 'Перевірте ґрунт';
-    primary = { label: 'Здати ґрунт на аналіз · 4 000 ₴', attr: 'data-action="goal"', command: command(state, 'ANALYZE_SOIL', { fieldId: 'FIELD-01' }), enabled: !isBusy && state.balance.UAH >= 4_000, code: isBusy ? 'FIELD_BUSY' : null, costText: '4 000 ₴' };
-    secondary = [{ label: 'Пропустити аналіз', attr: 'data-loop-skip-soil', enabled: true, code: null, costText: null }];
+    title = 'Перевірте ґрунт перед сівбою';
+    const enabled = !busy && amountAvailable >= 4_000;
+    primary = action('Здати ґрунт на аналіз · 4 000 ₴', 'data-action="goal"', enabled,
+      busy ? 'FIELD_BUSY' : amountAvailable >= 4_000 ? null : 'INSUFFICIENT_FUNDS', '4 000 ₴',
+      { commandKey: commandKey(state, 'ANALYZE_SOIL'), commandType: 'ANALYZE_SOIL', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
+    secondary = [action('Пропустити аналіз', 'data-loop-skip-soil')];
   } else if (id === 'CROP') {
     const forecast = selectCropForecast(state, fieldId, selectedCropId);
     title = 'Оберіть культуру';
-    primary = { label: `Обрати ${selectedCropId === 'C-08' ? 'сою' : 'ячмінь'} · ${forecast.profitUah.toLocaleString('uk-UA')} ₴ (прогноз)`, attr: 'data-crop-choice', enabled: true, code: null, costText: null };
+    detail = 'Порівняйте прогноз і виберіть культуру перед закупівлею вводів.';
+    primary = action(`Обрати ${selectedCropId === 'C-08' ? 'сою' : 'ячмінь'} · ${forecast.profitUah.toLocaleString('uk-UA')} ₴ (прогноз)`,
+      'data-loop-focus-crop', true);
+    secondary = [action('Порівняти прогноз', 'data-open-crop-forecast')];
+  } else if (id === 'INPUTS') {
+    const plan = inputPurchasePlan(state, fieldId, selectedCropId);
+    if (!plan.length) throw new Error('LOOP_INPUT_REQUIREMENT_MISSING');
+    const cost = plan.reduce((sum, item) => sum + item.cost, 0);
+    title = 'Підготуйте насіння й засоби';
+    detail = plan.map(({ inputId, quantity }) => {
+      const definition = getInput(inputId);
+      return `${definition.name} · ${quantity} ${definition.unit}`;
+    }).join(' · ');
+    const enabled = amountAvailable >= cost;
+    primary = action(`Купити все за планом · ${cost.toLocaleString('uk-UA')} ₴`,
+      'data-action="goal"', enabled, enabled ? null : 'INSUFFICIENT_FUNDS', `${cost} ₴`,
+      plan[0]!.command, plan.map((item) => item.command));
   } else if (id === 'TILL' || id === 'FERTILIZE' || id === 'SOW' || id === 'SPRAY' || id === 'HARVEST') {
     const operation = id;
-    const executor = executorFor(state, fieldId, operation, selectedCropId);
-    const quote = quoteOperation(state, fieldId, operation, executor, selectedCropId);
-    title = { TILL: 'Підготуйте ґрунт', FERTILIZE: 'Внесіть добрива', SOW: 'Посійте', SPRAY: 'Захистіть посіви', HARVEST: 'Зберіть урожай' }[id];
-    detail = quote.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день' : '';
-    primary = {
-      label: `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? `${quote.fuelLiters} л` : `${Math.round(quote.feeUah).toLocaleString('uk-UA')} ₴`}`,
-      attr: 'data-action="goal"',
-      command: id === 'SOW'
-        ? command(state, 'SOW_CROP', { fieldId: 'FIELD-01', cropId: selectedCropId })
-        : id === 'HARVEST' ? command(state, 'HARVEST_FIELD', { fieldId: 'FIELD-01' })
-          : undefined,
-      enabled: !isBusy && quote.ok,
-      code: isBusy ? 'FIELD_BUSY' : quote.code,
-      costText: executor === 'OWN' ? `${quote.fuelLiters} л` : `${quote.feeUah} ₴`,
-    };
-    if (!quote.ok && quote.code === 'WEATHER_BLOCKED') nextEvent = eventHint(state, 'Наступна суха доба', state.gameMinute + 1440);
+    const quotes = quoteFor(state, fieldId, operation, selectedCropId);
+    const { executor, selected } = quotes;
+    title = {
+      TILL: 'Підготуйте ґрунт',
+      FERTILIZE: 'Внесіть добрива',
+      SOW: 'Посійте',
+      SPRAY: 'Захистіть посіви',
+      HARVEST: 'Зберіть урожай',
+    }[id];
+    detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день' : '';
+    const operationCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, executor);
+    primary = action(
+      `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? `${selected.fuelLiters} л` : `${Math.round(selected.feeUah).toLocaleString('uk-UA')} ₴`}`,
+      'data-action="goal"',
+      !busy && selected.ok,
+      busy ? 'FIELD_BUSY' : selected.code,
+      executor === 'OWN' ? `${selected.fuelLiters} л` : `${selected.feeUah} ₴`,
+      operationCommand,
+    );
+    const alternative = executor === 'OWN' ? quotes.contractor : quotes.own;
+    const alternateExecutor: Executor = executor === 'OWN' ? 'CONTRACTOR' : 'OWN';
+    if (alternative.ok) {
+      const alternateCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, alternateExecutor);
+      secondary.push(action(
+        `${alternateExecutor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${alternateExecutor === 'OWN' ? `${alternative.fuelLiters} л` : `${Math.round(alternative.feeUah).toLocaleString('uk-UA')} ₴`}`,
+        'data-loop-alternative',
+        !busy && alternative.ok,
+        busy ? 'FIELD_BUSY' : alternative.code,
+        alternateExecutor === 'OWN' ? `${alternative.fuelLiters} л` : `${alternative.feeUah} ₴`,
+        alternateCommand,
+      ));
+    }
+    if (!selected.ok && selected.code === 'WEATHER_BLOCKED') {
+      nextEvent = eventHint(state, 'Наступна суха доба', state.gameMinute + 1440);
+    }
     if (id === 'SOW' && state.calendarDate.slice(5) < crop.sowingWindow.start) {
       const target = Date.parse(`${state.calendarDate.slice(0, 4)}-${crop.sowingWindow.start}T00:00:00Z`);
       const inDays = Math.max(0, Math.ceil((target - Date.parse(`${state.calendarDate}T00:00:00Z`)) / 86_400_000));
@@ -115,15 +260,32 @@ export function selectLoopStep(
   } else if (id === 'GROW') {
     title = 'Посіви ростуть';
     detail = `${crop.name} · ${field.progressPct.toFixed(1)} %`;
-    const minutes = Math.max(0, field.growthRemainingMinutes);
-    nextEvent = eventHint(state, `Дозрівання ${crop.name}`, state.gameMinute + minutes);
+    const phases = agronomy.phases.filter((phase) => phase.fromPct > field.progressPct);
+    const nextPhase = phases[0];
+    const remaining = Math.max(0, field.growthRemainingMinutes);
+    const phaseMinutes = nextPhase && field.progressPct < 100
+      ? Math.ceil(remaining * (nextPhase.fromPct - field.progressPct) / (100 - field.progressPct))
+      : remaining;
+    nextEvent = eventHint(state, nextPhase ? `Фаза ${nextPhase.name.toLowerCase()} ${crop.name}` : `Дозрівання ${crop.name}`,
+      state.gameMinute + phaseMinutes);
   } else if (id === 'SELL') {
     title = 'Продайте врожай';
-    primary = { label: 'Продати врожай', attr: 'data-action="goal"', enabled: false, code: 'NO_BATCH', costText: null };
+    if (!unsoldBatch) throw new Error('LOOP_SELL_BATCH_MISSING');
+    const quantityTons = Number((unsoldBatch.quantityTons - unsoldBatch.reservedTons).toFixed(3));
+    primary = action(`Продати ${quantityTons.toFixed(3)} т`,     'data-action="goal"', true, null, null,
+      { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
+    secondary = [action('На Базар', 'data-route="bazar"')];
   } else {
     title = 'Підсумок циклу';
-    primary = { label: 'Відкрити підсумок', attr: 'data-cycle-summary', enabled: true, code: null, costText: null };
+    primary = action('Відкрити підсумок', 'data-cycle-summary');
   }
-  if (task) detail = `${task.kind} · ${Math.round(100 * (task.durationMinutes - task.remainingMinutes) / task.durationMinutes)} % · ще ${Math.ceil(task.remainingMinutes / 60)} год`;
-  return { id, index, total: 12, title, detail, primary, secondary, nextEvent, fieldId };
+
+  if (task) {
+    const progressPct = Math.max(0, Math.min(100, 100 * (task.durationMinutes - task.remainingMinutes) / task.durationMinutes));
+    detail = `${task.kind} · ${Math.round(progressPct)} % · ще ${Math.ceil(task.remainingMinutes / 60)} год`;
+    primary.enabled = false;
+    primary.code = 'FIELD_BUSY';
+    nextEvent = eventHint(state, 'Завершення роботи', state.gameMinute + task.remainingMinutes);
+  }
+  return { id, index, total: 12, title, detail, primary, secondary: secondary.slice(0, 2), nextEvent, fieldId };
 }

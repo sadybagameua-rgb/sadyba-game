@@ -3,6 +3,8 @@
 .sadyba-step-dots { display: flex; gap: var(--space-xxs); }
 .sadyba-step-dots > span { width: 7px; height: 7px; border-radius: 50%; background: var(--color-progress-track); }
 .sadyba-step-dots > .is-complete { background: var(--gold); }
+.sadyba-step-progress { display: none; flex: 1; height: 4px; overflow: hidden; background: var(--color-progress-track); }
+.sadyba-step-progress > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
 .sadyba-work { display: grid; gap: var(--space-xxs); min-width: 0; color: var(--text-dim); font-size: var(--type-caption); }
 .sadyba-work [role="progressbar"], .sadyba-task [role="progressbar"] { height: 4px; overflow: hidden; background: var(--color-progress-track); }
 .sadyba-work [role="progressbar"] > span, .sadyba-task [role="progressbar"] > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
@@ -56,6 +58,8 @@
 @media (max-width: 600px) {
   .adviser-bubble { max-width: min(360px, 46vw); }
   .adviser-actions button { min-width: 44px; }
+  .sadyba-step-dots { display: none; }
+  .sadyba-step-progress { display: block; }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
   .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }

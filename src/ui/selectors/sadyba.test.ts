@@ -10,21 +10,21 @@ import { selectAnimals, selectDevelopment, selectProcessing, selectSadybaOvervie
 describe('селектори садиби', () => {
   it('обчислює крок першого врожаю й роботу в полі', () => {
     const state = createInitialState();
-    expect(selectSadybaOverview(state, 'C-03').step.index).toBe(0);
+    expect(selectSadybaOverview(state, 'C-03').loopStep.id).toBe('RENT');
 
     state.field.leased = true;
-    expect(selectSadybaOverview(state, 'C-03').step.index).toBe(1);
+    expect(selectSadybaOverview(state, 'C-03').loopStep.id).toBe('SOIL');
     state.field.soilAnalyzed = true;
-    expect(selectSadybaOverview(state, 'C-03').step.index).toBe(2);
+    expect(selectSadybaOverview(state, 'C-03').loopStep.id).toBe('CROP');
     state.field.cropId = 'C-03';
     state.field.stage = 'GROWING';
     state.field.progressPct = 34;
     expect(selectSadybaOverview(state, 'C-03')).toMatchObject({
-      step: { index: 3, total: 4 },
+      loopStep: { id: 'GROW' },
       work: { progressPct: 34 },
     });
     state.field.stage = 'READY';
-    expect(selectSadybaOverview(state, 'C-03').step.index).toBe(4);
+    expect(selectSadybaOverview(state, 'C-03').loopStep.id).toBe('HARVEST');
   });
 
   it('зберігає ціну пального, обсяг лоту й умову вимкнення за касою', () => {
