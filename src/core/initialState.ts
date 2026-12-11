@@ -20,7 +20,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     unlockedRegions: ['R-01'],
     developmentStage: 1,
     deliveredTonsTotal: 0,
-    gameMinute: 7 * 60,
+    gameMinute: 0,
     legacyPriceTransition: null,
     market: createInitialMarket(),
     calendarDate: assumptions.newGameStartDate,

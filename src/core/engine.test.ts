@@ -232,7 +232,7 @@ describe('ядро SADYBA', () => {
       issuedAtGameMinute: state.gameMinute,
     });
     expect(state.timeScale).toBe(5);
-    expect(state.eventLog.at(-1)).toBe('2026-03-01 07:00 — Швидкість симуляції: 5x.');
+    expect(state.eventLog.at(-1)).toBe('2026-03-01 00:00 — Швидкість симуляції: 5x.');
     expect(executeCommand(state, {
       commandKey: 'PAUSED-ADVANCE',
       commandType: 'ADVANCE_TIME',
@@ -330,7 +330,7 @@ describe('ядро SADYBA', () => {
     state.feedStockKg = 1000;
     state.waterStockCubicMeters = 10;
 
-    state = advance(state, 17 * 60);
+    state = advance(state, 24 * 60);
 
     expect(state.gameMinute).toBe(1440);
     expect(state.calendarDate).toBe('2026-03-02');
