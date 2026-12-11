@@ -4,7 +4,7 @@ import { selectMarket } from '../../selectors/market';
 import { selectPriceChart } from '../../selectors/marketChart';
 import { renderBazarPanel } from './BazarPanel';
 
-it('uses a full-width panel structure, a responsive chart, and the Sadyba fuel route', () => {
+it('uses a full-width panel structure, a responsive chart, and the farm fuel route', () => {
   const state = createInitialState();
   const market = selectMarket(state);
   const selected = market.groups.flatMap((group) => group.rows)[0];
@@ -12,6 +12,6 @@ it('uses a full-width panel structure, a responsive chart, and the Sadyba fuel r
   const html = renderBazarPanel(market, selectPriceChart(state, selected.id, 90), { selectedId: selected.id, range: 90 });
   expect(html).toContain('class="price-chart"');
   expect(html).toContain('href="#/mapa/hospodarstvo/sklad"');
-  expect(html).toContain('Купити пальне — Садиба · Склад');
+  expect(html).toContain('Купити пальне — Господарство · Склад');
   expect(html).not.toContain('<h1>');
 });

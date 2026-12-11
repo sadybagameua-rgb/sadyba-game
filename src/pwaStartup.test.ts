@@ -14,7 +14,7 @@ describe('PWA у браузері', () => {
       await page.goto(`${environment.url}#/mapa`);
       const manifest = await page.request.get(`${environment.url}manifest.webmanifest`);
       expect(manifest.ok()).toBe(true);
-      expect(await manifest.json()).toMatchObject({ name: 'Садиба', lang: 'uk', display: 'standalone', orientation: 'landscape' });
+      expect(await manifest.json()).toMatchObject({ name: 'Садиба', lang: 'uk', display: 'standalone', orientation: 'landscape', start_url: './' });
       expect((await page.request.get(`${environment.url}icons/icon-192.png`)).ok()).toBe(true);
       expect((await page.request.get(`${environment.url}sw.js`)).ok()).toBe(true);
       expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);

@@ -113,16 +113,15 @@ async function expectMapAndNavigation(
 }
 
 async function expectSheetBounds(page: Page, sheetId: string): Promise<void> {
-  const bounds = await page.locator(`[data-sheet="${sheetId}"]`).evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
-    const hud = document.querySelector('.app-hud')!.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, navRight: nav.right, hudBottom: hud.bottom };
-  });
-  expect(bounds.left).toBeGreaterThanOrEqual(bounds.navRight - 1);
-  expect(bounds.right).toBeLessThanOrEqual(await page.evaluate(() => innerWidth) + 1);
-  expect(bounds.top).toBeGreaterThanOrEqual(bounds.hudBottom - 1);
-  expect(bounds.bottom).toBeLessThanOrEqual(await page.evaluate(() => innerHeight) + 1);
+  await expect.poll(() => page.evaluate((id) => {
+    const sheet = document.querySelector<HTMLElement>(`[data-sheet="${id}"]`);
+    const nav = document.querySelector('.app-nav')?.getBoundingClientRect();
+    const hud = document.querySelector('.app-hud')?.getBoundingClientRect();
+    if (!sheet || !nav || !hud) return false;
+    const rect = sheet.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 && rect.left >= nav.right - 1
+      && rect.right <= innerWidth + 1 && rect.top >= hud.bottom - 1 && rect.bottom <= innerHeight + 1;
+  }, sheetId)).toBe(true);
 }
 
 async function openNavAction(page: Page, phone: boolean, action: 'open-journal' | 'open-settings'): Promise<void> {
@@ -170,6 +169,13 @@ describe('ігрова розкладка при старті', () => {
       const farm = page.locator('[data-sheet="hospodarstvo"][data-sheet-state="half"]');
       await farm.waitFor({ state: 'visible' });
       await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      await expectSheetBounds(page, 'hospodarstvo');
+      const farmTargets = await farm.locator('button, a').evaluateAll((elements) =>
+        elements.filter((element) => element.getClientRects().length > 0).map((element) => {
+          const rect = element.getBoundingClientRect();
+          return { width: rect.width, height: rect.height };
+        }));
+      expect(farmTargets.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
       const uncoveredWidthRatio = await farm.evaluate((element) => {
         const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
         return (element.getBoundingClientRect().left - nav.right) / innerWidth;
@@ -247,7 +253,7 @@ describe('ігрова розкладка при старті', () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it('відкриває підвкладки садиби, а пальне доступне на складі', async () => {
+  it('відкриває вкладки господарства, а пальне доступне на складі', async () => {
     const page = await openPage({ width: 852, height: 393 }, true);
     try {
       await seed(page);
@@ -338,8 +344,14 @@ describe('ігрова розкладка при старті', () => {
     for (const [legacy, canonical] of [
       ['komora', 'mapa/hospodarstvo/sklad'],
       ['tvaryny', 'mapa/hospodarstvo/tvaryny'],
+      ['budivli', 'mapa/hospodarstvo/rozvytok'],
+      ['dvir', 'mapa/hospodarstvo'],
+      ['dvir/sklad', 'mapa/hospodarstvo/sklad'],
+      ['dvir/unknown', 'mapa/hospodarstvo'],
       ['roslyny', 'polya'],
       ['rada', 'mapa'],
+      ['dovidka', 'mapa'],
+      ['meriia', 'mapa'],
     ]) {
       const page = await openPage({ width: 852, height: 393 }, true);
       try {
