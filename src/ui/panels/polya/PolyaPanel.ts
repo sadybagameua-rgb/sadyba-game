@@ -46,7 +46,8 @@ function formatArea(areaHa: number): string {
 
 function fieldChoiceLabel(field: FieldViewModel, stateV40?: WorldStateV40): string {
   const v40Field = stateV40?.fields.find((item) => item.fieldId === field.fieldId);
-  const name = field.fieldId === 'FIELD-01' ? 'Поле старту' : field.fieldId;
+  const index = stateV40?.fields.findIndex((item) => item.fieldId === field.fieldId) ?? 0;
+  const name = index <= 0 ? 'Поле старту' : `Поле ${index + 1}`;
   const tenure = v40Field?.tenure === 'OWNED' ? 'у власності'
     : v40Field?.leaseUntilMinute !== null && v40Field?.leaseUntilMinute !== undefined
       ? `орендовано до ${formatGameDate(dateForGameMinute(v40Field.leaseUntilMinute))}`
@@ -74,7 +75,7 @@ function formatWindowDate(value: string): string {
 function getCropName(cropId: string | null): string {
   if (!cropId) return '—';
   if (isFieldCropId(cropId)) return getCrop(cropId).name;
-  return cropId;
+  return 'Попередня культура';
 }
 
 function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string, includeLegend = true): string {
@@ -84,9 +85,10 @@ function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string, inclu
   return `
     ${renderFieldProgress(task)}
     <div class="polya-field-map" role="listbox" aria-label="Схематична мапа полів">
-      ${fields.map((field) => {
+      ${fields.map((field, index) => {
     const selected = field.fieldId === selectedFieldId;
-    const label = `${field.fieldId} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'}`;
+    const name = index === 0 ? 'Поле старту' : `Поле ${index + 1}`;
+    const label = `${name} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'}`;
     return `
         <button type="button" class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
           role="option" aria-label="${label}" aria-selected="${selected}"
@@ -219,7 +221,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: W
   ])}</dl>
         `)}
         ${renderObjectCard(`
-          <h2>Культура${field.crop?.assumption ? ' <span class="polya-assumption">ASSUMPTION</span>' : ''}</h2>
+          <h2>Культура</h2>
           <dl>${renderStateRows(cropRows)}</dl>
         `)}
         ${renderObjectCard(agronomy ? `
@@ -243,7 +245,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: W
           <p>${escapeHtml(agronomy.factorsText)}</p>
         ` : stateV40
     ? '<h2>Агрономічний стан</h2><p>Після сівби тут з’являться фаза, вода, живлення та прогноз урожаю.</p>'
-    : '<h2>Інші показники</h2><dl><div class="polya-state-row"><dt>Прогноз урожаю</dt><dd>—</dd></div></dl><p>Ядро не рахує прогноз урожаю.</p>',
+    : '<h2>Інші показники</h2><dl><div class="polya-state-row"><dt>Прогноз урожаю</dt><dd>—</dd></div></dl><p>Прогноз урожаю з’явиться після сівби.</p>',
         stateV40 ? 'polya-state-card' : 'polya-state-unavailable')}
       </div>
     </div>
@@ -264,7 +266,7 @@ export function renderPolyaPanel(
   const activeTab = getActiveTab(hash);
   const tabPanelId = 'polya-tabpanel';
   const chips = [
-    selectedField.fieldId,
+    fieldChoiceLabel(selectedField, options.stateV40),
     `${formatArea(selectedField.areaHa)} га`,
     STAGE_LABELS[selectedField.stage],
     selectedField.crop?.name ?? '—',

@@ -142,8 +142,8 @@ describe('каркас панелі «Поля»', () => {
     const stage = renderPolyaStage(state, field.fieldId);
     expect(stage).toContain('role="listbox" aria-label="Схематична мапа полів"');
     expect(stage).toContain('preserveAspectRatio="xMidYMid meet"');
-    expect(stage).toContain('role="option" aria-label="FIELD-01 · 20 га · —" aria-selected="true"');
-    expect(stage).toContain('<span class="polya-field-label">FIELD-01 · 20 га · —</span>');
+    expect(stage).toContain('role="option" aria-label="Поле старту · 20 га · —" aria-selected="true"');
+    expect(stage).toContain('<span class="polya-field-label">Поле старту · 20 га · —</span>');
     expect(stage).toContain('class="polya-rotation-strip"');
     expect(panel).toContain('Не орендовано');
     expect(stage).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
@@ -171,7 +171,7 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('<dt>GDD</dt>\n      <dd>—</dd>');
     expect(panel).toContain('<dt>Прогноз урожаю</dt>\n      <dd>—</dd>');
     expect(panel).toContain('будуть після #8');
-    expect(panel).toContain('Ядро не рахує прогноз урожаю.');
+    expect(panel).toContain('Прогноз урожаю з’явиться після сівби.');
     expect(panel).not.toContain('ASSUMPTION');
     expect(panel).not.toContain('Посіяти');
     expect(panel).not.toContain('Зібрати');
@@ -215,8 +215,8 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain(field.crop?.name);
     const stage = renderPolyaStage(state, field.fieldId);
     expect(stage).toContain(`stage-growing is-selected`);
-    expect(stage).toContain(`aria-label="${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}"`);
-    expect(stage).toContain(`<span class="polya-field-label">${field.fieldId} · ${field.areaHa} га · ${field.crop?.name}</span>`);
+    expect(stage).toContain(`aria-label="Поле старту · ${field.areaHa} га · ${field.crop?.name}"`);
+    expect(stage).toContain(`<span class="polya-field-label">Поле старту · ${field.areaHa} га · ${field.crop?.name}</span>`);
     expect(panel).toContain(`<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>${field.crop?.name}</span>`);
     expect(panel).not.toContain('урожай');
 

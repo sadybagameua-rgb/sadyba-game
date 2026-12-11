@@ -1,6 +1,7 @@
 import { renderStatTile } from '../../components';
 import { renderButton } from '../../components';
 import { formatHudDate } from '../../format';
+import { escapeHtml } from '../../html';
 import type { SadybaOverviewView } from '../../selectors/sadyba';
 
 export function renderSadybaOverview(view: SadybaOverviewView): string {
@@ -16,7 +17,7 @@ export function renderSadybaOverview(view: SadybaOverviewView): string {
     </section>
     <div class="sadyba-stats">${view.stats.map(renderStatTile).join('')}</div>
     <section class="sadyba-latest-events"><h3>Останні події</h3>
-      ${view.latestEvents.map((event) => `<p>${event.date && event.time ? `<time>${formatHudDate(event.date, Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)))}</time> · ` : ''}${event.text}</p>`).join('') || '<p>Подій поки немає.</p>'}
+      ${view.latestEvents.map((event) => `<p>${event.date && event.time ? `<time>${formatHudDate(event.date, Number(event.time.slice(0, 2)) * 60 + Number(event.time.slice(3, 5)))}</time> · ` : ''}${escapeHtml(event.text)}</p>`).join('') || '<p>Подій поки немає.</p>'}
       <button type="button" class="button" data-action="open-journal" data-focus-key="journal-open">Увесь журнал</button>
     </section>
   </div>`;

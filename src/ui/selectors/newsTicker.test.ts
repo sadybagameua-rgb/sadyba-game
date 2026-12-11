@@ -31,4 +31,19 @@ describe('селектор стрічки новин', () => {
     expect(selectNewsTicker(state, 3)).toEqual([]);
     expect(selectNewsTicker(state, 0)).toEqual([]);
   });
+
+  it('показує зрозумілий опис замість кодів задач, культур і ділянок', () => {
+    const state = createInitialState();
+    state.eventLog = [
+      '2026-03-01 08:00 — Завдання завершено: SOIL_ANALYSIS.',
+      'Поле FIELD-01 орендовано на рік.',
+      '2026-03-01 09:00 — Посіяно C-08 з партії BATCH-10-C-08.',
+    ];
+
+    expect(selectNewsTicker(state, 3).map((event) => event.text)).toEqual([
+      'Посіяно сою з партії урожаю.',
+      'Стартове поле орендовано на рік.',
+      'Аналіз ґрунту завершено.',
+    ]);
+  });
 });

@@ -4,13 +4,13 @@ import { escapeHtml } from '../../html';
 import { renderCard } from '../../components';
 import { renderButton } from '../../components';
 import { selectFieldHistory } from '../../selectors/fieldHistory';
-import { TASK_LABELS } from './renderFieldProgress';
-
-const TASK_DONE = /^Завдання завершено: (SOIL_ANALYSIS|SOWING|HARVEST)\.$/;
+import { formatEventMessage } from '../../selectors/newsTicker';
 
 function displayText(text: string): string {
-  const done = TASK_DONE.exec(text);
-  return done ? `Завдання завершено: ${TASK_LABELS[done[1] as keyof typeof TASK_LABELS]}.` : text;
+  const sowing = /^Посів (C-03|C-08)$/.exec(text);
+  if (sowing) return `Посів ${sowing[1] === 'C-03' ? 'ярого ячменю' : 'сої'}`;
+  if (/^Продаж партії /.test(text)) return 'Продаж урожаю';
+  return formatEventMessage(text);
 }
 
 export function renderFieldHistory(state: WorldState, fieldId: string, stateV40?: WorldStateV40): string {

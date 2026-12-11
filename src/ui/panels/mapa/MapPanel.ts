@@ -145,8 +145,8 @@ function renderDetails(id: string): string {
   return `<section class="mapa-region-summary">
     <p data-oblast-weather="${escapeHtml(id)}"><strong>Погода сьогодні · ${escapeHtml(weather.stationName)}</strong> · ${weather.label} · ${formatTemperature(weather.tMaxC)} / ${formatTemperature(weather.tMinC)} · ${formatRain(weather.rainMm)} · ${weather.normalLine}${weather.isHome ? ` · ${renderBadge('Ваша область', 'pause-badge')}` : ''}</p>
     <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
-    <p title="${escapeHtml(`${refs.price.source}, ${refs.price.asOf}`)}">Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
-    <p title="${escapeHtml(`${refs.rent.source}, ${refs.rent.asOf}`)}">Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>
+    <p>Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
+    <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>
   </section>`;
 }
 
@@ -158,8 +158,12 @@ function renderFieldsPanel(oblastId = selectedId): string {
   const rows = selectOblastFields(state, catalog, oblastId, fieldSort);
   const selectedField = catalog.find((field) => field.id === selectedFieldId);
   const selectedRow = rows.find((row) => row.id === selectedFieldId);
+  const parcelName = (id: string): string => {
+    const index = rows.findIndex((row) => row.id === id);
+    return index < 0 ? 'Ділянка' : `Ділянка ${index + 1}`;
+  };
   const modeName: Record<string, string> = {
-    free: 'Вільна', rented: 'В оренді', owned: 'Власна', busy: 'FIELD-01',
+    free: 'Вільна', rented: 'В оренді', owned: 'Власна', busy: 'Ваше поле',
   };
   const sortButtons: [FieldSort, string][] = [
     ['tier', 'За тиром'], ['area', 'За площею'], ['price', 'За ціною'],
@@ -173,7 +177,7 @@ function renderFieldsPanel(oblastId = selectedId): string {
     <ul class="mapa-field-list" aria-label="Поля області">${rows.map((row) => `<li>${renderButton({
       className: `mapa-field-item${row.id === selectedFieldId ? ' is-selected' : ''}`,
       attributes: ` data-field-pick="${row.id}" aria-pressed="${row.id === selectedFieldId}"`,
-      content: `<span>${row.id} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
+      content: `<span>${parcelName(row.id)} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
     })}</li>`).join('')}</ul>
   ` : '<p>Полів немає</p>';
   const parcelCard = selectedField && selectedRow ? (() => {
@@ -185,7 +189,7 @@ function renderFieldsPanel(oblastId = selectedId): string {
       const action = pendingParcelAction.kind === 'rent' ? actions.rent : actions.buy;
       const balanceAfter = pendingParcelAction.kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
       return `<section class="mapa-parcel-confirm" aria-live="polite">
-        <p>${pendingParcelAction.kind === 'rent' ? 'Оренда' : 'Купівля'} ${selectedField.id}: ${action.costUah === null ? '—' : formatMoney(action.costUah)} · залишок після: ${balanceAfter === null ? '—' : formatMoney(balanceAfter)}</p>
+        <p>${pendingParcelAction.kind === 'rent' ? 'Оренда' : 'Купівля'} ${parcelName(selectedField.id).toLowerCase()}: ${action.costUah === null ? '—' : formatMoney(action.costUah)} · залишок після: ${balanceAfter === null ? '—' : formatMoney(balanceAfter)}</p>
         ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-confirm', content: 'Підтвердити' })}
         ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-cancel', content: 'Скасувати' })}
       </section>`;
@@ -198,7 +202,7 @@ function renderFieldsPanel(oblastId = selectedId): string {
         content: label,
       })}${action.reason ? `<p>${escapeHtml(action.reason)}</p>` : ''}</div>`;
     return `<section class="mapa-parcel-card" aria-label="Вибрана ділянка">
-      <h3>${selectedField.id}</h3>
+      <h3>${parcelName(selectedField.id)}</h3>
       <p>${escapeHtml(selectedRow.tierName)} · ${selectedRow.areaHa.toFixed(1)} га · ${selectedMode}</p>
       <p>≈ ціна ${selectedRow.priceTotalUah === null ? '—' : formatMoney(selectedRow.priceTotalUah)} · оренда/рік ${selectedRow.rentTotalUahYear === null ? '—' : formatMoney(selectedRow.rentTotalUahYear)} (${escapeHtml(selectedRow.refLabel)})</p>
       <div class="mapa-parcel-actions">${actionButton('rent', 'Орендувати на рік', actions.rent)}
