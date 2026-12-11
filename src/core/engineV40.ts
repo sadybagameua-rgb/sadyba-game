@@ -419,15 +419,13 @@ export function advanceNonHomeFields(
     let task = state.activeTasks.find((item) =>
       item.kind !== 'DELIVERY' && item.targetFieldId === field.fieldId
       && !excludedTaskIds.has(item.taskId));
-    const simulateFieldWeather = !isHome || simulateHomeCrop || task?.kind === 'SOWING';
-    if (isHome && !task && !simulateHomeCrop) continue;
     let minute = fromMinute;
     while (minute < toMinute) {
       const nextDay = (Math.floor(minute / 1440) + 1) * 1440;
       const taskDue = task ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
       const nextMinute = Math.min(toMinute, nextDay, taskDue);
       const elapsed = nextMinute - minute;
-      if (simulateFieldWeather && field.stage === 'GROWING') {
+      if (field.stage === 'GROWING') {
         field.growthRemainingMinutes = Math.max(0, field.growthRemainingMinutes - elapsed);
         const totalGrowth = field.cropId === 'C-03'
           ? assumptions.barleyGrowthDurationGameMinutes
@@ -437,10 +435,11 @@ export function advanceNonHomeFields(
       }
       if (task) task.remainingMinutes = Math.max(0, task.remainingMinutes - elapsed);
       minute = nextMinute;
-      if (simulateFieldWeather && minute === nextDay) {
+      if (minute === nextDay) {
         const day = weatherForDate(state.seed, field.oblastId, dateForGameMinute(minute));
         const oldPhase = field.cropId && field.growth ? field.growth.lastPhaseIndex : -1;
         const oldWeedMissed = field.growth?.weedWindowMissed ?? false;
+        const oldFrostLoss = field.growth?.frostLossPct ?? 0;
         const crop = field.cropId ? getAgronomy(field.cropId) : null;
         const ks = crop && field.growth
           ? Math.max(0, Math.min(1, field.waterMm
@@ -458,8 +457,10 @@ export function advanceNonHomeFields(
               recordWorldEvent(state, `${getCrop(field.cropId).name}: ${phase.name.toLowerCase()} (${phase.fromPct} %).`, minute);
               field.growth.lastPhaseIndex = nextPhase;
             }
-            if (result.frostHit) {
-              recordWorldEvent(state, `Заморозок пошкодив ${getCrop(field.cropId).name.toLowerCase()}: −${assumptions.frostLossPctPerDay} % урожаю.`, minute);
+            const frostLoss = field.growth.frostLossPct - oldFrostLoss;
+            if (result.frostHit && frostLoss > 0) {
+              const frostTemperature = day.tMinC < 0 ? `−${Math.abs(day.tMinC)}` : String(day.tMinC);
+              recordWorldEvent(state, `Заморозок ${frostTemperature} °C пошкодив ${getCrop(field.cropId).name.toLowerCase()}: −${frostLoss} % урожаю.`, minute);
             }
             if (!oldWeedMissed && field.growth.weedWindowMissed) {
               recordWorldEvent(state, `Бур'яни взяли гору: −${assumptions.weedYieldLossPct} % урожаю.`, minute);

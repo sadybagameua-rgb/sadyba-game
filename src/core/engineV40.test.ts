@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
-import { soilSupply } from './agronomy';
+import { applyCropDay, soilSupply } from './agronomy';
 import { createInitialStateV40 } from './initialStateV40';
 import {
   advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40ParcelCommand, executeV40SetupCommand,
@@ -11,6 +11,36 @@ import { isRainBlocked, weatherForDate } from './weather';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 
 describe('симуляція додаткових полів v40', () => {
+  it('оновлює водний баланс стартового поля і в періоді без культури', () => {
+    const state = createInitialStateV40(20260301, 'UA-32');
+    const field = state.fields[0]!;
+    const day = weatherForDate(state.seed, field.oblastId, '2026-03-02');
+    const expected = applyCropDay(field, day).field;
+
+    const advanced = advanceNonHomeFields({ ...state, gameMinute: 1440 }, 0, 1440, new Set(), state);
+
+    expect(advanced.fields[0]?.waterMm).toBe(expected.waterMm);
+    expect(advanced.fields[0]?.moisturePct).toBe(expected.moisturePct);
+  });
+
+  it('накопичує втрати врожаю після завершення вікна збирання', () => {
+    const state = createInitialStateV40(20260301, 'UA-32');
+    const field = state.fields[0]!;
+    field.cropId = 'C-08';
+    field.stage = 'READY';
+    field.progressPct = 100;
+    field.growth = {
+      sownAtMinute: 0, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0, lateLossPct: 0,
+      weedsControlled: true, weedWindowMissed: false, lastPhaseIndex: 5,
+    };
+    const fromMinute = 300 * 1440;
+    state.gameMinute = fromMinute;
+
+    const advanced = advanceNonHomeFields(state, fromMinute, fromMinute + 1440, new Set(), state);
+
+    expect(advanced.fields[0]?.growth?.lateLossPct).toBe(0.5);
+  });
+
   it('просуває ріст і водний баланс поля за його добовими кроками', () => {
     const state = createInitialStateV40();
     const field = structuredClone(state.fields[0]!);

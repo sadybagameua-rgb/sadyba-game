@@ -95,4 +95,25 @@ describe('оцінка польових операцій', () => {
     operator.training = { targetGrade: 2, untilMinute: 1440 };
     expect(quoteOperation(state, field.fieldId, 'TILL', 'OWN').code).toBe('WORKER_TRAINING');
   });
+
+  it('дозволяє зібрати достиглу культуру поза календарним вікном збирання', () => {
+    const state = quoteState();
+    const field = state.fields[0]!;
+    field.cropId = 'C-08';
+    field.stage = 'READY';
+    field.progressPct = 100;
+    field.growth = {
+      sownAtMinute: 0, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0, lateLossPct: 0,
+      weedsControlled: true, weedWindowMissed: false, lastPhaseIndex: 5,
+    };
+    field.moisturePct = 32;
+    state.calendarDate = Array.from({ length: 31 }, (_, index) =>
+      `2026-03-${String(index + 1).padStart(2, '0')}`)
+      .find((date) => !isRainBlocked(weatherForDate(state.seed, field.oblastId, date)))!;
+
+    const quote = quoteOperation(state, field.fieldId, 'HARVEST', 'CONTRACTOR');
+
+    expect(quote.ok).toBe(true);
+    expect(quote.code).not.toBe('OUTSIDE_HARVEST_WINDOW');
+  });
 });
