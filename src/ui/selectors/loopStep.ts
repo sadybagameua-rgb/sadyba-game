@@ -293,7 +293,7 @@ export function selectLoopStep(
     title = 'Продайте врожай';
     if (!unsoldBatch) throw new Error('LOOP_SELL_BATCH_MISSING');
     const quantityTons = Number((unsoldBatch.quantityTons - unsoldBatch.reservedTons).toFixed(3));
-    primary = action(`Продати ${quantityTons.toFixed(3)} т`, 'data-action="goal"', !state.isPaused,
+    primary = action(`Продати ${quantityTons.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} т`, 'data-action="goal"', !state.isPaused,
       state.isPaused ? 'GAME_PAUSED' : null, null,
       { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
     secondary = [action('На Базар', 'data-route="bazar"')];

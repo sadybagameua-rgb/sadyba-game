@@ -107,6 +107,14 @@ describe('картка кроку петлі', () => {
     expect(view.primary.commands).toBeUndefined();
   });
 
+  it('показує обсяг продажу з комою, не округлюючи кількість у команді', () => {
+    const fixture = stateAtStep('SELL');
+    fixture.state.batches[0]!.quantityTons = 50.414;
+    const view = selectLoopStep(fixture.state, fixture.cropId, 'FIELD-01', fixture.cropChoiceConfirmed);
+    expect(view.primary.label).toBe('Продати 50,41 т');
+    expect(view.primary.command).toMatchObject({ commandType: 'SELL_BATCH', payload: { quantityTons: 50.414 } });
+  });
+
   it.each<LoopStepId>([
     'RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
     'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',
