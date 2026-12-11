@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
+import type { WorldStateV40 } from './core/types';
 import { serializeSave } from './core/save';
 import counts from './data/fields/counts.json';
 import { ukraineOblasts } from './data/geo/schema';
@@ -61,9 +62,9 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   await page.mouse.click(screen.x, screen.y);
 }
 
-async function savedState(page: Page): Promise<ReturnType<typeof createInitialState> | null> {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v39'));
-  return text === null ? null : JSON.parse(text).state as ReturnType<typeof createInitialState>;
+async function savedState(page: Page): Promise<WorldStateV40 | null> {
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+  return text === null ? null : JSON.parse(text).state as WorldStateV40;
 }
 
 describe('інтерактивна мапа', () => {
@@ -414,8 +415,9 @@ describe('інтерактивна мапа', () => {
       const fields = page.locator('.mapa-fields-panel');
       const startRow = fields.locator(`[data-field-pick="${startParcelId}"]`);
       await expect.poll(() => startRow.count()).toBe(1);
-      expect(await startRow.innerText()).toContain('FIELD-01');
+      expect(await startRow.innerText()).toContain('Ділянка');
       await startRow.click();
+      expect(await fields.innerText()).toContain('стартове поле');
       expect(await fields.locator('[data-parcel-action]').evaluateAll((buttons) =>
         buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
 
