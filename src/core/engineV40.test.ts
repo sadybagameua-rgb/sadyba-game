@@ -63,7 +63,9 @@ describe('симуляція додаткових полів v40', () => {
     expect(result.growthRemainingMinutes).toBe(assumptions.barleyGrowthDurationGameMinutes - 1440);
     expect(result.progressPct).toBe(Number((1440 / assumptions.barleyGrowthDurationGameMinutes * 100).toFixed(1)));
     expect(result.growth?.sumEtcMm).toBeGreaterThan(0);
-    expect(advanced.fields[0]).toEqual(state.fields[0]);
+    const home = state.fields[0]!;
+    const expectedHome = applyCropDay(home, weatherForDate(state.seed, home.oblastId, '2026-03-02')).field;
+    expect(advanced.fields[0]).toEqual(expectedHome);
   });
 });
 
