@@ -5,7 +5,7 @@ let chosenOblastId: string | null = null;
 export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, adviserEnabled: boolean) => void): void {
   const options = [...root.querySelectorAll<HTMLButtonElement>('[data-start-oblast]')];
   const start = root.querySelector<HTMLButtonElement>('[data-action="start-game"]');
-  chosenOblastId = options.find((option) => option.getAttribute('aria-pressed') === 'true')?.dataset.startOblast ?? null;
+  chosenOblastId ??= options.find((option) => option.getAttribute('aria-pressed') === 'true')?.dataset.startOblast ?? null;
   const details = root.querySelector<HTMLElement>('[data-oblast-details]');
   const setDetails = (option: HTMLButtonElement) => {
     const set = (selector: string, value: string) => {
@@ -21,6 +21,11 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
     set('[data-oblast-crop]', option.dataset.crop ?? '');
     set('[data-oblast-profit]', formatMoney(Number(option.dataset.profit)));
   };
+  const selected = options.find((option) => option.dataset.startOblast === chosenOblastId);
+  if (selected) {
+    for (const option of options) option.setAttribute('aria-pressed', String(option === selected));
+    setDetails(selected);
+  }
   for (const option of options) {
     option.addEventListener('click', () => {
       chosenOblastId = option.dataset.startOblast ?? null;
@@ -38,5 +43,5 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
       onStart(selected, adviserEnabled);
     }
   });
-  options[0]?.focus({ preventScroll: true });
+  (selected ?? options[0])?.focus({ preventScroll: true });
 }
