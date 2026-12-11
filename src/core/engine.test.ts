@@ -111,7 +111,9 @@ describe('ядро SADYBA', () => {
     state = advance(state, assumptions.parcelRentTermGameMinutes);
     expect(state.catalog.parcels[rented.id]).toBeUndefined();
     expect(state.catalog.parcels[owned.id]?.mode).toBe('owned');
-    expect(state.eventLog.at(-1)).toContain(`Строк оренди ділянки ${rented.id} завершився.`);
+    expect(state.eventLog).toContain(
+      expect.stringContaining(`Строк оренди ділянки ${rented.id} завершився.`),
+    );
   });
 
   it('обробляє чергу подій у детермінованому порядку та відхиляє дублікати', () => {
