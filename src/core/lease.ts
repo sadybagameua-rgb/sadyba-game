@@ -1,0 +1,10 @@
+import { fieldOblasts } from '../data/fields/schema';
+import type { WorldStateV40 } from './types';
+
+export function startFieldRentUah(state: Pick<WorldStateV40, 'fields'>): number {
+  const field = state.fields[0];
+  if (!field) throw new Error('FIELD_NOT_FOUND');
+  const rate = fieldOblasts.find((oblast) => oblast.id === field.oblastId)?.rent.value;
+  if (!rate) throw new Error('RENT_REFERENCE_MISSING');
+  return Math.round(rate * field.areaHa);
+}
