@@ -60,3 +60,8 @@
   .start-adviser-toggle { min-height: var(--start-target-size); }
   .start-submit { position: static; width: 100%; flex-shrink: 0; }
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .start-layout { flex-direction: row; }
+  .start-options { flex: 1 1 50%; min-height: 0; }
+  .start-oblast-details { flex: 1 1 50%; min-width: 0; overflow-y: auto; }
+}
