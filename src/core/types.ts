@@ -167,6 +167,7 @@ export interface Field {
 export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
   fieldId: string;
   soilAnalysisSkipped?: boolean;
+  plannedCropId?: CropId | null;
   oblastId: string;
   tenure: 'NONE' | 'LEASED' | 'OWNED';
   leaseUntilMinute: number | null;
@@ -204,6 +205,7 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'BUY_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ANALYZE_SOIL'; payload: { fieldId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SKIP_SOIL_ANALYSIS'; payload: { fieldId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SELECT_CROP'; payload: { fieldId: string; cropId: CropId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId }; issuedAtGameMinute: number }

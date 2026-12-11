@@ -67,7 +67,7 @@ let saveError = '';
 let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
-let cropChoiceConfirmed = false;
+let cropSelectionFieldId: string | null = null;
 let farmSheetState: 'half' | 'full' = 'half';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
 const sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
@@ -401,6 +401,7 @@ function executeAppCommand(command: Command | CommandV40) {
     );
   }
   if (command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
+    || command.commandType === 'SELECT_CROP'
     || command.commandType === 'ADVISER_SET'
     || command.commandType === 'ADVISER_TIP_SEEN') {
     return executeV40SetupCommand(stateV40, command);
@@ -534,6 +535,29 @@ function render(): void {
   const loopFieldId = stateV40.fields.some((field) => field.fieldId === selectedFieldId)
     ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
     : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
+  const loopField = stateV40.fields.find((field) => field.fieldId === loopFieldId);
+  if (!loopField) throw new Error('FIELD_NOT_FOUND');
+  if (cropSelectionFieldId !== loopFieldId) {
+    const crop = loopField.plannedCropId ?? loopField.cropId ?? loopField.previousCropId;
+    selectedCropId = crop === 'C-08' ? 'C-08' : 'C-03';
+    cropSelectionFieldId = loopFieldId;
+  } else if (loopField.plannedCropId && !loopField.cropId) {
+    selectedCropId = loopField.plannedCropId;
+  }
+  const cropChoiceConfirmed = Boolean(loopField.plannedCropId);
+  const selectCrop = (cropId: FieldCropId): void => {
+    if (loopField.cropId) {
+      selectedCropId = cropId;
+      render();
+      return;
+    }
+    issue({
+      commandKey: `crop-choice-${loopFieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+      commandType: 'SELECT_CROP',
+      payload: { fieldId: loopFieldId, cropId },
+      issuedAtGameMinute: stateV40.gameMinute,
+    });
+  };
   const loopStateV40 = stateV40;
   const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
     ? selectAdviserTip(
@@ -724,7 +748,7 @@ function render(): void {
     stateV40,
     selectedCropId,
     selectedFieldId,
-    onCropChange: (cropId) => { selectedCropId = cropId; render(); },
+    onCropChange: selectCrop,
     onFieldSelect: (fieldId, focusKey) => {
       selectedFieldId = fieldId;
       sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
@@ -761,8 +785,8 @@ function render(): void {
     loopStep: selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed),
     selectedCropId,
     issue,
-    onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
-    onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
+    onConfirmCrop: () => selectCrop(selectedCropId),
+    onCropChange: selectCrop,
     onOpenCropForecast: openCropForecast,
     onOpenCycleSummary: openLatestCycleSummary,
     onExpansionRented: (fieldId) => {
@@ -775,10 +799,8 @@ function render(): void {
     button.addEventListener('click', () => {
       const cropId = button.dataset.cropChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
-      selectedCropId = cropId;
-      cropChoiceConfirmed = true;
       cropForecastFieldId = null;
-      render();
+      selectCrop(cropId);
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-close-crop-forecast], [data-sheet-close="crop-forecast"]').forEach((button) => {
@@ -1105,10 +1127,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function startGame(): void {
-  const startField = stateV40.fields[0];
-  if (startField?.cropId === 'C-03' || startField?.cropId === 'C-08') selectedCropId = startField.cropId;
-  else if (startField?.previousCropId === 'C-03' || startField?.previousCropId === 'C-08') selectedCropId = startField.previousCropId;
-  cropChoiceConfirmed = Boolean(startField?.cropId || startField?.previousCropId);
+  cropSelectionFieldId = null;
   normalizeInitialRoute();
   farmSheetState = 'half';
   const now = Date.now();

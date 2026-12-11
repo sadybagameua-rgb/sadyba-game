@@ -73,6 +73,28 @@ describe('симуляція додаткових полів v40', () => {
 });
 
 describe('команди господарства v40', () => {
+  it('зберігає вибір культури між кроками, проєкцією і повторним відкриттям', async () => {
+    const state = createInitialStateV40();
+    const field = state.fields[0]!;
+    field.tenure = 'LEASED';
+    field.leaseUntilMinute = assumptions.parcelRentTermGameMinutes;
+    field.soilAnalyzed = true;
+    field.npk = { n: 0, p: 0, k: 0 };
+    const chosen = executeV40SetupCommand(state, {
+      commandKey: 'choose-soy', commandType: 'SELECT_CROP',
+      payload: { fieldId: field.fieldId, cropId: 'C-08' }, issuedAtGameMinute: 0,
+    });
+    expect(chosen.ok).toBe(true);
+    const merged = mergeV39IntoV40(chosen.state, projectV40ToV39(chosen.state));
+    const restored = await deserializeSaveV40(await serializeSaveV40(merged));
+    expect(restored.fields[0]?.plannedCropId).toBe('C-08');
+    expect(selectLoopStep(restored, 'C-08').id).toBe('INPUTS');
+    for (const stock of Object.values(restored.inputs)) stock.quantity = 1_000_000;
+    expect(selectLoopStep(restored, 'C-08').id).toBe('TILL');
+    restored.fields[0]!.tilled = true;
+    expect(selectLoopStep(restored, 'C-08').id).toBe('FERTILIZE');
+  });
+
   it('продає врожай з точністю до кілограма і відхиляє дрібніші кількості', () => {
     const state = createInitialStateV40();
     state.batches.push({

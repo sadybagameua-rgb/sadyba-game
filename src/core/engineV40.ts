@@ -20,7 +20,7 @@ import type {
 
 type SetupCommand = Extract<CommandV40, {
   commandType: 'BUY_INPUT' | 'RENT_FIELD' | 'ANALYZE_SOIL' | 'SKIP_SOIL_ANALYSIS'
-    | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
+    | 'SELECT_CROP' | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
 }>;
 type FieldOperationCommand = Extract<CommandV40, {
   commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
@@ -63,7 +63,7 @@ export function executeV40SetupCommand(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
-  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
+  if (current.isPaused && command.commandType !== 'SELECT_CROP') return rejectV40(current, 'GAME_PAUSED');
   const state = structuredClone(current);
   state.processedCommandKeys.push(command.commandKey);
   let event: string;
@@ -148,6 +148,14 @@ export function executeV40SetupCommand(
     }
     field.soilAnalysisSkipped = true;
     event = `Аналіз ґрунту на ${field.fieldId} пропущено; для плану використано повну норму добрив.`;
+  } else if (command.commandType === 'SELECT_CROP') {
+    const field = getField(state, command.payload.fieldId);
+    if (field.cropId !== null) return rejectV40(current, 'FIELD_NOT_AVAILABLE');
+    if (command.payload.cropId !== 'C-03' && command.payload.cropId !== 'C-08') {
+      return rejectV40(current, 'INVALID_CROP');
+    }
+    field.plannedCropId = command.payload.cropId;
+    event = `Обрано культуру: ${getCrop(command.payload.cropId).name}.`;
   } else if (command.commandType === 'ADVISER_SET') {
     state.adviser.enabled = command.payload.enabled;
     if (command.payload.resetSeen) state.adviser.seenTipIds = [];
@@ -606,6 +614,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
       factors: yieldFactors(field),
     });
     field.previousCropId = cropId;
+    field.plannedCropId = null;
     field.cropId = null;
     field.stage = 'FALLOW';
     field.progressPct = 0;

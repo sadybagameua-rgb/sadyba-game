@@ -168,7 +168,7 @@ export function selectLoopStep(
     id = field.growth && !field.growth.weedsControlled && !field.growth.weedWindowMissed && weedWindowOpen
       ? 'SPRAY' : 'GROW';
   } else if ((unreviewedCycle || reviewedCycle) && !field.cropId) id = 'REVIEW';
-  else if (!field.cropId && !cropChoiceConfirmed) id = 'CROP';
+  else if (!field.cropId && !field.plannedCropId && !cropChoiceConfirmed) id = 'CROP';
   else if (!hasAllInputs(state, fieldId, selectedCropId)) id = 'INPUTS';
   else if (!field.tilled) id = 'TILL';
   else if (fertilizerPlan(field, selectedCropId).length > 0
