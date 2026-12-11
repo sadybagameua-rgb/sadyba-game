@@ -16,6 +16,8 @@ export function bindSadybaPanel(options: {
   onConfirmCrop: () => void;
   onCropChange: (cropId: FieldCropId) => void;
   onOpenCropForecast?: (fieldId: string) => void;
+  onOpenCycleSummary?: (fieldId: string) => void;
+  onExpansionRented?: (fieldId: string) => void;
 }): void {
   const { root, state, issue } = options;
   const stateV40 = options.stateV40 ?? migrateToV40(state);
@@ -26,7 +28,7 @@ export function bindSadybaPanel(options: {
   });
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
-    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-buy-input], [data-buy-all-inputs], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
+    const button = event.target.closest<HTMLButtonElement>('[data-action="goal"], [data-loop-skip-soil], [data-loop-alternative], [data-loop-focus-crop], [data-open-crop-forecast], [data-cycle-summary], [data-buy-input], [data-buy-all-inputs], [data-sell], [data-sell-eggs], [data-build-poultry], [data-buy-layers], [data-buy-feed], [data-buy-water], [data-buy-fuel], [data-build-processing], [data-upgrade-stage], [data-deliver], [data-process-soy], [data-sell-processed]');
     if (!button || !button.closest('[data-sheet="sadyba"], [data-map-next-step], .adviser-bubble')) return;
 
     if (button.hasAttribute('data-loop-skip-soil')) {
@@ -47,11 +49,16 @@ export function bindSadybaPanel(options: {
       options.onOpenCropForecast?.(options.loopStep.fieldId);
       return;
     }
+    if (button.hasAttribute('data-cycle-summary')) {
+      options.onOpenCycleSummary?.(options.loopStep.fieldId);
+      return;
+    }
     if (button.matches('[data-action="goal"]')) {
       const commands = options.loopStep.primary.commands
         ?? (options.loopStep.primary.command ? [options.loopStep.primary.command] : []);
       for (const command of commands) {
         if (!issue(command)) break;
+        if (command.commandType === 'RENT_PARCEL') options.onExpansionRented?.(command.payload.parcelId);
       }
       return;
     }

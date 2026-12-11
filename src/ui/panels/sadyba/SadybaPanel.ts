@@ -25,7 +25,7 @@ export function renderSadybaPanel(
   const activeFieldId = selectedFieldId && activeStateV40.fields.some((field) => field.fieldId === selectedFieldId)
     ? selectedFieldId
     : activeStateV40.fields[0]?.fieldId ?? 'FIELD-01';
-  const overview = selectSadybaOverview(state, selectedCropId, activeStateV40, cropChoiceConfirmed);
+  const overview = selectSadybaOverview(state, selectedCropId, activeStateV40, cropChoiceConfirmed, activeFieldId);
   const tabs = sheetState === 'peek' ? '' : renderSegmented({
     label: 'Підвкладки садиби',
     dataAttr: 'data-sadyba-tab',

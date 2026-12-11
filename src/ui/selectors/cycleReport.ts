@@ -45,7 +45,6 @@ export function selectCycleReport(state: WorldStateV40, fieldId: string, cycleNo
     report,
     lines: [
       ...(Object.keys(report.costs) as CostCategory[])
-        .filter((category) => report.costs[category] > 0)
         .map((category) => ({ category, label: COST_LABELS[category], amountUah: report.costs[category] })),
       { category: 'REVENUE', label: `Виручка · ${getCrop(report.cropId).name}`, amountUah: revenueUah },
     ],

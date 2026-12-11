@@ -14,6 +14,7 @@ interface PolyaPanelBindings {
   onMachineDialog: (fieldId: string | null) => void;
   onTabFocus: (focusKey: string | null) => void;
   onOpenCropForecast?: (fieldId: string) => void;
+  onOpenCycleSummary?: (fieldId: string, cycleNo: number) => void;
   issue: (command: Command | CommandV40) => void;
 }
 
@@ -31,6 +32,7 @@ export function bindPolyaPanel({
   onMachineDialog,
   onTabFocus,
   onOpenCropForecast,
+  onOpenCycleSummary,
   issue,
 }: PolyaPanelBindings): void {
   if (machineDialogDocument && machineDialogKeydown) {
@@ -89,6 +91,13 @@ export function bindPolyaPanel({
   });
   root.querySelector<HTMLButtonElement>('[data-open-crop-forecast]')?.addEventListener('click', () => {
     onOpenCropForecast?.(fieldId);
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-cycle-summary-field][data-cycle-summary-no]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const reportFieldId = button.dataset.cycleSummaryField;
+      const cycleNo = Number(button.dataset.cycleSummaryNo);
+      if (reportFieldId && Number.isInteger(cycleNo) && cycleNo > 0) onOpenCycleSummary?.(reportFieldId, cycleNo);
+    });
   });
 
   root.querySelector<HTMLButtonElement>('[data-action="open-field-machines"]')?.addEventListener('click', () => {

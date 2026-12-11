@@ -36,6 +36,8 @@ import { getInstallState, initInstallPrompt, promptInstall } from './pwa/install
 import { registerServiceWorker } from './pwa/register';
 import { selectLoopStep } from './ui/selectors/loopStep';
 import { selectAdviserTip } from './ui/selectors/adviser';
+import { selectCycleReport } from './ui/selectors/cycleReport';
+import { selectNextExpansion } from './ui/selectors/nextExpansion';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
@@ -48,6 +50,7 @@ const BACKUP_KEY = 'sadyba.save.v40.backup';
 const LEGACY_SAVE_KEYS = ['sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const SELECTED_FIELD_KEY = 'sadyba.ui.selectedFieldId';
+const FOCUS_PARCEL_KEY = 'sadyba.ui.focusParcelId';
 initInstallPrompt();
 initSoundGestures();
 normalizeInitialRoute();
@@ -81,6 +84,9 @@ let fieldMachinesLoadError = false;
 let cropForecastFieldId: string | null = null;
 let cropForecastModule: typeof import('./ui/panels/polya/renderCropForecast') | null = null;
 let cropForecastLoadError = false;
+let cycleSummaryOpen: { fieldId: string; cycleNo: number } | null = null;
+let cycleSummaryModule: typeof import('./ui/panels/cycle/renderCycleSummary') | null = null;
+let cycleSummaryLoadError = false;
 let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
@@ -121,6 +127,67 @@ function openCropForecast(fieldId: string): void {
     cropForecastLoadError = true;
     if (cropForecastFieldId === fieldId) render();
   });
+}
+
+function cycleSummaryTipId(fieldId: string, cycleNo: number): string {
+  return `cycle-summary:${fieldId}#${cycleNo}`;
+}
+
+function openCycleSummary(fieldId: string, cycleNo: number, refresh = true): void {
+  if (!selectCycleReport(stateV40, fieldId, cycleNo)) return;
+  cycleSummaryOpen = { fieldId, cycleNo };
+  const tipId = cycleSummaryTipId(fieldId, cycleNo);
+  if (!stateV40.adviser.seenTipIds.includes(tipId)) {
+    issue({
+      commandKey: `cycle-summary-seen-${fieldId}-${cycleNo}-${stateV40.gameMinute}`,
+      commandType: 'ADVISER_TIP_SEEN',
+      payload: { tipId },
+      issuedAtGameMinute: stateV40.gameMinute,
+    }, false);
+  }
+  if (!cycleSummaryModule) {
+    cycleSummaryLoadError = false;
+    void import('./ui/panels/cycle/renderCycleSummary').then((module) => {
+      cycleSummaryModule = module;
+      if (cycleSummaryOpen?.fieldId === fieldId && cycleSummaryOpen.cycleNo === cycleNo) render();
+    }).catch((error: unknown) => {
+      console.error('Не вдалося завантажити підсумок циклу:', error);
+      cycleSummaryLoadError = true;
+      if (cycleSummaryOpen?.fieldId === fieldId && cycleSummaryOpen.cycleNo === cycleNo) render();
+    });
+  }
+  if (refresh) render();
+}
+
+function openLatestCycleSummary(fieldId: string): void {
+  const report = [...stateV40.cycleHistory]
+    .filter((item) => item.fieldId === fieldId)
+    .sort((a, b) => b.cycleNo - a.cycleNo)[0];
+  if (report) openCycleSummary(report.fieldId, report.cycleNo);
+}
+
+function maybeOpenCycleSummary(): void {
+  if (cycleSummaryOpen) return;
+  const report = [...stateV40.cycleHistory]
+    .sort((a, b) => a.harvestedAtMinute - b.harvestedAtMinute)
+    .find((item) => !stateV40.adviser.seenTipIds.includes(cycleSummaryTipId(item.fieldId, item.cycleNo))
+      && (item.soldTons >= item.harvestedTons || stateV40.gameMinute - item.harvestedAtMinute >= 3 * 1440));
+  if (report) openCycleSummary(report.fieldId, report.cycleNo, false);
+}
+
+function renderCycleSummaryOverlay(): string {
+  if (!cycleSummaryOpen) return '';
+  const report = selectCycleReport(stateV40, cycleSummaryOpen.fieldId, cycleSummaryOpen.cycleNo);
+  if (!report) return '';
+  if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40));
+  return `<div class="cycle-summary-overlay">
+    <button class="sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
+    ${renderSheet({
+      id: 'cycle-summary', title: 'Підсумок циклу', titleId: 'cycle-summary-title',
+      state: 'full', size: 'wide', content: cycleSummaryLoadError ? 'Не вдалося завантажити підсумок.' : 'Завантаження…',
+      closable: true, modal: true, closeAction: 'close-cycle-summary',
+    })}
+  </div>`;
 }
 
 function scheduleToastExpiry(): void {
@@ -255,6 +322,7 @@ function updateMap(): void {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
         getStateV40: () => stateV40,
+        focusParcelId: sessionStorage.getItem(FOCUS_PARCEL_KEY),
         openField: (fieldId) => {
           selectedFieldId = fieldId;
           sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
@@ -512,6 +580,7 @@ function render(): void {
     enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
   }
   syncEventPill();
+  maybeOpenCycleSummary();
   scheduleToastExpiry();
   if (startChoicePending) {
     const scene = document.querySelector<HTMLElement>('#scene-layer');
@@ -542,7 +611,7 @@ function render(): void {
   const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
   const canShowEventPill = ['dvir', 'polya', 'mapa'].includes(activeSection)
-    && !journalOpen && !settingsOpen && !fieldMachinesOpenId
+    && !journalOpen && !settingsOpen && !fieldMachinesOpenId && !cycleSummaryOpen
     && document.documentElement.dataset.rotate !== 'needed';
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
@@ -556,10 +625,13 @@ function render(): void {
     ? structuredClone(stateV40)
     : stateV40;
   if (loopStateV40 !== stateV40 && loopStateV40.fields[0]) loopStateV40.fields[0].soilAnalyzed = true;
+  const loopFieldId = stateV40.fields.some((field) => field.fieldId === selectedFieldId)
+    ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
+    : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
   const adviserBubble = activeSection === 'dvir' && sadybaSheetState === 'peek'
     ? renderAdviserBubble(selectAdviserTip(
       loopStateV40,
-      selectLoopStep(loopStateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed).id,
+      selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed).id,
       selectedCropId,
     ))
     : '';
@@ -590,7 +662,8 @@ function render(): void {
           content: cropForecastLoadError ? 'Не вдалося завантажити прогноз культур.' : 'Завантаження…',
           closable: true, modal: true, closeAction: 'close-crop-forecast',
         })}</div>`
-      : ''), selectedFieldId,
+      : '')
+    + renderCycleSummaryOverlay(), selectedFieldId,
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
     unreadJournal,
     toasts: toastMarkup,
@@ -607,7 +680,7 @@ function render(): void {
   });
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId || cropForecastFieldId || settingsOpen || journalOpen || moreOpen) {
+  if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });
   }
@@ -725,6 +798,7 @@ function render(): void {
     },
     onTabFocus: (focusKey) => { focusAfterRenderKey = focusKey; },
     onOpenCropForecast: openCropForecast,
+    onOpenCycleSummary: openLatestCycleSummary,
     issue,
   });
 
@@ -733,13 +807,19 @@ function render(): void {
     state,
     stateV40,
     selectedFieldId,
-    loopStep: selectLoopStep(loopStateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed),
+    loopStep: selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed),
     selectedCropId,
     issue,
     onSkipSoil: () => { soilAnalysisSkipped = true; render(); },
     onConfirmCrop: () => { cropChoiceConfirmed = true; render(); },
     onCropChange: (cropId) => { selectedCropId = cropId; cropChoiceConfirmed = true; render(); },
     onOpenCropForecast: openCropForecast,
+    onOpenCycleSummary: openLatestCycleSummary,
+    onExpansionRented: (fieldId) => {
+      selectedFieldId = fieldId;
+      sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+      navigateToSection('polya');
+    },
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -755,6 +835,54 @@ function render(): void {
     button.addEventListener('click', () => {
       cropForecastFieldId = null;
       render();
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-cycle-summary"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      cycleSummaryOpen = null;
+      render();
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-expansion-map]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const parcelId = button.dataset.expansionMap;
+      if (!parcelId) return;
+      sessionStorage.setItem(FOCUS_PARCEL_KEY, parcelId);
+      cycleSummaryOpen = null;
+      navigateToSection('mapa');
+    });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-expansion]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const option = selectNextExpansion(stateV40).find((item) => item.id === button.dataset.expansion);
+      if (!option) return;
+      if (option.action === 'RENT_PARCEL' && option.parcelId) {
+        if (!issue({
+          commandKey: `cycle-expansion-rent-${option.parcelId}-${stateV40.gameMinute}`,
+          commandType: 'RENT_PARCEL',
+          payload: { parcelId: option.parcelId },
+          issuedAtGameMinute: stateV40.gameMinute,
+        }, false)) return;
+        selectedFieldId = option.parcelId;
+        sessionStorage.setItem(SELECTED_FIELD_KEY, option.parcelId);
+        cycleSummaryOpen = null;
+        navigateToSection('polya');
+      } else if (option.action === 'RENT_FIELD') {
+        const fieldId = stateV40.fields[0]?.fieldId;
+        if (!fieldId || !issue({
+          commandKey: `cycle-expansion-renew-${fieldId}-${stateV40.gameMinute}`,
+          commandType: 'RENT_FIELD',
+          payload: { fieldId },
+          issuedAtGameMinute: stateV40.gameMinute,
+        }, false)) return;
+        selectedFieldId = fieldId;
+        sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+        cycleSummaryOpen = null;
+        navigateToSection('polya');
+      } else {
+        cycleSummaryOpen = null;
+        navigateToSection(option.id === 'OWN_EQUIPMENT' ? 'tekhnika' : 'polya');
+      }
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-adviser-action]').forEach((button) => {

@@ -410,12 +410,13 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, getStateV40, openField: openFieldCallback, issue,
+  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue,
 }: {
   startOblastId: string;
   getState: () => WorldState;
   getStateV40?: () => WorldStateV40;
   openField?: (fieldId: string) => void;
+  focusParcelId?: string | null;
   issue: (command: Command) => boolean;
 }): void {
   resizeObserver?.disconnect();
@@ -428,6 +429,15 @@ export function mountMapPanel(panel: HTMLElement, {
   getWorldStateV40 = getStateV40 ?? null;
   openField = openFieldCallback ?? null;
   issueCommand = issue;
+  const parcelToFocus = focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
+  const focusField = parcelToFocus
+    ? selectFieldCatalog(getState()).find((field) => field.id === parcelToFocus)
+    : undefined;
+  if (focusField) {
+    displayedOblastId = focusField.oblastId;
+    selectedFieldId = focusField.id;
+    sessionStorage.removeItem('sadyba.ui.focusParcelId');
+  }
   selectedId = displayedOblastId;
   panel.innerHTML = renderMapPanel({ state: getState(), startOblastId, selectedOblastId: displayedOblastId });
   const svg = panel.querySelector<SVGSVGElement>('.mapa-svg');

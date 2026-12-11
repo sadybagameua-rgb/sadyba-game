@@ -5,6 +5,7 @@ import { getField, taskForField } from '../../core/fields';
 import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
+import { selectNextExpansion } from './nextExpansion';
 import type { CommandV40, CropId, Executor, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
 export type LoopStepId = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
@@ -146,11 +147,15 @@ export function selectLoopStep(
 ): LoopStepView {
   const field = getField(state, fieldId);
   const task = taskForField(state, fieldId);
-  const unsoldBatch = state.batches.find((batch) => batch.quantityTons > batch.reservedTons);
+  const unsoldBatch = state.batches.find((batch) =>
+    batch.cycleRef === `${fieldId}#${field.cycle.no}` && batch.quantityTons > batch.reservedTons);
   const unreviewedCycle = state.cycleHistory.some((report) =>
     report.fieldId === fieldId
-    && report.soldTons >= report.harvestedTons
+    && (report.soldTons >= report.harvestedTons || state.gameMinute - report.harvestedAtMinute >= 3 * 1440)
     && !state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`));
+  const reviewedCycle = state.cycleHistory.some((report) =>
+    report.fieldId === fieldId
+    && state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`));
   const stepHasInputs = Object.values(state.inputs).some((input) => input.quantity > 0);
   const crop = getCrop(selectedCropId);
   const agronomy = getAgronomy(selectedCropId);
@@ -163,7 +168,7 @@ export function selectLoopStep(
     const weedWindowOpen = field.progressPct >= agronomy.weedWindowPct[0];
     id = field.growth && !field.growth.weedsControlled && !field.growth.weedWindowMissed && weedWindowOpen
       ? 'SPRAY' : 'GROW';
-  } else if (unreviewedCycle && !field.cropId) id = 'REVIEW';
+  } else if ((unreviewedCycle || reviewedCycle) && !field.cropId) id = 'REVIEW';
   else if (!field.cropId && !cropChoiceConfirmed && !stepHasInputs) id = 'CROP';
   else if (!hasAllInputs(state, fieldId, selectedCropId)) id = 'INPUTS';
   else if (!field.tilled) id = 'TILL';
@@ -276,8 +281,37 @@ export function selectLoopStep(
       { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
     secondary = [action('На Базар', 'data-route="bazar"')];
   } else {
-    title = 'Підсумок циклу';
-    primary = action('Відкрити підсумок', 'data-cycle-summary');
+    const report = [...state.cycleHistory]
+      .filter((item) => item.fieldId === fieldId)
+      .sort((a, b) => b.cycleNo - a.cycleNo)[0];
+    const hasBeenReviewed = report
+      ? state.adviser.seenTipIds.includes(`cycle-summary:${fieldId}#${report.cycleNo}`)
+      : false;
+    if (!hasBeenReviewed) {
+      title = 'Підсумок циклу';
+      primary = action('Відкрити підсумок', 'data-cycle-summary');
+    } else {
+      const expansion = selectNextExpansion(state)[0];
+      title = expansion ? `Розширення: ${expansion.title.toLowerCase()}` : 'Підсумок циклу';
+      if (expansion?.action === 'RENT_PARCEL' && expansion.parcelId) {
+        primary = action(
+          `${expansion.title === 'Друге поле' ? 'Орендувати' : expansion.title} · ${expansion.costUah.toLocaleString('uk-UA')} ₴`,
+          'data-action="goal"',
+          expansion.enabled,
+          expansion.enabled ? null : 'INSUFFICIENT_FUNDS',
+          `${expansion.costUah} ₴`,
+          {
+            commandKey: commandKey(state, 'RENT_PARCEL'),
+            commandType: 'RENT_PARCEL',
+            payload: { parcelId: expansion.parcelId },
+            issuedAtGameMinute: state.gameMinute,
+          },
+        );
+        secondary = [action('Показати на мапі', `data-expansion-map="${expansion.parcelId}"`)];
+      } else {
+        primary = action('Відкрити підсумок', 'data-cycle-summary');
+      }
+    }
   }
 
   if (task) {

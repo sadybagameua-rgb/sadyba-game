@@ -92,9 +92,10 @@ export function selectSadybaOverview(
   selectedCropId: FieldCropId,
   stateV40: WorldStateV40 = migrateToV40(state),
   cropChoiceConfirmed = false,
+  fieldId = stateV40.fields[0]?.fieldId ?? 'FIELD-01',
 ): SadybaOverviewView {
   const statistics = selectFarmStatistics(state);
-  const loopStep = selectLoopStep(stateV40, selectedCropId, 'FIELD-01', cropChoiceConfirmed);
+  const loopStep = selectLoopStep(stateV40, selectedCropId, fieldId, cropChoiceConfirmed);
   const task = state.activeTask;
   const work = task
     ? {

@@ -296,7 +296,7 @@ export function renderPolyaPanel(
       ? renderFieldState(selectedField, state, options.stateV40)
       : activeTab.id === 'roboty'
         ? renderFieldWorks(state, selectedField, options.selectedCropId ?? 'C-03', options.stateV40)
-        : renderFieldHistory(state, selectedField.fieldId);
+        : renderFieldHistory(state, selectedField.fieldId, options.stateV40);
   return renderSheet({
     id: 'polya',
     title: 'Поля',
