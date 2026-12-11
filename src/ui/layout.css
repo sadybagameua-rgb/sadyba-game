@@ -229,7 +229,7 @@
 .nav-item-tile { flex-direction: column; min-height: 96px; border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); color: var(--text); }
 .nav-item-tile .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
 
-.toast-region { position: absolute; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); right: calc(var(--drawer-width-phone) + var(--space-s)); display: grid; gap: var(--toast-gap); width: min(var(--toast-width), calc(100vw - var(--nav-rail-width) - var(--drawer-width-phone) - var(--space-xl))); pointer-events: none; }
+.toast-region { position: absolute; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); right: var(--space-m); display: grid; gap: var(--toast-gap); width: min(var(--toast-width), calc(100vw - var(--nav-rail-width) - var(--space-xl))); pointer-events: none; }
 .toast { pointer-events: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); color: var(--text); }
 .toast-close, .toast-action { min-width: 44px; min-height: 44px; }
 .toast-close { float: right; border: 0; background: var(--transparent); color: var(--text); }
