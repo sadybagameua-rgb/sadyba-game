@@ -5,6 +5,7 @@ let chosenOblastId: string | null = null;
 export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, adviserEnabled: boolean) => void): void {
   const options = [...root.querySelectorAll<HTMLButtonElement>('[data-start-oblast]')];
   const start = root.querySelector<HTMLButtonElement>('[data-action="start-game"]');
+  const hadSelection = chosenOblastId !== null;
   chosenOblastId ??= options.find((option) => option.getAttribute('aria-pressed') === 'true')?.dataset.startOblast ?? null;
   const details = root.querySelector<HTMLElement>('[data-oblast-details]');
   const setDetails = (option: HTMLButtonElement) => {
@@ -43,5 +44,5 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
       onStart(selected, adviserEnabled);
     }
   });
-  (selected ?? options[0])?.focus({ preventScroll: true });
+  (hadSelection ? selected : options[0])?.focus({ preventScroll: true });
 }
