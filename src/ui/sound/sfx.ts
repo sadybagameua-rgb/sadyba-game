@@ -1,4 +1,4 @@
-export type SoundCue = 'tap' | 'success' | 'error' | 'day' | 'harvest' | 'cash' | 'tip';
+export type SoundCue = 'tap' | 'success' | 'error' | 'day' | 'harvest' | 'cash' | 'tip' | 'select' | 'alert' | 'zoom';
 
 export interface CueEnvelope {
   durationMs: number;
@@ -15,6 +15,9 @@ const ENVELOPES: Record<SoundCue, CueEnvelope> = {
   harvest: { durationMs: 320, startHz: 330, endHz: 520, volume: 0.16 },
   cash: { durationMs: 220, startHz: 620, endHz: 780, volume: 0.14 },
   tip: { durationMs: 260, startHz: 440, endHz: 550, volume: 0.1 },
+  select: { durationMs: 80, startHz: 360, endHz: 440, volume: 0.08 },
+  alert: { durationMs: 240, startHz: 500, endHz: 660, volume: 0.12 },
+  zoom: { durationMs: 120, startHz: 300, endHz: 380, volume: 0.07 },
 };
 
 export function cueEnvelope(cue: SoundCue): CueEnvelope {
@@ -26,10 +29,11 @@ type AudioLike = Pick<AudioContext, 'currentTime' | 'destination' | 'createOscil
 export function createCuePlayer(
   isEnabled: () => boolean,
   createContext: () => AudioLike,
+  hasGesture: () => boolean = () => true,
 ): (cue: SoundCue) => void {
   let context: AudioLike | null = null;
   return (cue) => {
-    if (!isEnabled()) return;
+    if (!isEnabled() || !hasGesture()) return;
     context ??= createContext();
     const envelope = cueEnvelope(cue);
     const oscillator = context.createOscillator();
@@ -57,10 +61,28 @@ export function setSoundEnabled(enabled: boolean, storage: Pick<Storage, 'setIte
   storage?.setItem('sadyba.pref.sfx', String(enabled));
 }
 
+let userHasInteracted = false;
+let gestureListenersInstalled = false;
+
+export function initSoundGestures(): void {
+  if (typeof window === 'undefined' || userHasInteracted || gestureListenersInstalled) return;
+  gestureListenersInstalled = true;
+  const unlock = (event: Event): void => {
+    if (!event.isTrusted) return;
+    userHasInteracted = true;
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+    window.removeEventListener('click', unlock, true);
+  };
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+  window.addEventListener('click', unlock, true);
+}
+
 const play = createCuePlayer(soundEnabled, () => {
   const Constructor = window.AudioContext;
   return new Constructor();
-});
+}, () => userHasInteracted);
 
 export function playCue(cue: SoundCue): void {
   if (typeof window === 'undefined' || !('AudioContext' in window) || !soundEnabled()) return;

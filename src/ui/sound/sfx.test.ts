@@ -3,7 +3,7 @@ import { createCuePlayer, cueEnvelope, setSoundEnabled, soundEnabled } from './s
 
 describe('синтезовані звукові сигнали', () => {
   it('обмежує частоти, тривалість і гучність', () => {
-    for (const cue of ['tap', 'success', 'error', 'day', 'harvest', 'cash', 'tip'] as const) {
+    for (const cue of ['tap', 'success', 'error', 'day', 'harvest', 'cash', 'tip', 'select', 'alert', 'zoom'] as const) {
       const envelope = cueEnvelope(cue);
       expect(envelope.durationMs).toBeGreaterThanOrEqual(60);
       expect(envelope.durationMs).toBeLessThanOrEqual(400);
@@ -18,6 +18,31 @@ describe('синтезовані звукові сигнали', () => {
     const play = createCuePlayer(() => false, createContext);
     play('success');
     expect(createContext).not.toHaveBeenCalled();
+  });
+
+  it('не створює аудіоконтекст до першого жесту для нових сигналів', () => {
+    const createContext = vi.fn();
+    const play = createCuePlayer(() => true, createContext, () => false);
+    for (const cue of ['select', 'alert', 'zoom'] as const) play(cue);
+    expect(createContext).not.toHaveBeenCalled();
+  });
+
+  it('не запускає сигнали після вимкнення налаштування', () => {
+    let enabled = true;
+    const start = vi.fn();
+    const parameter = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
+    const context = {
+      currentTime: 0,
+      destination: {} as AudioDestinationNode,
+      createOscillator: () => ({ type: 'sine', frequency: parameter, connect: vi.fn(), start, stop: vi.fn() }) as unknown as OscillatorNode,
+      createGain: () => ({ gain: parameter, connect: vi.fn() }) as unknown as GainNode,
+    };
+    const play = createCuePlayer(() => enabled, () => context);
+    play('select');
+    enabled = false;
+    play('alert');
+    play('zoom');
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   it('зберігає перемикач у налаштуваннях пристрою', () => {
