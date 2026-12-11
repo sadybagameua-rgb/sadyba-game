@@ -3,7 +3,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
 import { finalSettlementUah, salaryForGrade } from './core/staffing';
-import type { WorldState } from './core/types';
+import type { WorldState, WorldStateV40 } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -22,9 +22,9 @@ async function seed(page: Page, state: WorldState, running = false): Promise<voi
     }
   }, { key, value });
 }
-async function savedState(page: Page): Promise<WorldState | null> {
-  const value = await page.evaluate((saveKey) => localStorage.getItem(saveKey), key);
-  return value ? JSON.parse(value).state as WorldState : null;
+async function savedState(page: Page): Promise<WorldStateV40 | null> {
+  const value = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+  return value ? JSON.parse(value).state as WorldStateV40 : null;
 }
 
 async function expectClearOfSheetEdges(target: Locator): Promise<void> {
@@ -81,6 +81,7 @@ describe('працівники й переглядач техніки', () => {
     try {
       await seed(page, state, true);
       await page.goto(`${url}#/pratsivnyky`);
+      await expect.poll(() => savedState(page)).not.toBeNull();
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       const train = page.locator('[data-staff-train]');
       await train.click();
