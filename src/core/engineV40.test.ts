@@ -70,6 +70,22 @@ describe('симуляція додаткових полів v40', () => {
 });
 
 describe('команди господарства v40', () => {
+  it('продає врожай з точністю до кілограма і відхиляє дрібніші кількості', () => {
+    const state = createInitialStateV40();
+    state.batches.push({
+      batchId: 'fractional', skuCode: 'SKU-26', quantityTons: 1.001, reservedTons: 0,
+      moisturePct: 14, qualityPct: 95, harvestedAtMinute: 0, expiresAtMinute: 1440,
+      storageId: 'ST-LOCAL', cycleRef: null,
+    });
+    const command = {
+      commandKey: 'fractional-sale', commandType: 'SELL_BATCH' as const,
+      payload: { batchId: 'fractional', quantityTons: 1.001 }, issuedAtGameMinute: 0,
+    };
+    expect(executeV40Sale(state, command).ok).toBe(true);
+    expect(executeV40Sale(state, { ...command, payload: { ...command.payload, quantityTons: 1.0001 } }).code)
+      .toBe('INVALID_QUANTITY');
+  });
+
   it('продає v40-партію і записує виручку до звіту циклу', () => {
     const state = createInitialStateV40();
     const batch = {
