@@ -588,7 +588,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     event = `Посіви на ${field.fieldId} оброблено від бур'янів.`;
   } else if (task.kind === 'HARVEST') {
     if (!cropId || !field.growth) throw new Error('HARVEST_CROP_MISSING');
-    const quantity = expectedYieldT(field, state.seed);
+    const quantity = expectedYieldT(field);
     const cycleRef = `${field.fieldId}#${field.cycle.no}`;
     const crop = getCrop(cropId);
     state.batches.push({
@@ -603,7 +603,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
       fieldId: field.fieldId, cycleNo: field.cycle.no, cropId, areaHa: field.areaHa,
       sownAtMinute: field.growth.sownAtMinute, harvestedAtMinute: atMinute,
       costs: { ...field.cycle.costs }, harvestedTons: quantity, soldTons: 0, revenueUah: 0,
-      factors: yieldFactors(field, state.seed),
+      factors: yieldFactors(field),
     });
     field.previousCropId = cropId;
     field.cropId = null;

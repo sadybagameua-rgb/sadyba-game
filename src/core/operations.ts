@@ -1,7 +1,5 @@
-import { contractorLeadMinutes, getCrop, getInput, getMachine, getOperation } from '../data/catalog';
-import { assumptions } from './config';
+import { contractorLeadMinutes, getCrop, getMachine, getOperation } from '../data/catalog';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
-import { getField } from './fields';
 import { canHitch } from './fleet';
 import { operatorBlockCode } from './staffing';
 import { isRainBlocked, weatherForDate } from './weather';
@@ -102,7 +100,7 @@ export function quoteOperation(
   const definition = getOperation(operation);
   const selectedCropId = cropId ?? field?.cropId ?? undefined;
   const needs = field ? inputNeeds(field, operation, selectedCropId) : [];
-  let feeUah = executor === 'CONTRACTOR' ? definition.contractorFeeUahPerHa * safeField.areaHa : 0;
+  const feeUah = executor === 'CONTRACTOR' ? definition.contractorFeeUahPerHa * safeField.areaHa : 0;
   let fuelLiters = 0;
   let hours = 0;
   let durationMinutes = 0;

@@ -22,10 +22,10 @@ describe('модель росту й урожаю', () => {
     expect(result.frostHit).toBe(true);
     expect(result.field.growth?.frostLossPct).toBe(10);
     expect(waterFactor({ ...result.field.growth!, sumEtcMm: 100, sumEtaMm: 100 }, 'C-08')).toBe(1);
-    const factors = yieldFactors(result.field, 20260301);
+    const factors = yieldFactors(result.field);
     const expected = Number((result.field.areaHa * getAgronomy('C-08').referenceYieldTPerHa
       * Object.values(factors).reduce((product, factor) => product * factor, 1)).toFixed(3));
-    expect(expectedYieldT(result.field, 20260301)).toBe(expected);
+    expect(expectedYieldT(result.field)).toBe(expected);
   });
 
   it('обмежує водний фактор і враховує різну морозостійкість культур', () => {
@@ -62,6 +62,6 @@ describe('модель росту й урожаю', () => {
     };
     const result = applyCropDay(field, { tMaxC: 20, tMinC: 10, rainMm: 0, et0Mm: 1 });
     expect(result.field.growth?.weedWindowMissed).toBe(true);
-    expect(yieldFactors(result.field, 20260301).weeds).toBe(0.75);
+    expect(yieldFactors(result.field).weeds).toBe(0.75);
   });
 });

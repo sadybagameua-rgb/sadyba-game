@@ -268,7 +268,7 @@ export function selectLoopStep(
     }
   } else if (id === 'GROW') {
     title = 'Посіви ростуть';
-    const factors = yieldFactors(field, state.seed);
+    const factors = yieldFactors(field);
     detail = `${crop.name} · ${field.progressPct.toFixed(1)} % · вода ${Math.round(factors.water * 100)} %`
       + ` · живлення ${Math.round(factors.nutrients * 100)} % · бур’яни ${Math.round(factors.weeds * 100)} %`;
     const phases = agronomy.phases.filter((phase) => phase.fromPct > field.progressPct);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCrop, getInput, getOperation } from '../data/catalog';
 import { assumptions } from './config';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg, soilSupply } from './agronomy';
-import { advanceV40Time, executeV40FieldOperation, executeV40Sale, executeV40SetupCommand } from './engineV40';
+import { executeV40FieldOperation, executeV40Sale, executeV40SetupCommand } from './engineV40';
 import { createInitialStateV40 } from './initialStateV40';
 import { anchorPrice } from './market';
 import { quoteOperation } from './operations';

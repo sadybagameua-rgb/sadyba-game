@@ -112,7 +112,7 @@ export function waterFactor(growth: CropGrowth, cropId: CropId): number {
   return Math.max(assumptions.waterYieldFloor, Math.min(1, 1 - getAgronomy(cropId).ky * (1 - ratio)));
 }
 
-export function yieldFactors(field: FieldV40, _seed: number): CycleReport['factors'] {
+export function yieldFactors(field: FieldV40): CycleReport['factors'] {
   if (!field.cropId || !field.growth) return { water: 1, nutrients: 1, weeds: 1, frost: 1, late: 1 };
   return {
     water: waterFactor(field.growth, field.cropId),
@@ -123,9 +123,9 @@ export function yieldFactors(field: FieldV40, _seed: number): CycleReport['facto
   };
 }
 
-export function expectedYieldT(field: FieldV40, seed: number): number {
+export function expectedYieldT(field: FieldV40): number {
   if (!field.cropId) return 0;
-  const factors = yieldFactors(field, seed);
+  const factors = yieldFactors(field);
   const reference = getAgronomy(field.cropId).referenceYieldTPerHa;
   return Number((field.areaHa * reference * Object.values(factors).reduce((product, factor) => product * factor, 1)).toFixed(3));
 }

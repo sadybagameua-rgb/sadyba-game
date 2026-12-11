@@ -18,6 +18,7 @@ export function emptyInputs(): Record<InputId, InputStock> {
 
 export function migrateToV40(old: WorldState): WorldStateV40 {
   const { field, activeTask, batches, schemaVersion: _version, ...rest } = old;
+  void _version;
   const growing = field.stage === 'SOWN' || field.stage === 'GROWING'
     || field.stage === 'READY' || field.stage === 'HARVESTING';
   let growth: CropGrowth | null = null;
@@ -76,6 +77,7 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
 
 export function projectV40ToV39(state: WorldStateV40): WorldState {
   const { fields, activeTasks, inputs: _inputs, cycleHistory: _cycleHistory, adviser: _adviser, batches, ...rest } = state;
+  void [_inputs, _cycleHistory, _adviser];
   const home = fields[0];
   if (!home) throw new Error('FIELD_NOT_FOUND');
   const { fieldId: _fieldId, oblastId: _oblastId, tenure, leaseUntilMinute: _leaseUntilMinute,

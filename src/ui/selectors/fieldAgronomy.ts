@@ -35,7 +35,7 @@ export function selectFieldAgronomy(state: WorldStateV40, fieldId: string): Fiel
     weeds: field.growth?.weedsControlled ? 1 : 1 - assumptions.weedYieldLossPct / 100,
     frost: field.growth ? 1 - field.growth.frostLossPct / 100 : 1,
   };
-  const expectedTons = expectedYieldT(field, state.seed);
+  const expectedTons = expectedYieldT(field);
   const phaseProgress = next ? Math.max(0, Math.min(100,
     (field.progressPct - phase.fromPct) / (next.fromPct - phase.fromPct) * 100)) : 100;
   const weeds: FieldAgronomyView['weeds'] = field.growth?.weedsControlled
