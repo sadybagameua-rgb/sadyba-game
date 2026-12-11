@@ -73,4 +73,35 @@ describe('міграція полів до v40', () => {
     expect(merged.adviser.seenTipIds).toContain('welcome');
     expect(merged.fields[0]?.tenure).toBe('LEASED');
   });
+
+  it('під час оновлення v39 зберігає ріст, оренду та події v40-задачі', () => {
+    const current = migrateToV40(createInitialState());
+    const home = current.fields[0]!;
+    home.cropId = 'C-08';
+    home.growth = {
+      sownAtMinute: 0, sumEtcMm: 18.2, sumEtaMm: 12.4, frostLossPct: 10, lateLossPct: 0,
+      weedsControlled: false, weedWindowMissed: false, lastPhaseIndex: 2,
+    };
+    home.tenure = 'LEASED';
+    home.leaseUntilMinute = 50_000;
+    current.activeTasks.push({
+      taskId: 'till-1', kind: 'TILL', targetFieldId: home.fieldId,
+      durationMinutes: 60, remainingMinutes: 45, executor: 'CONTRACTOR',
+    });
+    current.scheduledEvents.push({
+      eventId: 'EVENT-1-TASK-till-1', dueGameMinute: 45, priority: 1, sequence: 1,
+      kind: 'TASK_COMPLETION', taskId: 'till-1',
+    });
+    current.nextScheduledEventSequence = 2;
+
+    const changed = projectV40ToV39(current);
+    changed.balance.UAH -= 500;
+    const merged = mergeV39IntoV40(current, changed);
+
+    expect(merged.fields[0]).toMatchObject({
+      tenure: 'LEASED', leaseUntilMinute: 50_000, growth: home.growth,
+    });
+    expect(merged.activeTasks).toContainEqual(current.activeTasks[0]);
+    expect(merged.scheduledEvents).toContainEqual(current.scheduledEvents[1]);
+  });
 });

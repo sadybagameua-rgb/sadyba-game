@@ -93,25 +93,57 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
   const home = migrated.fields[0];
   const previousHome = previous.fields[0];
   if (!home || !previousHome) throw new Error('FIELD_NOT_FOUND');
+  const homeGrowth = home.cropId === previousHome.cropId ? previousHome.growth : home.growth;
   const fields = [
-    { ...home, cycle: previousHome.cycle, appliedNpk: previousHome.appliedNpk },
+    {
+      ...home,
+      tenure: previousHome.tenure,
+      leaseUntilMinute: previousHome.leaseUntilMinute,
+      npk: previousHome.npk,
+      tilled: previousHome.tilled,
+      growth: homeGrowth,
+      cycle: previousHome.cycle,
+      appliedNpk: previousHome.appliedNpk,
+    },
     ...migrated.fields.slice(1).map((field) =>
       previous.fields.find((item) => item.fieldId === field.fieldId) ?? field),
   ];
   const externalTasks = previous.activeTasks.filter((task) =>
     task.kind !== 'DELIVERY' && task.targetFieldId !== 'FIELD-01');
-  const homeTask = migrated.activeTasks.find((task) => task.kind !== 'DELIVERY');
+  const homeTask = migrated.activeTasks.find((task) => task.kind !== 'DELIVERY')
+    ?? previous.activeTasks.find((task) =>
+      task.kind !== 'DELIVERY' && task.targetFieldId === previousHome.fieldId
+      && (task.kind === 'TILL' || task.kind === 'FERTILIZE' || task.kind === 'SPRAY'));
   const delivery = updated.activeTask?.kind === 'DELIVERY'
     ? migrated.activeTasks.find((task) => task.kind === 'DELIVERY') : undefined;
+  const activeTasks = [
+    ...externalTasks.filter((task) =>
+      task.kind !== 'DELIVERY' && fields.some((field) => field.fieldId === task.targetFieldId)),
+    ...(homeTask ? [homeTask] : []),
+    ...(delivery ? [delivery] : []),
+  ];
+  const taskIds = new Set(activeTasks.map((task) => task.taskId));
+  const scheduledEvents = [
+    ...migrated.scheduledEvents.filter((event) =>
+      event.kind === 'DAILY_WORLD_UPDATE' || taskIds.has(event.taskId)),
+  ];
+  const scheduledEventIds = new Set(scheduledEvents.map((event) => event.eventId));
+  for (const event of previous.scheduledEvents) {
+    if (event.kind === 'TASK_COMPLETION' && taskIds.has(event.taskId)
+      && !scheduledEventIds.has(event.eventId)) {
+      scheduledEvents.push(event);
+      scheduledEventIds.add(event.eventId);
+    }
+  }
+  scheduledEvents.sort((a, b) =>
+    a.dueGameMinute - b.dueGameMinute || a.priority - b.priority || a.sequence - b.sequence);
   const cycleRefs = new Map(previous.batches.map((batch) => [batch.batchId, batch.cycleRef]));
   return {
     ...migrated,
     fields,
-    activeTasks: [
-      ...externalTasks.filter((task) => task.kind === 'DELIVERY' || fields.some((field) => field.fieldId === task.targetFieldId)),
-      ...(homeTask ? [homeTask] : []),
-      ...(delivery ? [delivery] : []),
-    ],
+    activeTasks,
+    scheduledEvents,
+    nextScheduledEventSequence: Math.max(migrated.nextScheduledEventSequence, previous.nextScheduledEventSequence),
     batches: migrated.batches.map((batch) => ({
       ...batch, cycleRef: cycleRefs.get(batch.batchId) ?? null,
     })),
