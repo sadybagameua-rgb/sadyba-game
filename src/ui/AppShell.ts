@@ -5,25 +5,19 @@ import { selectHudResources } from './selectors/hudResources';
 import { selectNewsTicker } from './selectors/newsTicker';
 import { APP_SECTIONS, getSectionFromHash } from './router';
 import { renderPolyaPanel, type PolyaPanelOptions } from './panels/polya/PolyaPanel';
-import { renderSectionStub } from './components/SectionStub';
-import { SECTION_STATUS, selectNavAttention, selectNavigation, selectSectionStub } from './selectors/navigation';
+import { selectNavigation } from './selectors/navigation';
 import { renderBadge } from './components';
 import { formatTemperature } from './selectors/weather';
 
-const sectionIcons: Record<(typeof APP_SECTIONS)[number]['id'], IconName> = {
+const sectionIcons: Record<import('./selectors/navigation').NavItemId, IconName> = {
   dvir: 'house',
+  mapa: 'map',
   polya: 'sprout',
-  tvaryny: 'paw',
-  roslyny: 'wheat',
   tekhnika: 'tractor',
   pratsivnyky: 'users',
-  komora: 'warehouse',
   bazar: 'store',
-  budivli: 'hammer',
-  rada: 'landmark',
-  meriia: 'shield',
-  dovidka: 'info',
-  mapa: 'map',
+  journal: 'news',
+  settings: 'settings',
 };
 
 export function renderAppShell(
@@ -36,6 +30,8 @@ export function renderAppShell(
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
   const latestNews = selectNewsTicker(state, 1)[0];
+  const navigation = selectNavigation(state, window.location.hash, { unreadJournal: 0 });
+  const navigationItems = [...navigation.primary, ...navigation.more];
   const gameContent = activeSection === 'dvir'
     ? gameScreen
     : activeSection === 'polya'
@@ -48,9 +44,8 @@ export function renderAppShell(
         ? '<main id="section-panel" data-section="pratsivnyky" aria-busy="true"><h1>Працівники</h1><p>Завантаження…</p></main>'
       : activeSection === 'bazar'
         ? '<main id="section-panel" data-section="bazar" aria-busy="true"><h1>Базар</h1><p>Завантаження…</p></main>'
-      : renderSectionStub(selectSectionStub(activeSection)!, SECTION_STATUS[activeSection]);
+      : gameScreen;
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
-  const attention = selectNavAttention(state);
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>
@@ -80,9 +75,10 @@ export function renderAppShell(
       </div>
       <nav class="bottom-nav" aria-label="Розділи гри">
         <div class="bottom-nav-track">
-          ${selectNavigation(window.location.hash).map(({ id, label, status, active, hint }) => `
-            <button type="button" class="nav-button${status === 'soon' ? ' is-soon' : ''}${active ? ' active' : ''}"
-              data-route="${id}" data-focus-key="route-${id}" data-section-status="${status}" aria-label="${label}"${hint ? ` title="${hint}"` : ''}${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span>${attention[id] ? `<span data-nav-attention="${id}" aria-label="Потрібна увага: ${attention[id]}">${renderBadge(String(attention[id]), 'nav-attention')}</span>` : ''}</button>
+          ${navigationItems.map(({ id, label, kind, active, attention }) => `
+            <button type="button" class="nav-button${active ? ' active' : ''}"
+              ${kind === 'route' ? `data-route="${id}"` : `data-action="${id === 'journal' ? 'open-journal' : 'open-settings'}"`}
+              data-focus-key="${kind === 'route' ? `route-${id}` : `${id}-open`}" aria-label="${label}"${active ? ' aria-current="page"' : ''}>${icon(sectionIcons[id], 22)}<span>${label}</span>${attention ? `<span data-nav-attention="${id}" aria-label="Потрібна увага: ${attention}">${renderBadge(String(attention), 'nav-attention')}</span>` : ''}</button>
           `).join('')}
         </div>
       </nav>

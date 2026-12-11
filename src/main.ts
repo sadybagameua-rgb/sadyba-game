@@ -16,7 +16,7 @@ import { formatGameDateTime, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { messageForCode } from './ui/messageForCode';
-import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
 import { selectActiveQuests } from './ui/selectors/activeQuests';
 import { selectFarmStatistics } from './ui/selectors/farmStatistics';
 import { selectNextGoal } from './ui/selectors/nextGoal';
@@ -964,7 +964,13 @@ const mobileQuality = window.matchMedia('(max-width: 760px)');
 mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
 });
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => {
+  const legacyRoute = resolveLegacyRoute(window.location.hash);
+  if (legacyRoute) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
+  }
+  render();
+});
 window.addEventListener('sadyba-install-change', () => { if (settingsOpen) render(); });
 if (startChoicePending) render();
 else startGame();
