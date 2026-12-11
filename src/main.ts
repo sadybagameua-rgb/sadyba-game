@@ -11,7 +11,7 @@ import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import {
-  advanceNonHomeFields, executeV40FieldOperation, executeV40SetupCommand,
+  advanceNonHomeFields, executeV40FieldOperation, executeV40Sale, executeV40SetupCommand,
 } from './core/engineV40';
 import { icon } from './ui/icons';
 import { renderSheet } from './ui/components/Sheet';
@@ -383,6 +383,7 @@ function executeAppCommand(command: Command | CommandV40) {
   if (command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL') {
     return executeV40SetupCommand(stateV40, command);
   }
+  if (command.commandType === 'SELL_BATCH') return executeV40Sale(stateV40, command);
   if (command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
     || command.commandType === 'SPRAY_FIELD') {
     return executeV40FieldOperation(stateV40, command);

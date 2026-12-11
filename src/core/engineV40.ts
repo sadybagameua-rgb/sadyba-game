@@ -6,8 +6,10 @@ import {
 } from './agronomy';
 import { quoteOperation } from './operations';
 import { getField } from './fields';
+import { executeCommand } from './engine';
 import { fieldRentUah } from './lease';
 import { marketPrice } from './market';
+import { mergeV39IntoV40, projectV40ToV39 } from './saveV40Migration';
 import { weatherForDate } from './weather';
 import type {
   CommandV40, FieldTaskV40, InputId, OperationId, WorldStateV40,
@@ -224,6 +226,25 @@ export function executeV40FieldOperation(
   const event = `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operation} на ${field.fieldId} · до ${dateForGameMinute(state.gameMinute + task.durationMinutes)}.`;
   recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: [event] };
+}
+
+export function executeV40Sale(
+  current: WorldStateV40,
+  command: Extract<CommandV40, { commandType: 'SELL_BATCH' }>,
+): CommandResultV40 {
+  const result = executeCommand(projectV40ToV39(current), command);
+  if (!result.ok) return rejectV40(current, result.code);
+  const state = mergeV39IntoV40(current, result.state);
+  const batch = current.batches.find((item) => item.batchId === command.payload.batchId);
+  if (batch?.cycleRef) {
+    const report = state.cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
+    const revenue = result.state.ledger.find((entry) => entry.key === command.commandKey)?.amount ?? 0;
+    if (report) {
+      report.soldTons = Number((report.soldTons + command.payload.quantityTons).toFixed(3));
+      report.revenueUah = Number((report.revenueUah + revenue).toFixed(2));
+    }
+  }
+  return { ok: true, code: result.code, state, events: result.events };
 }
 
 export function advanceNonHomeFields(
