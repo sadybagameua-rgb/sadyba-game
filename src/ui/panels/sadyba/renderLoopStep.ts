@@ -34,5 +34,5 @@ export function renderLoopStepCard(view: LoopStepView, selectedCropId: string): 
     ${cropPicker}
     ${renderButton({ className: 'primary-button goal-action', attributes: ` ${view.primary.attr}${disabled}`, content: escapeHtml(view.primary.label) })}
     ${secondary}${next}
-  `);
+  `, view.id);
 }

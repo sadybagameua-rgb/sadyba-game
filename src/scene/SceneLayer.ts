@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import type { Field } from '../core/types';
+import type { Field, FieldTaskV40 } from '../core/types';
 import { createFarmVisuals, type FarmVisuals } from './FarmScene';
 import { viewOffsetFor, type SceneViewInsets } from './viewOffset';
 import { readSceneCamera, writeSceneCamera } from './cameraState';
 
 export type SceneQuality = 'desktop' | 'mobile';
 export interface SceneState {
-  field: Field;
+  field: Pick<Field, 'cropId' | 'stage' | 'progressPct' | 'tilled'> & { fieldId: string };
   weather: 'CLEAR' | 'RAIN';
+  task?: Pick<FieldTaskV40, 'taskId' | 'kind'> | null;
+  harvestProgressPct?: number | null;
 }
 
 export class SceneLayer {
@@ -43,6 +45,7 @@ export class SceneLayer {
   private elevation = 0.48;
   private distance = 31;
   private viewInsets: SceneViewInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+  private dustTimer: number | null = null;
 
   mountOnce(canvas: HTMLCanvasElement): boolean {
     if (this.disposed) return false;
@@ -90,7 +93,7 @@ export class SceneLayer {
     this.visuals = createFarmVisuals();
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (this.state) this.visuals.update(this.state.field, this.state.weather, this.motion.matches);
+    if (this.state) this.visuals.update(this.state.field, this.state.weather, this.motion.matches, this.state.harvestProgressPct);
     this.motion.addEventListener('change', this.onMotionChange);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -112,14 +115,18 @@ export class SceneLayer {
 
   update(state: SceneState): void {
     if (this.disposed) return;
+    const previousTaskId = this.state?.task?.taskId;
     this.state = state;
-    this.visuals?.update(state.field, state.weather, this.motion?.matches);
+    if (state.task && state.task.taskId !== previousTaskId
+      && (state.task.kind === 'FERTILIZE' || state.task.kind === 'SPRAY')) this.showOperationDust();
+    this.visuals?.update(state.field, state.weather, this.motion?.matches, state.harvestProgressPct);
     this.invalidate();
   }
 
   setQuality(quality: SceneQuality): void {
     if (this.disposed || this.quality === quality) return;
     this.quality = quality;
+    if (quality === 'mobile') this.clearOperationDust();
     this.applyQuality();
     this.resize();
   }
@@ -136,6 +143,7 @@ export class SceneLayer {
   pause(): void {
     this.paused = true;
     this.cancelFrame();
+    this.clearOperationDust();
   }
 
   resume(): void {
@@ -170,6 +178,26 @@ export class SceneLayer {
     this.renderer?.dispose();
     this.visuals = null;
     this.renderer = null;
+  }
+
+  private showOperationDust(): void {
+    if (this.quality !== 'desktop' || this.motion?.matches) return;
+    const layer = this.canvas?.closest<HTMLElement>('#scene-layer');
+    if (!layer) return;
+    if (this.dustTimer !== null) window.clearTimeout(this.dustTimer);
+    layer.classList.remove('scene-operation-dust');
+    void layer.offsetWidth;
+    layer.classList.add('scene-operation-dust');
+    this.dustTimer = window.setTimeout(() => {
+      layer.classList.remove('scene-operation-dust');
+      this.dustTimer = null;
+    }, 750);
+  }
+
+  private clearOperationDust(): void {
+    if (this.dustTimer !== null) window.clearTimeout(this.dustTimer);
+    this.dustTimer = null;
+    this.canvas?.closest<HTMLElement>('#scene-layer')?.classList.remove('scene-operation-dust');
   }
 
   private releaseTarget(): void {
@@ -297,7 +325,8 @@ export class SceneLayer {
 
   private onMotionChange = (): void => {
     this.cancelFrame();
-    if (this.state) this.visuals?.update(this.state.field, this.state.weather, this.motion?.matches);
+    if (this.motion?.matches) this.clearOperationDust();
+    if (this.state) this.visuals?.update(this.state.field, this.state.weather, this.motion?.matches, this.state.harvestProgressPct);
     this.invalidate();
   };
 

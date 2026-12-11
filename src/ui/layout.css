@@ -16,6 +16,19 @@
   content: "";
   pointer-events: none;
 }
+#scene-layer.scene-operation-dust::before {
+  position: absolute;
+  z-index: 2;
+  inset: 30% 20% 5%;
+  background:
+    radial-gradient(circle at 42% 72%, rgb(226 198 142 / 70%) 0 2px, transparent 4px),
+    radial-gradient(circle at 55% 78%, rgb(226 198 142 / 55%) 0 3px, transparent 6px),
+    radial-gradient(circle at 63% 68%, rgb(226 198 142 / 60%) 0 2px, transparent 5px);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  animation: operation-dust 750ms ease-out both;
+}
 
 #scene-poster,
 #scene-canvas {
@@ -256,6 +269,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 .cash-delta:not(:empty) { animation: money-delta-rise 1.2s ease-out both; }
 .hud-chip [data-hud-datetime].is-new-day { animation: new-day-highlight 400ms ease-out both; }
 .sadyba-next-step { transition: opacity var(--motion-base) ease, transform var(--motion-base) ease; }
+.sadyba-next-step.is-step-changed { animation: step-change 280ms ease-out both; }
 .sadyba-step-dots span { transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease; }
 .cycle-summary .is-positive { color: var(--color-positive); }
 .cycle-summary .is-negative { color: var(--color-negative); }
@@ -272,6 +286,14 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 @keyframes profit-reveal {
   from { opacity: 0; transform: translateY(var(--space-s)); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes step-change {
+  from { opacity: 0.65; transform: translateY(var(--space-xxs)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes operation-dust {
+  20% { opacity: 0.75; }
+  to { opacity: 0; transform: translateY(-18px) scale(1.04); }
 }
 
 @media (min-width: 1024px) and (min-height: 501px) {
@@ -298,6 +320,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-sheet { transition: none; }
+  #scene-layer.scene-operation-dust::before { animation: none; display: none; }
   .cash-delta:not(:empty), .hud-chip [data-hud-datetime].is-new-day,
   .sadyba-next-step, .sadyba-step-dots span, .cycle-summary [data-profit-counter] { animation: none; transition: none; }
 }

@@ -141,7 +141,9 @@ function addVillage(scene: THREE.Object3D): void {
   box(scene, [45, 0.04, 2.6], [0, -0.07, -11.3], sceneColor('scene-color-road'));
 }
 
-function addField(scene: THREE.Object3D, field: Field): void {
+type SceneField = Pick<Field, 'cropId' | 'stage' | 'progressPct' | 'tilled'> & { fieldId: string };
+
+function addField(scene: THREE.Object3D, field: SceneField, harvestProgressPct: number | null): void {
   const { fieldWidth, fieldDepth, cropRows, plantsPerRow } = visualAssumptions;
   const surface = new THREE.Mesh(
     new THREE.PlaneGeometry(fieldWidth, fieldDepth),
@@ -169,7 +171,10 @@ function addField(scene: THREE.Object3D, field: Field): void {
   }
 
   if (!field.cropId || field.stage === 'FALLOW') return;
-  const height = field.stage === 'READY' ? 0.72 : 0.2 + (field.progressPct / 100) * 0.48;
+  const readyCropHeight = harvestProgressPct !== null
+    ? 0.72 * (1 - harvestProgressPct / 100)
+    : field.stage === 'READY' ? 0.72 : null;
+  const height = readyCropHeight ?? 0.2 + (field.progressPct / 100) * 0.48;
   const plantGeometry = new THREE.CylinderGeometry(0.028, 0.042, 1, 5);
   const plantMaterial = new THREE.MeshStandardMaterial({
     color: field.cropId === 'C-03' ? sceneColor('scene-color-barley-leaf') : sceneColor('scene-color-soybean-leaf'),
@@ -194,7 +199,7 @@ function addField(scene: THREE.Object3D, field: Field): void {
   plants.castShadow = true;
   scene.add(plants);
 
-  if (field.stage === 'READY') {
+  if (field.stage === 'READY' && harvestProgressPct === null) {
     const heads = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.075, 5, 4),
       new THREE.MeshStandardMaterial({ color: field.cropId === 'C-03' ? sceneColor('scene-color-barley-ready') : sceneColor('scene-color-soybean-ready'), roughness: 1 }),
@@ -244,7 +249,7 @@ function addWeather(scene: THREE.Object3D, weather: 'CLEAR' | 'RAIN'): THREE.Ins
 export interface FarmVisuals {
   scene: THREE.Scene;
   sun: THREE.DirectionalLight;
-  update: (field: Field, weather: 'CLEAR' | 'RAIN', reducedMotion?: boolean) => void;
+  update: (field: SceneField, weather: 'CLEAR' | 'RAIN', reducedMotion?: boolean, harvestProgressPct?: number | null) => void;
   dispose: () => void;
 }
 
@@ -300,12 +305,12 @@ export function createFarmVisuals(): FarmVisuals {
 
   return {
     scene, sun,
-    update: (field, weather, reducedMotion = false) => {
-      const key = `${field.cropId}:${field.stage}:${field.progressPct}:${field.tilled ?? false}`;
+    update: (field, weather, reducedMotion = false, harvestProgressPct = null) => {
+      const key = `${field.cropId}:${field.stage}:${field.progressPct}:${field.tilled ?? false}:${harvestProgressPct ?? ''}`;
       if (fieldKey !== key) {
         disposeObjects(fieldGroup);
         fieldGroup.clear();
-        addField(fieldGroup, field);
+        addField(fieldGroup, field, harvestProgressPct);
         fieldKey = key;
       }
       const raining = weather === 'RAIN';
@@ -325,7 +330,7 @@ export function createFarmVisuals(): FarmVisuals {
 
 export function mountFarmScene(
   canvas: HTMLCanvasElement,
-  field: Field,
+  field: SceneField,
   weather: 'CLEAR' | 'RAIN',
 ): FarmSceneHandle | null {
   const layer = new SceneLayer();

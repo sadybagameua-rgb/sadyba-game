@@ -101,6 +101,10 @@ let lastToastSaveError = '';
 let journalReturnFocusKey = 'journal-open';
 let settingsReturnFocusKey = 'settings-open';
 let lastRenderedCash = state.balance.UAH;
+let lastAnimatedCycleSummaryKey: string | null = null;
+let lastRenderedLoopStepId: string | null = null;
+let lastVisibleAdviserTipId: string | null = null;
+let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
@@ -350,7 +354,7 @@ function updateScene(): void {
   const quality = selectLayoutMode(window.innerWidth, window.innerHeight) === 'desktop' ? 'desktop' : 'mobile';
   const insets = isYard ? getSceneViewInsets(layerElement) : null;
   if (sceneLayer) {
-    sceneLayer.update(selectSceneModel(state));
+    sceneLayer.update(selectSceneModel(stateV40));
     sceneLayer.setQuality(quality);
     if (insets) sceneLayer.setViewInsets(insets);
     if (isYard && sadybaSheetState !== 'full') sceneLayer.resume();
@@ -365,7 +369,7 @@ function updateScene(): void {
     const layer = new Layer();
     layer.setQuality(quality);
     if (insets) layer.setViewInsets(insets);
-    layer.update(selectSceneModel(state));
+    layer.update(selectSceneModel(stateV40));
     if (!layer.mountOnce(canvas)) {
       layer.dispose();
       sceneFailed = true;
@@ -564,7 +568,7 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
     if (save) void persist();
   } else {
     notice = messageForCode(result.code);
-    enqueueToast({ kind: 'warning', text: notice, autoDismissMs: 5000 });
+    enqueueToast({ kind: 'warning', text: notice, autoDismissMs: 0 });
     void import('./ui/sound/sfx').then(({ playCue }) => playCue('error')).catch(() => undefined);
     if (save && state.gameMinute !== previousMinute) void persist();
   }
@@ -628,13 +632,18 @@ function render(): void {
   const loopFieldId = stateV40.fields.some((field) => field.fieldId === selectedFieldId)
     ? selectedFieldId ?? stateV40.fields[0]?.fieldId ?? 'FIELD-01'
     : stateV40.fields[0]?.fieldId ?? 'FIELD-01';
-  const adviserBubble = activeSection === 'dvir' && sadybaSheetState === 'peek'
-    ? renderAdviserBubble(selectAdviserTip(
+  const adviserTip = activeSection === 'dvir' && sadybaSheetState === 'peek'
+    ? selectAdviserTip(
       loopStateV40,
       selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed).id,
       selectedCropId,
-    ))
-    : '';
+    )
+    : null;
+  if (adviserTip && adviserTip.id !== lastVisibleAdviserTipId) {
+    lastVisibleAdviserTipId = adviserTip.id;
+    void import('./ui/sound/sfx').then(({ playCue }) => playCue('tip')).catch(() => undefined);
+  }
+  const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip) : '';
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   appRoot.innerHTML = renderAppShell(state, overlays
@@ -678,6 +687,42 @@ function render(): void {
     polyaSheetState,
     sectionSheetStates,
   });
+  const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
+  const renderedStepId = renderedStep?.dataset.loopStep ?? null;
+  if (renderedStep && renderedStepId && lastRenderedLoopStepId !== null
+    && renderedStepId !== lastRenderedLoopStepId) {
+    renderedStep.classList.add('is-step-changed');
+    window.setTimeout(() => renderedStep.classList.remove('is-step-changed'), 300);
+  }
+  lastRenderedLoopStepId = renderedStepId;
+  const profitCounter = appRoot.querySelector<HTMLElement>('[data-profit-counter]');
+  const summaryKey = cycleSummaryOpen
+    ? `${cycleSummaryOpen.fieldId}#${cycleSummaryOpen.cycleNo}`
+    : null;
+  if (profitCounter && summaryKey && lastAnimatedCycleSummaryKey !== summaryKey) {
+    lastAnimatedCycleSummaryKey = summaryKey;
+    const target = Number(profitCounter.dataset.profitCounter);
+    if (Number.isFinite(target)) {
+      const formatProfit = (value: number): string => `${Math.round(value).toLocaleString('uk-UA')} ₴`;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        profitCounter.textContent = formatProfit(target);
+      } else {
+        const start = performance.now();
+        profitCounter.textContent = formatProfit(0);
+        const animate = (now: number): void => {
+          if (!profitCounter.isConnected) return;
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            profitCounter.textContent = formatProfit(target);
+            return;
+          }
+          const progress = Math.min(1, (now - start) / 800);
+          profitCounter.textContent = formatProfit(target * progress);
+          if (progress < 1) window.requestAnimationFrame(animate);
+        };
+        window.requestAnimationFrame(animate);
+      }
+    }
+  }
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
   if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
@@ -707,7 +752,7 @@ function render(): void {
   const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
   if (journalContent) journalContent.scrollTop = journalScrollTop;
   const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
-  const cashDelta = appRoot.querySelector<HTMLElement>('[data-cash-delta]');
+  const cashDelta = appRoot.querySelector<HTMLElement>('[data-money-delta]');
   if (cashValue && state.balance.UAH !== lastRenderedCash) {
     const oldCash = lastRenderedCash;
     const newCash = state.balance.UAH;
@@ -731,7 +776,7 @@ function render(): void {
     }
     window.setTimeout(() => {
       if (cashDelta?.isConnected) cashDelta.textContent = '';
-    }, 800);
+    }, 1200);
     lastRenderedCash = newCash;
   }
   const navTrack = appRoot.querySelector<HTMLElement>('.app-nav-track');
@@ -1255,7 +1300,7 @@ function startGameTimer(): void {
   window.setInterval(() => {
     if (state.isPaused) return;
     const previousDate = state.calendarDate;
-    const previousActivity = selectSceneActivity(state);
+    const previousActivity = selectSceneActivity(stateV40);
     const previousMinute = state.gameMinute;
     if (!syncClock(Date.now())) {
       render();
@@ -1273,10 +1318,14 @@ function startGameTimer(): void {
     if (state.calendarDate !== previousDate) {
       hudDateTime?.classList.add('is-new-day');
       window.setTimeout(() => hudDateTime?.classList.remove('is-new-day'), 400);
-      void import('./ui/sound/sfx').then(({ playCue }) => playCue('day')).catch(() => undefined);
+      if (Date.now() - lastDayCueAt >= 60_000) {
+        lastDayCueAt = Date.now();
+        void import('./ui/sound/sfx').then(({ playCue }) => playCue('day')).catch(() => undefined);
+      }
     }
-    const activity = selectSceneActivity(state);
+    const activity = selectSceneActivity(stateV40);
     if (state.calendarDate !== previousDate || activity.stage !== previousActivity.stage
-      || activity.taskId !== previousActivity.taskId || activity.taskRemaining !== previousActivity.taskRemaining) render();
+      || activity.taskId !== previousActivity.taskId || activity.taskRemaining !== previousActivity.taskRemaining
+      || activity.harvestProgressPct !== previousActivity.harvestProgressPct) render();
   }, 1_000);
 }
