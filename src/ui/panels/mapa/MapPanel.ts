@@ -58,11 +58,13 @@ let hasInitialView = false;
 type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: string } | null };
 let pendingFieldsPanelState: FieldsPanelState | null = null;
 let mounted: {
+  panel: HTMLElement;
   svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void;
   openYard: () => void; zoomToOblast: (id: string) => void;
   hit: (world: Point, tolerancePx: number) => ReturnType<typeof pickMapObject>;
   openFieldCard: (fieldId: string) => void; openParcel: (parcelId: string) => void;
   closeFieldCard: () => void;
+  sync: (farmOpen: boolean, focusParcelId: string | null) => void;
 } | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let downOblastChip: string | null = null;
@@ -567,25 +569,32 @@ export function mountMapPanel(panel: HTMLElement, {
   onMapPrimaryAction?: (fieldId: string, action: LoopAction, cropId: 'C-03' | 'C-08') => void;
   onMapCue?: (cue: 'select' | 'alert') => void;
 }): void {
-  resizeObserver?.disconnect();
-  resizeObserver = null;
-  clearClickGuard();
-  if (hintTimer !== null) clearTimeout(hintTimer);
-  hintTimer = null;
   startId = startOblastId;
   getWorldState = getState;
   getWorldStateV40 = getStateV40 ?? null;
   openField = openFieldCallback ?? null;
   issueCommand = issue;
+  const parcelToFocus = farmOpen ? null : focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
+  if (mounted?.panel === panel) {
+    mounted.sync(Boolean(farmOpen), parcelToFocus);
+    return;
+  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  clearClickGuard();
+  if (hintTimer !== null) clearTimeout(hintTimer);
+  hintTimer = null;
   if (farmOpen) {
     displayedOblastId = null;
     selectedFieldId = null;
     mapObjectFieldId = null;
   }
-  const parcelToFocus = farmOpen ? null : focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
   const focusField = parcelToFocus
     ? selectFieldCatalog(getState()).find((field) => field.id === parcelToFocus)
     : undefined;
+  let currentFarmOpen = Boolean(farmOpen);
+  let currentFocusParcelId = focusField?.id ?? null;
+  let lastSyncedState = getWorldStateV40?.();
   if (focusField) {
     displayedOblastId = focusField.oblastId;
     selectedFieldId = focusField.id;
@@ -830,6 +839,11 @@ export function mountMapPanel(panel: HTMLElement, {
     if (displayedOblastId && !fieldsPanel) throw new Error('MAP_SHEET_MISSING_FIELDS');
     if (fieldsPanel) bindFieldControls(fieldsPanel);
   };
+  const refreshSelectedSheet = (): void => {
+    const previous = fieldsPanel ? captureFieldsPanel(fieldsPanel) : null;
+    renderSelectedSheet();
+    if (previous && fieldsPanel) restoreFieldsPanel(fieldsPanel, previous);
+  };
   const keepSelectedVisible = (): void => {
     if (!displayedOblastId) return;
     const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(displayedOblastId)}"]`);
@@ -872,6 +886,38 @@ export function mountMapPanel(panel: HTMLElement, {
     const bounds = region.getBBox();
     const anchor = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
     animateCamera(zoomAt(view, Math.max(1, 2 / view.zoom), anchor));
+  };
+  const sync = (nextFarmOpen: boolean, nextFocusParcelId: string | null): void => {
+    const state = getWorldStateV40?.();
+    const stateChanged = state !== lastSyncedState;
+    const routeChanged = nextFarmOpen !== currentFarmOpen;
+    const focusChanged = nextFocusParcelId !== currentFocusParcelId;
+    if (!stateChanged && !routeChanged && !focusChanged) return;
+    lastSyncedState = state;
+    currentFarmOpen = nextFarmOpen;
+    currentFocusParcelId = nextFocusParcelId;
+    if (routeChanged && nextFarmOpen) {
+      displayedOblastId = null;
+      selectedFieldId = null;
+      mapObjectFieldId = null;
+      pendingParcelAction = null;
+    }
+    if (focusChanged && nextFocusParcelId) {
+      const worldState = getWorldState?.();
+      if (!worldState) throw new Error('MAP_WORLD_STATE_MISSING');
+      const field = selectFieldCatalog(worldState).find((item) => item.id === nextFocusParcelId);
+      if (field) {
+        displayedOblastId = field.oblastId;
+        selectedFieldId = field.id;
+        sessionStorage.removeItem('sadyba.ui.focusParcelId');
+      }
+    }
+    selectedId = displayedOblastId;
+    refreshSelectedSheet();
+    refreshOwnedLayers();
+    keepSelectedVisible();
+    updateView();
+    renderObjectCard();
   };
   renderSelectedSheet();
   if (pendingFieldsPanelState && fieldsPanel) {
@@ -960,7 +1006,10 @@ export function mountMapPanel(panel: HTMLElement, {
     const scale = pixelsPerMapUnit(svg);
     return pickMapObject(mapHitModel(getState(), state, scale), world, scale, tolerancePx);
   };
-  mounted = { svg, updateView, select, openYard, zoomToOblast, hit, openFieldCard, openParcel, closeFieldCard };
+  mounted = {
+    panel, svg, updateView, select, openYard, zoomToOblast, hit, openFieldCard, openParcel,
+    closeFieldCard, sync,
+  };
   const initialStateV40 = getWorldStateV40?.();
   if (initialStateV40) checkMapBadges(initialStateV40);
   panel.addEventListener('click', (event) => {

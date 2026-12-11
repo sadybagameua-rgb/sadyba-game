@@ -86,7 +86,11 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       ${weather.kind === 'RAIN' ? '☂' : weather.kind === 'SNOW' ? '❄' : '☀'} ${Math.round(weather.tMaxC)}° / ${Math.round(weather.tMinC)}° · ${weather.rainMm} мм
     </text>
   </g>` : '';
-  const weatherStrokes = weather && focusedOblastId && typeof window !== 'undefined' && window.innerWidth >= 1024
+  const reducedMotion = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const weatherStrokes = weather && focusedOblastId && !reducedMotion
+    && typeof window !== 'undefined' && window.innerWidth >= 1024
     ? Array.from({ length: 40 }, (_, index) => {
       const { minX, minY, maxX, maxY } = weather.bounds;
       const x = minX + ((index * 37) % 97) / 97 * (maxX - minX);

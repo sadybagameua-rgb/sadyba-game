@@ -601,6 +601,8 @@ function render(): void {
   const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip) : '';
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
+  const preservedMapPanel = activeSection === 'mapa'
+    ? appRoot.querySelector<HTMLElement>('#mapa-panel') : null;
   appRoot.innerHTML = renderAppShell(state, overlays
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
@@ -642,6 +644,11 @@ function render(): void {
     polyaSheetState,
     sectionSheetStates,
   });
+  if (preservedMapPanel) {
+    const placeholder = appRoot.querySelector<HTMLElement>('#mapa-panel');
+    if (!placeholder) throw new Error('MAP_PANEL_PLACEHOLDER_MISSING');
+    placeholder.replaceWith(preservedMapPanel);
+  }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
   const renderedStepId = renderedStep?.dataset.loopStep ?? null;
   if (renderedStep && renderedStepId && lastRenderedLoopStepId !== null
