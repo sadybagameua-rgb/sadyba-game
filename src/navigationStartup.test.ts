@@ -50,7 +50,8 @@ describe('навігація v3 та налаштування', () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
-      await page.goto(`${url}#/dvir`);
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       const visibleRoutes = await page.locator('.app-nav [data-route]').evaluateAll((items) =>
         items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-route')));
       expect(visibleRoutes).toEqual(['mapa', 'dvir', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
