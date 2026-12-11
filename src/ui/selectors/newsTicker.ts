@@ -25,12 +25,12 @@ export function formatEventMessage(text: string): string {
     if (label) return `${label} завершено.`;
   }
   return text
-    .replace(/\bПоле FIELD-01\b/g, 'Стартове поле')
+    .replace(/Поле FIELD-01\b/g, 'Стартове поле')
     .replace(/\bFIELD-01\b/g, 'стартове поле')
     .replace(/\bFIELD-[A-Za-z0-9-]+\b/g, 'поле')
+    .replace(/\bBATCH-[A-Za-z0-9-]+\b/g, 'урожаю')
     .replace(/\bC-03\b/g, 'ярий ячмінь')
     .replace(/\bC-08\b/g, 'сою')
-    .replace(/\bBATCH-[A-Za-z0-9-]+\b/g, 'урожаю')
     .replace(/\b(?:SKU|FERT)-[A-Z0-9-]+\b/g, 'матеріал');
 }
 
