@@ -516,7 +516,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     field.npk = soilSupply(state.seed, field.fieldId);
     field.soilAnalyzed = true;
     field.stage = 'FALLOW';
-    event = `Аналіз ґрунту: N ${field.npk.n} · P ${field.npk.p} · K ${field.npk.k} кг/га.`;
+    event = `Аналіз ґрунту: N ${field.npk.n} · P ${field.npk.p} · K ${field.npk.k} кг/га. План добрив оновлено.`;
   } else if (task.kind === 'TILL') {
     field.tilled = true;
     event = `Поле ${field.fieldId} культивовано.`;

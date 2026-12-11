@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
+import { soilSupply } from './agronomy';
 import { createInitialStateV40 } from './initialStateV40';
 import {
   advanceNonHomeFields, consumeInput, executeV40FieldOperation, executeV40ParcelCommand, executeV40SetupCommand,
@@ -104,6 +105,29 @@ describe('команди господарства v40', () => {
       kind: 'TASK_COMPLETION',
       dueGameMinute: assumptions.soilSamplingDurationGameMinutes,
     }));
+  });
+
+  it('показує оновлений запас ґрунту після завершення аналізу', () => {
+    let state = createInitialStateV40(20260301, 'UA-32');
+    const rent = executeV40SetupCommand(state, {
+      commandKey: 'rent-soil-complete', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+    state = rent.state;
+    const analysis = executeV40SetupCommand(state, {
+      commandKey: 'soil-complete', commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: 0,
+    });
+    const completed = advanceNonHomeFields(
+      { ...analysis.state, gameMinute: assumptions.soilSamplingDurationGameMinutes },
+      0,
+      assumptions.soilSamplingDurationGameMinutes,
+      new Set(),
+      analysis.state,
+    );
+
+    expect(completed.fields[0]?.npk).toEqual(soilSupply(state.seed, 'FIELD-01'));
+    expect(completed.eventLog.some((entry) => entry.includes('План добрив оновлено.'))).toBe(true);
   });
 
   it('відхиляє закупівлю, яка не відповідає кратності паковання', () => {
