@@ -70,6 +70,10 @@ export function moisturePctFromWater(waterMm: number): number {
 }
 
 export function applyDailyWater(waterMm: number, day: WeatherDay): number {
-  return Number(Math.max(0, Math.min(assumptions.soilWaterCapacityMm,
-    waterMm + day.rainMm - day.et0Mm * assumptions.soilEvaporationFractionOfEt0)).toFixed(2));
+  const capacity = assumptions.soilWaterCapacityMm;
+  const afterRainAndEvaporation = Math.max(0, Math.min(capacity,
+    waterMm + day.rainMm - day.et0Mm * assumptions.soilEvaporationFractionOfEt0));
+  const fieldCapacity = capacity * assumptions.soilFieldCapacityFraction;
+  const drainage = Math.max(0, afterRainAndEvaporation - fieldCapacity) * assumptions.soilDrainageFractionPerDay;
+  return Number((afterRainAndEvaporation - drainage).toFixed(2));
 }

@@ -84,6 +84,9 @@ export const assumptions = {
   rainBlockMm: 1,
   // ASSUMPTION: ємність шару ґрунту 0–0,6 м.
   soilWaterCapacityMm: 150,
+  // ASSUMPTION: гравітаційне дренування відводить надлишок понад 75 % польової ємності.
+  soilFieldCapacityFraction: 0.75,
+  soilDrainageFractionPerDay: 0.1,
   // ASSUMPTION: фактичне випаровування дорівнює половині ET0.
   soilEvaporationFractionOfEt0: 0.5,
   // ASSUMPTION: параметри настрою, очікувань і строків відповідей — баланс ігрової моделі.

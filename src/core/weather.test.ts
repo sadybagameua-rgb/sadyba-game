@@ -28,7 +28,20 @@ describe('погода за областями', () => {
   });
 
   it('обмежує водний баланс ємністю та нулем', () => {
-    expect(applyDailyWater(149, { tMaxC: 20, tMinC: 10, rainMm: 20, et0Mm: 2 })).toBe(150);
+    expect(applyDailyWater(149, { tMaxC: 20, tMinC: 10, rainMm: 20, et0Mm: 2 })).toBe(146.25);
     expect(applyDailyWater(0, { tMaxC: 20, tMinC: 10, rainMm: 0, et0Mm: 10 })).toBe(0);
+  });
+
+  it('відводить зимовий надлишок, щоб у другому весняному вікні лишались дні для сівби', () => {
+    let water = 48;
+    let availableSowingDays = 0;
+    for (let offset = 1; offset <= 415; offset++) {
+      const date = new Date(Date.UTC(2026, 2, 1 + offset)).toISOString().slice(0, 10);
+      const day = weatherForDate(42, 'UA-32', date);
+      water = applyDailyWater(water, day);
+      if (date >= '2027-03-05' && date <= '2027-04-20' && !isRainBlocked(day)
+        && moisturePctFromWater(water) <= 85) availableSowingDays++;
+    }
+    expect(availableSowingDays).toBeGreaterThan(0);
   });
 });
