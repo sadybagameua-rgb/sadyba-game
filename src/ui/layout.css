@@ -144,7 +144,9 @@
 .panel-host > * { pointer-events: auto; }
 .map-next-step { position: absolute; left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 43vh; overflow: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
 .map-next-step .sadyba-next-step { max-height: calc(43vh - 2 * var(--space-m) - 2px); overflow-y: auto; overscroll-behavior: contain; }
-.app-shell:has(#mapa-sheet) .map-next-step { display: none; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { max-height: 44px; padding-block: var(--space-xs); overflow: hidden; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step { display: flex; align-items: center; overflow: hidden; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3) { display: none; }
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);
@@ -227,6 +229,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
+  .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { display: none; }
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .map-next-step { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-height: 55vh; }
   .map-next-step .sadyba-next-step { max-height: calc(55vh - 2 * var(--space-m) - 2px); }

@@ -414,7 +414,7 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue,
+  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect,
 }: {
   startOblastId: string;
   getState: () => WorldState;
@@ -422,6 +422,8 @@ export function mountMapPanel(panel: HTMLElement, {
   openField?: (fieldId: string) => void;
   focusParcelId?: string | null;
   issue: (command: Command) => boolean;
+  farmOpen?: boolean;
+  onMapSelect?: () => void;
 }): void {
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -433,7 +435,11 @@ export function mountMapPanel(panel: HTMLElement, {
   getWorldStateV40 = getStateV40 ?? null;
   openField = openFieldCallback ?? null;
   issueCommand = issue;
-  const parcelToFocus = focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
+  if (farmOpen) {
+    displayedOblastId = null;
+    selectedFieldId = null;
+  }
+  const parcelToFocus = farmOpen ? null : focusParcelId ?? sessionStorage.getItem('sadyba.ui.focusParcelId');
   const focusField = parcelToFocus
     ? selectFieldCatalog(getState()).find((field) => field.id === parcelToFocus)
     : undefined;
@@ -562,6 +568,7 @@ export function mountMapPanel(panel: HTMLElement, {
     updateLabels();
     keepSelectedVisible();
     updateView();
+    onMapSelect?.();
   };
   const closeSheet = (): void => {
     if (!displayedOblastId) return;

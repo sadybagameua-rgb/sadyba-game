@@ -4,7 +4,7 @@ import type { FieldCropId } from '../../fieldConstants';
 import type { LoopStepView } from '../../selectors/loopStep';
 import { selectInputStorage } from '../../selectors/inputStorage';
 
-export function bindSadybaPanel(options: {
+export function bindHospodarstvoPanel(options: {
   root: HTMLElement;
   state: WorldState;
   loopStep: LoopStepView;

@@ -26,15 +26,6 @@
     width: min(420px, calc(54vw - var(--nav-rail-width) - var(--safe-left)));
   }
 }
-.panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="peek"] .sheet-body {
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-m);
-}
-.panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="peek"] .sadyba-next-step {
-  max-height: 100%;
-  overflow-y: auto;
-}
 .sadyba-next-step .goal-action,
 .sadyba-next-step .goal-secondary {
   min-width: 44px;

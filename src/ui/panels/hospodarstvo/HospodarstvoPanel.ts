@@ -9,14 +9,13 @@ import { renderAnimals } from './renderAnimals';
 import { renderDevelopment } from './renderDevelopment';
 import { renderProcessing } from './renderProcessing';
 import { renderSadybaOverview } from './renderSadybaOverview';
-import { renderSadybaPeek } from './renderSadybaPeek';
 import { renderStorage } from './renderStorage';
 
-export function renderSadybaPanel(
+export function renderHospodarstvoPanel(
   state: WorldState,
   tab: HospodarstvoTab,
   selectedCropId: FieldCropId,
-  sheetState: 'peek' | 'half' | 'full',
+  sheetState: 'half' | 'full',
   stateV40?: WorldStateV40,
   cropChoiceConfirmed = false,
   selectedFieldId?: string | null,
@@ -26,7 +25,7 @@ export function renderSadybaPanel(
     ? selectedFieldId
     : activeStateV40.fields[0]?.fieldId ?? 'FIELD-01';
   const overview = selectSadybaOverview(state, selectedCropId, activeStateV40, cropChoiceConfirmed, activeFieldId);
-  const tabs = sheetState === 'peek' ? '' : renderSegmented({
+  const tabs = renderSegmented({
     label: 'Підвкладки господарства',
     dataAttr: 'data-sadyba-tab',
     items: HOSPODARSTVO_TABS.map((item) => ({
@@ -36,9 +35,7 @@ export function renderSadybaPanel(
       active: item.id === tab,
     })),
   });
-  const content = sheetState === 'peek'
-    ? renderSadybaPeek(overview.loopStep, selectedCropId)
-    : tab === 'oglyad'
+  const content = tab === 'oglyad'
       ? renderSadybaOverview(overview)
       : tab === 'sklad'
         ? renderStorage(
@@ -58,6 +55,6 @@ export function renderSadybaPanel(
     size: 'narrow',
     tabs,
     content,
-    closable: false,
+    closable: true,
   });
 }

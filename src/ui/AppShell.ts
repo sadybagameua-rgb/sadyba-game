@@ -14,8 +14,8 @@ import { selectNavigation } from './selectors/navigation';
 import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
 import { escapeHtml } from './html';
-import { renderSadybaPanel } from './panels/sadyba/SadybaPanel';
-import { renderSadybaPeek } from './panels/sadyba/renderSadybaPeek';
+import { renderHospodarstvoPanel } from './panels/hospodarstvo/HospodarstvoPanel';
+import { renderSadybaPeek } from './panels/hospodarstvo/renderSadybaPeek';
 import { selectSadybaOverview } from './selectors/sadyba';
 import type { FieldCropId } from './fieldConstants';
 
@@ -61,7 +61,7 @@ export function renderAppShell(
     const cropId = notifications.selectedCropId ?? 'C-03';
     sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      sheets += renderSadybaPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
+      sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
     }
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId, stateV40);

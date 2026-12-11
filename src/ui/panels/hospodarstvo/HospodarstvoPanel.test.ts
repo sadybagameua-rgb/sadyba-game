@@ -3,15 +3,15 @@ import { createInitialState } from '../../../core/initialState';
 import { createInitialStateV40 } from '../../../core/initialStateV40';
 import { makeWorker } from '../../../testUtils/workerFixture';
 import { selectAnimals, selectDevelopment, selectProcessing, selectStorage } from '../../selectors/sadyba';
-import { renderSadybaPanel } from './SadybaPanel';
+import { renderHospodarstvoPanel } from './HospodarstvoPanel';
 import { renderAnimals } from './renderAnimals';
 import { renderDevelopment } from './renderDevelopment';
 import { renderProcessing } from './renderProcessing';
 import { renderStorage } from './renderStorage';
 
-describe('панель «Садиба»', () => {
+describe('шухляда «Господарство»', () => {
   it('показує план вводів і кнопки закупівлі на складі', () => {
-    const html = renderSadybaPanel(createInitialState(), 'sklad', 'C-08', 'half', createInitialStateV40());
+    const html = renderHospodarstvoPanel(createInitialState(), 'sklad', 'C-08', 'half', createInitialStateV40());
 
     expect(html).toContain('Насіння, добрива, засоби захисту');
     expect(html).toContain('data-buy-input="SKU-05"');
@@ -19,26 +19,26 @@ describe('панель «Садиба»', () => {
     expect(html).not.toMatch(/ASSUMPTION|crops\.json|seedPriceUahPerTon/);
   });
 
-  it('у стані peek показує одну дію цілі та дванадцять індикаторів кроку', () => {
-    const html = renderSadybaPanel(createInitialState(), 'oglyad', 'C-03', 'peek');
-
-    expect(html.match(/data-action="goal"/g)).toHaveLength(1);
-    expect(html.match(/class="is-complete"/g) ?? []).toHaveLength(1);
-    const dots = html.match(/<div class="sadyba-step-dots"[^>]*>([\s\S]*?)<\/div>/);
-    expect(dots?.[1]?.match(/<span\b/g) ?? []).toHaveLength(12);
-    expect(html).toContain('data-focus-key="goal-action"');
-    expect(html).not.toContain('Населення');
+  it('показує доступну шухляду без дублювання наступного кроку', () => {
+    for (const sheetState of ['half', 'full'] as const) {
+      const html = renderHospodarstvoPanel(createInitialState(), 'oglyad', 'C-03', sheetState);
+      expect(html).toContain(`data-sheet-state="${sheetState}"`);
+      expect(html).toContain('aria-labelledby="hospodarstvo-title"');
+      expect(html).toContain('data-sheet-close="hospodarstvo"');
+      expect(html).not.toContain('sadyba-goal-detail');
+      expect(html).not.toContain('data-action="goal"');
+    }
   });
 
   it('показує активну підвкладку й чотири реальні статистики в огляді', () => {
     const state = createInitialState();
-    const html = renderSadybaPanel(state, 'sklad', 'C-03', 'half');
+    const html = renderHospodarstvoPanel(state, 'sklad', 'C-03', 'half');
 
     expect(html).toContain('href="#/mapa/hospodarstvo/sklad" aria-current="page"');
     expect(html).toContain('data-buy-fuel=');
     expect(html).not.toContain('Населення');
 
-    const overview = renderSadybaPanel(state, 'oglyad', 'C-03', 'half');
+    const overview = renderHospodarstvoPanel(state, 'oglyad', 'C-03', 'half');
     expect(overview).toContain('Активні роботи');
     expect(overview).toContain('data-action="open-journal"');
     expect((overview.match(/class="stat-tile"/g) ?? []).length).toBe(4);

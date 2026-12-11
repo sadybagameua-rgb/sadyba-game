@@ -6,7 +6,7 @@ import {
 import type { CommandV40 } from '../../core/types';
 import { stateAtStep } from '../../testUtils/loopFixture';
 import { selectLoopStep, type LoopStepId } from './loopStep';
-import { renderLoopStepCard } from '../panels/sadyba/renderLoopStep';
+import { renderLoopStepCard } from '../panels/hospodarstvo/renderLoopStep';
 
 function executePrimary(state: ReturnType<typeof stateAtStep>['state'], command: CommandV40): boolean {
   if (command.commandType === 'BUY_INPUT' || command.commandType === 'RENT_FIELD'

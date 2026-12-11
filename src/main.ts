@@ -18,7 +18,7 @@ import { shouldShowStartScreen } from './ui/selectors/startOblasts';
 import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
 import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
-import { bindSadybaPanel } from './ui/panels/sadyba/bindSadybaPanel';
+import { bindHospodarstvoPanel } from './ui/panels/hospodarstvo/bindHospodarstvoPanel';
 import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
@@ -38,7 +38,7 @@ import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
 import './ui/panels/polya/polya.css';
-import './ui/panels/sadyba/sadyba.css';
+import './ui/panels/hospodarstvo/hospodarstvo.css';
 import './ui/panels/settings/settings.css';
 
 const SAVE_KEY = 'sadyba.save.v40';
@@ -317,6 +317,10 @@ function updateMap(): void {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
         getStateV40: () => stateV40,
+        farmOpen: window.location.hash.startsWith('#/mapa/hospodarstvo'),
+        onMapSelect: () => {
+          if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateToSection('mapa');
+        },
         focusParcelId: sessionStorage.getItem(FOCUS_PARCEL_KEY),
         openField: (fieldId) => {
           selectedFieldId = fieldId;
@@ -777,7 +781,7 @@ function render(): void {
     issue,
   });
 
-  bindSadybaPanel({
+  bindHospodarstvoPanel({
     root: appRoot.querySelector<HTMLElement>('.app-shell') ?? appRoot,
     state,
     stateV40,
@@ -935,6 +939,9 @@ function render(): void {
       }
       render();
     });
+    appRoot.querySelector<HTMLButtonElement>('[data-sheet-close="hospodarstvo"]')?.addEventListener('click', () => {
+      navigateToSection('mapa');
+    });
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
@@ -1084,13 +1091,7 @@ document.addEventListener('keydown', (event) => {
       return;
     }
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      if (farmSheetState === 'full') {
-        farmSheetState = 'half';
-        focusAfterRenderKey = 'hospodarstvo-toggle';
-        render();
-      } else {
-        navigateToSection('mapa');
-      }
+      navigateToSection('mapa');
       return;
     }
   }

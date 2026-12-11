@@ -6,7 +6,6 @@ import type { SadybaOverviewView } from '../../selectors/sadyba';
 export function renderSadybaOverview(view: SadybaOverviewView): string {
   const tasks = view.activeTasks.filter((task) => task.kind === 'task' || task.kind === 'growth');
   return `<div class="sadyba-overview">
-    <section class="sadyba-goal-detail"><h3>${view.loopStep.title}</h3>${view.loopStep.detail ? `<p>${view.loopStep.detail}</p>` : ''}</section>
     <section aria-labelledby="sadyba-tasks-title"><h3 id="sadyba-tasks-title">Активні роботи</h3>
       ${tasks.map((task) => task.kind === 'task'
         ? `<article class="sadyba-task"><strong>${task.title}</strong><div role="progressbar" aria-label="Прогрес задачі" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${task.progressPct}"><span style="transform:scaleX(${task.progressPct / 100})"></span></div><time>${task.etaDateTime}</time></article>`
