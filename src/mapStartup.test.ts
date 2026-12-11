@@ -71,7 +71,7 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   let screen = await visibleRegionPoint(page, id);
   if (!screen && await page.locator('[data-sheet-close="mapa"]').count()) {
     await page.locator('[data-sheet-close="mapa"]').click();
-    await page.getByRole('button', { name: 'Уся мапа' }).click();
+    await page.getByRole('button', { name: 'Уся країна' }).click();
     screen = await visibleRegionPoint(page, id);
   }
   if (!screen) throw new Error(`MAP_REGION_NOT_VISIBLE:${id}`);
@@ -165,13 +165,13 @@ describe('інтерактивна мапа', () => {
       await page.mouse.wheel(0, -120);
       await page.keyboard.up('Control');
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(beforeWheel);
-      await page.getByRole('button', { name: 'Уся мапа' }).click();
+      await page.getByRole('button', { name: 'Уся країна' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(zoomedBox);
       await page.locator('[data-sheet-close="mapa"]').focus();
       await page.keyboard.press('Escape');
       await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(0);
       expect(await page.locator('[data-region][aria-pressed="true"]').count()).toBe(0);
-      await page.getByRole('button', { name: 'Уся мапа' }).click();
+      await page.getByRole('button', { name: 'Уся країна' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).toBe(initialBox);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally { await page.close(); }
@@ -343,7 +343,7 @@ describe('інтерактивна мапа', () => {
       });
       for (const id of ['UA-43', 'UA-40', 'UA-05']) {
         await page.locator('[data-sheet-close="mapa"]').click();
-        await page.getByRole('button', { name: 'Уся мапа' }).click();
+        await page.getByRole('button', { name: 'Уся країна' }).click();
         const sevastopol = regions.find((item) => item.id === 'UA-40')!;
         const centerX = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2;
         const centerY = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;

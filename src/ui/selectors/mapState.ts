@@ -21,6 +21,14 @@ export interface MapStateModel {
   yard: ReturnType<typeof selectYardPin>;
 }
 export type MapLod = 'COUNTRY' | 'OBLAST' | 'FARM';
+export interface MapLayerSelection {
+  lod: MapLod;
+  oblastChips: MapOblastState[];
+  fields: MapStateModel['fields'];
+  contourFields: MapStateModel['fields'];
+  showCatalogParcels: boolean;
+  maxContours: number;
+}
 
 interface CachedFieldVisual {
   signature: string;
@@ -31,6 +39,19 @@ const fieldVisualCache = new WeakMap<WorldStateV40, Map<string, CachedFieldVisua
 export function selectMapLod(zoom: number, focusedOblastId: string | null): MapLod {
   if (zoom >= visualAssumptions.mapLodFarmZoom) return 'FARM';
   return zoom >= visualAssumptions.mapLodOblastZoom || focusedOblastId ? 'OBLAST' : 'COUNTRY';
+}
+
+export function selectMapLayers(model: MapStateModel, lod: MapLod, focusedOblastId: string | null): MapLayerSelection {
+  const fields = lod === 'COUNTRY' ? [] : model.fields.filter((field) => !focusedOblastId || field.oblastId === focusedOblastId);
+  const maxContours = lod === 'FARM' ? 200 : 0;
+  return {
+    lod,
+    oblastChips: lod === 'COUNTRY' ? model.oblasts : [],
+    fields,
+    contourFields: fields.slice(0, maxContours),
+    showCatalogParcels: lod !== 'COUNTRY',
+    maxContours,
+  };
 }
 
 export function selectMapTint(date: string, minuteOfDay: number): MapTint {

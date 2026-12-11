@@ -46,7 +46,7 @@ describe('мапа України', () => {
     expect(selected).toContain('data-sheet="mapa"');
     expect(selected).toContain('Стартова область');
     expect(selected).toContain('data-map-legend-toggle');
-    expect(selected).toContain('aria-label="Уся мапа"');
+    expect(selected).toContain('aria-label="Уся країна"');
   });
 
   it('показує доступний пін і лічильник причин уваги', () => {

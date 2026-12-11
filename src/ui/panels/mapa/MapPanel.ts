@@ -12,6 +12,9 @@ import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, sel
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
 import { selectYardPin } from '../../selectors/yardPin';
+import { selectMapLayers, selectMapLod, selectMapState } from '../../selectors/mapState';
+import { weatherForDate, weatherKind } from '../../../core/weather';
+import { fieldTemplates } from '../../../data/fields/schema';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { WorldStateV40 } from '../../../core/types';
@@ -48,8 +51,12 @@ const MAP_HINT_KEY = 'sadyba.ui.mapHintSeen';
 let hasInitialView = false;
 type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: string } | null };
 let pendingFieldsPanelState: FieldsPanelState | null = null;
-let mounted: { svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void; openYard: () => void } | null = null;
+let mounted: {
+  svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void;
+  openYard: () => void; zoomToOblast: (id: string) => void;
+} | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
+let downOblastChip: string | null = null;
 
 function suppressClickOutsideMap(event: MouseEvent): void {
   if (event.detail === 0) return;
@@ -121,6 +128,7 @@ function finishPointer(event: PointerEvent): void {
       const world = screenToWorld(view, rect, point.x, point.y);
       guardNextClick();
       if (downOnYard) active.openYard();
+      else if (downOblastChip) active.zoomToOblast(downOblastChip);
       else active.select(pickRegion(map.regions, world.x, world.y, 22, pixelsPerMapUnit(active.svg)));
       active.svg.focus({ preventScroll: true });
     }
@@ -132,6 +140,7 @@ function finishPointer(event: PointerEvent): void {
   if (down) dragged = true;
   else {
     downOnYard = false;
+    downOblastChip = null;
     downRect = null;
     window.removeEventListener('pointermove', movePointer);
     window.removeEventListener('pointerup', finishPointer);
@@ -291,7 +300,58 @@ function renderMarkerLayers(state: WorldState | undefined, startOblastId: string
     const d = markerPath(markers, radius, mode);
     return d ? `<path data-field-mode="${mode}" d="${d}"/>` : '';
   }).join('');
-  return `<g class="mapa-fields" aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
+  return `<g class="mapa-fields" data-map-catalog aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
+}
+
+function renderOwnedMapLayers(state: WorldStateV40 | undefined, focusedOblastId: string | null): string {
+  if (!state) return '';
+  const model = selectMapState(state);
+  const catalog = selectFieldCatalog({ catalog: state.catalog });
+  const chips = selectMapLayers(model, 'COUNTRY', focusedOblastId).oblastChips.map((oblast) => {
+    const region = map.regions.find((entry) => entry.id === oblast.oblastId);
+    if (!region) return '';
+    const [x, y] = region.label;
+    const warning = oblast.problems > 0 ? ' · !' : '';
+    const weather = oblast.weather.kind === 'RAIN' ? '☂' : oblast.weather.kind === 'SNOW' ? '❄' : '☀';
+    const label = `${oblast.name}: ${oblast.fieldCount} ${oblast.fieldCount === 1 ? 'поле' : 'полів'} · ${oblast.actions} дії${warning} · ${weather} ${formatTemperature(oblast.weather.tMaxC)}`;
+    return `<g class="mapa-oblast-chip" data-map-oblast-chip="${escapeHtml(oblast.oblastId)}" data-map-overlay-x="${x}" data-map-overlay-y="${y + 22}" role="button" tabindex="0" aria-label="${escapeHtml(label)}">
+      <rect x="-72" y="-13" width="144" height="26" rx="8"/><text text-anchor="middle" y="4">${oblast.fieldCount} пол. · ${oblast.actions} дії${warning} · ${weather} ${formatTemperature(oblast.weather.tMaxC)}</text>
+    </g>`;
+  }).join('');
+  const layers = selectMapLayers(model, 'FARM', focusedOblastId);
+  const contourIds = new Set(layers.contourFields.map((field) => field.fieldId));
+  const fieldMarkers = layers.fields.map((field) => {
+    const parcel = catalog.find((item) => item.id === field.fieldId);
+    if (!parcel) return '';
+    const [x, y] = map.project(parcel.anchor);
+    const badge = field.badge === 'PROBLEM' ? '!' : field.badge === 'READY' ? '✓'
+      : field.badge === 'WORKING' ? '◷' : field.badge === 'ACTION' ? '•' : '';
+    const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
+    if (!shape) throw new Error(`MAP_FIELD_SHAPE_MISSING:${parcel.shapeTemplateId}`);
+    const size = Math.sqrt(parcel.areaHa);
+    const outline = shape.points.map(([pointX, pointY], index) => {
+      const command = index === 0 ? 'M' : 'L';
+      return `${command}${pointX} ${pointY}`;
+    }).join('') + 'Z';
+    const contour = contourIds.has(field.fieldId)
+      ? `<path class="mapa-owned-field-shape" d="${outline}" transform="translate(${x} ${y}) rotate(${parcel.rotationDeg}) scale(${size * (parcel.mirror ? -1 : 1)} ${size})"/>`
+      : '';
+    return `<g class="mapa-owned-field" data-map-owned-field="${escapeHtml(field.fieldId)}" data-phase="${field.phase}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">
+      ${contour}<g data-map-overlay-x="${x}" data-map-overlay-y="${y}"><circle r="13"/><text text-anchor="middle" y="4">${badge || '·'}</text></g>
+    </g>`;
+  }).join('');
+  const weatherChip = focusedOblastId ? (() => {
+    const region = map.regions.find((entry) => entry.id === focusedOblastId);
+    if (!region) return '';
+    const day = weatherForDate(state.seed, focusedOblastId, state.calendarDate);
+    const kind = weatherKind(day);
+    const glyph = kind === 'RAIN' ? '☂' : kind === 'SNOW' ? '❄' : '☀';
+    const [x, y] = region.label;
+    return `<g class="mapa-weather-chip" data-map-overlay-x="${x}" data-map-overlay-y="${y + 22}" aria-label="Погода: ${formatTemperature(day.tMaxC)} / ${formatTemperature(day.tMinC)}, ${formatRain(day.rainMm)}">
+      <rect x="-68" y="-12" width="136" height="24" rx="8"/><text text-anchor="middle" y="4">${glyph} ${formatTemperature(day.tMaxC)} / ${formatTemperature(day.tMinC)} · ${formatRain(day.rainMm)}</text>
+    </g>`;
+  })() : '';
+  return `<g class="mapa-state-markers">${chips}${weatherChip}${fieldMarkers}</g>`;
 }
 
 function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
@@ -341,7 +401,7 @@ export function renderMapPanel(options: {
   const controls = [
     { action: 'zoom-in', label: 'Збільшити', content: '+' },
     { action: 'zoom-out', label: 'Зменшити', content: '−' },
-    { action: 'reset', label: 'Уся мапа', content: icon('map', 20) },
+    { action: 'reset', label: 'Уся країна', content: icon('map', 20) },
     { action: 'yard', label: 'Господарство', content: icon('house', 20) },
   ].map(({ action, label, content }) => renderButton({
     className: 'mapa-control mapa-map-control',
@@ -359,6 +419,7 @@ export function renderMapPanel(options: {
     <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа, H — господарство.</p>
     <svg class="mapa-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="Області України" aria-describedby="mapa-keyboard-help">
       ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
+      ${renderOwnedMapLayers(options.stateV40, selectedOblastId)}
       <g class="mapa-labels" aria-hidden="true">${labels}</g>${options.stateV40 ? renderYardPin(selectYardPin(options.stateV40)) : ''}
     </svg>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">${controls}
@@ -487,6 +548,7 @@ export function mountMapPanel(panel: HTMLElement, {
       fontPx, gapPx: 2, startOblastId: startId ?? undefined, selectedId,
     });
     svg.style.setProperty('--mapa-label-unit', String(1 / scale));
+    svg.dataset.mapLod = selectMapLod(view.zoom, displayedOblastId);
     svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) => {
       const position = visible.get(label.dataset.label ?? '');
       label.toggleAttribute('hidden', !position);
@@ -496,8 +558,18 @@ export function mountMapPanel(panel: HTMLElement, {
       }
     });
     updateFieldMarkers(svg, scale);
+    svg.querySelectorAll<SVGGElement>('[data-map-overlay-x]').forEach((overlay) => {
+      overlay.setAttribute('transform', `translate(${overlay.dataset.mapOverlayX} ${overlay.dataset.mapOverlayY}) scale(${1 / scale})`);
+    });
     const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
     if (yard) yard.setAttribute('transform', `translate(${yard.dataset.yardX} ${yard.dataset.yardY}) scale(${1 / scale})`);
+  };
+  const refreshOwnedLayers = (): void => {
+    const current = svg.querySelector<SVGGElement>('.mapa-state-markers');
+    const html = renderOwnedMapLayers(getWorldStateV40?.(), displayedOblastId);
+    if (current) current.outerHTML = html;
+    else if (html) svg.insertAdjacentHTML('beforeend', html);
+    updateLabels();
   };
   const updateView = (): void => {
     view = clampView(view);
@@ -510,6 +582,29 @@ export function mountMapPanel(panel: HTMLElement, {
   const stopCamera = (): void => {
     if (cameraFrame !== null) cancelAnimationFrame(cameraFrame);
     cameraFrame = null;
+  };
+  const animateCamera = (destination: MapView): void => {
+    stopCamera();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      view = destination;
+      updateView();
+      return;
+    }
+    const from = view;
+    const start = performance.now();
+    const animate = (now: number): void => {
+      if (!svg.isConnected) { cameraFrame = null; return; }
+      const progress = Math.min(1, (now - start) / 300);
+      const eased = 1 - (1 - progress) ** 3;
+      view = {
+        zoom: from.zoom + (destination.zoom - from.zoom) * eased,
+        cx: from.cx + (destination.cx - from.cx) * eased,
+        cy: from.cy + (destination.cy - from.cy) * eased,
+      };
+      updateView();
+      cameraFrame = progress < 1 ? requestAnimationFrame(animate) : null;
+    };
+    cameraFrame = requestAnimationFrame(animate);
   };
   const bindFieldControls = (root: HTMLElement): void => {
     root.querySelectorAll<HTMLButtonElement>('[data-field-sort]').forEach((button) =>
@@ -590,6 +685,7 @@ export function mountMapPanel(panel: HTMLElement, {
     panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
       element.setAttribute('aria-pressed', String(element.dataset.regionPick === id)));
     renderSelectedSheet();
+    refreshOwnedLayers();
     updateLabels();
     keepSelectedVisible();
     updateView();
@@ -601,12 +697,19 @@ export function mountMapPanel(panel: HTMLElement, {
     select(null);
     (region ?? svg).focus({ preventScroll: true });
   };
+  const zoomToOblast = (id: string): void => {
+    const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(id)}"]`);
+    if (!region) throw new Error(`MAP_REGION_UNKNOWN:${id}`);
+    select(id);
+    const bounds = region.getBBox();
+    const anchor = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    animateCamera(zoomAt(view, Math.max(1, 2 / view.zoom), anchor));
+  };
   renderSelectedSheet();
   if (pendingFieldsPanelState && fieldsPanel) {
     restoreFieldsPanel(fieldsPanel, pendingFieldsPanelState);
     pendingFieldsPanelState = null;
   }
-  updateView();
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       keepSelectedVisible();
@@ -678,7 +781,7 @@ export function mountMapPanel(panel: HTMLElement, {
   const openYard = (): void => {
     onOpenFarm?.();
   };
-  mounted = { svg, updateView, select, openYard };
+  mounted = { svg, updateView, select, openYard, zoomToOblast };
   const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
   yard?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -716,6 +819,17 @@ export function mountMapPanel(panel: HTMLElement, {
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
     });
+    panel.querySelectorAll<SVGGElement>('[data-map-oblast-chip]').forEach((chip) => {
+      chip.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          zoomToOblast(chip.dataset.mapOblastChip ?? '');
+        }
+      });
+      chip.addEventListener('click', (event) => {
+        if (event.detail === 0) zoomToOblast(chip.dataset.mapOblastChip ?? '');
+      });
+    });
     element.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
     });
@@ -736,6 +850,8 @@ export function mountMapPanel(panel: HTMLElement, {
     pointers.set(event.pointerId, point);
     if (pointers.size === 1) {
       downOnYard = event.target instanceof Element && Boolean(event.target.closest('[data-yard-pin]'));
+      downOblastChip = event.target instanceof Element
+        ? event.target.closest<SVGGElement>('[data-map-oblast-chip]')?.dataset.mapOblastChip ?? null : null;
       down = point;
       downRect = svg.getBoundingClientRect();
       gestureView = view;
@@ -773,6 +889,10 @@ export function mountMapPanel(panel: HTMLElement, {
     if (displayedOblastId) {
       const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(displayedOblastId)}"]`);
       if (region) view = ensureVisible(view, region.getBBox(), visibleWorldRect(svg, panel));
+    }
+    if (name === 'reset') {
+      select(null);
+      view = fullView(mapInsets(svg, panel));
     }
     updateView();
   };
