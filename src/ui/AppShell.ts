@@ -1,5 +1,5 @@
 import type { WorldState } from '../core/types';
-import { formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
+import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
 import { selectNewsTicker } from './selectors/newsTicker';
@@ -9,8 +9,10 @@ import { renderBadge } from './components/Badge';
 import { renderHudChip } from './components/HudChip';
 import { renderNavItem } from './components/NavItem';
 import { renderSheet } from './components/Sheet';
+import { renderStatTile } from './components/StatTile';
 import { selectNavigation } from './selectors/navigation';
-import { formatTemperature } from './selectors/weather';
+import { formatRain, formatTemperature } from './selectors/weather';
+import { selectHomeWeather } from './selectors/weather';
 
 export function renderAppShell(
   state: WorldState,
@@ -18,6 +20,7 @@ export function renderAppShell(
   overlays = '',
   selectedFieldId?: string | null,
   polyaOptions: PolyaPanelOptions = {},
+  hudExpanded = false,
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
   const resources = selectHudResources(state);
@@ -56,6 +59,7 @@ export function renderAppShell(
   }
 
   const dateTime = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+  const homeWeather = selectHomeWeather(state);
   const fullFuel = formatLiters(resources.fuel.capacityLiters);
   const moreTiles = navigation.more.map((item) => renderNavItem(item, 'tile')).join('');
   const moreSheet = `<div id="more-sheet" data-more-sheet hidden>${renderSheet({
@@ -67,12 +71,22 @@ export function renderAppShell(
   const hud = `
     <header class="app-hud" data-ui-chrome aria-label="Ігровий HUD">
       ${isDesktop ? `<a class="app-brand" href="#/dvir" aria-label="САДИБА">${icon('house', 22)}<span>САДИБА</span></a>` : ''}
-      <div class="hud-chip-row">
-        ${renderHudChip({ icon: 'clock', value: dateTime, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}
-        ${renderHudChip({ icon: 'coin', value: formatMoney(resources.cashUah), label: 'Каса', ariaLabel: `Каса: ${formatMoney(resources.cashUah)}`, priority: 1, valueDataAttribute: 'data-hud-money', extra: '<small class="cash-delta" data-cash-delta aria-hidden="true"></small>' })}
-        ${renderHudChip({ icon: resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', value: `${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}`, label: 'Погода', ariaLabel: `Погода: ${resources.weather.label}, ${formatTemperature(resources.weather.temperatureC)}`, priority: 2 })}
-        ${renderHudChip({ icon: 'fuel', value: `${formatLiters(resources.fuel.liters)} / ${fullFuel}`, label: 'Пальне', ariaLabel: `Пальне: ${formatLiters(resources.fuel.liters)} з ${fullFuel}`, priority: 3 })}
-        ${renderHudChip({ icon: 'wheat', value: formatTons(resources.grainTons), label: 'Зерно', ariaLabel: `Зерно: ${formatTons(resources.grainTons)}`, priority: 4 })}
+      <button type="button" class="hud-summary" data-action="toggle-hud" aria-expanded="${hudExpanded}" aria-controls="hud-details">
+        <div class="hud-chip-row">
+          ${renderHudChip({ icon: 'clock', value: resources.compact.date, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}
+          ${renderHudChip({ icon: 'coin', value: resources.compact.cash, label: 'Каса', ariaLabel: `Каса: ${formatMoney(resources.cashUah)}`, priority: 1, valueDataAttribute: 'data-hud-money', extra: '<small class="cash-delta" data-cash-delta aria-hidden="true"></small>' })}
+          ${renderHudChip({ icon: resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', value: `${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}`, label: 'Погода', ariaLabel: `Погода: ${resources.compact.weather}`, priority: 2 })}
+          ${renderHudChip({ icon: 'fuel', value: `${resources.compact.fuel} / ${formatCompactLiters(resources.fuel.capacityLiters)}`, label: 'Пальне', ariaLabel: `Пальне: ${formatLiters(resources.fuel.liters)} з ${fullFuel}`, priority: 3, extra: `<i class="hud-fuel-meter${resources.fuel.low ? ' is-low' : ''}" role="progressbar" aria-label="${resources.fuel.low ? 'Мало пального' : 'Запас пального'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i>` })}
+          ${renderHudChip({ icon: 'wheat', value: resources.compact.grain, label: 'Зерно', ariaLabel: `Зерно: ${formatTons(resources.grainTons)}`, priority: 4 })}
+        </div>
+      </button>
+      <div id="hud-details" class="hud-details" data-ui-chrome role="region" aria-label="Деталі господарства"${hudExpanded ? '' : ' hidden'}>
+        ${renderStatTile({ label: 'Дата', value: dateTime })}
+        ${renderStatTile({ label: 'Каса', value: formatMoney(resources.cashUah), hint: state.payrollArrearsUah > 0 ? `Борг із зарплати: ${formatMoney(state.payrollArrearsUah)}` : undefined })}
+        ${renderStatTile({ label: 'Пальне', value: `${formatLiters(resources.fuel.liters)} з ${fullFuel}` })}
+        ${renderStatTile({ label: 'Зерно на складі', value: formatTons(resources.grainTons) })}
+        ${renderStatTile({ label: 'Погода', value: `${homeWeather.label}, ${formatTemperature(homeWeather.tMaxC)} / ${formatTemperature(homeWeather.tMinC)}`, hint: `${formatRain(homeWeather.rainMm)} · ${homeWeather.normalLine}` })}
+        ${renderStatTile({ label: 'Прибуток за 30 діб', value: formatMoney(resources.profitLast30DaysUah) })}
       </div>
       <div class="hud-actions">
         ${!isDesktop ? fullScreenButton : ''}

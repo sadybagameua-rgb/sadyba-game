@@ -7,9 +7,11 @@ import { weatherKind } from '../../core/weather';
 describe('селектор ресурсів HUD', () => {
   it('читає касу, пальне, зерно, погоду й паузу без вигаданих значень', () => {
     const state = createInitialState();
-    expect(selectHudResources(state)).toEqual({
+    const initial = selectHudResources(state);
+    expect(initial).toMatchObject({
       cashUah: state.balance.UAH,
-      fuel: { liters: 0, capacityLiters: assumptions.fuelStoreCapacityLiters, fillPct: 0 },
+      cashNegative: false,
+      fuel: { liters: 0, capacityLiters: assumptions.fuelStoreCapacityLiters, fillPct: 0, low: true },
       grainTons: 0,
       weather: {
         kind: weatherKind(state.weatherDay),
@@ -17,7 +19,13 @@ describe('селектор ресурсів HUD', () => {
         temperatureC: Math.round(state.weatherDay.tMaxC),
       },
       isPaused: state.isPaused,
+      profitLast30DaysUah: 0,
     });
+    expect(initial.compact.date).toContain(' · ');
+    expect(initial.compact.cash).toContain('₴');
+    expect(initial.compact.fuel).toBe('0 л');
+    expect(initial.compact.grain).toBe('0 т');
+    expect(initial.compact.weather).toContain(initial.weather.label);
 
     state.fuelStockLiters = assumptions.fuelStoreCapacityLiters / 2;
     state.weatherDay = { ...state.weatherDay, rainMm: 2, tMinC: 5, tMaxC: 10 };
@@ -27,6 +35,7 @@ describe('селектор ресурсів HUD', () => {
     ];
     const resources = selectHudResources(state);
     expect(resources.fuel.fillPct).toBe(50);
+    expect(resources.fuel.low).toBe(false);
     expect(resources.grainTons).toBe(3.25);
     expect(resources.weather).toEqual({ kind: 'RAIN', label: 'Дощ', temperatureC: 10 });
   });

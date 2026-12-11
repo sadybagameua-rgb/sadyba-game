@@ -48,14 +48,24 @@
 
 .app-brand { display: none; align-items: center; gap: var(--space-s); color: var(--text); text-decoration: none; }
 .hud-chip-row { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: var(--hud-chip-gap); min-width: 0; overflow: hidden; }
+.hud-summary { display: flex; flex: 1; align-items: center; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.hud-summary:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 1px; }
 .hud-chip { display: inline-flex; align-items: center; gap: var(--space-xxs); min-width: 0; padding: 0 var(--hud-chip-pad); color: var(--gold); white-space: nowrap; }
 .hud-chip > span { display: inline-flex; align-items: center; gap: var(--space-xxs); min-width: 0; }
 .hud-chip strong { overflow: hidden; color: var(--text); font-size: var(--type-hud-compact); font-weight: 650; text-overflow: ellipsis; }
 .hud-chip .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.hud-fuel-meter { display: block; width: 100%; height: 2px; overflow: hidden; background: var(--color-progress-track); }
+.hud-fuel-meter b { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--green); }
+.hud-fuel-meter.is-low b { background: var(--color-warning); }
 .hud-actions { display: flex; align-items: center; gap: var(--space-xxs); }
 .hud-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xxs); min-width: 44px; min-height: 44px; padding: 0 var(--space-s); border: 0; border-radius: var(--radius); background: transparent; color: var(--text); cursor: pointer; }
 .hud-pause svg, .hud-fullscreen svg { flex: 0 0 auto; }
 .hud-journal { white-space: nowrap; }
+.hud-details { position: absolute; z-index: var(--z-chrome); top: calc(var(--hud-height-phone) + var(--safe-top)); left: calc(var(--nav-rail-width) + var(--safe-left)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-s); width: min(760px, calc(100vw - var(--nav-rail-width) - var(--drawer-width-phone))); padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: 0 0 var(--radius) var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.hud-details[hidden] { display: none; }
+.stat-tile { display: grid; gap: var(--space-xxs); min-width: 0; padding: var(--space-s); border-radius: var(--radius); background: var(--color-accent-subtle-bg); }
+.stat-tile span, .stat-tile small { color: var(--text-dim); }
+.stat-tile strong { overflow-wrap: anywhere; color: var(--text); }
 
 .app-nav {
   position: absolute;
@@ -137,6 +147,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .nav-more { display: none; }
   .app-hud { left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); height: calc(var(--hud-height-desktop) + var(--safe-top)); }
   .app-brand { display: inline-flex; flex: 0 0 auto; }
+  .hud-details { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .panel-sheet { top: calc(var(--hud-height-desktop) + var(--safe-top)); width: var(--drawer-width); }
   .panel-sheet[data-sheet-size="wide"] { width: var(--drawer-width-wide); }
   .panel-sheet[data-sheet-state="peek"] { top: auto; left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); width: 360px; }

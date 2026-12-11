@@ -12,7 +12,7 @@ import {
 } from './data/catalog';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
-import { formatGameDateTime, formatMoney } from './ui/format';
+import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTime, advanceOfflineTime } from './ui/gameClock';
 import { icon } from './ui/icons';
 import { messageForCode } from './ui/messageForCode';
@@ -65,6 +65,7 @@ let fieldMachinesLoadError = false;
 let estateDrawerOpen = false;
 let journalOpen = false;
 let settingsOpen = false;
+let hudDetailsOpen = false;
 let journalReturnFocusKey = 'journal-open';
 let drawerReturnFocusKey = 'estate-open';
 let tickerItems = [] as ReturnType<typeof selectNewsTicker>;
@@ -526,7 +527,7 @@ function render(): void {
       : `<div class="field-machines-overlay"><div class="field-machines-dialog" role="dialog" aria-modal="true" aria-label="Техніка на полі"><header class="field-machines-header"><h2>Техніка на полі</h2><button type="button" class="field-machines-close" data-action="close-field-machines" data-focus-key="field-machines-close" aria-label="Закрити вікно">${icon('close', 24)}</button></header><div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div></div></div>`
       : '')
     + (settingsOpen ? renderSettingsDialog(undefined, getInstallState()) : ''), selectedFieldId,
-  { selectedCropId, notice, saveError });
+  { selectedCropId, notice, saveError }, hudDetailsOpen);
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
   if (fieldMachinesOpenId || settingsOpen || journalOpen) {
@@ -565,19 +566,19 @@ function render(): void {
     const oldCash = lastRenderedCash;
     const newCash = state.balance.UAH;
     const change = newCash - oldCash;
-    cashValue.textContent = formatMoney(oldCash);
+    cashValue.textContent = formatCompactMoney(oldCash);
     if (cashDelta) {
       cashDelta.textContent = `${change > 0 ? '+' : '−'}${formatMoney(Math.abs(change))}`;
       cashDelta.classList.toggle('cash-increase', change > 0);
       cashDelta.classList.toggle('cash-decrease', change < 0);
     }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      cashValue.textContent = formatMoney(newCash);
+      cashValue.textContent = formatCompactMoney(newCash);
     } else {
       const start = performance.now();
       const animate = (now: number): void => {
         const progress = Math.min(1, (now - start) / 400);
-        cashValue.textContent = formatMoney(oldCash + (newCash - oldCash) * progress);
+        cashValue.textContent = formatCompactMoney(oldCash + (newCash - oldCash) * progress);
         if (progress < 1) window.requestAnimationFrame(animate);
       };
       window.requestAnimationFrame(animate);
@@ -662,6 +663,10 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
     button.addEventListener('click', () => {
       issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
+      hudDetailsOpen = !hudDetailsOpen;
+      render();
     });
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-fullscreen"]')?.addEventListener('click', () => {
       void (async () => {
@@ -947,6 +952,11 @@ function render(): void {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (hudDetailsOpen) {
+      hudDetailsOpen = false;
+      render();
+      return;
+    }
     if (settingsOpen) {
       settingsOpen = false;
       focusAfterRenderKey = 'settings-open';
@@ -986,6 +996,13 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+document.addEventListener('click', (event) => {
+  if (!hudDetailsOpen || !(event.target instanceof Element)) return;
+  if (event.target.closest('[data-action="toggle-hud"], #hud-details')) return;
+  hudDetailsOpen = false;
+  render();
+});
+
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) void lockLandscape();
   render();
@@ -1019,6 +1036,7 @@ mobileQuality.addEventListener('change', (event) => {
   sceneLayer?.setQuality(event.matches ? 'mobile' : 'desktop');
 });
 window.addEventListener('hashchange', () => {
+  hudDetailsOpen = false;
   const legacyRoute = resolveLegacyRoute(window.location.hash);
   if (legacyRoute) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
@@ -1088,7 +1106,7 @@ function startGameTimer(): void {
     if (clock) {
       clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
     }
-    if (hudDateTime) hudDateTime.textContent = formatGameDateTime(state.calendarDate, state.gameMinute % 1440);
+    if (hudDateTime) hudDateTime.textContent = formatHudDate(state.calendarDate, state.gameMinute % 1440);
     const taskChanged = (state.activeTask?.taskId ?? null) !== previousTaskId
       || (state.activeTask?.remainingMinutes ?? null) !== previousTaskRemaining;
     if (state.calendarDate !== previousDate || state.field.stage !== previousStage || taskChanged) render();

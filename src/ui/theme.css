@@ -474,6 +474,7 @@
   --color-rotate-scrim: rgba(8, 24, 16, 0.94);
   --color-nav-attention: var(--color-attention);
   --color-link: var(--gold);
+  --color-warning: var(--color-attention);
   --z-stage: 1;
   --z-chrome: 6;
   --z-sheet: 8;
