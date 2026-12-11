@@ -2,7 +2,8 @@ import { getMarketEntry, MARKET_IDS } from '../data/catalog';
 import type { MarketEntry } from '../data/catalog';
 import { assumptions } from './config';
 import { gaussian01 } from './random';
-import type { MarketId, MarketState } from './types';
+import { legacyTransitionPrice } from './legacyPrices';
+import type { MarketId, MarketState, WorldState } from './types';
 
 export { MARKET_IDS };
 
@@ -91,6 +92,9 @@ export function applyMarketTrade(market: MarketState, id: MarketId, signedVolume
   };
 }
 
-export function marketPrice(state: { market: MarketState }, id: MarketId): number {
-  return state.market.prices[id];
+export function marketPrice(state: Pick<WorldState, 'market' | 'gameMinute' | 'legacyPriceTransition'>, id: MarketId): number {
+  const price = state.market.prices[id];
+  return id === 'SKU-55' || id === 'SKU-60' || id === 'C-03'
+    ? legacyTransitionPrice(state, id, price)
+    : price;
 }

@@ -1,5 +1,6 @@
 import { assumptions } from './config';
 import { isRainBlocked, weatherForDate } from './weather';
+import { createInitialMarket } from './market';
 import type { WorldState } from './types';
 import type { OblastId } from '../data/fields/schema';
 
@@ -7,7 +8,7 @@ export const INITIAL_SEASON_YEAR = 2026;
 
 export function createInitialState(seed = 20260301, startOblastId: OblastId = 'UA-32'): WorldState {
   return {
-    schemaVersion: 38,
+    schemaVersion: 39,
     catalog: {
       generatorVersion: 'fieldgen-2',
       worldSeed: `sadyba-ua-v1:${seed}`,
@@ -20,6 +21,7 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     deliveredTonsTotal: 0,
     gameMinute: 7 * 60,
     legacyPriceTransition: null,
+    market: createInitialMarket(),
     calendarDate: assumptions.newGameStartDate,
     isPaused: false,
     timeScale: 1,

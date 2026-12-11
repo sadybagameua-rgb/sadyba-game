@@ -1,6 +1,6 @@
 import { assumptions } from './config';
-import { legacyTransitionPrice } from './legacyPrices';
 import { isRainBlocked, weatherForDate } from './weather';
+import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
@@ -113,6 +113,8 @@ function completeActiveTask(state: WorldState): void {
     }
     batch.reservedTons = Number((batch.reservedTons - task.quantityTons).toFixed(3));
     batch.quantityTons = Number((batch.quantityTons - task.quantityTons).toFixed(3));
+    const cropId = batch.skuCode === 'SKU-21' ? 'C-03' : 'C-08';
+    state.market = applyMarketTrade(state.market, cropId, -task.quantityTons, state.calendarDate);
     const incomeKey = `SALE-${task.taskId}`;
     const revenue = Number((task.quantityTons * task.salePriceUahPerTon).toFixed(2));
     state.processedCommandKeys.push(incomeKey);
@@ -209,6 +211,8 @@ function dispatchDueEvents(state: WorldState, events: string[]): void {
     if (event.kind === 'DAILY_WORLD_UPDATE') {
       const previousDate = dateForGameMinute(state.gameMinute - 1);
       updateWeatherAndSoil(state, previousDate);
+      state.market = catchUpMarket(state.market, state.seed, Math.floor(state.gameMinute / 1440),
+        (day) => dateForGameMinute(day * 1440));
       const dailySummary = `Добове оновлення: погода — ${state.weather === 'RAIN' ? 'дощ' : 'ясно'}, вологість ґрунту — ${state.field.moisturePct}%.`;
       events.push(dailySummary);
       recordWorldEvent(state, dailySummary);
@@ -470,11 +474,13 @@ export function executeCommand(
     if (state.fuelStockLiters + liters > assumptions.fuelStoreCapacityLiters + 1e-9) {
       return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     }
-    const cost = Math.ceil(liters * legacyTransitionPrice(state, 'SKU-55', getResource('SKU-55').priceUah));
+    const unitPrice = marketPrice(state, 'SKU-55');
+    const cost = Math.ceil(liters * unitPrice);
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
-    events = [`Закуплено дизель: ${liters.toFixed(1)} л.`];
+    state.market = applyMarketTrade(state.market, 'SKU-55', liters, state.calendarDate);
+    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toFixed(2)} грн/л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
     const code = checkServiceMachine(state, command.payload.unitId, command.payload.serviceType);
     if (code) return reject(current, code);
@@ -525,7 +531,7 @@ export function executeCommand(
     if (state.fuelStockLiters + 1e-9 < fuelLiters) return reject(current, 'INSUFFICIENT_FUEL_STOCK');
     batch.reservedTons = Number((batch.reservedTons + command.payload.quantityTons).toFixed(3));
     recordFuelMovement(state, command.commandKey, 'OUT', fuelLiters, `Рейс M-22 · ${fuelLiters.toFixed(1)} л`);
-    const unitPrice = crop.id === 'C-03' ? legacyTransitionPrice(state, 'C-03', crop.basePriceUahPerTon) : crop.basePriceUahPerTon;
+    const unitPrice = marketPrice(state, crop.id);
     const salePriceUahPerTon = Number((unitPrice * route.marketPriceMultiplier).toFixed(2));
     scheduleActiveTask(state, {
       taskId: `DELIVERY-${command.commandKey}`,
@@ -548,9 +554,10 @@ export function executeCommand(
       return reject(current, 'INVALID_QUANTITY');
     }
     const crop = batch.skuCode === 'SKU-21' ? getCrop('C-03') : getCrop('C-08');
-    const price = crop.id === 'C-03' ? legacyTransitionPrice(state, 'C-03', crop.basePriceUahPerTon) : crop.basePriceUahPerTon;
+    const price = marketPrice(state, crop.id);
     const revenue = Number((command.payload.quantityTons * price).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
+    state.market = applyMarketTrade(state.market, crop.id, -command.payload.quantityTons, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityTons} т, виручка ${revenue} UAH.`];
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
@@ -641,11 +648,12 @@ export function executeCommand(
     const capacity = isFeed ? assumptions.feedStoreCapacityKg : assumptions.waterStoreCapacityCubicMeters;
     if (currentQuantity + command.payload.quantity > capacity + 1e-9) return reject(current, 'STORAGE_CAPACITY_EXCEEDED');
     const price = isFeed
-      ? command.payload.quantity / 1000 * legacyTransitionPrice(state, 'SKU-60', resource.priceUah)
+      ? command.payload.quantity / 1000 * marketPrice(state, 'SKU-60')
       : command.payload.quantity * resource.priceUah;
     if (state.balance.UAH < price) return reject(current, 'INSUFFICIENT_FUNDS');
     if (isFeed) state.feedStockKg = Number((state.feedStockKg + command.payload.quantity).toFixed(3));
     else state.waterStockCubicMeters = Number((state.waterStockCubicMeters + command.payload.quantity).toFixed(6));
+    if (isFeed) state.market = applyMarketTrade(state.market, 'SKU-60', command.payload.quantity / 1000, state.calendarDate);
     addLedger(state, command.commandKey, 'EXPENSE', price, `Закупівля ресурсу ${resource.id}`);
     events = [`Закуплено ${command.payload.quantity} ${isFeed ? 'кг корму' : 'м³ води'}.`];
   } else if (command.commandType === 'SELL_EGGS') {
@@ -653,9 +661,10 @@ export function executeCommand(
     if (!batch) return reject(current, 'EGG_BATCH_NOT_FOUND');
     if (!Number.isFinite(command.payload.quantityThousands) || command.payload.quantityThousands <= 0
       || command.payload.quantityThousands > batch.quantityThousands) return reject(current, 'INVALID_QUANTITY');
-    const price = getResource('SKU-64').priceUah;
+    const price = marketPrice(state, 'SKU-64');
     const revenue = Number((command.payload.quantityThousands * price).toFixed(2));
     batch.quantityThousands = Number((batch.quantityThousands - command.payload.quantityThousands).toFixed(6));
+    state.market = applyMarketTrade(state.market, 'SKU-64', -command.payload.quantityThousands, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
     events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
     if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
@@ -703,8 +712,9 @@ export function executeCommand(
     const quantity = command.payload.quantityTons;
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > batch.quantityTons) return reject(current, 'INVALID_QUANTITY');
     const product = getProcessedProduct(batch.skuCode);
-    const revenue = Number((quantity * product.priceUahPerTon).toFixed(2));
+    const revenue = Number((quantity * marketPrice(state, batch.skuCode)).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(6));
+    state.market = applyMarketTrade(state.market, batch.skuCode, -quantity, state.calendarDate);
     addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж ${product.name} · партія ${batch.batchId}`);
     events = [`Продано ${quantity.toFixed(3)} т · ${product.name} за ${revenue} UAH.`];
     if (batch.quantityTons === 0) state.processedBatches = state.processedBatches.filter((item) => item.batchId !== batch.batchId);

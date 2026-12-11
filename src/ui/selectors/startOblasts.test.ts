@@ -22,8 +22,8 @@ describe('стартові області', () => {
       const values = new Map(entries);
       const storage = { getItem: (key: string) => values.get(key) ?? null };
       return shouldShowStartScreen({
-        hasSave: readStoredSave(storage, 'sadyba.save.v38', keys) !== null,
-        hasBackup: readStoredSave(storage, 'sadyba.save.v38.backup', keys.map((key) => `${key}.backup`)) !== null,
+        hasSave: readStoredSave(storage, 'sadyba.save.v39', keys) !== null,
+        hasBackup: readStoredSave(storage, 'sadyba.save.v39.backup', keys.map((key) => `${key}.backup`)) !== null,
         saveDisabled,
       });
     }
@@ -31,11 +31,11 @@ describe('стартові області', () => {
     it('показує екран лише за відсутності збережень і з увімкненим записом', () => {
       expect(show([])).toBe(true);
       expect(show([], true)).toBe(false);
-      for (const key of ['sadyba.save.v38', ...keys, 'sadyba.save.v27.backup']) {
+      for (const key of ['sadyba.save.v39', ...keys, 'sadyba.save.v27.backup']) {
         expect(show([[key, 'saved']])).toBe(false);
       }
-      expect(show([['sadyba.save.v38', '']])).toBe(false);
-      expect(show([['sadyba.save.v38', 'corrupted']])).toBe(false);
+      expect(show([['sadyba.save.v39', '']])).toBe(false);
+      expect(show([['sadyba.save.v39', 'corrupted']])).toBe(false);
     });
   });
 

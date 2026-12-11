@@ -155,6 +155,7 @@ describe('селектор полів', () => {
         targetMoisturePct: crop.targetMoisturePct,
         storageMonths: crop.storageMonths,
         basePriceUahPerTon: crop.basePriceUahPerTon,
+        marketPriceUahPerTon: state.market.prices[crop.id],
         seedSku: crop.seedSku,
         seedPriceUahPerTon: crop.seedPriceUahPerTon,
         assumption: null,

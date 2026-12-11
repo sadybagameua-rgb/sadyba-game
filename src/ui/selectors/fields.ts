@@ -1,4 +1,5 @@
 import { assumptions } from '../../core/config';
+import { marketPrice } from '../../core/market';
 import type { ActiveTask, Field, WorldState } from '../../core/types';
 import { getCrop, type CropDefinition } from '../../data/catalog';
 
@@ -12,6 +13,7 @@ export interface FieldCrop {
   targetMoisturePct: number;
   storageMonths: number;
   basePriceUahPerTon: number;
+  marketPriceUahPerTon: number;
   seedSku: string;
   seedPriceUahPerTon: number;
   assumption: string | null;
@@ -39,7 +41,7 @@ export interface FieldViewModel {
   yieldForecastTons: null;
 }
 
-function selectField(field: Field, activeTask: ActiveTask | null): FieldViewModel {
+function selectField(field: Field, activeTask: ActiveTask | null, state: WorldState): FieldViewModel {
   const crop = field.cropId ? getCrop(field.cropId) : null;
   const task = activeTask && activeTask.kind !== 'DELIVERY' && activeTask.targetFieldId === field.fieldId
     ? activeTask
@@ -69,6 +71,7 @@ function selectField(field: Field, activeTask: ActiveTask | null): FieldViewMode
       targetMoisturePct: crop.targetMoisturePct,
       storageMonths: crop.storageMonths,
       basePriceUahPerTon: crop.basePriceUahPerTon,
+      marketPriceUahPerTon: marketPrice(state, crop.id),
       seedSku: crop.seedSku,
       seedPriceUahPerTon: crop.seedPriceUahPerTon,
       assumption: 'assumption' in crop ? String(crop.assumption) : null,
@@ -82,7 +85,7 @@ function selectField(field: Field, activeTask: ActiveTask | null): FieldViewMode
 }
 
 export function selectFields(state: WorldState): FieldViewModel[] {
-  return [selectField(state.field, state.activeTask)];
+  return [selectField(state.field, state.activeTask, state)];
 }
 
 export function selectFieldOblastId(state: WorldState): WorldState['catalog']['startOblastId'] {

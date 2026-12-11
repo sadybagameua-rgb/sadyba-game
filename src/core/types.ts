@@ -168,7 +168,7 @@ export interface ProcessedBatch {
 }
 
 export interface WorldState {
-  schemaVersion: 38;
+  schemaVersion: 39;
   catalog: CatalogState;
   regionId: 'R-01';
   unlockedRegions: RegionId[];
@@ -176,6 +176,7 @@ export interface WorldState {
   deliveredTonsTotal: number;
   gameMinute: number;
   legacyPriceTransition?: { startGameMinute: number } | null;
+  market: MarketState;
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;

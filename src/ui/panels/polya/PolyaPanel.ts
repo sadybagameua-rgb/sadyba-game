@@ -145,7 +145,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState): string {
     ['Вікно сівби', `${formatWindowDate(field.crop.sowingWindow.start)} — ${formatWindowDate(field.crop.sowingWindow.end)}`],
     ['Вікно жнив', `${formatWindowDate(field.crop.harvestWindow.start)} — ${formatWindowDate(field.crop.harvestWindow.end)}`],
     ['Норма висіву', `${formatNumber(field.crop.seedRateKgPerHa)} кг/га`],
-    ['Ціна за тонну', `${formatMoney(field.crop.basePriceUahPerTon)} / т`],
+    ['Ринкова ціна сьогодні', `${formatMoney(field.crop.marketPriceUahPerTon)} / т`],
     ['Цільова вологість', formatPercent(field.crop.targetMoisturePct)],
     ['Зберігання', `${formatNumber(field.crop.storageMonths)} міс.`],
   ] : [

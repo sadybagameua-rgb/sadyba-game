@@ -7,7 +7,7 @@ import type { WorldState } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
-const key = 'sadyba.save.v38';
+const key = 'sadyba.save.v39';
 let server: ViteDevServer;
 let browser: Browser;
 let url: string;
