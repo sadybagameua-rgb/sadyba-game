@@ -334,7 +334,10 @@
 }
 
 @media (max-height: 500px) {
-  :root { --viewer-height: min(16rem, 42dvh); }
+  :root {
+    --viewer-height: min(16rem, 42dvh);
+    --sheet-peek-max-height: 35dvh;
+  }
 }
 
 :root {
