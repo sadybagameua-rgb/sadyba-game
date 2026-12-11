@@ -487,8 +487,16 @@ function render(): void {
     const scene = document.querySelector<HTMLElement>('#scene-layer');
     if (scene) scene.hidden = true;
     appRoot.innerHTML = renderStartOblastScreen();
-    bindStartOblastScreen(appRoot, (id) => {
+    bindStartOblastScreen(appRoot, (id, adviserEnabled) => {
       stateV40 = createInitialStateV40(state.seed, id);
+      const adviserResult = executeV40SetupCommand(stateV40, {
+        commandKey: `start-adviser-${state.seed}-${id}`,
+        commandType: 'ADVISER_SET',
+        payload: { enabled: adviserEnabled },
+        issuedAtGameMinute: 0,
+      });
+      if (!adviserResult.ok) throw new Error(`START_ADVISER_SETUP_FAILED:${adviserResult.code}`);
+      stateV40 = adviserResult.state;
       state = projectV40ToV39(stateV40);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);

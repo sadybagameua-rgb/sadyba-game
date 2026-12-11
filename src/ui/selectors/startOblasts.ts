@@ -1,10 +1,9 @@
 import counts from '../../data/fields/counts.json';
 import { getClimate } from '../../data/catalog';
-import { fieldOblasts } from '../../data/fields/schema';
-import { createInitialState } from '../../core/initialState';
-import { createStartField } from '../../core/fields';
+import { fieldOblasts, type OblastId } from '../../data/fields/schema';
+import { createInitialStateV40 } from '../../core/initialStateV40';
 import { selectCropForecasts } from './cropForecast';
-import type { CropId, WorldStateV40 } from '../../core/types';
+import type { CropId } from '../../core/types';
 
 const collator = new Intl.Collator('uk');
 const forecastCache = new Map<string, { cropId: CropId; name: string; profitUah: number }>();
@@ -30,16 +29,7 @@ export function selectStartOblasts(seed = 20260301): StartOblast[] {
       const cached = forecastCache.get(`${seed}:${id}`);
       let bestCrop = cached;
       if (!bestCrop) {
-        const old = createInitialState(seed, id as never);
-        const preview = {
-          ...old,
-          fields: [createStartField(id, seed)],
-          activeTasks: [],
-          inputs: Object.fromEntries(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01']
-            .map((inputId) => [inputId, { quantity: 0, valueUah: 0 }])),
-          cycleHistory: [],
-          adviser: { enabled: true, seenTipIds: [] },
-        } as unknown as WorldStateV40;
+        const preview = createInitialStateV40(seed, id as OblastId);
         const best = selectCropForecasts(preview, 'FIELD-01')
           .sort((a, b) => b.profitUah - a.profitUah)[0]!;
         bestCrop = { cropId: best.cropId, name: best.cropId === 'C-08' ? 'соя' : 'ячмінь', profitUah: best.profitUah };
