@@ -38,4 +38,12 @@ describe('renderAppShell', () => {
       expect(html).not.toContain(retired);
     }
   });
+
+  it('anchors adviser advice outside the navigation rail', () => {
+    const html = renderAppShell(createInitialState(), '', null, {}, false, {
+      adviserBubble: '<aside class="adviser-bubble">Advice</aside>',
+    });
+
+    expect(html).toContain('<div class="adviser-anchor"><aside class="adviser-bubble">Advice</aside></div>');
+  });
 });

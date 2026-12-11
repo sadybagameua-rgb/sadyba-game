@@ -127,7 +127,8 @@ export function renderAppShell(
     <div class="app-shell" data-route-section="${activeSection}">
       ${hud}
       <main class="app-stage" id="main-content" tabindex="-1" data-stage="${activeSection}">${stageContent}</main>
-      <div class="panel-host" data-panel-host>${sheets}${notifications.adviserBubble ?? ''}${moreSheet}</div>
+      <div class="panel-host" data-panel-host>${sheets}${notifications.adviserBubble
+        ? `<div class="adviser-anchor">${notifications.adviserBubble}</div>` : ''}${moreSheet}</div>
       <nav class="app-nav" data-ui-chrome aria-label="Розділи гри">
         <div class="app-nav-track" role="list">${primaryItems}<span class="nav-divider" aria-hidden="true"></span><div class="desktop-more">${desktopMoreItems}</div>${mobileMore}</div>
       </nav>

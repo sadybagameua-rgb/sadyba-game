@@ -16,6 +16,7 @@ describe('панель «Садиба»', () => {
     expect(html).toContain('Насіння, добрива, засоби захисту');
     expect(html).toContain('data-buy-input="SKU-05"');
     expect(html).toContain('data-buy-all-inputs');
+    expect(html).not.toMatch(/ASSUMPTION|crops\.json|seedPriceUahPerTon/);
   });
 
   it('у стані peek показує одну дію цілі та чотири індикатори кроку', () => {

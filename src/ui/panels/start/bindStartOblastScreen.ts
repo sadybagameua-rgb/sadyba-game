@@ -13,7 +13,7 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
       if (target) target.textContent = value;
     };
     set('[data-oblast-name]', option.dataset.name ?? '');
-    set('[data-oblast-rent]', `${formatMoney(Number(option.dataset.rent))} грн/га на рік`);
+    set('[data-oblast-rent]', `${formatMoney(Number(option.dataset.rent))}/га на рік`);
     set('[data-oblast-rent-label]', `(${option.dataset.rentLabel ?? ''})`);
     set('[data-oblast-precip]', `${option.dataset.precip} мм/рік`);
     const july = Number(option.dataset.july);
@@ -38,5 +38,5 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
       onStart(selected, adviserEnabled);
     }
   });
-  (options.find((option) => option.dataset.startOblast === chosenOblastId) ?? options[0])?.focus();
+  options[0]?.focus({ preventScroll: true });
 }

@@ -53,8 +53,8 @@
   }
   .start-card { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-l); }
   .start-card h1, .start-card p { flex-shrink: 0; }
-  .start-layout { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; gap: var(--space-s); }
-  .start-options { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; overflow-y: auto; }
+  .start-layout { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden; gap: var(--space-s); }
+  .start-options { grid-template-columns: minmax(0, 1fr); flex: 1 1 0; align-content: start; min-height: 0; overflow-y: auto; }
   .start-oblast-details { padding: var(--space-s) var(--space-m); }
   .start-oblast-details p { margin: var(--space-xs) 0; }
   .start-adviser-toggle { min-height: var(--start-target-size); }

@@ -2,7 +2,7 @@ import type { WorldStateV40 } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { renderButton, renderCard } from '../../components';
 import { renderSheet } from '../../components/Sheet';
-import { formatMoney } from '../../format';
+import { formatGameDate, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { selectCropForecasts } from '../../selectors/cropForecast';
 
@@ -26,11 +26,10 @@ export function renderCropForecast(state: WorldStateV40, fieldId: string): strin
     return renderCard(`
           <h3>${escapeHtml(crop.name)}${forecast.recommended ? ' · Рекомендовано' : ''}</h3>
           <p>Очікуваний збір: ${forecast.tons.toLocaleString('uk-UA')} т · ${forecast.yieldTPerHa.toLocaleString('uk-UA')} т/га</p>
-          <p>Збирання орієнтовно ${escapeHtml(forecast.expectedHarvestDate)} · ціна ${formatMoney(forecast.priceUahPerT)}/т</p>
+          <p>Збирання орієнтовно ${formatGameDate(forecast.expectedHarvestDate)} · ціна ${formatMoney(forecast.priceUahPerT)}/т</p>
           <dl>${forecast.lines.map((line) => `<div class="crop-forecast-line">
             <dt>${escapeHtml(line.label)}</dt><dd>${formatMoney(line.amountUah)}</dd>
             ${line.note ? `<dd>${escapeHtml(line.note)}</dd>` : ''}
-            ${line.source ? `<dd><details><summary>Джерело</summary><p>${escapeHtml(line.source)}</p></details></dd>` : ''}
           </div>`).join('')}</dl>
           <p>Виручка ${formatMoney(forecast.revenueUah)} · Витрати ${formatMoney(forecast.costsUah)}</p>
           <p class="${profitClass}">Прогноз прибутку: ${formatMoney(forecast.profitUah)} · маржа ${forecast.marginPct.toLocaleString('uk-UA')} %</p>

@@ -11,4 +11,5 @@ it('порівнює ячмінь і сою у двох колонках з ді
   expect(html).toContain('data-crop-choice="C-03"');
   expect(html).toContain('data-crop-choice="C-08"');
   expect(html).toContain('Прогноз прибутку');
+  expect(html).not.toMatch(/ASSUMPTION|crops\.json|seedPriceUahPerTon|\d{4}-\d{2}-\d{2}/);
 });

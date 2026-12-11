@@ -155,6 +155,7 @@ describe('вибір стартової області', () => {
       });
       expect(initial.top).toBeGreaterThanOrEqual(0);
       expect(initial.bottom).toBeLessThanOrEqual(initial.height);
+      expect(await page.locator('.start-options').evaluate((list) => list.scrollTop)).toBe(0);
 
       await page.locator('.start-options').evaluate((list) => { list.scrollTop = list.scrollHeight; });
       const bounds = await page.evaluate(() => {

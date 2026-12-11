@@ -25,7 +25,18 @@
   overscroll-behavior: contain;
   padding: var(--space-m);
 }
-.panel-sheet[data-sheet="sadyba"] .segmented { flex: 0 0 auto; }
+.panel-sheet[data-sheet="sadyba"] .segmented {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  flex: 0 0 auto;
+  gap: var(--space-xxs);
+}
+.panel-sheet[data-sheet="sadyba"] .segmented-item {
+  padding-inline: var(--space-xxs);
+  font-size: var(--type-caption);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .adviser-bubble {
   display: flex;
   gap: var(--space-s);

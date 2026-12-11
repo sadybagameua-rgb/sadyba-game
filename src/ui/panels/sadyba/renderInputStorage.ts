@@ -9,7 +9,7 @@ function money(value: number): string {
 export function renderInputStorage(view: InputStorageView): string {
   const rows = view.lines.map((line) => `<article class="storage-input">
     <div><strong>${escapeHtml(line.name)}</strong><small>Є ${line.stockQuantity} ${escapeHtml(line.unit)} · потрібно ${line.neededQuantity} ${escapeHtml(line.unit)}</small>
-      <details><summary>Ціна й джерело</summary><p>${money(line.unitPriceUah)} ₴/${escapeHtml(line.unit)} · ${escapeHtml(line.source)}</p></details></div>
+      <small>Ціна ${money(line.unitPriceUah)} ₴/${escapeHtml(line.unit)}</small></div>
     ${renderButton({ className: 'storage-input-buy', attributes: ` data-buy-input="${line.inputId}" data-quantity="${line.buyQuantity}"${line.enabled ? '' : ' disabled'}`, content: line.buyQuantity ? `Докупити ${line.buyQuantity} ${line.unit} · ${money(line.costUah)} ₴` : 'Запасу достатньо' })}
   </article>`).join('');
   return `<section class="storage-inputs" aria-label="Насіння, добрива, засоби захисту">

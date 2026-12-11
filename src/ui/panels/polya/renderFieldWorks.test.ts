@@ -24,6 +24,7 @@ it('показує п’ять робіт і аналіз ґрунту з обо
   expect(html).toContain('data-open-crop-forecast');
   expect(selectFieldWorksV40(stateV40, 'FIELD-01', 'C-03')).toHaveLength(6);
   expect(html).not.toContain('role="progressbar"');
+  expect(html.replace(/<[^>]*>/g, ' ')).not.toMatch(/NO_IMPLEMENT|ALREADY_TILLED|\bHARVEST\b|\d{4}-\d{2}-\d{2}/);
 });
 
 it('використовує обрану культуру й прогрес задачі, показує повідомлення відмови', () => {
