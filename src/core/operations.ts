@@ -3,6 +3,7 @@ import { assumptions } from './config';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { getField } from './fields';
 import { canHitch } from './fleet';
+import { operatorBlockCode } from './staffing';
 import { isRainBlocked, weatherForDate } from './weather';
 import type {
   CropId, Executor, FieldV40, InputId, OperationId, OwnedMachine, WorldStateV40,
@@ -57,10 +58,10 @@ export function ownExecutorFor(
     return { tractor: combine, implement: null, reason: combine ? null : combines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
   }
   const implementDefinition = getMachine(definition.implementModelId as OwnedMachine['modelId']);
-  const availableImplements = state.machines.filter((machine) =>
+  const implementMachines = state.machines.filter((machine) =>
     machine.modelId === definition.implementModelId && machine.conditionPct > 10);
-  const implement = availableImplements.find(available) ?? null;
-  if (!implement) return { tractor: null, implement: null, reason: availableImplements.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
+  const implement = implementMachines.find(available) ?? null;
+  if (!implement) return { tractor: null, implement: null, reason: implementMachines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
   const tractors = state.machines
     .filter((machine) => /^M-0[1-5]$/.test(machine.modelId)
       && getMachine(machine.modelId).powerHp !== undefined && machine.conditionPct > 10)
@@ -158,7 +159,8 @@ export function quoteOperation(
         if (!code && !worker) code = 'NO_OPERATOR';
         if (!code && worker && state.activeTasks.some((task) =>
           task.kind !== 'DELIVERY' && task.operatorWorkerId === worker.workerId)) code = 'OPERATOR_BUSY';
-        if (!code && worker && worker.fatiguePct >= assumptions.fatigueBlockPct) code = 'WORKER_EXHAUSTED';
+        const operatorCode = operatorBlockCode(state, operatorSpecialty);
+        if (!code && operatorCode) code = operatorCode;
         const tractorModel = getMachine(equipment.tractor.modelId);
         if (tractorModel.fuelLitersPerHour === undefined) throw new Error(`OPERATION_FUEL_RATE_MISSING:${tractorModel.id}`);
         fuelLiters = Number((exactHours * tractorModel.fuelLitersPerHour).toFixed(3));

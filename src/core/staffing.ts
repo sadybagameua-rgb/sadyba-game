@@ -36,7 +36,10 @@ export function fatigueState(pct: number): FatigueState {
   return pct < 40 ? 'rested' : pct < assumptions.fatigueBlockPct ? 'tired' : 'exhausted';
 }
 
-export function operatorBlockCode(state: WorldState, specialtyId: SpecialtyId): 'WORKER_EXHAUSTED' | 'WORKER_TRAINING' | null {
+export function operatorBlockCode(
+  state: Pick<WorldState, 'workers'>,
+  specialtyId: SpecialtyId,
+): 'WORKER_EXHAUSTED' | 'WORKER_TRAINING' | null {
   const worker = state.workers.find((item) => item.specialtyId === specialtyId);
   return workerBlockCode(worker);
 }
