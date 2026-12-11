@@ -234,7 +234,7 @@
 .toast-close, .toast-action { min-width: 44px; min-height: 44px; }
 .toast-close { float: right; border: 0; background: var(--transparent); color: var(--text); }
 .toast-action { margin-inline-start: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--color-accent-subtle-bg); color: var(--text); }
-.event-pill { position: absolute; z-index: var(--z-chrome); bottom: calc(var(--safe-bottom) + var(--space-m)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); max-width: min(52vw, 520px); overflow: hidden; padding: var(--space-s) var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius-round); background: var(--glass-hud); color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.event-pill { position: absolute; z-index: var(--z-chrome); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); max-width: min(52vw, 520px); overflow: hidden; padding: var(--space-s) var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius-round); background: var(--glass-hud); color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .event-pill[hidden] { display: none; }
 .skip-link { z-index: calc(var(--z-rotate) + 1); }
 
@@ -265,10 +265,10 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .panel-sheet[data-sheet-size="wide"] { width: var(--drawer-width-wide); }
   .panel-sheet[data-sheet-state="peek"] { top: auto; left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); width: 360px; }
   .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); right: calc(var(--drawer-width) + var(--space-s)); }
-  .event-pill { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }
+  .event-pill { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .hud-chip[data-hud-priority="4"] { display: none; }
 }
 
