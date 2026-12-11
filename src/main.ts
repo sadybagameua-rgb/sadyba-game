@@ -358,7 +358,22 @@ function syncClock(now: number): boolean {
   const previousMinute = state.gameMinute;
   const previousV40 = stateV40;
   const projectedTaskId = projectV40ToV39(previousV40).activeTask?.taskId;
-  const result = advanceElapsedTime(state, now);
+  let result = advanceElapsedTime(state, now);
+  if (!result.error) {
+    const protectedFields = previousV40.fields.slice(1).filter((field) =>
+      field.tenure === 'LEASED' && field.leaseUntilMinute !== null
+      && field.leaseUntilMinute <= result.state.gameMinute
+      && (field.cropId !== null || previousV40.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId)));
+    if (protectedFields.length) {
+      const protectedState = structuredClone(state);
+      for (const field of protectedFields) {
+        const parcel = protectedState.catalog.parcels[field.fieldId];
+        if (parcel?.mode === 'rented') parcel.since = result.state.gameMinute;
+      }
+      result = advanceElapsedTime(protectedState, now);
+    }
+  }
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
     enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
@@ -860,7 +875,23 @@ function startGame(): void {
   normalizeInitialRoute();
   sadybaSheetState = getSectionFromHash(window.location.hash) === 'dvir'
     && getSadybaTab(window.location.hash) !== 'oglyad' ? 'half' : 'peek';
-  const offline = advanceOfflineTime(state, Date.now());
+  const now = Date.now();
+  let offline = advanceOfflineTime(state, now);
+  if (!offline.error) {
+    const protectedFields = stateV40.fields.slice(1).filter((field) =>
+      field.tenure === 'LEASED' && field.leaseUntilMinute !== null
+      && field.leaseUntilMinute <= offline.state.gameMinute
+      && (field.cropId !== null || stateV40.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId)));
+    if (protectedFields.length) {
+      const protectedState = structuredClone(state);
+      for (const field of protectedFields) {
+        const parcel = protectedState.catalog.parcels[field.fieldId];
+        if (parcel?.mode === 'rented') parcel.since = offline.state.gameMinute;
+      }
+      offline = advanceOfflineTime(protectedState, now);
+    }
+  }
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {

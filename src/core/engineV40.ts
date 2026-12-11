@@ -257,6 +257,18 @@ export function advanceNonHomeFields(
 ): WorldStateV40 {
   if (toMinute <= fromMinute) return current;
   const state = structuredClone(current);
+  for (const field of state.fields.slice(1)) {
+    const previousField = previousState?.fields.find((item) => item.fieldId === field.fieldId) ?? field;
+    const hasWork = previousField.cropId !== null
+      || previousState?.activeTasks.some((task) =>
+        task.kind !== 'DELIVERY' && task.targetFieldId === field.fieldId) === true;
+    if (field.tenure !== 'LEASED' || field.leaseUntilMinute === null
+      || field.leaseUntilMinute > toMinute || !hasWork) continue;
+    const warningKey = `LEASE-DEFER-${field.fieldId}-${field.leaseUntilMinute}`;
+    if (state.processedCommandKeys.includes(warningKey)) continue;
+    state.processedCommandKeys.push(warningKey);
+    recordWorldEvent(state, `Оренду ділянки ${field.fieldId} буде завершено після збирання.`, field.leaseUntilMinute);
+  }
   for (const field of state.fields) {
     const isHome = field.fieldId === state.fields[0]?.fieldId;
     const previousField = previousState?.fields.find((item) => item.fieldId === field.fieldId);

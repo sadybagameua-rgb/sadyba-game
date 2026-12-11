@@ -54,6 +54,12 @@ describe('міграція полів до v40', () => {
       .toEqual(soilSupply(old.seed, first!.id));
     expect(migrated.fields.find((field) => field.fieldId === second!.id)!.npk)
       .toEqual(soilSupply(old.seed, second!.id));
+    const extendedCatalog = structuredClone(old);
+    extendedCatalog.gameMinute = 300;
+    extendedCatalog.catalog.parcels[first!.id] = { mode: 'rented', since: 300 };
+    const preservedLease = mergeV39IntoV40(migrated, extendedCatalog);
+    expect(preservedLease.fields.find((field) => field.fieldId === first!.id)?.leaseUntilMinute)
+      .toBe(20 + assumptions.parcelRentTermGameMinutes);
     old.catalog.parcels[first!.id] = { mode: 'owned', since: 0 };
     const purchased = mergeV39IntoV40(migrated, old);
     expect(purchased.fields.find((field) => field.fieldId === first!.id)).toMatchObject({

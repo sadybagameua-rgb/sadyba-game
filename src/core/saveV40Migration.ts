@@ -88,8 +88,19 @@ export function projectV40ToV39(state: WorldStateV40): WorldState {
       ? { ...candidate, kind: candidate.kind as FieldTask['kind'], targetFieldId: 'FIELD-01' } : null;
   const scheduledEvents = rest.scheduledEvents.filter((event) =>
     event.kind === 'DAILY_WORLD_UPDATE' || (task !== null && event.kind === 'TASK_COMPLETION' && event.taskId === task.taskId));
+  const catalog = { ...rest.catalog, parcels: { ...rest.catalog.parcels } };
+  for (const field of fields.slice(1)) {
+    const parcel = catalog.parcels[field.fieldId];
+    if (field.tenure === 'LEASED' && field.leaseUntilMinute !== null && parcel?.mode === 'rented') {
+      catalog.parcels[field.fieldId] = {
+        ...parcel,
+        since: field.leaseUntilMinute - assumptions.parcelRentTermGameMinutes,
+      };
+    }
+  }
   return {
     ...rest,
+    catalog,
     schemaVersion: 39,
     field: { ...legacyField, fieldId: 'FIELD-01', leased: tenure !== 'NONE' },
     activeTask: task,
@@ -118,7 +129,11 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
     ...migrated.fields.slice(1).map((field) => {
       const previousField = previous.fields.find((item) => item.fieldId === field.fieldId);
       return previousField
-        ? { ...field, ...previousField, tenure: field.tenure, leaseUntilMinute: field.leaseUntilMinute }
+        ? {
+          ...field, ...previousField, tenure: field.tenure,
+          leaseUntilMinute: field.tenure === previousField.tenure
+            ? previousField.leaseUntilMinute : field.leaseUntilMinute,
+        }
         : field;
     }),
   ];
@@ -153,6 +168,18 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
   scheduledEvents.sort((a, b) =>
     a.dueGameMinute - b.dueGameMinute || a.priority - b.priority || a.sequence - b.sequence);
   const cycleRefs = new Map(previous.batches.map((batch) => [batch.batchId, batch.cycleRef]));
+  const cycleHistory = previous.cycleHistory.map((report) => structuredClone(report));
+  for (const task of previous.activeTasks) {
+    if (task.kind !== 'DELIVERY' || updated.activeTask?.taskId === task.taskId) continue;
+    const batch = previous.batches.find((item) => item.batchId === task.batchId);
+    if (!batch?.cycleRef) continue;
+    const report = cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
+    const revenue = updated.ledger.find((entry) => entry.key === `SALE-${task.taskId}`)?.amount ?? 0;
+    if (report && revenue > 0) {
+      report.soldTons = Number((report.soldTons + task.quantityTons).toFixed(3));
+      report.revenueUah = Number((report.revenueUah + revenue).toFixed(2));
+    }
+  }
   return {
     ...migrated,
     fields,
@@ -163,7 +190,7 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
       ...batch, cycleRef: cycleRefs.get(batch.batchId) ?? null,
     })),
     inputs: previous.inputs,
-    cycleHistory: previous.cycleHistory,
+    cycleHistory,
     adviser: previous.adviser,
   };
 }
