@@ -20,6 +20,10 @@ const TASK_LABELS: Record<string, string> = {
   DELIVERY: 'Доставка',
 };
 
+export function taskLabel(kind: string): string {
+  return TASK_LABELS[kind] ?? 'Робота';
+}
+
 export function formatEventMessage(text: string): string {
   const completedTask = /^Завдання завершено: ([A-Z_]+)\.$/.exec(text);
   if (completedTask) {

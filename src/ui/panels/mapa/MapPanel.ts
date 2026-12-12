@@ -112,6 +112,13 @@ export function closeOpenMapPanel(): void {
   if (displayedOblastId) active.select(null, false);
 }
 
+export function focusTodoTarget(target: { fieldId?: string; yard?: true }): void {
+  const active = activeMap();
+  if (!active) throw new Error('MAP_NOT_MOUNTED');
+  if (target.fieldId) active.openFieldCard(target.fieldId);
+  else if (target.yard) active.openYard();
+}
+
 function pixelsPerMapUnit(svg: SVGSVGElement, mapView: MapView = view): number {
   const rect = svg.getBoundingClientRect();
   const box = viewBoxOf(mapView);

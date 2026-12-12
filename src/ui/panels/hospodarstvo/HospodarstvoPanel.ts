@@ -10,6 +10,7 @@ import { renderDevelopment } from './renderDevelopment';
 import { renderProcessing } from './renderProcessing';
 import { renderSadybaOverview } from './renderSadybaOverview';
 import { renderStorage } from './renderStorage';
+import type { TodoItem } from '../../selectors/todo';
 
 export function renderHospodarstvoPanel(
   state: WorldState,
@@ -19,6 +20,7 @@ export function renderHospodarstvoPanel(
   stateV40?: WorldStateV40,
   cropChoiceConfirmed = false,
   selectedFieldId?: string | null,
+  todos: readonly TodoItem[] = [],
 ): string {
   const activeStateV40 = stateV40 ?? migrateToV40(state);
   const activeFieldId = selectedFieldId && activeStateV40.fields.some((field) => field.fieldId === selectedFieldId)
@@ -36,7 +38,7 @@ export function renderHospodarstvoPanel(
     })),
   });
   const content = tab === 'oglyad'
-      ? renderSadybaOverview(overview)
+      ? renderSadybaOverview(overview, todos)
       : tab === 'sklad'
         ? renderStorage(
           selectStorage(state),
