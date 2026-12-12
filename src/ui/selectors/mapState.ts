@@ -68,12 +68,20 @@ export function selectMapTint(date: string, minuteOfDay: number): MapTint {
 
 export function selectMapState(state: WorldStateV40): MapStateModel {
   const cache = new Map<string, CachedFieldVisual>();
+  const busyMachines = new Set<string>();
+  const busyWorkers = new Set<string>();
+  for (const task of state.activeTasks) {
+    if (task.kind === 'DELIVERY') busyMachines.add(task.truckUnitId);
+    else {
+      if (task.machineUnitId) busyMachines.add(task.machineUnitId);
+      for (const id of task.machineUnitIds ?? []) busyMachines.add(id);
+      if (task.operatorWorkerId) busyWorkers.add(task.operatorWorkerId);
+    }
+  }
   const globalVersion = JSON.stringify([
-    state.seed, state.gameMinute, state.calendarDate, state.balance, state.isPaused,
+    state.seed, state.calendarDate, state.balance, state.isPaused,
     state.fuelStockLiters, state.inputs, state.workers, state.machines, state.market, state.catalog,
-    state.activeTasks.map((task) => task.kind === 'DELIVERY'
-      ? [task.truckUnitId]
-      : [task.machineUnitId, task.machineUnitIds, task.operatorWorkerId]),
+    [...busyMachines].sort(), [...busyWorkers].sort(),
   ]);
   const fields: (FieldVisualState & { renderKey: string })[] = [];
   const tasks = new Map<string, ActiveTaskV40>();
@@ -107,6 +115,9 @@ export function selectMapState(state: WorldStateV40): MapStateModel {
     cycles.set(report.fieldId, status);
   }
   const homeSignature = JSON.stringify(state.fields[0]);
+  const home = state.fields[0];
+  const homeLeaseExpiring = home?.tenure === 'LEASED' && home.leaseUntilMinute !== null
+    && home.leaseUntilMinute - state.gameMinute <= visualAssumptions.leaseWarnDays * 1440;
   for (let index = 0; index < state.fields.length; index += 1) {
     const field = state.fields[index]!;
     if (index !== 0 && field.tenure === 'NONE') continue;
@@ -119,6 +130,9 @@ export function selectMapState(state: WorldStateV40): MapStateModel {
     const signature = JSON.stringify([
       index, field, task, lookup.unsoldBatch, cycle,
       cycle?.latestReviewed ? homeSignature : null,
+      cycle?.latestReviewed ? homeLeaseExpiring : null,
+      field.tenure === 'LEASED' && field.leaseUntilMinute !== null
+        && field.leaseUntilMinute - state.gameMinute < visualAssumptions.leaseWarnDays * 1440,
     ]);
     let cached = previousFieldVisuals.get(field.fieldId);
     if (!cached || cached.globalVersion !== globalVersion || cached.signature !== signature) {

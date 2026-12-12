@@ -89,10 +89,30 @@ describe('модель мапи', () => {
     expect(next.fields[1]).not.toBe(first.fields[1]);
     expect(next.fields[1]?.phase).toBe('TILLED');
 
-    const paused = structuredClone(nextState);
+    const later = structuredClone(nextState);
+    later.gameMinute += 1;
+    const afterMinute = selectMapState(later);
+    expect(afterMinute.fields[0]).toBe(next.fields[0]);
+    expect(afterMinute.fields[1]).toBe(next.fields[1]);
+
+    const working = structuredClone(later);
+    working.activeTasks.push({
+      taskId: 'analysis-2', kind: 'SOIL_ANALYSIS', targetFieldId: 'FIELD-02',
+      executor: 'CONTRACTOR', durationMinutes: 60, remainingMinutes: 30,
+    });
+    const afterTask = selectMapState(working);
+    expect(afterTask.fields[0]).toBe(afterMinute.fields[0]);
+    expect(afterTask.fields[1]?.workKind).toBe('SOIL_ANALYSIS');
+
+    const expiring = structuredClone(later);
+    expiring.gameMinute = expiring.fields[0]!.leaseUntilMinute! - 29 * 1440;
+    const afterExpiryWarning = selectMapState(expiring);
+    expect(afterExpiryWarning.fields[0]?.alerts.leaseExpiring).toBe(true);
+
+    const paused = structuredClone(later);
     paused.isPaused = true;
     const afterPause = selectMapState(paused);
-    expect(afterPause.fields[0]).not.toBe(next.fields[0]);
+    expect(afterPause.fields[0]).not.toBe(afterMinute.fields[0]);
     expect(afterPause.fields[0]?.badge).toBe(selectFieldVisualState(paused, 'FIELD-01').badge);
   });
 
