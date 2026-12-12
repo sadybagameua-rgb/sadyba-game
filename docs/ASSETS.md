@@ -17,6 +17,7 @@
 | Статистика розмірів полів | `docs/fields/data/field-sizes-2023.json`, `oblasts.csv` (поля `sat2023_*`) | Агрегати, обчислені з даних Sadeh Y. et al., «National-Scale In-Season Field Boundaries of Ukraine Using Remote Sensing», *Scientific Data* (2025), https://doi.org/10.1038/s41597-025-05190-7; Zenodo https://zenodo.org/records/12791903 — **CC BY 4.0**; внесено зміни (агрегація, без геометрії полів). Атрибуція також у «Довідці» гри. |
 | Межі областей і Дніпро | `src/data/geo/` | [Natural Earth 10m Admin 1](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) і [Rivers + Lake Centerlines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/), public domain. UA-43 і UA-40 мають `adm0_a3 = RUS`; відбір лише за `iso_3166_2` з префіксом `UA-`. Деталі відтворення — DEC-031. |
 | Форми полів | `docs/fields/data/shape-templates.json` | Процедурні, створені для проєкту (`ASSUMPTION`), без зовнішніх ассетів. Ліцензійних обмежень немає. |
+| Стан і погода на мапі | `src/ui/panels/mapa/mapStateLayer.ts`, `src/ui/theme.css` | Процедурні SVG і токени `--map-*`; зовнішніх графічних чи звукових файлів немає. Сигнали синтезуються Web Audio (DEC-072). |
 | Шрифти | `src/ui/theme.css` | Системні: інтерфейс — `system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; логотип і великі заголовки — `Georgia, "Times New Roman", serif`. Див. DEC-023. |
 
 ## Примітки
