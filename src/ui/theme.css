@@ -83,8 +83,9 @@
   --red: #e0594f;
   --color-positive: var(--green);
   --color-negative: var(--red);
-  --motion-fast: 180ms;
-  --motion-base: 220ms;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 250ms;
   --text: #F3EBD3;
   --text-dim: #b6b19d;
   --text-disabled: #d0d5c9;

@@ -35,6 +35,7 @@ import { selectAdviserTip } from './ui/selectors/adviser';
 import { selectCycleReport } from './ui/selectors/cycleReport';
 import { selectNextExpansion } from './ui/selectors/nextExpansion';
 import { createPanelController } from './ui/selectors/openPanel';
+import { bindActionFeedback } from './ui/actionFeedback';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
@@ -89,6 +90,8 @@ let hudDetailsOpen = false;
 let moreOpen = false;
 let closeOpenMapPanel: (() => void) | null = null;
 let changingPanel = false;
+let actionSuccessUntil = 0;
+const actionFeedback = bindActionFeedback(getRoot());
 const panelController = createPanelController((next) => {
   if (changingPanel) return;
   changingPanel = true;
@@ -502,8 +505,10 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
     return false;
   }
   const result = executeAppCommand(command);
+  actionFeedback.finish(result.ok);
   if (result.ok) {
     notice = '';
+    if (result.events.length > 0) actionSuccessUntil = Date.now() + 250;
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
     }
@@ -674,6 +679,11 @@ function render(): void {
     placeholder.replaceWith(preservedMapPanel);
   }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
+  actionFeedback.restore();
+  if (Date.now() < actionSuccessUntil) {
+    renderedStep?.classList.add('is-action-success');
+    window.setTimeout(() => renderedStep?.classList.remove('is-action-success'), 250);
+  }
   const renderedStepId = renderedStep?.dataset.loopStep ?? null;
   if (renderedStep && renderedStepId && lastRenderedLoopStepId !== null
     && renderedStepId !== lastRenderedLoopStepId) {

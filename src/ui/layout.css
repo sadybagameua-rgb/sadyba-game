@@ -181,7 +181,7 @@
   background: var(--glass-sheet);
   box-shadow: var(--shadow-sheet);
   backdrop-filter: blur(var(--glass-blur));
-  transition: transform 200ms ease;
+  transition: transform var(--motion-base) ease;
 }
 .panel-sheet[data-sheet-state="peek"] { top: auto; right: auto; bottom: calc(var(--safe-bottom) + var(--space-m)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); width: var(--sheet-peek-width); max-height: var(--sheet-peek-max-height); }
 .app-shell:not([data-route-section="mapa"]) .panel-sheet:not([aria-modal="true"]) {
@@ -231,7 +231,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 .cash-delta:not(:empty) { animation: money-delta-rise 1.2s ease-out both; }
 .hud-chip [data-hud-datetime].is-new-day { animation: new-day-highlight 400ms ease-out both; }
 .sadyba-next-step { transition: opacity var(--motion-base) ease, transform var(--motion-base) ease; }
-.sadyba-next-step.is-step-changed { animation: step-change 280ms ease-out both; }
+.sadyba-next-step.is-step-changed { animation: step-change var(--motion-slow) ease-out both; }
 .sadyba-step-dots span { transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease; }
 .cycle-summary .is-positive { color: var(--color-positive); }
 .cycle-summary .is-negative { color: var(--color-negative); }

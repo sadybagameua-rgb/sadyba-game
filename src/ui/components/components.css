@@ -23,6 +23,18 @@
 .ui-button--danger { border-color: var(--color-warning); color: var(--color-warning); }
 .ui-button:disabled { opacity: .55; cursor: not-allowed; filter: saturate(.4); }
 .ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
+.ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
+.ui-button:active:not(:disabled) { transform: scale(.97); filter: brightness(.85); }
+.ui-spinner { flex: 0 0 16px; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: var(--transparent); border-radius: var(--radius-round); animation: ui-spin var(--motion-slow) linear infinite; }
+.ui-button[aria-busy="true"] { cursor: progress; }
+.panel-sheet { animation: ui-sheet-enter var(--motion-base) ease-out; transition: transform var(--motion-base) ease, opacity var(--motion-base) ease; }
+.mapa-object-card, .adviser-bubble { animation: ui-sheet-enter var(--motion-base) ease-out; }
+.is-action-success { box-shadow: var(--gold-glow); border-color: var(--gold); }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+@keyframes ui-sheet-enter { from { opacity: 0; transform: translateX(var(--space-3)); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-button, .ui-spinner, .panel-sheet, .mapa-object-card, .adviser-bubble { transition: none; animation: none; }
+}
 .ui-button--s { padding: var(--space-1) var(--space-2); }
 .ui-card { padding: var(--space-3); }
 .ui-card h2, .ui-card h3 { font-size: var(--fs-title); line-height: var(--lh-title); }
