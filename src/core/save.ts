@@ -343,11 +343,12 @@ export function validateState(value: unknown): value is WorldState {
   }
   if (parsed.data.machines.some((machine) => !/^M-(0[1-9]|[12]\d|30)$/.test(machine.modelId))) return false;
   if (parsed.data.workers.some((worker) => !/^S-(0[1-9]|[12]\d|3[0-2])$/.test(worker.specialtyId))) return false;
-  const expectedBalance = assumptions.startBalanceUah + parsed.data.ledger.reduce(
+  const ledgerNet = parsed.data.ledger.reduce(
     (total, entry) => total + (entry.kind === 'INCOME' ? entry.amount : -entry.amount),
     0,
   );
-  if (Math.abs(parsed.data.balance.UAH - expectedBalance) > 0.01) return false;
+  const startingBalances = [assumptions.startBalanceUah, 1_450_000];
+  if (!startingBalances.some((balance) => Math.abs(parsed.data.balance.UAH - balance - ledgerNet) <= 0.01)) return false;
   if (parsed.data.ledger.some((entry) => !parsed.data.processedCommandKeys.includes(entry.key))) return false;
   return true;
 }

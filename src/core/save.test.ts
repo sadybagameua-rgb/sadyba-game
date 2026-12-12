@@ -15,6 +15,14 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('зберігає старий стартовий баланс і відхиляє непояснену зміну каси', async () => {
+    const state = createInitialState(42);
+    state.balance.UAH = 1_450_000;
+    expect((await deserializeSave(await serializeSave(state))).balance.UAH).toBe(1_450_000);
+    state.balance.UAH += 1;
+    expect(validateState(state)).toBe(false);
+  });
+
   it('перевіряє v39 без конверта та не ігнорує неправильну контрольну суму', async () => {
     const state = createInitialState(42);
     expect(await deserializeSaveV40(JSON.stringify(state))).toMatchObject({

@@ -5,6 +5,7 @@ import { createInitialState } from './initialState';
 import { busyMachineUnitIds, busyWorkerIds, canHitch, checkBuyMachine, impliedWorkSpeedKph, machineKind } from './fleet';
 import { checkHireWorker } from './staffing';
 import { executeCommand } from './engine';
+import { assumptions } from './config';
 
 describe('fleet core', () => {
   it('виводить швидкість лише за відомою шириною й продуктивністю', () => {
@@ -16,7 +17,7 @@ describe('fleet core', () => {
     expect(impliedWorkSpeedKph(getMachine('M-02'))).toBeNull();
   });
   it('узгоджує найм і купівлю з рушієм без сезонного шлюзу', () => {
-    for (const balance of [0, 1_450_000, 10_000_000]) {
+    for (const balance of [0, assumptions.startBalanceUah, 10_000_000]) {
       const state = createInitialState();
       state.balance.UAH = balance;
       const buy = executeCommand(state, { commandKey: 'buy', commandType: 'BUY_MACHINE', payload: { machineId: 'M-01' }, issuedAtGameMinute: state.gameMinute });

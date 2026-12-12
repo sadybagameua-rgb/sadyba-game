@@ -838,7 +838,7 @@ describe('ядро SADYBA', () => {
     expect(state.field.soilAnalyzed).toBe(true);
     expect(state.batches[0]?.quantityTons).toBe(0);
     expect(state.batches.every((item) => item.quantityTons >= 0)).toBe(true);
-    const ledgerNet = state.ledger.reduce((sum, item) => sum + (item.kind === 'INCOME' ? item.amount : -item.amount), 1_450_000);
+    const ledgerNet = state.ledger.reduce<number>((sum, item) => sum + (item.kind === 'INCOME' ? item.amount : -item.amount), assumptions.startBalanceUah);
     expect(state.balance.UAH).toBe(ledgerNet);
     while (state.calendarDate < '2027-03-05' || state.weather === 'RAIN') state = advance(state, 24 * 60);
     state = run(state, {

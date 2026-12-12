@@ -5,10 +5,11 @@ import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
 import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
+import { assumptions } from './core/config';
 
 const SAVE_V41 = 'sadyba.save.v41';
 const GAME_MINUTES_PER_REAL_SECOND = 0.4;
-const INITIAL_BALANCE_UAH = 1_450_000;
+const INITIAL_BALANCE_UAH = assumptions.startBalanceUah;
 
 let server: ViteDevServer;
 let browser: Browser;
