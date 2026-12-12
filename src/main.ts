@@ -1453,8 +1453,8 @@ async function catchUpOffline(now: number): Promise<boolean> {
     render();
     return true;
   } catch (error) {
-    console.error('Не вдалося виконати офлайн-розрахунок:', error);
-    offlineProgress = { completed: 0, total: 0, error: 'Не вдалося виконати офлайн-розрахунок. Збереження не змінено; спробуйте ще раз.' };
+    console.error('Не вдалося повернутися до гри після офлайн-розрахунку:', error);
+    offlineProgress = { completed: 0, total: 0, error: 'Не вдалося повернутися до гри. Перезавантажте сторінку та спробуйте ще раз.' };
     render();
     return false;
   }
