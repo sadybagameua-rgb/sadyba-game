@@ -3,6 +3,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
+import { actOnFieldTodo, advanceGameMinutes, closePeriodReport } from './testUtils/stageOE2e';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -62,19 +63,12 @@ async function checkLayout(page: Page): Promise<void> {
 async function playUntilHarvest(page: Page): Promise<void> {
   for (let day = 0; day < 250; day += 1) {
     for (let action = 0; action < 20; action += 1) {
-      const step = page.locator('.sadyba-next-step');
-      const id = await step.getAttribute('data-loop-step');
-      if (id === 'SELL') return;
-      if (id === 'CROP') {
-        await step.locator('[data-crop-choice]').selectOption('C-08');
-      } else {
-        const goal = step.locator('[data-action="goal"]');
-        if (!await goal.count() || !await goal.isEnabled()) break;
-        await goal.click();
-      }
+      if ((await savedState(page))?.batches.some((batch) => batch.quantityTons > batch.reservedTons)) return;
+      if (!await actOnFieldTodo(page, 'FIELD-01', 'C-08')) break;
       await checkLayout(page);
     }
-    await page.clock.fastForward(60 * 60 * 1000);
+    await advanceGameMinutes(page, 1440);
+    await closePeriodReport(page);
     await page.locator('.sadyba-next-step').waitFor();
     await checkLayout(page);
   }
@@ -116,7 +110,8 @@ describe('мапа, поле та продаж урожаю', () => {
       await page.locator('[data-start-oblast="UA-32"]').click();
       await page.locator('[data-action="start-game"]').click();
       await page.locator('[data-yard-pin]').waitFor();
-      await page.locator('.sadyba-next-step[data-loop-step="RENT"]').waitFor();
+      await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"]').waitFor();
+      expect(await page.locator('[data-todo-action="field:FIELD-01"]').first().innerText()).toContain('Орендувати');
       expect(new URL(page.url()).hash).toBe('#/mapa');
       expect(await page.locator('[data-map-object^="field:"]').count()).toBeGreaterThan(0);
       expect(await page.locator('[data-route="dvir"]').count()).toBe(0);
