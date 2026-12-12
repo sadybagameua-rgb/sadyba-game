@@ -50,7 +50,7 @@ export async function loadFixture(page: Page, state: WorldStateV41, offlineDays 
   }, text);
   await page.reload();
   await page.locator('#mapa-panel').waitFor();
-  await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBe(next.gameMinute + Math.min(14, offlineDays) * 1440);
+  await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBe(next.gameMinute + offlineDays * 1440);
 }
 
 export async function advanceGameMinutes(page: Page, minutes: number): Promise<void> {

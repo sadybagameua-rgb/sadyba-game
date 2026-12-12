@@ -94,7 +94,15 @@ export async function advanceOfflineTimeV41Batched(
   let completed = 0;
   onProgress(completed, total);
   while (completed < total) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
     const result = advanceElapsedTimeV41(current, Math.min(now, current.lastRealTimestamp + chunkMilliseconds));
     if (result.error) return { state, minutes: 0, error: result.error };
     if (result.minutes === 0) return { state, minutes: 0, error: 'OFFLINE_PROGRESS_STALLED' };
