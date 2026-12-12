@@ -153,6 +153,7 @@ export function mergeV39IntoV40(previous: WorldStateV40, updated: WorldState): W
     ?? previous.activeTasks.find((task) =>
       task.kind !== 'DELIVERY' && task.targetFieldId === previousHome.fieldId
       && (task.kind === 'SOIL_ANALYSIS' || task.kind === 'TILL'
+        || task.kind === 'PEST_SCOUT'
         || task.kind === 'FERTILIZE' || task.kind === 'SPRAY'
         || ((task.kind === 'SOWING' || task.kind === 'HARVEST') && task.cropId !== undefined)));
   const delivery = updated.activeTask?.kind === 'DELIVERY'

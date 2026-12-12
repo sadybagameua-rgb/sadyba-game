@@ -10,6 +10,7 @@ import type { FieldViewModel } from '../../selectors/fields';
 import { renderFieldProgress } from './renderFieldProgress';
 import { explainRefusal } from '../../selectors/action';
 import { moodLevel } from '../../../core/mood';
+import { selectOperationCostComparison } from '../../selectors/finance';
 
 const quantity = (value: number | null, unit: string): string => value === null ? '—'
   : unit === 'год' ? formatDuration(value * 60)
@@ -49,6 +50,7 @@ export function renderFieldWorks(
     <div class="polya-state-grid">
       ${selectFieldWorks(stateV40, field.fieldId, cropId).map((work) => renderCard(`
         <h2>${work.label}</h2>
+        ${work.operation === 'ANALYZE_SOIL' ? '' : `<p>${selectOperationCostComparison(stateV40, field.fieldId, work.operation).detail}</p>`}
         ${renderBadge(work.statusText, `polya-work-status is-${work.status}`, 'p')}
         <dl>${work.executors.map((option) => `
           <div class="polya-state-row">

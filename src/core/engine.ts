@@ -96,15 +96,18 @@ export function unlockAfterFirstCycle(state: WorldState | WorldStateV40, events:
   events.push('Урожай реалізовано або перероблено.');
 }
 
+export function payrollDueUah(state: Pick<WorldState, 'workers' | 'payrollArrearsUah'>): number {
+  return Number((state.payrollArrearsUah + state.workers.reduce((sum, worker) => sum
+    + Math.max(0, worker.monthlySalaryUah - (worker.sickSalaryDeductionUah ?? 0))
+    + (worker.sickPayPendingUah ?? 0), 0)).toFixed(2));
+}
+
 function processPayroll(state: WorldState, previousDate: string): string | null {
   const date = state.calendarDate;
   if (date.slice(8, 10) !== assumptions.payrollDayOfMonth || date.slice(0, 7) === previousDate.slice(0, 7)) return null;
   const payrollKey = `PAYROLL-${date.slice(0, 7)}`;
   if (state.ledger.some((entry) => entry.key === payrollKey)) return null;
-  const sickPay = state.workers.reduce((sum, worker) => sum + (worker.sickPayPendingUah ?? 0), 0);
-  const salaries = state.workers.reduce((sum, worker) => sum
-    + Math.max(0, worker.monthlySalaryUah - (worker.sickSalaryDeductionUah ?? 0)), 0);
-  const due = Number((state.payrollArrearsUah + salaries + sickPay).toFixed(2));
+  const due = payrollDueUah(state);
   if (due <= 0) {
     for (const worker of state.workers) {
       if (worker.sickPayPendingUah !== undefined) worker.sickPayPendingUah = 0;

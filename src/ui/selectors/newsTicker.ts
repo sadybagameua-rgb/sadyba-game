@@ -12,6 +12,7 @@ const DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}\s/;
 const UI_CONFIRMATION = /^(?:Пораду агронома закрито\.|Обрано культуру: .+\.)$/;
 const TASK_LABELS: Record<string, string> = {
   SOIL_ANALYSIS: 'Аналіз ґрунту',
+  PEST_SCOUT: 'Огляд шкідників',
   SOWING: 'Посів',
   HARVEST: 'Збирання',
   TILL: 'Культивація',

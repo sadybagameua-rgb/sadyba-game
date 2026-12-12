@@ -1,7 +1,6 @@
 import { assumptions } from '../../core/config';
 import { dateForGameMinute } from '../../core/calendar';
 import { marketPrice } from '../../core/market';
-import { nextPayrollDate } from '../../core/staffing';
 import { projectV41ToV39, projectV41ToV40, projectV41ForExecution } from '../../core/saveV41Migration';
 import { riskDescription } from '../../core/riskChoices';
 import type { WorldStateV41 } from '../../core/types';
@@ -17,6 +16,7 @@ import { explainRefusal } from './action';
 import { machineFieldTask } from '../../core/machineRisks';
 import { machineRepairReadyMinute } from '../../core/machineWork';
 import { checkServiceMachineFor } from '../../core/fleet';
+import { selectCashFlow } from './finance';
 
 const navigation = (label: string, route: string): TodoItem['primary'] => ({
   label, route, attr: '', enabled: true, reason: null, nextStep: null,
@@ -179,15 +179,13 @@ export function selectGoalTodo(state: WorldStateV41): TodoItem[] {
 }
 
 export function selectMoneyTodo(state: WorldStateV41): TodoItem[] {
-  const payrollDate = nextPayrollDate(state.calendarDate);
-  const untilPayroll = (Date.parse(`${payrollDate}T00:00:00Z`) - Date.parse(`${state.calendarDate}T00:00:00Z`)) / 60000;
-  const due = state.payrollArrearsUah + (untilPayroll <= 14 * 1440
-    ? state.workers.reduce((sum, worker) => sum + worker.monthlySalaryUah, 0) : 0);
-  if (due <= state.balance.UAH) return [];
+  const shortage = selectCashFlow(state, 14).shortage;
+  if (!shortage && state.payrollArrearsUah <= state.balance.UAH) return [];
+  const missing = shortage?.shortfallUah ?? state.payrollArrearsUah - state.balance.UAH;
   return [{ id: 'money:payroll', kind: 'MONEY', title: 'Каса не покриває найближчі виплати',
-    detail: `Не вистачає ${formatMoney(due - state.balance.UAH)} на зарплату; продайте частину урожаю.`,
+    detail: `Не вистачає ${formatMoney(missing)} на зарплату; продайте урожай або відкладіть роботу.`,
     urgency: state.payrollArrearsUah > 0 ? 'NOW' : 'SOON',
-    dueText: state.payrollArrearsUah > 0 ? 'Є заборгованість' : `Виплата ${formatGameDate(payrollDate)}`,
+    dueText: state.payrollArrearsUah > 0 ? 'Є заборгованість' : shortage ? `Виплата ${formatGameDate(shortage.date)}` : null,
     primary: navigation('До Базару', '#/bazar'), mapTarget: null }];
 }
 
