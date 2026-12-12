@@ -7,19 +7,30 @@ import { selectLoopStep, type LoopStepView } from '../selectors/loopStep';
 import { renderButton } from './Button';
 import { explainRefusal } from '../selectors/action';
 import { formatHa, formatNumber, formatTons } from '../format';
+import { dateForGameMinute } from '../../core/calendar';
+import { formatGameDateTime } from '../format';
 
 export interface MapObjectCardModel {
   visual: FieldVisualState;
   agronomy: FieldAgronomyView | null;
   loopStep: LoopStepView;
   cropId: 'C-03' | 'C-08';
+  causes?: { text: string; route?: string; label?: string }[];
 }
 
 export function selectMapObjectCard(state: WorldStateV40, fieldId: string): MapObjectCardModel {
   const field = getField(state, fieldId);
   const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
+  const causes = (state.riskEvents ?? []).filter((risk) => risk.targetId === fieldId && risk.resolvedOptionId === null).map((risk) => ({
+    text: `${risk.kind === 'HAIL' ? `Град пошкодив ${formatNumber(risk.severityPct)} % посіву` : 'Можливі шкідники — огляньте поле'}${risk.deadlineMinute !== null
+      ? ` — вирішіть до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}` : ''}.`,
+    route: `#/mapa?risk=${encodeURIComponent(risk.eventId)}`, label: risk.kind === 'HAIL' ? 'Вирішити' : 'Оглянути',
+  }));
+  const visual = selectFieldVisualState(state, fieldId);
+  if (visual.alerts.machineFault) causes.push({ text: 'Техніка зламана — потрібен ремонт або підрядник.', route: '#/tekhnika', label: 'Ремонтувати' });
+  if (visual.alerts.weeds) causes.push({ text: 'Бур’яни проросли — перевірте вікно обробки в картці поля.', route: '#/polya', label: 'Обприскати' });
   return {
-    visual: selectFieldVisualState(state, fieldId),
+    visual, causes,
     agronomy: selectFieldAgronomy(state, fieldId),
     loopStep: selectLoopStep(state, cropId, fieldId, Boolean(field.plannedCropId)),
     cropId,
@@ -58,6 +69,7 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
     <div class="mapa-object-card-body">
     <p class="mapa-object-card-status">${escapeHtml(status)}</p>
     <ul>${details.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+    ${(model.causes ?? []).map((cause) => `<p>${escapeHtml(cause.text)} ${cause.route ? `<a class="ui-button ui-button--secondary" data-map-cause href="${escapeHtml(cause.route)}">${escapeHtml(cause.label ?? 'Розглянути')}</a>` : ''}</p>`).join('')}
     ${weatherBlocked ? '<p class="mapa-object-card-weather">Дощ: робота можлива в сухий день</p>' : ''}
     ${renderButton({
       className: 'mapa-control mapa-object-card-open',

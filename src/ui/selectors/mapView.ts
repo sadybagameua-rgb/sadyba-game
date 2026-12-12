@@ -99,3 +99,17 @@ export function pinchView(start: { view: MapView; points: PointPair }, now: Poin
 export function isTap(down: Point, up: Point, thresholdPx = 6): boolean {
   return Math.hypot(up.x - down.x, up.y - down.y) <= thresholdPx;
 }
+
+export function fitBounds(bounds: readonly MapRect[], fallback?: MapRect, insets: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 }): MapView {
+  const boxes = bounds.length ? bounds : fallback ? [fallback] : [];
+  if (!boxes.length) return fullView(insets);
+  const left = Math.min(...boxes.map((box) => box.left));
+  const right = Math.max(...boxes.map((box) => box.left + box.width));
+  const top = Math.min(...boxes.map((box) => box.top));
+  const bottom = Math.max(...boxes.map((box) => box.top + box.height));
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM,
+    (WIDTH - insets.left - insets.right) / (right - left + 64),
+    (HEIGHT - insets.top - insets.bottom) / (bottom - top + 64)));
+  return clampView({ zoom, cx: (left + right) / 2 + (insets.right - insets.left) / (2 * zoom),
+    cy: (top + bottom) / 2 + (insets.bottom - insets.top) / (2 * zoom) });
+}
