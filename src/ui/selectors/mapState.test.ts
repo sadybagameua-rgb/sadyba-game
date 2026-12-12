@@ -31,14 +31,14 @@ describe('модель мапи', () => {
     const field = state.fields[0]!;
     field.tenure = 'LEASED';
     const model = selectMapState(state);
-    expect(selectMapLayers(model, 'COUNTRY', null)).toMatchObject({
+    expect(selectMapLayers(model, 'COUNTRY')).toMatchObject({
       oblastChips: [{ oblastId: 'UA-32', fieldCount: 1 }], fields: [], showCatalogParcels: false, maxContours: 0,
     });
-    expect(selectMapLayers(model, 'OBLAST', 'UA-32')).toMatchObject({
+    expect(selectMapLayers(model, 'OBLAST')).toMatchObject({
       oblastChips: [], fields: [{ fieldId: field.fieldId }], showCatalogParcels: true, maxContours: 0,
     });
-    expect(selectMapLayers(model, 'FARM', 'UA-32').maxContours).toBe(200);
-    expect(selectMapLayers(model, 'FARM', 'UA-32').contourFields).toHaveLength(1);
+    expect(selectMapLayers(model, 'FARM').maxContours).toBe(200);
+    expect(selectMapLayers(model, 'FARM').contourFields).toHaveLength(1);
   });
 
   it('підсумовує поля та погоду окремо для кожної області', () => {
@@ -59,7 +59,7 @@ describe('модель мапи', () => {
       });
     }
     expect(model.oblasts).toHaveLength(2);
-    expect(selectMapLayers(model, 'OBLAST', 'UA-32').fields).toHaveLength(2);
+    expect(selectMapLayers(model, 'OBLAST').fields).toHaveLength(2);
   });
 
   it('обмежує кількість контурів, зберігаючи решту маркерів', () => {
@@ -69,7 +69,7 @@ describe('модель мапи', () => {
     state.fields = Array.from({ length: 205 }, (_, i) => ({
       ...structuredClone(field), fieldId: `FIELD-${i + 1}`,
     }));
-    const layers = selectMapLayers(selectMapState(state), 'FARM', null);
+    const layers = selectMapLayers(selectMapState(state), 'FARM');
     expect(layers.fields).toHaveLength(205);
     expect(layers.contourFields).toHaveLength(200);
   });

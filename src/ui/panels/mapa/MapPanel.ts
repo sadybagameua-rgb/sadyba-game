@@ -397,7 +397,7 @@ function renderOwnedMapLayers(
   if (!state) return null;
   const { model, parcels, parcelsByField, startParcelId, tasks } = cachedContext ?? prepareOwnedMapLayers(state);
   const lod = selectMapLod(currentView.zoom, focusedOblastId);
-  const layers = selectMapLayers(model, lod, focusedOblastId);
+  const layers = selectMapLayers(model, lod);
   const box = viewBoxOf(currentView);
   let contours = 0;
   const fieldPlacements = layers.fields.flatMap((field) => {
@@ -455,7 +455,7 @@ function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: numb
   const parcels = new Map(catalog.map((parcel) => [parcel.id, parcel]));
   const parcelsByField = new Map(catalog.filter((parcel) => parcel.fieldId).map((parcel) => [parcel.fieldId, parcel]));
   const startParcelId = selectStartParcelId(catalog, state.catalog.startOblastId);
-  const layers = selectMapLayers(model, selectMapLod(view.zoom, displayedOblastId), displayedOblastId);
+  const layers = selectMapLayers(model, selectMapLod(view.zoom, displayedOblastId));
   const radiusUnits = 22 / Math.max(pxPerUnit, Number.EPSILON);
   const fieldTargets = (interactiveOnly ? layers.fields : model.fields).map((field) => {
     const parcel = field.fieldId === 'FIELD-01' ? parcels.get(startParcelId ?? '')

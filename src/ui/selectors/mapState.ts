@@ -1,7 +1,7 @@
 import { visualAssumptions } from '../../core/config';
 import { solarPosition } from '../../core/solar';
 import { weatherForDate, weatherKind } from '../../core/weather';
-import type { ActiveTaskV40, FieldV40, WorldStateV40 } from '../../core/types';
+import type { ActiveTaskV40, WorldStateV40 } from '../../core/types';
 import { ukraineOblasts } from '../../data/geo/schema';
 import { selectFieldVisualState, type FieldVisualIndex, type FieldVisualState } from './fieldVisual';
 import type { LoopStepFieldIndex } from './loopStep';
@@ -42,7 +42,7 @@ export function selectMapLod(zoom: number, focusedOblastId: string | null): MapL
   return zoom >= visualAssumptions.mapLodOblastZoom || focusedOblastId ? 'OBLAST' : 'COUNTRY';
 }
 
-export function selectMapLayers(model: MapStateModel, lod: MapLod, _focusedOblastId: string | null): MapLayerSelection {
+export function selectMapLayers(model: MapStateModel, lod: MapLod): MapLayerSelection {
   const fields = lod === 'COUNTRY' ? [] : model.fields;
   const maxContours = lod === 'FARM' ? 200 : 0;
   return {
