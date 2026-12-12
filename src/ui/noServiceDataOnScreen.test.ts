@@ -23,6 +23,9 @@ import { selectPriceChart } from './selectors/marketChart';
 import { selectCycleReport } from './selectors/cycleReport';
 import { selectNextExpansion } from './selectors/nextExpansion';
 import { HOSPODARSTVO_TABS } from './router';
+import { migrateToV41 } from '../core/saveV41Migration';
+import { selectTodo } from './selectors/todo';
+import { renderTodoNextStep } from './components/TodoList';
 
 let browser: Browser;
 beforeAll(async () => { browser = await chromium.launch({ headless: true }); });
@@ -56,17 +59,19 @@ function frames(): { name: string; html: string }[] {
   stateV40.ledger.push({ key: 'sale', minute: 1000, kind: 'INCOME', currency: 'UAH', amount: 100,
     description: 'Продаж партії BATCH-1-C-08', targetFieldId: 'FIELD-01' });
   const state = projectV40ToV39(stateV40);
+  const todos = selectTodo(migrateToV41(stateV40));
   const report = selectCycleReport(stateV40, 'FIELD-01', 1);
   if (!report) throw new Error('FIXTURE_REPORT_MISSING');
   const result = [
     ...HOSPODARSTVO_TABS.map((tab) => ({ name: `Господарство · ${tab.label}`,
-      html: renderHospodarstvoPanel(state, tab.id, 'C-08', 'full', stateV40) })),
+      html: renderHospodarstvoPanel(state, tab.id, 'C-08', 'full', stateV40, false, 'FIELD-01', todos) })),
     ...['#/polya', '#/polya/stan', '#/polya/roboty', '#/polya/istoriya'].map((hash) => ({
       name: hash, html: renderPolyaPanel(state, hash, 'FIELD-01', { stateV40 }, 'full'),
     })),
     { name: 'Прогноз', html: renderCropForecast(stateV40, 'FIELD-01') },
     { name: 'Підсумок', html: renderCycleSummary(report, selectNextExpansion(stateV40)) },
     { name: 'Картка поля', html: renderMapObjectCard(selectMapObjectCard(stateV40, 'FIELD-01')) },
+    { name: 'Черга справ', html: renderTodoNextStep(todos, 'Наступна подія', true, true) },
     { name: 'Техніка', html: renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state,
       { selectedUnitId: 'UNIT-1', viewerOpen: false, confirm: null }, '#/tekhnika') },
     { name: 'Магазин', html: renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state,

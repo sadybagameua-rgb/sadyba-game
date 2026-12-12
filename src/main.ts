@@ -31,7 +31,8 @@ import { lockLandscape } from './ui/orientationLock';
 import { initSoundGestures } from './ui/sound/sfx';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
 import { registerServiceWorker } from './pwa/register';
-import { selectLoopStep } from './ui/selectors/loopStep';
+import { selectLoopStep, type LoopAction } from './ui/selectors/loopStep';
+import { selectTodo } from './ui/selectors/todo';
 import { selectAdviserTip } from './ui/selectors/adviser';
 import { selectCycleReport } from './ui/selectors/cycleReport';
 import { selectNextExpansion } from './ui/selectors/nextExpansion';
@@ -130,6 +131,7 @@ let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
+let todoExpanded = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
@@ -266,6 +268,28 @@ function notifyLatestEvent(): void {
   lastEventSignature = signature;
 }
 
+function applyLoopAction(fieldId: string, action: LoopAction, cropId: FieldCropId): void {
+  selectedFieldId = fieldId;
+  sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+  if (action.command || action.commands) {
+    for (const command of action.commands ?? (action.command ? [action.command] : [])) {
+      if (!issue(command)) break;
+      if (command.commandType === 'RENT_PARCEL') {
+        selectedFieldId = command.payload.parcelId;
+        navigateToSection('polya');
+      }
+    }
+  } else if (action.attr === 'data-loop-focus-crop') {
+    issue({ commandKey: `crop-choice-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+      commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute });
+  } else if (action.attr === 'data-cycle-summary') {
+    openLatestCycleSummary(fieldId);
+  } else {
+    enqueueToast({ kind: 'warning', text: 'Ця справа змінилася. Перевірте актуальний крок.', autoDismissMs: 4000 });
+    render();
+  }
+}
+
 function updateLayout(): void {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -324,26 +348,7 @@ function updateMap(): void {
           sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
           navigateToSection('polya');
         },
-        onMapPrimaryAction: (fieldId, action, cropId) => {
-          if (action.command || action.commands) {
-            for (const command of action.commands ?? (action.command ? [action.command] : [])) {
-              if (!issue(command)) break;
-              if (command.commandType === 'RENT_PARCEL') {
-                selectedFieldId = command.payload.parcelId;
-                navigateToSection('polya');
-              }
-            }
-          } else if (action.attr === 'data-loop-focus-crop') {
-            issue({
-              commandKey: `crop-choice-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
-              commandType: 'SELECT_CROP',
-              payload: { fieldId, cropId },
-              issuedAtGameMinute: stateV40.gameMinute,
-            });
-          } else if (action.attr === 'data-cycle-summary') {
-            openLatestCycleSummary(fieldId);
-          }
-        },
+        onMapPrimaryAction: applyLoopAction,
         onMapCue: (cue) => {
           void import('./ui/sound/sfx').then(({ playCue }) => playCue(cue)).catch(() => undefined);
         },
@@ -642,6 +647,8 @@ function render(): void {
     moreOpen,
     selectedCropId,
     adviserBubble,
+    todos: selectTodo(stateV41),
+    todoExpanded,
     stateV40,
     loopStateV40,
     cropChoiceConfirmed,
@@ -839,6 +846,57 @@ function render(): void {
       sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
       navigateToSection('polya');
     },
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.addEventListener('click', () => {
+    todoExpanded = !todoExpanded;
+    render();
+    appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.focus({ preventScroll: true });
+  });
+  appRoot.querySelector<HTMLSelectElement>('[data-todo-crop]')?.addEventListener('change', (event) => {
+    const select = event.currentTarget;
+    if (!(select instanceof HTMLSelectElement)) return;
+    const fieldId = select.dataset.todoField;
+    const cropId = select.value;
+    if (!fieldId || (cropId !== 'C-03' && cropId !== 'C-08')) throw new Error('INVALID_CROP_CHOICE');
+    selectedFieldId = fieldId;
+    sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+    issue({ commandKey: `todo-crop-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+      commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.todoAction ?? button.dataset.todoTarget;
+      const item = selectTodo(stateV41).find((todo) => todo.id === id);
+      if (!item) {
+        enqueueToast({ kind: 'warning', text: 'Ця справа вже не актуальна. Чергу оновлено.', autoDismissMs: 4000 });
+        render();
+        return;
+      }
+      if (button.dataset.todoTarget && item.mapTarget) {
+        if (!mapModule) {
+          enqueueToast({ kind: 'warning', text: 'Мапа ще завантажується. Спробуйте після завантаження.', autoDismissMs: 4000 });
+          render();
+          return;
+        }
+        const target = item.mapTarget;
+        void mapModule.then(({ focusTodoTarget }) => focusTodoTarget(target)).catch((error: unknown) => {
+          console.error('Не вдалося показати ціль справи:', error);
+          enqueueToast({ kind: 'error', text: 'Не вдалося показати ціль на мапі.', autoDismissMs: 4000 });
+          render();
+        });
+      } else if (item.kind === 'FIELD' && item.mapTarget?.fieldId) {
+        const field = stateV40.fields.find((entry) => entry.fieldId === item.mapTarget?.fieldId);
+        if (!field) throw new Error('FIELD_NOT_FOUND');
+        const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
+        const step = selectLoopStep(stateV40, cropId, field.fieldId, Boolean(field.plannedCropId));
+        applyLoopAction(field.fieldId, step.primary, cropId);
+      } else if (item.primary.attr === 'data-action="open-journal"') {
+        panelController.open('journal');
+        render();
+      } else if (item.primary.route) {
+        window.location.hash = item.primary.route;
+      }
+    });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
     button.addEventListener('click', () => {

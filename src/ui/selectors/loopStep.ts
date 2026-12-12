@@ -6,7 +6,8 @@ import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
 import { selectNextExpansion } from './nextExpansion';
-import { formatLiters, formatMoney, formatPercent, formatTons } from '../format';
+import { formatDuration, formatLiters, formatMoney, formatPercent, formatTons } from '../format';
+import { taskLabel } from './newsTicker';
 import type { ActiveTaskV40, CommandV40, CropId, Executor, FieldV40, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
 export type LoopStepId = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
@@ -343,7 +344,7 @@ export function selectLoopStep(
 
   if (task) {
     const progressPct = Math.max(0, Math.min(100, 100 * (task.durationMinutes - task.remainingMinutes) / task.durationMinutes));
-    detail = `${task.kind} · ${Math.round(progressPct)} % · ще ${Math.ceil(task.remainingMinutes / 60)} год`;
+    detail = `${taskLabel(task.kind)} · ${formatPercent(progressPct)} · ще ${formatDuration(task.remainingMinutes)}`;
     primary.enabled = false;
     primary.code = 'FIELD_BUSY';
     nextEvent = eventHint(state, 'Завершення роботи', state.gameMinute + task.remainingMinutes);
