@@ -12,3 +12,10 @@ it('disables loading actions and preserves their action attribute', () => {
   expect(html).toContain('disabled aria-busy="true" data-buy');
   expect(html).toContain('ui-spinner');
 });
+
+it('позначає недоступну дію та пов’язує її з причиною', () => {
+  const html = renderButton({ content: 'Дія', availability: { enabled: false, reason: 'Недоступно', nextStep: null },
+    reasonId: 'reason' });
+  expect(html).toContain('disabled aria-disabled="true" aria-describedby="reason"');
+  expect(html).toContain('Недоступно');
+});
