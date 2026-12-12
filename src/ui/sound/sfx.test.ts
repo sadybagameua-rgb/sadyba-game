@@ -23,7 +23,7 @@ describe('синтезовані звукові сигнали', () => {
   it('не створює аудіоконтекст до першого жесту для нових сигналів', () => {
     const createContext = vi.fn();
     const play = createCuePlayer(() => true, createContext, () => false);
-    for (const cue of ['select', 'alert', 'zoom'] as const) play(cue);
+    for (const cue of ['select', 'alert', 'zoom', 'tap'] as const) play(cue);
     expect(createContext).not.toHaveBeenCalled();
   });
 
@@ -40,8 +40,10 @@ describe('синтезовані звукові сигнали', () => {
     const play = createCuePlayer(() => enabled, () => context);
     play('select');
     enabled = false;
+    play('select');
     play('alert');
     play('zoom');
+    play('tap');
     expect(start).toHaveBeenCalledTimes(1);
   });
 

@@ -567,7 +567,7 @@ export function mountMapPanel(panel: HTMLElement, {
   onMapSelect?: () => void;
   onOpenFarm?: () => void;
   onMapPrimaryAction?: (fieldId: string, action: LoopAction, cropId: 'C-03' | 'C-08') => void;
-  onMapCue?: (cue: 'select' | 'alert') => void;
+  onMapCue?: (cue: 'select' | 'alert' | 'zoom' | 'tap') => void;
 }): void {
   startId = startOblastId;
   getWorldState = getState;
@@ -747,8 +747,12 @@ export function mountMapPanel(panel: HTMLElement, {
     if (host) host.innerHTML = layer?.accessibilityHtml ?? '';
     updateLabels();
   };
+  let lastLod = selectMapLod(view.zoom, displayedOblastId);
   const updateView = (): void => {
     view = clampView(view);
+    const lod = selectMapLod(view.zoom, displayedOblastId);
+    if (lod !== lastLod) onMapCue?.('zoom');
+    lastLod = lod;
     const box = viewBoxOf(view);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     svg.classList.toggle('is-zoomed', view.zoom > 1);
@@ -998,6 +1002,7 @@ export function mountMapPanel(panel: HTMLElement, {
     } else if (displayedOblastId) closeSheet();
   });
   const openYard = (): void => {
+    if (onOpenFarm) onMapCue?.('tap');
     onOpenFarm?.();
   };
   const hit = (world: Point, tolerancePx: number): ReturnType<typeof pickMapObject> => {
