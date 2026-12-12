@@ -60,7 +60,9 @@ describe('навігація v3 та налаштування', () => {
       expect(visibleRoutes).toEqual(['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
       expect(await page.locator('[data-section-stub], [data-section-status="soon"], [data-section-status="transitional"]').count()).toBe(0);
       expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
-      expect(await page.locator('.app-brand').getAttribute('href')).toBe('#/mapa');
+      expect(await page.locator('.app-brand').count()).toBe(0);
+      expect(await page.locator('.desktop-more [data-action="open-journal"]').count()).toBe(1);
+      expect(await page.locator('.desktop-more [data-action="open-settings"]').count()).toBe(1);
 
       const first = page.locator('.app-nav [data-route="mapa"]');
       await first.focus();
