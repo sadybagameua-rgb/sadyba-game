@@ -72,7 +72,7 @@
   overflow: auto;
   pointer-events: none;
 }
-.adviser-anchor .adviser-bubble { pointer-events: auto; }
+.adviser-anchor .adviser-bubble { box-sizing: border-box; max-height: inherit; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; }
 .app-shell:has(.toast) .adviser-anchor { max-height: calc(100vh - var(--hud-height-phone) - 44px - 3 * var(--space-s) - var(--toast-reserve-height) - var(--safe-top) - var(--safe-bottom)); }
 .adviser-portrait {
   display: grid;
