@@ -46,6 +46,10 @@ export function closeOpenMapPanel(): void {
   active?.closeDetails();
 }
 
+export function renderRegionEmpty(plotCount: number): string {
+  return `<div class="region-empty" data-region-empty role="status"${plotCount ? ' hidden' : ''}>У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-back>‹ Україна</button></div>`;
+}
+
 export function renderRegionPlots(
   plots: readonly RegionPlot[], project: (anchor: [number, number]) => [number, number],
   sizes: { labelWidth: number; labelHeight: number; labelGap: number; pinRadius: number },
@@ -117,7 +121,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       <g data-region-plots></g>
     </svg>
     <div class="sr-only region-plot-list" aria-label="Ділянки області"><ul data-region-plot-list></ul></div>
-    <div class="region-empty" data-region-empty role="status"${regionPlots.plots.length ? ' hidden' : ''}>У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-back>‹ Україна</button></div>
+    ${renderRegionEmpty(regionPlots.plots.length)}
     <div class="region-controls" data-ui-chrome>
       <button type="button" class="mapa-control mapa-map-control" data-region-zoom="in" aria-label="Збільшити">+</button>
       <button type="button" class="mapa-control mapa-map-control" data-region-zoom="out" aria-label="Зменшити">−</button>

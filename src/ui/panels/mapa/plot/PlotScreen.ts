@@ -43,6 +43,21 @@ const tabs: { id: PlotTab; label: string }[] = [
 ];
 let focusTab: PlotTab | null = null;
 
+export function renderPlotTabs(activeTab: PlotTab): string {
+  return renderSegmented({ label: 'Розділи поля', dataAttr: 'data-plot-tab', items: tabs.map((tab) => ({
+    id: tab.id, label: tab.label, active: tab.id === activeTab, tabId: `plot-tab-${tab.id}`,
+    controlsId: 'plot-tabpanel', tabIndex: tab.id === activeTab ? 0 : -1,
+  })) });
+}
+
+export function renderAvailablePlotEmptyState(rent: { enabled: boolean; reason: string | null }): string {
+  return renderEmptyState('Спершу орендуйте ділянку, щоб переглянути цей розділ.', {
+    attributes: ' data-plot-acquire="rent"',
+    availability: { enabled: rent.enabled, reason: rent.reason, nextStep: null },
+    reasonId: 'plot-empty-rent-reason', content: 'Орендувати',
+  });
+}
+
 export function renderPlotPrimary(world: WorldStateV40, fieldId: string): string {
   const field = world.fields.find((item) => item.fieldId === fieldId);
   if (!field) throw new Error('FIELD_NOT_FOUND');
@@ -135,11 +150,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
         <p>Ґрунт: ${escapeHtml(tierData.soilZones[parcel.soilZone])}</p>
         <p>Оренда: ${parcel.rentRef?.totalUahYear == null ? 'Немає даних' : formatMoney(parcel.rentRef.totalUahYear)} на рік · довідкове</p>
         <p>Ціна: ${parcel.priceRef?.totalUah == null ? 'Немає даних' : formatMoney(parcel.priceRef.totalUah)} · довідкове</p>`
-      : renderEmptyState('Спершу орендуйте ділянку, щоб переглянути цей розділ.', {
-        attributes: ' data-plot-acquire="rent"',
-        availability: { enabled: actions.rent.enabled, reason: actions.rent.reason || null, nextStep: null },
-        reasonId: 'plot-empty-rent-reason', content: 'Орендувати',
-      });
+      : renderAvailablePlotEmptyState({ enabled: actions.rent.enabled, reason: actions.rent.reason || null });
   } else if (route.tab === 'oglyad') {
     content = renderPlotFieldOverview(world, field.fieldId);
   } else if (route.tab === 'roboty') {
@@ -171,10 +182,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
       <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>
       <div class="plot-actions">${field ? renderPlotPrimary(world, field.fieldId) : `${actionButton('rent')}${actionButton('buy')}`}</div>
     </header>
-    ${renderSegmented({ label: 'Розділи поля', dataAttr: 'data-plot-tab', items: tabs.map((tab) => ({
-    id: tab.id, label: tab.label, active: tab.id === route.tab, tabId: `plot-tab-${tab.id}`,
-    controlsId: 'plot-tabpanel', tabIndex: tab.id === route.tab ? 0 : -1,
-  })) })}
+    ${renderPlotTabs(route.tab)}
     <div class="plot-content" id="plot-tabpanel" role="tabpanel" aria-labelledby="plot-tab-${route.tab}" tabindex="0">${content}</div>
     <div data-plot-confirm-host></div>
   </section>`;

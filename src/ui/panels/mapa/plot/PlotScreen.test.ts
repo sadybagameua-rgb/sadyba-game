@@ -1,10 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { stateAtStep } from '../../../../testUtils/loopFixture';
-import { renderPlotFieldOverview, renderPlotPrimary } from './PlotScreen';
+import { renderAvailablePlotEmptyState, renderPlotFieldOverview, renderPlotPrimary, renderPlotTabs } from './PlotScreen';
 import { selectLoopStep, type LoopStepId } from '../../../selectors/loopStep';
 import { weatherForDate, isRainBlocked } from '../../../../core/weather';
 
 describe('вкладка поля на мапі', () => {
+  it.each(['oglyad', 'roboty', 'finansy', 'istoriia'] as const)('позначає активну вкладку %s', (activeTab) => {
+    const html = renderPlotTabs(activeTab);
+    expect(html.match(/role="tab"/g)).toHaveLength(4);
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    expect(html).toContain(`id="plot-tab-${activeTab}"`);
+    expect(html).toContain('aria-controls="plot-tabpanel"');
+  });
+
+  it('пропонує оренду в порожніх розділах доступної ділянки', () => {
+    const enabled = renderAvailablePlotEmptyState({ enabled: true, reason: null });
+    expect(enabled).toContain('Спершу орендуйте');
+    expect(enabled).toContain('data-plot-acquire="rent"');
+    expect(enabled).not.toContain(' disabled');
+    const blocked = renderAvailablePlotEmptyState({ enabled: false, reason: 'Бракує коштів' });
+    expect(blocked).toContain(' disabled');
+    expect(blocked).toContain('Бракує коштів');
+  });
+
   it.each<LoopStepId>([
     'RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
     'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',

@@ -5,9 +5,17 @@ import { selectFieldCatalog } from '../../../../core/data/fieldCatalog/selectFie
 import { ukraineOblasts } from '../../../../data/geo/schema';
 import { selectRegionPlots } from '../../../selectors/regionPlots';
 import { projectRegion } from './regionProjection';
-import { renderRegionPlots } from './RegionMapScreen';
+import { renderRegionEmpty, renderRegionPlots } from './RegionMapScreen';
 
 describe('карта ділянок області', () => {
+  it('показує зрозумілий порожній стан лише для області без ділянок', () => {
+    const empty = renderRegionEmpty(0);
+    expect(empty).toContain('У цій області зараз немає ділянок');
+    expect(empty).toContain('data-region-back');
+    expect(empty).not.toContain(' hidden');
+    expect(renderRegionEmpty(1)).toContain(' hidden');
+  });
+
   it('малює лише відібрані ділянки й цілі дотику для них', () => {
     const state = createInitialState(42, 'UA-32');
     const stateV40 = createInitialStateV40(42, 'UA-32');

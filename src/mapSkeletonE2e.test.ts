@@ -134,9 +134,11 @@ describe('три рівні каркаса мапи', () => {
       await page.locator(`[data-search-open-plot="${available.parcelId}"]`).click();
       await page.locator('.plot-screen').waitFor();
       expect(await page.locator('[role="tab"]').count()).toBe(4);
-      await page.locator('[data-plot-tab="roboty"]').click();
-      expect(await page.locator('[role="tabpanel"]').innerText()).toContain('Спершу орендуйте');
-      expect(await page.locator('[role="tabpanel"] [data-plot-acquire="rent"]').count()).toBe(1);
+      for (const tab of ['roboty', 'finansy', 'istoriia']) {
+        await page.locator(`[data-plot-tab="${tab}"]`).click();
+        expect(await page.locator('[role="tabpanel"]').innerText()).toContain('Спершу орендуйте');
+        expect(await page.locator('[role="tabpanel"] [data-plot-acquire="rent"]').count()).toBe(1);
+      }
       await checkScreen(page);
       await page.locator('[data-plot-back]').click();
       await page.locator('[data-region-screen="UA-32"]').waitFor();

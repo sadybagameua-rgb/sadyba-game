@@ -142,6 +142,7 @@ describe('сталий каркас інтерфейсу', () => {
       expect(await page.locator('.region-map').count()).toBe(0);
       await inspectSkeleton(page, null);
       const rent = page.locator('[data-plot-primary]');
+      await rent.scrollIntoViewIfNeeded();
       expect(await rent.evaluate((button) => {
         const rect = button.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
