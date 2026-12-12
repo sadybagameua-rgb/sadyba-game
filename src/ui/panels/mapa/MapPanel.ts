@@ -779,7 +779,8 @@ export function mountMapPanel(panel: HTMLElement, {
     const screen = point.matrixTransform(matrix);
     const bounds = panel.getBoundingClientRect();
     const visible = visibleMapPixels(svg, panel);
-    const step = document.querySelector<HTMLElement>('[data-map-next-step]')?.getBoundingClientRect();
+    const stepElement = document.querySelector<HTMLElement>('[data-map-next-step]');
+    const step = stepElement?.getClientRects().length ? stepElement.getBoundingClientRect() : null;
     const toasts = [...document.querySelectorAll<HTMLElement>('.toast')].map((toast) => toast.getBoundingClientRect());
     const top = Math.max(visible.top, ...toasts.map((toast) => toast.bottom + 8));
     const bottom = Math.min(visible.top + visible.height, step ? step.top - 12 : Infinity);

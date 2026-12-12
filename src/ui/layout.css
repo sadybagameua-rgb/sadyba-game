@@ -180,6 +180,7 @@
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.todo-map) .sadyba-next-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px; height: auto; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > .todo-map { display: inline-flex; grid-column: 1 / -1; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
+.app-shell:has(.mapa-object-card) .map-next-step { display: none; }
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);
