@@ -5,6 +5,8 @@ import { advanceGameMinutes, assertStageUI, goMap, readStageSave, revealTodo, st
 import { selectTodo } from './ui/selectors/todo';
 import { projectV41ForExecution } from './core/saveV41Migration';
 import { quoteSale } from './core/sales';
+import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from './core/parcels';
 
 let harness: StageHarness;
 
@@ -74,10 +76,14 @@ describe('повний шлях гравця: нова гра → два цик�
       await page.locator('[data-todo-action="goal:second-field"]').first().click();
       await expect.poll(() => readStageSave(page).then((state) => state.fields.filter((field) => field.tenure !== 'NONE').length)).toBe(2);
       await goMap(page);
-      await page.locator('[data-map-control="my-fields"]').click();
-      const home = page.locator('[data-map-object="field:FIELD-01"]');
+      await page.locator('[data-country-region="UA-32"]').focus();
+      await page.keyboard.press('Enter');
+      const state = await readStageSave(page);
+      const parcelId = selectStartParcelId(selectFieldCatalog(state), 'UA-32');
+      if (!parcelId) throw new Error('START_PARCEL_MISSING');
+      const home = page.locator(`[data-open-region-plot="${parcelId}"]`);
       await home.focus(); await home.press('Enter');
-      await page.locator('[data-map-open-field="FIELD-01"]').click();
+      await page.locator('[data-plot-tab="roboty"]').click();
       await page.locator('[data-open-crop-forecast]').click();
       await page.locator('#crop-forecast-sheet').waitFor();
       expect(await page.locator('.crop-forecast-card').count()).toBe(2);

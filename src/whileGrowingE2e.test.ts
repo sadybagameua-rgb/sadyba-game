@@ -95,7 +95,8 @@ describe('що робити, поки росте: мапа, ризики, зві
       expect(await page.locator('#hospodarstvo-sheet').innerText()).toMatch(/Сівба|сівби/);
       expect(await page.locator('#hospodarstvo-sheet').innerText()).toContain('Зарплата');
       await page.locator('[data-calendar-field]').first().click();
-      await page.locator('[data-map-object-card]').waitFor();
+      await page.locator('.plot-screen').waitFor();
+      await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#\/mapa\/oblast\/UA-\d+\/dilyanka\//);
       await page.evaluate(() => { location.hash = '#/mapa/hospodarstvo/groshi'; });
       await page.locator('.finance-panel').waitFor();
       expect(await page.locator('#hospodarstvo-sheet').innerText()).toMatch(/собівартість|Витрати/i);

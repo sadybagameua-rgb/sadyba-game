@@ -3,6 +3,8 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
+import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from './core/parcels';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -29,7 +31,7 @@ async function checkLayout(page: Page): Promise<void> {
       return style.display !== 'none' && style.visibility !== 'hidden'
         && element.getBoundingClientRect().width > 0;
     };
-    const cards = [...document.querySelectorAll<HTMLElement>('[data-map-object-card], .panel-sheet')]
+    const cards = [...document.querySelectorAll<HTMLElement>('.plot-screen, .panel-sheet')]
       .filter(visible);
     return {
       width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
@@ -115,10 +117,11 @@ describe('мапа, поле та продаж урожаю', () => {
       await page.goto(url);
       await page.locator('[data-start-oblast="UA-32"]').click();
       await page.locator('[data-action="start-game"]').click();
-      await page.locator('[data-yard-pin]').waitFor();
+      await page.locator('.mapa-svg').waitFor();
+      await page.locator('[data-map-step-toggle]').click();
       await page.locator('.sadyba-next-step[data-loop-step="RENT"]').waitFor();
       expect(new URL(page.url()).hash).toBe('#/mapa');
-      expect(await page.locator('[data-map-object^="field:"]').count()).toBeGreaterThan(0);
+      expect(await page.locator('[data-country-badges] .country-badge').count()).toBeGreaterThan(0);
       expect(await page.locator('[data-route="dvir"]').count()).toBe(0);
       await page.evaluate(() => { location.hash = '#/dvir'; });
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
@@ -128,53 +131,48 @@ describe('мапа, поле та продаж урожаю', () => {
 
       const advice = page.locator('.adviser-bubble [data-adviser-seen]').first();
       if (await advice.count()) await advice.click();
-      await page.locator('.mapa-svg[data-map-lod]').waitFor();
-      for (let zoom = 0; zoom < 6; zoom += 1) {
-        if (await page.locator('.mapa-svg').getAttribute('data-map-lod') !== 'COUNTRY') break;
-        await page.getByRole('button', { name: 'Збільшити' }).click();
-      }
-      const field = page.locator('[data-map-owned-field="FIELD-01"]');
-      await field.waitFor({ state: 'visible' });
-      await tap(page, field, touch);
-      const card = page.locator('[data-map-object-card="FIELD-01"]');
+      await page.locator('[data-country-region="UA-32"]').focus();
+      await page.keyboard.press('Enter');
+      await page.locator('[data-region-screen="UA-32"]').waitFor();
+      const state = await savedState(page);
+      if (!state) throw new Error('MAP_E2E_SAVE_MISSING');
+      const parcelId = selectStartParcelId(selectFieldCatalog(state), 'UA-32');
+      if (!parcelId) throw new Error('MAP_E2E_START_PARCEL_MISSING');
+      const field = page.locator(`[data-open-region-plot="${parcelId}"]`);
+      await field.focus();
+      await page.keyboard.press('Enter');
+      const card = page.locator('.plot-screen');
       await card.waitFor({ state: 'visible' });
       expect(await card.innerText()).toContain('Орендувати');
-      await card.locator('[data-map-object-primary]').scrollIntoViewIfNeeded();
-      expect(await card.locator('[data-map-object-primary]').evaluate((button) => {
+      await card.locator('[data-plot-primary]').scrollIntoViewIfNeeded();
+      expect(await card.locator('[data-plot-primary]').evaluate((button) => {
         const rect = button.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
         return hit === button || button.contains(hit);
       })).toBe(true);
       const before = await savedState(page);
-      await card.locator('[data-map-object-primary]').click();
+      await card.locator('[data-plot-primary]').click();
       await expect.poll(async () => (await savedState(page))?.fields[0]?.tenure).toBe('LEASED');
       expect((await savedState(page))!.balance.UAH).toBeLessThan(before!.balance.UAH);
       await checkLayout(page);
-      await card.locator('[data-map-open-field]').click();
-      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/polya');
-      await page.goto(`${url}#/mapa`);
-      await page.locator('[data-yard-pin]').waitFor();
-      await page.getByRole('button', { name: 'Уся країна' }).click();
-      const svg = page.locator('.mapa-svg');
-      const country = await svg.getAttribute('viewBox');
-      await tap(page, page.locator('[data-map-oblast-chip="UA-32"]'), touch);
-      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(country);
-      await page.getByRole('button', { name: 'Уся країна' }).click();
-      await expect.poll(() => svg.getAttribute('viewBox')).toBe(country);
+      await card.locator('[data-plot-tab="roboty"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toContain('/roboty');
+      await page.locator('[data-plot-back]').click();
+      await page.locator('[data-region-screen="UA-32"]').waitFor();
+      await tap(page, page.locator('[data-region-back]').first(), touch);
+      await page.locator('.mapa-svg').waitFor();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       await playUntilHarvest(page);
 
       await expect.poll(async () => (await savedState(page))?.batches.some((batch) =>
         batch.quantityTons > batch.reservedTons)).toBe(true);
-      expect(await page.locator('[data-yard-pin] .mapa-yard-attention').count()).toBeGreaterThan(0);
+      expect(await page.locator('.sadyba-next-step[data-loop-step="SELL"]').count()).toBeGreaterThan(0);
       const harvested = (await savedState(page))!;
-      await tap(page, page.locator('[data-map-oblast-chip="UA-32"]'), touch);
-      await expect.poll(() => svg.getAttribute('data-map-lod')).not.toBe('COUNTRY');
-      await page.locator('[data-sheet-close="mapa"]').click();
-      await tap(page, page.locator('[data-yard-pin]'), touch);
+      await tap(page, page.locator('[data-map-control="yard"]'), touch);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
       await page.locator('[data-sadyba-tab="sklad"]').click();
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo/sklad');
-      expect(await svg.isVisible()).toBe(true);
+      expect(await page.locator('.mapa-svg').isVisible()).toBe(true);
       await checkLayout(page);
       await page.locator('[data-sell]').first().click();
       await expect.poll(async () => (await savedState(page))?.balance.UAH).toBeGreaterThan(harvested.balance.UAH);

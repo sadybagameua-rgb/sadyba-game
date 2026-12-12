@@ -231,7 +231,7 @@ describe('ігрова розкладка при старті', () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it('показує мапу без панелі, а вибір Київщини відкриває шухляду', async () => {
+  it('показує мапу без панелі, а вибір Київщини відкриває екран області', async () => {
     const page = await openPage({ width: 852, height: 393 }, true);
     try {
       await seed(page);
@@ -252,10 +252,14 @@ describe('ігрова розкладка при старті', () => {
       expect(visibleRatio).toBeGreaterThanOrEqual(0.8);
       expect(await page.locator('.mapa-control').evaluateAll((buttons) =>
         buttons.every((button) => button.textContent?.trim() !== '←'))).toBe(true);
-      await page.locator('[data-map-oblast-chip="UA-32"]').click();
-      await page.locator('[data-sheet="mapa"]').waitFor({ state: 'visible' });
+      await page.locator('[data-country-region="UA-32"]').focus();
+      await page.keyboard.press('Enter');
+      await page.locator('[data-region-screen="UA-32"]').waitFor({ state: 'visible' });
+      expect(await page.locator('.mapa-svg').count()).toBe(0);
+      expect(new URL(page.url()).hash).toBe('#/mapa/oblast/UA-32');
       await page.keyboard.press('Escape');
-      await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(0);
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
     } finally { await page.close(); }
   }, 60_000);
 

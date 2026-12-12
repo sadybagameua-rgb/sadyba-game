@@ -3,6 +3,9 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { getFreePort } from './testUtils/freePort';
 import { HOSPODARSTVO_TABS } from './ui/router';
+import type { WorldStateV41 } from './core/types';
+import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from './core/parcels';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -16,11 +19,11 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
       return rect.width > 0 && rect.height > 0 && style.display !== 'none'
         && style.visibility !== 'hidden' && !element.closest('[hidden], [inert], .sr-only');
     };
-    const panels = [...document.querySelectorAll('.panel-sheet, [data-map-object-card], .adviser-bubble')].filter(visible);
+    const panels = [...document.querySelectorAll('.panel-sheet, .adviser-bubble')].filter(visible);
     const step = document.querySelector('[data-map-next-step]');
     const toasts = [...document.querySelectorAll('.toast')].filter(visible);
-    const controls = document.querySelector('.mapa-controls');
-    const boxes = [...panels, ...(step && visible(step) ? [step] : []), ...toasts, ...(controls && visible(controls) ? [controls] : [])]
+    const controls = [...document.querySelectorAll('.mapa-controls, .region-toolbar, .region-controls, .region-minimap-bar')].filter(visible);
+    const boxes = [...panels, ...(step && visible(step) ? [step] : []), ...toasts, ...controls]
       .map((element) => ({ name: element.getAttribute('data-sheet') ?? element.className, rect: element.getBoundingClientRect().toJSON() as { left: number; top: number; right: number; bottom: number }, fullPage: element.matches('.panel-sheet') && element.closest('.app-shell')?.getAttribute('data-route-section') !== 'mapa', toast: element.classList.contains('toast') }));
     const overlaps: string[] = [];
     for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
@@ -48,14 +51,11 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
     let mapHits = 0, samples = 0;
     for (let y = 10; y < innerHeight; y += 20) for (let x = 10; x < innerWidth; x += 20) {
       samples += 1;
-      if (document.elementFromPoint(x, y)?.closest('.mapa-svg')) mapHits += 1;
+      if (document.elementFromPoint(x, y)?.closest('.mapa-svg, .region-map')) mapHits += 1;
     }
-    const drawer = document.querySelector('#mapa-sheet, #hospodarstvo-sheet')?.getBoundingClientRect();
-    const controlRect = controls?.getBoundingClientRect();
     return {
       panels: panels.length, overlaps, buttons, boxes,
       mapRatio: mapHits / samples,
-      mapControlGap: controlRect ? (drawer?.left ?? innerWidth) - controlRect.right : null,
       scrollWidth: document.documentElement.scrollWidth,
       width: innerWidth, height: innerHeight,
       fontSize: getComputedStyle(document.body).fontSize,
@@ -84,15 +84,6 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
     expect(rect.bottom, String(name)).toBeLessThanOrEqual(metrics.height);
   }
   if (mapMinimum !== null) expect(metrics.mapRatio).toBeGreaterThanOrEqual(mapMinimum);
-}
-
-async function mapControlGap(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const controls = document.querySelector('.mapa-controls')?.getBoundingClientRect();
-    if (!controls) throw new Error('MAP_CONTROLS_MISSING');
-    const drawer = document.querySelector('#mapa-sheet, #hospodarstvo-sheet')?.getBoundingClientRect();
-    return (drawer?.left ?? innerWidth) - controls.right;
-  });
 }
 
 async function dismissAdviser(page: Page): Promise<void> {
@@ -134,29 +125,36 @@ describe('сталий каркас інтерфейсу', () => {
       await page.locator('.mapa-svg').waitFor();
       await inspectSkeleton(page, mapMinimum);
       await dismissAdviser(page);
-      const gap = await mapControlGap(page);
-      await page.locator('[data-map-oblast-chip="UA-32"]').click();
-      await page.locator('#mapa-sheet').waitFor();
+      await page.locator('[data-country-region="UA-32"]').focus();
+      await page.keyboard.press('Enter');
+      await page.locator('[data-region-screen="UA-32"]').waitFor();
       await inspectSkeleton(page, mapMinimum);
-      expect(await mapControlGap(page)).toBeCloseTo(gap, 0);
-      const field = page.locator('[data-map-owned-field="FIELD-01"]');
-      const box = await field.boundingBox();
-      if (!box) throw new Error('MAP_START_FIELD_NOT_VISIBLE');
-      if (touch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-      else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await page.locator('[data-map-object-card]').waitFor();
-      expect(await page.locator('#mapa-sheet').count()).toBe(0);
-      await inspectSkeleton(page, mapMinimum);
-      const rent = page.locator('[data-map-object-primary]');
+      const state = await page.evaluate(() => {
+        const save = localStorage.getItem('sadyba.save.v41');
+        if (!save) throw new Error('SAVE_MISSING');
+        return JSON.parse(save).state as WorldStateV41;
+      });
+      const parcelId = selectStartParcelId(selectFieldCatalog(state), 'UA-32');
+      if (!parcelId) throw new Error('START_PARCEL_MISSING');
+      await page.locator(`[data-open-region-plot="${parcelId}"]`).focus();
+      await page.keyboard.press('Enter');
+      await page.locator('.plot-screen').waitFor();
+      expect(await page.locator('.region-map').count()).toBe(0);
+      await inspectSkeleton(page, null);
+      const rent = page.locator('[data-plot-primary]');
       expect(await rent.evaluate((button) => {
         const rect = button.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
         return hit === button || button.contains(hit);
       })).toBe(true);
       await rent.click();
-      await inspectSkeleton(page, mapMinimum);
-      await page.locator('[data-map-object-close]').click();
+      await inspectSkeleton(page, null);
+      await page.locator('[data-plot-back]').click();
+      await page.locator('[data-region-screen="UA-32"]').waitFor();
+      await page.locator('[data-region-back]').first().click();
+      await page.locator('.mapa-svg').waitFor();
       await dismissAdviser(page);
+      await page.locator('[data-map-step-toggle]').click();
       await page.locator('[data-loop-skip-soil]').click();
       await page.locator('[data-crop-choice]').selectOption('C-08');
       await page.locator('[data-loop-step="INPUTS"]').waitFor();
@@ -166,7 +164,6 @@ describe('сталий каркас інтерфейсу', () => {
       for (const tab of HOSPODARSTVO_TABS) {
         await page.locator(`[data-sadyba-tab="${tab.id}"]`).click();
         await inspectSkeleton(page, mapMinimum);
-        expect(await mapControlGap(page)).toBeCloseTo(gap, 0);
       }
       await page.locator('[data-sheet-close="hospodarstvo"]').click();
       for (const section of ['polya', 'tekhnika', 'pratsivnyky', 'bazar']) {
