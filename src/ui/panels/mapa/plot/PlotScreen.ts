@@ -180,6 +180,12 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   </section>`;
   const contentNode = panel.querySelector<HTMLElement>('.plot-content');
   if (contentNode) contentNode.scrollTop = previousScroll;
+  panel.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]').forEach((element, index) => {
+    if (element.dataset.focusKey) return;
+    const signature = Object.entries(element.dataset).sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => `${key}-${value ?? ''}`).join('-');
+    element.dataset.focusKey = signature || `plot-focus-${index}`;
+  });
   if (focusTab === route.tab) {
     panel.querySelector<HTMLButtonElement>(`#plot-tab-${route.tab}`)?.focus({ preventScroll: true });
     focusTab = null;
@@ -233,6 +239,19 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
     const balance = kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
     host.innerHTML = `<div class="plot-confirm" data-plot-confirm role="dialog" aria-modal="true" aria-label="Підтвердження дії">
       <div>${renderParcelConfirmation(kind, plot.name, action.costUah, balance)}</div></div>`;
+    host.querySelector<HTMLElement>('[data-plot-confirm]')?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const buttons = [...host.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+      const first = buttons[0];
+      const last = buttons.at(-1);
+      if (event.shiftKey && document.activeElement === first && last) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last && first) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     host.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => { host.innerHTML = ''; button.focus(); });
     host.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
       host.innerHTML = '';

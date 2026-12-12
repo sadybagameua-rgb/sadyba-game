@@ -25,6 +25,15 @@ import './region.css';
 type Options = Parameters<typeof mountMapPanel>[1] & { oblastId: string };
 let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void; refresh: () => void; focusSearch: () => void } | null = null;
 
+function regionMapLabel(name: string, mine: number, available: number): string {
+  const place = name === 'м. Київ' ? 'міста Києва' : name === 'м. Севастополь' ? 'міста Севастополя'
+    : name === 'АР Крим' ? 'Автономної Республіки Крим' : `${name.replace(/ська$/, 'ської')} області`;
+  const last = mine % 10;
+  const noun = mine % 100 >= 11 && mine % 100 <= 14 ? 'ваших ділянок'
+    : last === 1 ? 'ваша ділянка' : last >= 2 && last <= 4 ? 'ваші ділянки' : 'ваших ділянок';
+  return `Карта ${place}: ${mine} ${noun}, ${available} доступних`;
+}
+
 if (typeof document !== 'undefined') document.addEventListener('keydown', (event) => {
   if (event.key !== '/' || !active?.panel.isConnected || active.panel.dataset.mapScreen !== 'region') return;
   if (event.target instanceof HTMLElement && (event.target.isContentEditable
@@ -100,7 +109,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       </div>
       <button type="button" class="mapa-control" data-region-about>Про область</button>
     </header>
-    <svg class="region-map" role="img" aria-label="Карта ${escapeHtml(region.name)} області: ${mine} ваших ділянок, ${available} доступних" tabindex="0">
+    <svg class="region-map" role="img" aria-label="${escapeHtml(regionMapLabel(region.name, mine, available))}" tabindex="0">
       ${projection.neighbors.map((item) => `<path class="region-neighbor" d="${item.path}" fill-rule="evenodd"/>`).join('')}
       <path class="region-boundary" d="${projection.path}" fill-rule="evenodd"/>
       <rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
@@ -123,7 +132,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     <div class="region-minimap-bar" data-ui-chrome>
       <div class="region-minimap">
         <button type="button" class="mapa-control" data-minimap-toggle aria-expanded="true">Уся область</button>
-        <svg data-region-minimap role="img" aria-label="Мінікарта області" viewBox="0 0 ${world.width} ${world.height}" preserveAspectRatio="none">
+        <svg data-region-minimap role="img" aria-label="Мінікарта області. Стрілки пересувають карту" tabindex="0" viewBox="0 0 ${world.width} ${world.height}" preserveAspectRatio="none">
           <path class="region-minimap-outline" d="${projection.path}" fill-rule="evenodd"/>
           <g data-minimap-plots></g>
           <rect class="region-minimap-viewport" data-minimap-viewport/>
@@ -343,7 +352,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     regionPlots = selectRegionPlots(currentState, currentV40, catalog, region.id);
     if (selectedPlotId && !regionPlots.plots.some((plot) => plot.parcelId === selectedPlotId)) selectedPlotId = null;
     const ownCount = regionPlots.plots.filter((plot) => plot.fieldId !== null).length;
-    svg.setAttribute('aria-label', `Карта ${region.name.replace(/ська$/, 'ської')} області: ${ownCount} ваших ділянок, ${regionPlots.plots.length - ownCount} доступних`);
+    svg.setAttribute('aria-label', regionMapLabel(region.name, ownCount, regionPlots.plots.length - ownCount));
     const empty = screen.querySelector<HTMLElement>('[data-region-empty]');
     if (empty) empty.hidden = regionPlots.plots.length > 0;
     renderPlots();
@@ -534,6 +543,18 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     minimapPointer = event.pointerId;
     minimap.setPointerCapture(event.pointerId);
     moveMinimap(event);
+  });
+  minimap.addEventListener('keydown', (event) => {
+    const directions: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+    };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const box = viewBoxOf(view, world);
+    view = clampView({ ...view, cx: view.cx + direction[0] * box.width / 10,
+      cy: view.cy + direction[1] * box.height / 10 }, world);
+    updateView();
   });
   minimap.addEventListener('pointermove', (event) => {
     if (minimapPointer === event.pointerId) moveMinimap(event);

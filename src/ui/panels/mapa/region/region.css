@@ -56,6 +56,7 @@
 .region-minimap button { width: 100%; }
 .region-minimap svg { width: var(--region-minimap-width); height: var(--region-minimap-height); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); touch-action: none; cursor: crosshair; }
 .region-minimap svg[hidden] { display: none; }
+.region-map:focus-visible, .region-minimap svg:focus-visible, .region-search:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: calc(-1 * var(--map-focus-width)); }
 .region-minimap-outline { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-minimap circle { fill: var(--color-map-field-free); }
 .region-minimap circle[data-plot-status="MINE_OWNED"], .region-minimap circle[data-plot-status="MINE_RENTED"] { fill: var(--gold); }
