@@ -1117,20 +1117,21 @@ export function mountMapPanel(panel: HTMLElement, {
     element.addEventListener('click', (event) => {
       if (event.detail === 0) select(element.dataset.region ?? null);
     });
-    panel.querySelectorAll<SVGGElement>('[data-map-oblast-chip]').forEach((chip) => {
-      chip.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          zoomToOblast(chip.dataset.mapOblastChip ?? '');
-        }
-      });
-      chip.addEventListener('click', (event) => {
-        if (event.detail === 0) zoomToOblast(chip.dataset.mapOblastChip ?? '');
-      });
-    });
     element.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(element.dataset.region ?? null); }
     });
+  });
+  svg.addEventListener('keydown', (event) => {
+    if ((event.key !== 'Enter' && event.key !== ' ') || !(event.target instanceof Element)) return;
+    const chip = event.target.closest<SVGGElement>('[data-map-oblast-chip]');
+    if (!chip?.dataset.mapOblastChip) return;
+    event.preventDefault();
+    zoomToOblast(chip.dataset.mapOblastChip);
+  });
+  svg.addEventListener('click', (event) => {
+    if (event.detail !== 0 || !(event.target instanceof Element)) return;
+    const chip = event.target.closest<SVGGElement>('[data-map-oblast-chip]');
+    if (chip?.dataset.mapOblastChip) zoomToOblast(chip.dataset.mapOblastChip);
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
     element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));

@@ -121,6 +121,23 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('відкриває область клавіатурою після оновлення шару мапи', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      const chip = page.locator('[data-map-oblast-chip="UA-05"]');
+      await chip.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(1);
+      await page.getByRole('button', { name: 'Уся країна' }).click();
+      await chip.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(1);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('вибирає області, зберігає вибір під час панорамування і підтримує масштаб', async () => {
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
