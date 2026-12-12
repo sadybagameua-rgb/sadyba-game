@@ -156,9 +156,12 @@ describe('сталий каркас інтерфейсу', () => {
       await page.locator('.mapa-svg').waitFor();
       await dismissAdviser(page);
       await page.locator('[data-map-step-toggle]').click();
-      await page.locator('[data-loop-skip-soil]').click();
-      await page.locator('[data-crop-choice]').selectOption('C-08');
-      await page.locator('[data-loop-step="INPUTS"]').waitFor();
+      await page.locator('[data-todo-action="field:FIELD-01"]').first().click();
+      await page.locator('[data-todo-crop][data-todo-field="FIELD-01"]').selectOption('C-08');
+      await expect.poll(async () => page.evaluate(() => {
+        const save = localStorage.getItem('sadyba.save.v41');
+        return save ? (JSON.parse(save).state as WorldStateV41).fields[0]?.plannedCropId : null;
+      })).toBe('C-08');
       await inspectSkeleton(page, mapMinimum);
       await page.locator('[data-map-control="yard"]').click();
       await page.locator('#hospodarstvo-sheet').waitFor();

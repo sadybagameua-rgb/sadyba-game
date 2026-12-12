@@ -5,6 +5,7 @@ import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from './core/parcels';
+import { selectTodo } from './ui/selectors/todo';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -64,16 +65,21 @@ async function checkLayout(page: Page): Promise<void> {
 async function playUntilHarvest(page: Page): Promise<void> {
   for (let day = 0; day < 250; day += 1) {
     for (let action = 0; action < 20; action += 1) {
-      const step = page.locator('.sadyba-next-step');
-      const id = await step.getAttribute('data-loop-step');
-      if (id === 'SELL') return;
-      if (id === 'CROP') {
-        await step.locator('[data-crop-choice]').selectOption('C-08');
-      } else {
-        const goal = step.locator('[data-action="goal"]');
-        if (!await goal.count() || !await goal.isEnabled()) break;
-        await goal.click();
+      const state = await savedState(page);
+      if (!state) throw new Error('MAP_E2E_SAVE_MISSING');
+      if (state.batches.some((batch) => batch.quantityTons > batch.reservedTons)) return;
+      const todo = selectTodo(state).find((item) => item.kind === 'FIELD' && item.mapTarget?.fieldId === 'FIELD-01');
+      if (!todo || !todo.primary.enabled) break;
+      const goal = page.locator(`[data-todo-action="${todo.id}"]`).first();
+      if (!await goal.isVisible()) {
+        const more = page.locator('[data-todo-expand]');
+        if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
       }
+      const crop = page.locator('[data-todo-crop][data-todo-field="FIELD-01"]');
+      const before = state.processedCommandKeys.length;
+      if (await crop.count()) await crop.selectOption('C-08');
+      else await goal.click();
+      await expect.poll(async () => (await savedState(page))?.processedCommandKeys.length).toBeGreaterThan(before);
       await checkLayout(page);
     }
     await page.clock.fastForward(60 * 60 * 1000);
@@ -119,7 +125,7 @@ describe('мапа, поле та продаж урожаю', () => {
       await page.locator('[data-action="start-game"]').click();
       await page.locator('.mapa-svg').waitFor();
       await page.locator('[data-map-step-toggle]').click();
-      await page.locator('.sadyba-next-step[data-loop-step="RENT"]').waitFor();
+      await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"]').waitFor();
       expect(new URL(page.url()).hash).toBe('#/mapa');
       expect(await page.locator('[data-country-badges] .country-badge').count()).toBeGreaterThan(0);
       expect(await page.locator('[data-route="dvir"]').count()).toBe(0);
@@ -166,7 +172,6 @@ describe('мапа, поле та продаж урожаю', () => {
 
       await expect.poll(async () => (await savedState(page))?.batches.some((batch) =>
         batch.quantityTons > batch.reservedTons)).toBe(true);
-      expect(await page.locator('.sadyba-next-step[data-loop-step="SELL"]').count()).toBeGreaterThan(0);
       const harvested = (await savedState(page))!;
       await tap(page, page.locator('[data-map-control="yard"]'), touch);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
