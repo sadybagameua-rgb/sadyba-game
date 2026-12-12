@@ -29,6 +29,7 @@ import { mountFinancePanel } from './ui/panels/hospodarstvo/lazyFinance';
 import { mountFarmCalendar } from './ui/panels/hospodarstvo/lazyFarmCalendar';
 import { mountReports } from './ui/panels/weekly/lazyReports';
 import { selectAutoReport } from './ui/selectors/weeklySummary';
+import { goalFacts } from './core/goals';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
@@ -505,6 +506,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
     if (refresh) render();
     return false;
   }
+  const previousGoals = goalFacts(stateV41);
   const result = executeAppCommand(command);
   actionFeedback.finish(result.ok);
   if (result.ok) {
@@ -530,6 +532,13 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
     }
+    for (const goal of goalFacts(stateV41)) {
+      if (goal.complete && !previousGoals.find((previous) => previous.id === goal.id)?.complete) {
+        stateV41.eventLog.push(`${stateV41.calendarDate} — Ціль виконана: ${goal.title}.`);
+      }
+    }
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
     if (command.commandType === 'RESOLVE_RISK' && command.payload.optionId === 'hire') {
       const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
       const worker = risk?.kind === 'WORKER_ILL' ? stateV41.workers.find((worker) => worker.workerId === risk.targetId) : null;
@@ -950,6 +959,12 @@ function render(): void {
     issue({ commandKey: `todo-crop-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
       commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute });
   });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-goal-snooze]').forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.goalSnooze!;
+    issue({ commandKey: `goal-snooze:${id}:${stateV41.gameMinute}:${stateV41.processedCommandKeys.length}`,
+      commandType: 'ADVISER_TIP_SEEN', payload: { tipId: `goal-snooze:${id}:${stateV41.gameMinute / (7 * 1440)}` },
+      issuedAtGameMinute: stateV41.gameMinute });
+  }));
   appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.todoAction ?? button.dataset.todoTarget;
@@ -960,7 +975,7 @@ function render(): void {
         render();
         return;
       }
-      if (button.dataset.todoTarget && item.mapTarget) {
+      if ((button.dataset.todoTarget || item.primary.attr === 'data-goal-map') && item.mapTarget) {
         if (!mapModule) {
           enqueueToast({ kind: 'warning', text: 'Мапа ще завантажується. Спробуйте після завантаження.', autoDismissMs: 4000 });
           render();
