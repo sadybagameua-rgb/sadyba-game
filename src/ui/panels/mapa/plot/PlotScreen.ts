@@ -9,6 +9,7 @@ import { renderSegmented } from '../../../components/Segmented';
 import { formatGameDate, formatHa, formatMoney, formatPricePerTon, formatTons } from '../../../format';
 import { escapeHtml } from '../../../html';
 import { mapRouteHash, type MapRoute, type PlotTab } from '../../../mapRoute';
+import { backMapLevel, navigateMapRoute } from '../../../mapHistory';
 import { explainRefusal } from '../../../selectors/action';
 import { selectParcelActions } from '../../../selectors/oblastFields';
 import { selectRegionPlots } from '../../../selectors/regionPlots';
@@ -137,7 +138,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   panel.dataset.plotRoute = routeHash;
   panel.innerHTML = `<section class="plot-screen">
     <header class="plot-header" data-ui-chrome>
-      <a class="ui-button ui-button--secondary" href="${regionHash}">‹ ${escapeHtml(region.name)}</a>
+      <a class="ui-button ui-button--secondary" href="${regionHash}" data-plot-back>‹ ${escapeHtml(region.name)}</a>
       <div class="plot-heading"><nav aria-label="Шлях"><a href="#/mapa">Україна</a> › <a href="${regionHash}">${escapeHtml(region.name)}</a> › ${escapeHtml(plot.name)}</nav>
         <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
         <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(tenure)}</span>${plot.stageText ? `<span>${escapeHtml(plot.stageText)}</span>` : ''}</p></div>
@@ -166,8 +167,12 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   const navigateTab = (tab: PlotTab) => {
     focusTab = tab;
     if (tab === route.tab) panel.querySelector<HTMLButtonElement>(`#plot-tab-${tab}`)?.focus();
-    else window.location.hash = mapRouteHash({ ...route, tab });
+    else navigateMapRoute({ ...route, tab });
   };
+  panel.querySelector<HTMLAnchorElement>('[data-plot-back]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    backMapLevel();
+  });
   panel.querySelectorAll<HTMLButtonElement>('[data-plot-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       const tab = tabs.find((item) => item.id === button.dataset.plotTab);

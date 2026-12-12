@@ -4,7 +4,7 @@ import { ukraineOblasts } from '../../../data/geo/schema';
 import dnipro from '../../../data/geo/dnipro.json';
 import { formatHa } from '../../format';
 import { escapeHtml } from '../../html';
-import { mapRouteHash } from '../../mapRoute';
+import { navigateMapRoute } from '../../mapHistory';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapWorld, type Point, type PointPair } from '../../selectors/mapView';
 import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
@@ -30,7 +30,7 @@ export function focusTodoTarget(target: { fieldId?: string; yard?: true }): void
   const parcelId = parcelIdForField(target.fieldId, catalog, state.catalog.startOblastId);
   const parcel = catalog.find((item) => item.id === parcelId);
   if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${target.fieldId}`);
-  window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: parcel.oblastId, parcelId, tab: 'oglyad' });
+  navigateMapRoute({ level: 'PLOT', oblastId: parcel.oblastId, parcelId, tab: 'oglyad' });
 }
 
 function countrySignature(state: WorldState, stateV40: WorldStateV40): string {
@@ -112,7 +112,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   };
   current = { panel, options, refresh };
   const open = (oblastId: string): void => {
-    window.location.hash = mapRouteHash({ level: 'REGION', oblastId });
+    navigateMapRoute({ level: 'REGION', oblastId });
   };
   const points = new Map<number, Point>();
   let down: Point | null = null;

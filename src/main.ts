@@ -17,7 +17,8 @@ import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRi
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
-import { mapRouteHash, parseMapRoute } from './ui/mapRoute';
+import { parseMapRoute } from './ui/mapRoute';
+import { backMapLevel, navigateMapRoute } from './ui/mapHistory';
 import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
 import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
@@ -113,6 +114,9 @@ let moreOpen = false;
 let closeOpenMapPanel: (() => void) | null = null;
 let changingPanel = false;
 let farmReturnHash = '#/mapa';
+let lastMapHash = window.location.hash === '#/mapa' || window.location.hash.startsWith('#/mapa/oblast/')
+  ? window.location.hash : '#/mapa';
+let mapReturnFocus: { level: 'REGION' | 'COUNTRY'; id: string } | null = null;
 function closeFarm(): void {
   if (window.location.hash !== farmReturnHash) window.location.hash = farmReturnHash;
 }
@@ -379,6 +383,12 @@ function updateMap(): void {
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa' || currentRoute().level !== 'COUNTRY') return;
         closeOpenMapPanel = closeMap;
         mountMapPanel(panel, options);
+        if (mapReturnFocus?.level === 'COUNTRY') {
+          panel.querySelectorAll<SVGElement>('[data-region]').forEach((item) => {
+            if (item.dataset.region === mapReturnFocus?.id) item.focus({ preventScroll: true });
+          });
+          mapReturnFocus = null;
+        }
       });
     })()
     : route.level === 'PLOT' ? (() => {
@@ -400,6 +410,12 @@ function updateMap(): void {
           || latest.level !== 'REGION' || latest.oblastId !== route.oblastId) return;
         closeOpenMapPanel = closeMap;
         mountRegionMapScreen(panel, { ...options, oblastId: route.oblastId });
+        if (mapReturnFocus?.level === 'REGION') {
+          panel.querySelectorAll<HTMLButtonElement>('[data-open-region-plot]').forEach((item) => {
+            if (item.dataset.openRegionPlot === mapReturnFocus?.id) item.focus({ preventScroll: true });
+          });
+          mapReturnFocus = null;
+        }
       });
     })();
   void mounted.catch((error: unknown) => {
@@ -953,7 +969,9 @@ function render(): void {
     button.addEventListener('click', () => {
       panelController.open(null);
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
-      if (section) navigateToSection(section.id);
+      if (section?.id === 'mapa' && getSectionFromHash(window.location.hash) !== 'mapa') {
+        window.location.hash = lastMapHash;
+      } else if (section) navigateToSection(section.id);
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-nav-more]')?.addEventListener('click', () => {
@@ -1129,7 +1147,7 @@ function render(): void {
         ]).then(([catalogModule, plotsModule]) => {
           const catalog = catalogModule.selectFieldCatalog(state);
           const parcelId = plotsModule.parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId);
-          window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: field.oblastId, parcelId, tab: 'oglyad' });
+          navigateMapRoute({ level: 'PLOT', oblastId: field.oblastId, parcelId, tab: 'oglyad' });
         }).catch((error: unknown) => {
           console.error('Не вдалося відкрити поле на мапі:', error);
           enqueueToast({ kind: 'error', text: 'Не вдалося відкрити поле на мапі.', autoDismissMs: 0 });
@@ -1411,6 +1429,7 @@ function render(): void {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented) return;
   if (event.key === 'Escape') {
     if (moreOpen) {
       panelController.close('more');
@@ -1435,6 +1454,18 @@ document.addEventListener('keydown', (event) => {
       render();
       return;
     }
+    if (cropForecastFieldId || cycleSummaryOpen) {
+      cropForecastFieldId = null;
+      cycleSummaryOpen = null;
+      render();
+      return;
+    }
+    const cancelParcel = getRoot().querySelector<HTMLButtonElement>('[data-plot-confirm] [data-parcel-cancel]');
+    if (cancelParcel) {
+      event.preventDefault();
+      cancelParcel.click();
+      return;
+    }
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
       closeFarm();
       return;
@@ -1442,6 +1473,11 @@ document.addEventListener('keydown', (event) => {
     if (panelController.current === 'region' || panelController.current === 'field') {
       panelController.open(null);
       render();
+      return;
+    }
+    if (getSectionFromHash(window.location.hash) === 'mapa' && parseMapRoute(window.location.hash).level !== 'COUNTRY') {
+      event.preventDefault();
+      backMapLevel();
       return;
     }
   }
@@ -1511,10 +1547,22 @@ const isStandalone = window.matchMedia('(display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 if (isStandalone) void lockLandscape();
 window.addEventListener('hashchange', (event) => {
+  const previousHash = event.oldURL ? new URL(event.oldURL).hash : '';
+  const nextHash = window.location.hash;
+  if (previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/')) lastMapHash = previousHash;
+  if (nextHash === '#/mapa' || nextHash.startsWith('#/mapa/oblast/')) lastMapHash = nextHash;
+  const previousMap = parseMapRoute(previousHash);
+  const nextMap = parseMapRoute(nextHash);
+  if (previousMap.level === 'PLOT' && nextMap.level === 'REGION' && previousMap.oblastId === nextMap.oblastId) {
+    mapReturnFocus = { level: 'REGION', id: previousMap.parcelId };
+  } else if (previousMap.level === 'REGION' && nextHash === '#/mapa') {
+    mapReturnFocus = { level: 'COUNTRY', id: previousMap.oblastId };
+  } else {
+    mapReturnFocus = null;
+  }
   hudDetailsOpen = false;
   normalizeInitialRoute();
   if (window.location.hash.startsWith('#/mapa/hospodarstvo')) {
-    const previousHash = new URL(event.oldURL).hash;
     if ((previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/'))
       && !previousHash.startsWith('#/mapa/hospodarstvo')) {
       farmReturnHash = previousHash;

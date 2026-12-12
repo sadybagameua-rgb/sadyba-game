@@ -3,7 +3,7 @@ import { ukraineOblasts } from '../../../../data/geo/schema';
 import { renderSheet } from '../../../components/Sheet';
 import { formatFieldCount, formatHa, formatMoney } from '../../../format';
 import { escapeHtml } from '../../../html';
-import { mapRouteHash } from '../../../mapRoute';
+import { backMapLevel, navigateMapRoute } from '../../../mapHistory';
 import { regionViewMemory } from '../../../mapViewMemory';
 import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
@@ -344,14 +344,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   };
   screen.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
-    if (event.target.closest('[data-region-back]')) window.location.hash = mapRouteHash({ level: 'COUNTRY' });
+    if (event.target.closest('[data-region-back]')) backMapLevel();
     else if (event.target.closest('[data-region-about]')) openDetails();
     else if (event.target.closest('[data-search-index]')) {
       const index = Number(event.target.closest<HTMLElement>('[data-search-index]')?.dataset.searchIndex);
       selectResult(index);
     } else if (event.target.closest('[data-search-open-plot]')) {
       const parcelId = event.target.closest<HTMLElement>('[data-search-open-plot]')?.dataset.searchOpenPlot;
-      if (parcelId) window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
+      if (parcelId) navigateMapRoute({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
     }
     else if (event.target.closest('[data-minimap-toggle]')) {
       const button = screen.querySelector<HTMLButtonElement>('[data-minimap-toggle]');
@@ -362,7 +362,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     }
     else if (event.target.closest('[data-open-region-plot]')) {
       const parcelId = event.target.closest<HTMLElement>('[data-open-region-plot]')?.dataset.openRegionPlot;
-      if (parcelId) window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
+      if (parcelId) navigateMapRoute({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
     } else if (event.target.closest('[data-region-legend]')) {
       const button = panel.querySelector<HTMLButtonElement>('[data-region-legend]');
       const legend = panel.querySelector<HTMLElement>('[data-region-legend-content]');
@@ -460,7 +460,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (!pointers.has(event.pointerId)) return;
     if (event.type === 'pointerup' && pointers.size === 1 && down && !dragged
       && isTap(down, { x: event.clientX, y: event.clientY }) && downPlotId) {
-      window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId: downPlotId, tab: 'oglyad' });
+      navigateMapRoute({ level: 'PLOT', oblastId: region.id, parcelId: downPlotId, tab: 'oglyad' });
     }
     suppressClick ||= dragged;
     pointers.delete(event.pointerId);
