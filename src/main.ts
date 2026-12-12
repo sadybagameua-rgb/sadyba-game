@@ -1,6 +1,8 @@
 import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
-import { readStoredSave, writeSaveAtomically, deserializeSaveV41, serializeSaveV41 } from './core/save';
+import { readStoredSave, writeSaveAtomically, serializeSaveV41 } from './core/save';
+import { loadSavedGame } from './core/loadState';
+import { mountSaveTransfer } from './ui/panels/settings/lazySaveTransfer';
 import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ForExecution } from './core/saveV41Migration';
 import { executeWorkerHireV41 } from './core/workerRisks';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
@@ -84,6 +86,8 @@ function updateV40(updated: WorldStateV40): void {
 let notice = '';
 let reportOpen: 'weekly' | 'return' | null = null;
 let saveError = '';
+let saveQuotaExceeded = false;
+let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
@@ -378,26 +382,24 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   const presence = { hasSave: saved !== null, hasBackup: backup !== null };
   if (saved === null && backup === null) return presence;
   try {
-    if (saved === null) throw new Error('SAVE_MISSING');
-    stateV41 = await deserializeSaveV41(saved);
-    stateV40 = projectV41ForExecution(stateV41);
-    state = projectV41ToV39(stateV41);
-  } catch {
-    if (backup === null) {
-      saveError = 'Основне збереження пошкоджене; резервної копії немає.';
+    const loaded = await loadSavedGame(saved, backup);
+    if (!loaded.ok) {
+      saveError = messageForCode(loaded.code);
       saveDisabled = true;
       return presence;
     }
-    try {
-      stateV41 = await deserializeSaveV41(backup);
-      stateV40 = projectV41ForExecution(stateV41);
-      state = projectV41ToV39(stateV41);
-      localStorage.setItem(SAVE_KEY, backup);
-      saveError = 'Відновлено резервну копію збереження.';
-    } catch {
-      saveError = 'Основне й резервне збереження пошкоджені.';
-      saveDisabled = true;
+    stateV41 = loaded.state;
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (loaded.source === 'backup') {
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, await serializeSaveV41(stateV41), null);
+      saveQuotaExceeded = !written.ok;
+      saveError = written.ok ? 'Відновлено резервну копію збереження.' : messageForCode(written.code);
     }
+  } catch (error: unknown) {
+    console.error('Не вдалося перевірити збереження:', error);
+    saveError = 'Не вдалося перевірити збереження. Оновіть сторінку або завантажте файл.';
+    saveDisabled = true;
   }
   return presence;
 }
@@ -405,21 +407,63 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
 function persist(): Promise<void> {
   if (saveDisabled || startChoicePending) return Promise.resolve();
   const snapshot = structuredClone(stateV41);
+  const generation = saveGeneration;
   saveQueue = saveQueue.then(async () => {
-    if (saveDisabled) return;
+    if (saveDisabled || generation !== saveGeneration) return;
     try {
       const serialized = await serializeSaveV41(snapshot);
-      if (saveDisabled) return;
+      if (saveDisabled || generation !== saveGeneration) return;
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
-      writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
+      if (!written.ok) {
+        saveQuotaExceeded = true;
+        saveError = messageForCode(written.code);
+        render();
+        return;
+      }
+      const hadQuotaError = saveQuotaExceeded;
+      saveQuotaExceeded = false;
       saveError = '';
       lastToastSaveError = '';
+      if (hadQuotaError) render();
     } catch (error) {
-      saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+      console.error('Не вдалося зберегти гру:', error);
+      saveError = 'Не вдалося зберегти гру. Збережіть її у файл і спробуйте знову.';
       render();
     }
+
   });
   return saveQueue;
+}
+
+function replaceImportedState(incoming: typeof stateV41): Promise<boolean> {
+  const operation = saveQueue.then(async () => {
+    try {
+      const next = structuredClone(incoming);
+      next.lastRealTimestamp = Date.now();
+      const previous = await serializeSaveV41(structuredClone(stateV41));
+      const serialized = await serializeSaveV41(next);
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, previous);
+      if (!written.ok) {
+        saveQuotaExceeded = true; saveError = messageForCode(written.code); render(); return false;
+      }
+      saveGeneration++;
+      stateV41 = next;
+      stateV40 = projectV41ForExecution(next);
+      state = projectV41ToV39(next);
+      saveDisabled = false; saveQuotaExceeded = false; saveError = '';
+      reportOpen = null; cropSelectionFieldId = null;
+      selectedFieldId = next.fields[0]!.fieldId;
+      sessionStorage.setItem(SELECTED_FIELD_KEY, selectedFieldId);
+      return true;
+    } catch (error: unknown) {
+      console.error('Не вдалося замінити збереження:', error);
+      saveError = 'Не вдалося замінити збереження. Поточна гра не змінена.';
+      render(); return false;
+    }
+  });
+  saveQueue = operation.then(() => undefined);
+  return operation;
 }
 
 function syncClock(now: number): boolean {
@@ -573,7 +617,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
 function render(): void {
   const appRoot = getRoot();
   toastQueue = nextToasts(toastQueue, Date.now());
-  if (saveError && saveError !== lastToastSaveError) {
+  if (saveError && !saveQuotaExceeded && saveError !== lastToastSaveError) {
     lastToastSaveError = saveError;
     enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
   }
@@ -669,6 +713,7 @@ function render(): void {
   const preservedMapPanel = activeSection === 'mapa'
     ? appRoot.querySelector<HTMLElement>('#mapa-panel') : null;
   appRoot.innerHTML = renderAppShell(state, overlays
+    + (saveQuotaExceeded ? `<aside class="save-quota-banner" role="alert"><span>${escapeHtml(messageForCode('SAVE_QUOTA_EXCEEDED'))}</span><button type="button" class="ui-button ui-button--secondary" data-save-export>Зберегти у файл</button></aside>` : '')
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
       : `<div class="field-machines-overlay"><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>${renderSheet({
@@ -759,6 +804,10 @@ function render(): void {
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
+  mountSaveTransfer({ root: appRoot, getState: () => stateV41,
+    getBackup: () => readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS),
+    replace: replaceImportedState, rerender: render,
+    reportError: (text) => { enqueueToast({ kind: 'error', text, autoDismissMs: 0 }); render(); } });
   mountFarmCalendar(appRoot, stateV41, (fieldId) => {
     selectedFieldId = fieldId;
     sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
@@ -1279,6 +1328,11 @@ function render(): void {
       commandType: 'SAVE_STATE',
       payload: { slotId: 'main' },
       issuedAtGameMinute: state.gameMinute,
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-new-game]')?.addEventListener('click', () => {
+      if (!window.confirm('Почати нову гру? Поточне збереження буде замінено після вибору області.')) return;
+      settingsOpen = false; reportOpen = null; saveDisabled = false; saveError = ''; saveQuotaExceeded = false;
+      saveGeneration++; startChoicePending = true; panelController.open(null); render();
     });
   });
   const renderedShell = appRoot.querySelector('.app-shell');
