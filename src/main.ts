@@ -1,8 +1,9 @@
 import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
-import { readStoredSave, writeSaveAtomically, deserializeSaveV40, serializeSaveV40 } from './core/save';
-import { mergeV39IntoV40, projectV40ToV39 } from './core/saveV40Migration';
-import type { Command, CommandV40, WorldState, WorldStateV40 } from './core/types';
+import { readStoredSave, writeSaveAtomically, deserializeSaveV41, serializeSaveV41 } from './core/save';
+import { mergeV39IntoV40 } from './core/saveV40Migration';
+import { mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ToV40 } from './core/saveV41Migration';
+import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
@@ -10,6 +11,7 @@ import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
 import {
   executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
 } from './core/engineV40';
+import { executeV41Command } from './core/engineV41';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
@@ -44,9 +46,9 @@ import './ui/panels/polya/polya.css';
 import './ui/panels/hospodarstvo/hospodarstvo.css';
 import './ui/panels/settings/settings.css';
 
-const SAVE_KEY = 'sadyba.save.v40';
-const BACKUP_KEY = 'sadyba.save.v40.backup';
-const LEGACY_SAVE_KEYS = ['sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const SAVE_KEY = 'sadyba.save.v41';
+const BACKUP_KEY = 'sadyba.save.v41.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v40', 'sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const SELECTED_FIELD_KEY = 'sadyba.ui.selectedFieldId';
 const FOCUS_PARCEL_KEY = 'sadyba.ui.focusParcelId';
@@ -63,7 +65,13 @@ function getRoot(): HTMLDivElement {
 }
 
 let stateV40: WorldStateV40 = createInitialStateV40();
-let state: WorldState = projectV40ToV39(stateV40);
+let stateV41 = migrateToV41(stateV40);
+let state: WorldState = projectV41ToV39(stateV41);
+
+function updateV40(updated: WorldStateV40): void {
+  stateV41 = mergeV40IntoV41(stateV41, updated);
+  stateV40 = projectV41ToV40(stateV41);
+}
 let notice = '';
 let offlineSummary = '';
 let saveError = '';
@@ -395,8 +403,9 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   if (saved === null && backup === null) return presence;
   try {
     if (saved === null) throw new Error('SAVE_MISSING');
-    stateV40 = await deserializeSaveV40(saved);
-    state = projectV40ToV39(stateV40);
+    stateV41 = await deserializeSaveV41(saved);
+    stateV40 = projectV41ToV40(stateV41);
+    state = projectV41ToV39(stateV41);
   } catch {
     if (backup === null) {
       saveError = 'Основне збереження пошкоджене; резервної копії немає.';
@@ -404,8 +413,9 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
       return presence;
     }
     try {
-      stateV40 = await deserializeSaveV40(backup);
-      state = projectV40ToV39(stateV40);
+      stateV41 = await deserializeSaveV41(backup);
+      stateV40 = projectV41ToV40(stateV41);
+      state = projectV41ToV39(stateV41);
       localStorage.setItem(SAVE_KEY, backup);
       saveError = 'Відновлено резервну копію збереження.';
     } catch {
@@ -418,11 +428,11 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
 
 function persist(): Promise<void> {
   if (saveDisabled || startChoicePending) return Promise.resolve();
-  const snapshot = structuredClone(stateV40);
+  const snapshot = structuredClone(stateV41);
   saveQueue = saveQueue.then(async () => {
     if (saveDisabled) return;
     try {
-      const serialized = await serializeSaveV40(snapshot);
+      const serialized = await serializeSaveV41(snapshot);
       if (saveDisabled) return;
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
       writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
@@ -443,12 +453,17 @@ function syncClock(now: number): boolean {
     enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
     return false;
   }
-  stateV40 = result.state;
-  state = projectV40ToV39(stateV40);
+  updateV40(result.state);
+  state = projectV41ToV39(stateV41);
   return true;
 }
 
-function executeAppCommand(command: Command | CommandV40) {
+function executeAppCommand(command: Command | CommandV41) {
+  if (command.commandType === 'RESOLVE_RISK' || command.commandType === 'SET_PRICE_ALERT'
+    || command.commandType === 'CLEAR_PRICE_ALERT' || command.commandType === 'WEEKLY_SUMMARY_SEEN'
+    || command.commandType === 'RETURN_REPORT_SEEN') {
+    return executeV41Command(stateV41, command);
+  }
   if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
     return executeV40ParcelCommand(
       stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40),
@@ -496,7 +511,7 @@ function executeAppCommand(command: Command | CommandV40) {
   });
 }
 
-function issue(command: Command | CommandV40, refresh = true, save = true): boolean {
+function issue(command: Command | CommandV41, refresh = true, save = true): boolean {
   const now = Date.now();
   const previousMinute = state.gameMinute;
   offlineSummary = '';
@@ -512,16 +527,21 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
     }
-    if (result.state.schemaVersion === 40) {
-      stateV40 = result.state;
-      state = projectV40ToV39(stateV40);
+    if (result.state.schemaVersion === 41) {
+      stateV41 = result.state;
+      stateV40 = projectV41ToV40(stateV41);
+      state = projectV41ToV39(stateV41);
+    } else if (result.state.schemaVersion === 40) {
+      updateV40(result.state);
+      state = projectV41ToV39(stateV41);
     } else {
       state = result.state;
       if (command.commandType === 'TOGGLE_PAUSE') {
         state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
         if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
       }
-      stateV40 = mergeV39IntoV40(stateV40, state);
+      updateV40(mergeV39IntoV40(stateV40, state));
+      state = projectV41ToV39(stateV41);
     }
     const commandNotice = result.events.at(-1);
     if (commandNotice && command.commandType !== 'ADVISER_SET') {
@@ -564,7 +584,8 @@ function render(): void {
       });
       if (!adviserResult.ok) throw new Error(`START_ADVISER_SETUP_FAILED:${adviserResult.code}`);
       stateV40 = adviserResult.state;
-      state = projectV40ToV39(stateV40);
+      stateV41 = migrateToV41(stateV40);
+      state = projectV41ToV39(stateV41);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
       panelController.open(null);
@@ -1212,8 +1233,8 @@ function startGame(): void {
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
-    stateV40 = offline.state;
-    state = projectV40ToV39(stateV40);
+    updateV40(offline.state);
+    state = projectV41ToV39(stateV41);
     offlineSummary = offline.summary ?? '';
     if (offlineSummary) {
       enqueueToast({

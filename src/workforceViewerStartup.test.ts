@@ -3,7 +3,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
 import { finalSettlementUah, salaryForGrade } from './core/staffing';
-import type { WorldState, WorldStateV40 } from './core/types';
+import type { WorldState, WorldStateV41 } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -22,9 +22,9 @@ async function seed(page: Page, state: WorldState, running = false): Promise<voi
     }
   }, { key, value });
 }
-async function savedState(page: Page): Promise<WorldStateV40 | null> {
-  const value = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
-  return value ? JSON.parse(value).state as WorldStateV40 : null;
+async function savedState(page: Page): Promise<WorldStateV41 | null> {
+  const value = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
+  return value ? JSON.parse(value).state as WorldStateV41 : null;
 }
 
 async function expectClearOfSheetEdges(target: Locator): Promise<void> {

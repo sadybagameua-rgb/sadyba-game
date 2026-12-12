@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import type { WorldStateV40 } from './core/types';
+import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
 
 let server: ViteDevServer;
 let browser: Browser;
 let url: string;
 
-async function savedState(page: Page): Promise<WorldStateV40 | null> {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
-  return text ? JSON.parse(text).state as WorldStateV40 : null;
+async function savedState(page: Page): Promise<WorldStateV41 | null> {
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
+  return text ? JSON.parse(text).state as WorldStateV41 : null;
 }
 
 async function tap(page: Page, target: Locator, touch: boolean): Promise<void> {

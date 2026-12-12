@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assumptions } from './config';
-import type { CropGrowth, FieldCycle, FieldV40, InputStock } from './types';
+import type { CropGrowth, FieldCycle, InputStock } from './types';
 
 const npkSchema = z.strictObject({
   n: z.number().nonnegative(),
@@ -40,7 +40,7 @@ export const inputStockSchema: z.ZodType<InputStock> = z.strictObject({
   valueUah: z.number().nonnegative(),
 });
 
-export const fieldV40Schema: z.ZodType<FieldV40> = z.strictObject({
+export const fieldV40Schema = z.strictObject({
   fieldId: z.string().min(1),
   oblastId: z.string().regex(/^UA-\d{2}$/),
   areaHa: z.number().positive(),
