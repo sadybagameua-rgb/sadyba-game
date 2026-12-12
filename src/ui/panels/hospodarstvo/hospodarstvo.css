@@ -56,7 +56,7 @@
   display: flex;
   gap: var(--space-s);
   max-width: 280px;
-  padding: var(--space-m);
+  padding: var(--space-s);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
   background: var(--glass);
@@ -65,9 +65,9 @@
 .adviser-anchor {
   position: absolute;
   z-index: var(--z-sheet);
-  bottom: calc(var(--safe-bottom) + 44px + 2 * var(--space-s));
-  left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
-  width: min(280px, 42vw);
+  bottom: calc(var(--safe-bottom) + var(--space-s));
+  left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s) + var(--map-step-width) + 8px);
+  width: min(200px, calc(100vw - var(--nav-rail-width) - var(--safe-left) - var(--map-step-width) - 2 * var(--space-s) - 80px));
   max-height: calc(100vh - var(--hud-height-phone) - 44px - 3 * var(--space-s) - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
   pointer-events: none;
@@ -87,6 +87,13 @@
 .adviser-copy p { margin: var(--space-xs) 0 var(--space-s); color: var(--text-dim); }
 .adviser-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .adviser-actions button { min-width: 44px; min-height: 44px; }
+.adviser-button-icon { display: none; }
+@media (max-width: 1023px), (max-height: 500px) {
+  .adviser-portrait { display: none; }
+  .adviser-seen, .adviser-off { width: 44px; height: 44px; padding: 0; }
+  .adviser-button-icon { display: inline-flex; }
+  .adviser-button-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media (max-width: 600px) {
   .adviser-bubble { max-width: 280px; }
   .adviser-actions button { min-width: 44px; }
@@ -94,6 +101,7 @@
   .sadyba-step-progress { display: block; }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
-  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-height: calc(100vh - var(--hud-height-desktop) - 44px - 3 * var(--space-s) - var(--safe-top) - var(--safe-bottom)); }
+  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s) + var(--map-step-width) + 8px); width: 280px; max-height: calc(100vh - var(--hud-height-desktop) - 44px - 3 * var(--space-s) - var(--safe-top) - var(--safe-bottom)); }
+  .adviser-portrait { display: none; }
   .app-shell:has(.toast) .adviser-anchor { max-height: calc(100vh - var(--hud-height-desktop) - 44px - 3 * var(--space-s) - var(--toast-reserve-height) - var(--safe-top) - var(--safe-bottom)); }
 }

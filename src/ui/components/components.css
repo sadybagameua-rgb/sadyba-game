@@ -49,5 +49,9 @@
 .segmented-item { flex-shrink: 0; }
 .sheet-header h2 { font-size: var(--fs-title); line-height: var(--lh-title); }
 .panel-sheet .sheet-handle { display: none; }
+#hospodarstvo-sheet .sheet-handle { display: grid; top: var(--space-s); right: calc(44px + var(--space-s)); left: auto; transform: none; width: 44px; height: 44px; }
+#hospodarstvo-sheet .sheet-header { position: relative; min-height: 60px; padding-right: calc(88px + 2 * var(--space-s)); }
+#hospodarstvo-sheet .sheet-header h2 { min-width: 0; overflow-wrap: anywhere; }
+#hospodarstvo-sheet .sheet-close { position: absolute; top: var(--space-s); right: var(--space-s); }
 .panel-sheet .sheet-header { padding-left: var(--space-3); }
 .sheet-footer { position: sticky; bottom: 0; flex: 0 0 auto; padding: var(--space-3); background: var(--glass-sheet); }

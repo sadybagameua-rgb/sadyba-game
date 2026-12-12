@@ -29,7 +29,8 @@ async function assertResponsive(page: Page): Promise<void> {
     const card = document.querySelector<HTMLElement>('.sadyba-next-step');
     const rect = card?.getBoundingClientRect();
     const buttons = [...(card?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      .map((button) => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height }));
+      .filter((button) => button.getClientRects().length > 0 && getComputedStyle(button).visibility !== 'hidden')
+      .map((button) => ({ label: button.getAttribute('aria-label') ?? button.textContent, width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height }));
     return {
       width: window.innerWidth,
       height: window.innerHeight,
@@ -44,7 +45,8 @@ async function assertResponsive(page: Page): Promise<void> {
   expect(metrics.card!.right).toBeLessThanOrEqual(metrics.width);
   expect(metrics.card!.top).toBeGreaterThanOrEqual(0);
   expect(metrics.card!.bottom).toBeLessThanOrEqual(metrics.height);
-  expect(metrics.buttons.every((button) => button.width >= 44 && button.height >= 44)).toBe(true);
+  expect(metrics.buttons.length).toBeGreaterThan(0);
+  expect(metrics.buttons.filter((button) => button.width < 44 || button.height < 44)).toEqual([]);
   expect(await page.locator('[data-skip]').count()).toBe(0);
   const buttonLabels = await page.locator('button').allTextContents();
   expect(buttonLabels.some((label) => label.includes('⏩') || label.includes('Перемотати'))).toBe(false);

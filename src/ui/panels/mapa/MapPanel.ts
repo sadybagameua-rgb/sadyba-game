@@ -1035,12 +1035,11 @@ export function mountMapPanel(panel: HTMLElement, {
   const zoomToOblast = (id: string): void => {
     const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(id)}"]`);
     if (!region) throw new Error(`MAP_REGION_UNKNOWN:${id}`);
-    select(id);
     const bounds = region.getBBox();
     const anchor = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
     stopCamera();
     view = zoomAt(view, Math.max(1, 2 / view.zoom), anchor);
-    updateView();
+    select(id);
   };
   const sync = (nextFarmOpen: boolean, nextFocusParcelId: string | null): void => {
     const state = getWorldStateV40?.();
@@ -1070,6 +1069,10 @@ export function mountMapPanel(panel: HTMLElement, {
       }
     }
     selectedId = displayedOblastId;
+    panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.region === selectedId)));
+    panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
+      element.setAttribute('aria-pressed', String(element.dataset.regionPick === selectedId)));
     refreshSelectedSheet();
     refreshOwnedLayers();
     keepSelectedVisible();
@@ -1150,6 +1153,7 @@ export function mountMapPanel(panel: HTMLElement, {
   sheetHost.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !displayedOblastId) return;
     event.preventDefault();
+    event.stopPropagation();
     if (pendingParcelAction) {
       pendingParcelAction = null;
       refreshFieldsPanel();
@@ -1160,6 +1164,7 @@ export function mountMapPanel(panel: HTMLElement, {
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
+    event.stopPropagation();
     if (mapObjectFieldId) {
       closeFieldCard();
       updateLabels();
@@ -1277,7 +1282,9 @@ export function mountMapPanel(panel: HTMLElement, {
     if (chip?.dataset.mapOblastChip) zoomToOblast(chip.dataset.mapOblastChip);
   });
   panel.querySelectorAll<HTMLButtonElement>('[data-region-pick]').forEach((element) =>
-    element.addEventListener('click', () => select(element.dataset.regionPick ?? null)));
+    element.addEventListener('click', () => {
+      if (element.dataset.regionPick) zoomToOblast(element.dataset.regionPick);
+    }));
   const pxPerUnit = (): number => pixelsPerMapUnit(svg);
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;

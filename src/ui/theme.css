@@ -393,8 +393,8 @@
   --hud-chip-pad: var(--space-s);
   --type-hud-compact: var(--fs-small);
   --type-hud-compact-strong: var(--fs-num);
-  --nav-rail-width: 64px;
-  --nav-rail-width-desktop: 88px;
+  --nav-rail-width: 52px;
+  --nav-rail-width-desktop: 72px;
   --nav-icon-size: 22px;
   --type-nav-label: var(--fs-caption);
   --sheet-peek-width: min(340px, 44vw);
@@ -402,8 +402,9 @@
   --sheet-radius: var(--radius-lg);
   --sheet-handle-width: 4px;
   --sheet-handle-height: 44px;
-  --drawer-width: 420px;
-  --drawer-width-phone: min(360px, 42vw);
+  --drawer-width: 320px;
+  --drawer-width-phone: min(240px, 26vw);
+  --map-step-width: min(280px, 42vw);
   --drawer-width-wide: min(1040px, calc(100vw - var(--nav-rail-width-desktop) - 48px));
   --toast-width: min(420px, calc(100vw - 24px));
   --toast-gap: var(--space-s);

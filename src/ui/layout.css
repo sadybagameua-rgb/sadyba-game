@@ -147,12 +147,12 @@
 .panel-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .panel-host:has([data-more-sheet]:not([hidden])) { z-index: var(--z-modal); }
 .panel-host > * { pointer-events: auto; }
-.map-next-step { position: absolute; z-index: var(--z-step); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 46vh; overflow: auto; padding: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.map-next-step { position: absolute; z-index: var(--z-step); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: var(--map-step-width); max-height: 46vh; overflow: auto; padding: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
 .map-next-step .sadyba-next-step { max-height: calc(46vh - 2 * var(--space-s) - 2px); overflow-y: auto; overscroll-behavior: contain; }
 .goal-action-icon { display: none; }
-.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step { height: 44px; max-height: 44px; padding: 0 0 0 var(--space-s); overflow: hidden; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step { height: 46px; max-height: 46px; padding: 0 0 0 var(--space-s); overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step { display: flex; align-items: center; gap: var(--space-1); height: 100%; max-height: none; overflow: hidden; }
-.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3):not(.goal-action),
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3):not(.goal-action):not(.sadyba-crop-picker),
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-step-dots,
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-step-progress,
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .step-word,
@@ -161,6 +161,8 @@
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step h3::before { content: "· "; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .goal-action { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .goal-action-icon { display: inline; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker { display: block; flex: 0 1 100px; min-width: 0; font-size: 0; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker select { width: 100%; min-width: 0; height: 44px; font-size: var(--fs-small); }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
 .panel-sheet {
   position: absolute;
@@ -256,6 +258,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
+  :root { --map-step-width: min(380px, 40vw); }
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .map-next-step { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-height: 55vh; }
   .map-next-step .sadyba-next-step { max-height: calc(55vh - 2 * var(--space-m) - 2px); }
@@ -263,7 +266,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .nav-item-rail { justify-content: center; padding-inline: var(--space-s); }
   .nav-label { position: static; width: auto; min-width: 0; height: auto; overflow: hidden; clip: auto; font-size: var(--type-nav-label); text-overflow: ellipsis; white-space: nowrap; }
   .desktop-more { display: flex; flex-direction: column; gap: var(--space-xxs); }
-  .nav-more { display: none; }
+  .app-nav .nav-more { display: none; }
   .app-hud { left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); height: calc(var(--hud-height-desktop) + var(--safe-top)); }
   .app-brand { display: inline-flex; flex: 0 0 auto; }
   .hud-details { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }

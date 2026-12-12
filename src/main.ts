@@ -233,7 +233,7 @@ function enqueueToast(input: {
   toastQueue = enqueueUniqueToast(toastQueue, recentToastTimes, {
     id: `toast-${now}-${toastSequence++}`,
     ...input,
-    autoDismissMs: 4000,
+    autoDismissMs: input.kind === 'error' ? 0 : input.autoDismissMs,
     createdAt: now,
   });
   scheduleToastExpiry();
@@ -526,7 +526,7 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
     const commandNotice = result.events.at(-1);
     if (commandNotice) {
       notice = commandNotice;
-      enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 5000 });
+      enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 4000 });
     }
     const cue = command.commandType === 'SELL_BATCH' ? 'cash'
       : result.events.some((event) => event.includes('Зібрано')) ? 'harvest' : 'success';
@@ -1005,9 +1005,9 @@ function render(): void {
       }
       render();
     });
-    appRoot.querySelector<HTMLButtonElement>('[data-sheet-close="hospodarstvo"]')?.addEventListener('click', () => {
-      navigateToSection('mapa');
-    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-sheet-close="hospodarstvo"]')?.addEventListener('click', () => {
+    navigateToSection('mapa');
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
@@ -1085,14 +1085,14 @@ function render(): void {
       focusAfterRenderKey = journalReturnFocusKey;
       render();
     });
-    appRoot.querySelectorAll<HTMLButtonElement>('.toast-close').forEach((button) => {
-      button.addEventListener('click', () => {
-        const toastId = button.closest<HTMLElement>('[data-toast]')?.dataset.toast;
-        if (!toastId) return;
-        toastQueue = toastQueue.filter((toast) => toast.id !== toastId);
-        scheduleToastExpiry();
-        render();
-      });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('.toast-close').forEach((button) => {
+    button.addEventListener('click', () => {
+      const toastId = button.closest<HTMLElement>('[data-toast]')?.dataset.toast;
+      if (!toastId) return;
+      toastQueue = toastQueue.filter((toast) => toast.id !== toastId);
+      scheduleToastExpiry();
+      render();
     });
   });
   navTrack?.addEventListener('keydown', (event) => {
