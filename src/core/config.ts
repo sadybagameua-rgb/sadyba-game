@@ -34,8 +34,6 @@ export const assumptions = {
   maxPendingRiskEvents: 3,
   // ASSUMPTION: стандартний строк для ризикового рішення.
   riskDecisionDeadlineDays: 3,
-  // ASSUMPTION: огляд без оплати займає дві години на поле.
-  pestScoutingHoursPerField: 2,
   // ASSUMPTION: restorative repair adds condition, capped at 100%.
   machineRepairConditionGainPct: 30,
   // Source SKU prices: SKU-53 and SKU-54.

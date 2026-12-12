@@ -11,7 +11,7 @@
   },
   {
     "id": "PEST_BARLEY",
-    "scoutingMinutes": { "value": 120, "source": "Issue #37, пункт 9: безоплатний огляд триває 2 ігрові години" },
+    "scoutingMinutes": { "value": 120, "source": "ASSUMPTION: огляд поля без оплати триває дві ігрові години" },
     "densityThresholdMultiplier": { "value": [0.5, 1.5], "source": "ASSUMPTION: модель щільності відносно порогу шкідливості" },
     "name": "П'явиця",
     "cropId": "C-03",
@@ -24,7 +24,7 @@
   },
   {
     "id": "PEST_SOY",
-    "scoutingMinutes": { "value": 120, "source": "Issue #37, пункт 9: безоплатний огляд триває 2 ігрові години" },
+    "scoutingMinutes": { "value": 120, "source": "ASSUMPTION: огляд поля без оплати триває дві ігрові години" },
     "densityThresholdMultiplier": { "value": [0.5, 1.5], "source": "ASSUMPTION: модель щільності відносно порогу шкідливості" },
     "name": "Павутинний кліщ",
     "cropId": "C-08",

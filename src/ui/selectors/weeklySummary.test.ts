@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialStateV40 } from '../../core/initialStateV40';
 import { migrateToV41, projectV41ForExecution } from '../../core/saveV41Migration';
-import { dateForGameMinute } from '../../core/calendar';
-import { executeV41Command } from '../../core/engineV41';
+import { executeV41Command, executeV41TimeCommand } from '../../core/engineV41';
 import { serializeSaveV41, deserializeSaveV41 } from '../../core/save';
 import { selectWeeklySummary, selectAutoReport } from './weeklySummary';
 import { selectReturnReport } from './returnReport';
@@ -10,9 +9,11 @@ import { selectAdviserEventTip, TIPS } from './adviser';
 
 describe('тиждень і повернення', () => {
   it('рахує категорії й касу саме тижня, не наступні угоди', () => {
-    const state = migrateToV41(createInitialStateV40());
-    state.gameMinute = 8 * 1440;
-    state.calendarDate = dateForGameMinute(state.gameMinute);
+    const initial = migrateToV41(createInitialStateV40());
+    const advanced = executeV41TimeCommand(initial, { commandKey: 'week-time', commandType: 'ADVANCE_TIME',
+      payload: { minutes: 8 * 1440 }, issuedAtGameMinute: 0 });
+    expect(advanced.ok).toBe(true);
+    const state = advanced.state;
     state.ledger = [
       { key: 'seed', minute: 0, kind: 'EXPENSE', currency: 'UAH', amount: 100, description: 'Закупівля насіння' },
       { key: 'sale', minute: 6 * 1440, kind: 'INCOME', currency: 'UAH', amount: 300, description: 'Продано урожай' },
@@ -34,9 +35,11 @@ describe('тиждень і повернення', () => {
   });
 
   it('зберігає непереглянутий звіт і показує автоматичний наслідок без радника', async () => {
-    const state = migrateToV41(createInitialStateV40());
-    state.gameMinute = 9 * 1440;
-    state.calendarDate = dateForGameMinute(state.gameMinute);
+    const initial = migrateToV41(createInitialStateV40());
+    const advanced = executeV41TimeCommand(initial, { commandKey: 'return-time', commandType: 'ADVANCE_TIME',
+      payload: { minutes: 9 * 1440 }, issuedAtGameMinute: 0 });
+    expect(advanced.ok).toBe(true);
+    const state = advanced.state;
     state.pendingReturnReport = { fromMinute: 0, toMinute: state.gameMinute };
     state.adviser.enabled = false;
     state.riskEvents = [{ eventId: 'hail', kind: 'HAIL', createdAtMinute: 1440, deadlineMinute: 2880,

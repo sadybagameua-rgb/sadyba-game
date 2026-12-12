@@ -1,7 +1,7 @@
 import type { WorldStateV41 } from '../../../core/types';
 import { projectV41ForExecution } from '../../../core/saveV41Migration';
 import { dateForGameMinute } from '../../../core/calendar';
-import { selectCashFlow, selectFieldEconomics } from '../../selectors/finance';
+import { selectCashFlow, selectFieldEconomics, selectOperationCostComparison } from '../../selectors/finance';
 import { fieldLabel } from '../../selectors/labels';
 import { formatGameDate, formatMoney, formatPricePerTon } from '../../format';
 import { escapeHtml } from '../../html';
@@ -26,6 +26,7 @@ export function renderFinance(state: WorldStateV41): string {
     ${renderLinkButton({ className: 'staff-action', href: '#/bazar', content: 'До Базару' })}
     <h3>Собівартість по полях</h3>${state.fields.filter((field) => field.tenure !== 'NONE').map((field) => {
       const economics = selectFieldEconomics(execution, field.fieldId);
-      return `<article><h4>${escapeHtml(fieldLabel(field, state))}</h4><p>Витрати ${formatMoney(economics.costUahPerHa)}/га · поточний цикл ${formatMoney(economics.costsUah)}.</p><p>Беззбиткова ціна ${economics.breakEvenUahPerTon === null ? 'ще невідома' : formatPricePerTon(economics.breakEvenUahPerTon)}${economics.priceUahPerTon === null ? '' : ` · на Базарі зараз ${formatPricePerTon(economics.priceUahPerTon)}`}.</p></article>`;
+      const comparison = selectOperationCostComparison(execution, field.fieldId, 'TILL');
+      return `<article><h4>${escapeHtml(fieldLabel(field, state))}</h4><p>Витрати ${formatMoney(economics.costUahPerHa)}/га · поточний цикл ${formatMoney(economics.costsUah)}.</p><p>Беззбиткова ціна ${economics.breakEvenUahPerTon === null ? 'ще невідома' : formatPricePerTon(economics.breakEvenUahPerTon)}${economics.priceUahPerTon === null ? '' : ` · на Базарі зараз ${formatPricePerTon(economics.priceUahPerTon)}`}.</p><p>Підрядник чи своя техніка — орієнтир для культивації: ${escapeHtml(comparison.detail)}</p></article>`;
     }).join('') || '<p>Спочатку орендуйте поле.</p>'}<p class="finance-note">${escapeHtml(flow.note)}</p></section>`;
 }
