@@ -175,7 +175,8 @@ export function executeV40SetupCommand(
     event = 'Пораду агронома закрито.';
   }
 
-  const isUiConfirmation = command.commandType === 'SELECT_CROP' || command.commandType === 'ADVISER_TIP_SEEN';
+  const isUiConfirmation = command.commandType === 'SELECT_CROP' || command.commandType === 'ADVISER_SET'
+    || command.commandType === 'ADVISER_TIP_SEEN';
   if (!isUiConfirmation) recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: isUiConfirmation ? [] : [event] };
 }
