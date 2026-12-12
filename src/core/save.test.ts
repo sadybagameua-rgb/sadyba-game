@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
 import {
-  deserializeSave, deserializeSaveV40, readStoredSave, serializeSave, validateState, writeSaveAtomically,
+  deserializeSave, deserializeSaveV40, readStoredSave, serializeSave, serializeSaveV41, validateState, writeSaveAtomically,
 } from './save';
+import { createInitialStateV40 } from './initialStateV40';
+import { migrateToV41 } from './saveV41Migration';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { makeWorker } from '../testUtils/workerFixture';
 import { executeCommand } from './engine';
@@ -15,6 +17,15 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('повідомляє шлях до некоректного поля під час серіалізації v41', async () => {
+    const state = migrateToV41(createInitialStateV40());
+    state.riskEvents.push({ eventId: 'invalid', kind: 'HAIL', targetId: 'FIELD-01',
+      createdAtMinute: 0, deadlineMinute: 1440, severityPct: 10,
+      options: [{ id: 'leave', label: 'Залишити', costUah: 0 }],
+      defaultOptionId: 'leave', resolvedOptionId: null, resolvedAtMinute: null });
+    await expect(serializeSaveV41(state)).rejects.toThrow('SAVE_VALIDATION_FAILED:riskEvents.0.options');
+  });
+
   it('зберігає старий стартовий баланс і відхиляє непояснену зміну каси', async () => {
     const state = createInitialState(42);
     state.balance.UAH = 1_450_000;

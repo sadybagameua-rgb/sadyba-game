@@ -90,6 +90,8 @@ describe('торгівля й цінові сигнали', () => {
     const state = stock();
     state.ledger.push({ key: 'sale', minute: 0, kind: 'INCOME', currency: 'UAH', amount: 10_000,
       description: 'Продаж урожаю: Соя', marketId: 'C-08', quantityTons: 1 });
+    state.balance.UAH += 10_000;
+    state.processedCommandKeys.push('sale');
     state.batches[1]!.harvestedAtMinute = 0;
     const loaded = await deserializeSaveV41(await serializeSaveV41(state));
     expect(loaded?.ledger[0]).toMatchObject({ marketId: 'C-08', quantityTons: 1 });

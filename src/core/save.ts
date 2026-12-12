@@ -354,7 +354,11 @@ export function validateState(value: unknown): value is WorldState {
 }
 
 export async function serializeSave(state: WorldState): Promise<string> {
-  if (!validateState(state)) throw new Error('SAVE_VALIDATION_FAILED');
+  if (!validateState(state)) {
+    const parsed = stateSchema.safeParse(state);
+    const issue = parsed.success ? null : parsed.error.issues[0];
+    throw new Error(`SAVE_VALIDATION_FAILED:${issue ? `${issue.path.join('.') || 'state'}:${issue.code}` : 'STATE_INVARIANTS'}`);
+  }
   const envelope: SaveEnvelope = { state, checksumSha256: '' };
   const payload = JSON.stringify(envelope);
   envelope.checksumSha256 = await sha256(payload);
@@ -677,26 +681,36 @@ const stateV41Schema = z.strictObject({
     .refine((report) => report.fromMinute <= report.toMinute).nullable(),
 });
 
-export function validateStateV41(value: unknown): value is WorldStateV41 {
+function validationErrorV41(value: unknown): string | null {
   const parsed = stateV41Schema.safeParse(value);
-  if (!parsed.success) return false;
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return issue ? `${issue.path.join('.') || 'state'}:${issue.code}` : 'SCHEMA';
+  }
   const state: WorldStateV41 = parsed.data;
   if (state.machines.some((machine) => machine.fault && (machine.fault.sinceMinute > state.gameMinute
     || (machine.fault.repairStartedAtMinute !== undefined && (machine.fault.taskId === null
-      || machine.fault.repairStartedAtMinute < machine.fault.sinceMinute || machine.fault.repairStartedAtMinute > state.gameMinute))))
-    || new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
+      || machine.fault.repairStartedAtMinute < machine.fault.sinceMinute || machine.fault.repairStartedAtMinute > state.gameMinute)))))
+    return 'machines:INVALID_FAULT_TIME';
+  if (new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
     || state.riskEvents.filter((event) => event.resolvedOptionId !== null).length > 60
-    || new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
-    || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)
-    || state.weeklySummary.lastWeekIndex > Math.floor(state.gameMinute / (7 * 1440))
     || state.riskEvents.some((event) => event.createdAtMinute > state.gameMinute
-      || (event.resolvedAtMinute !== null && event.resolvedAtMinute > state.gameMinute))
-    || (state.pendingReturnReport !== null && state.pendingReturnReport.toMinute > state.gameMinute)) return false;
-  return validateStateV40(projectV41ToV40(state));
+      || (event.resolvedAtMinute !== null && event.resolvedAtMinute > state.gameMinute))) return 'riskEvents:INVARIANTS';
+  if (new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
+    || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)) return 'priceAlerts:INVARIANTS';
+  if (state.weeklySummary.lastWeekIndex > Math.floor(state.gameMinute / (7 * 1440))) return 'weeklySummary.lastWeekIndex:IN_FUTURE';
+  if (state.pendingReturnReport !== null && state.pendingReturnReport.toMinute > state.gameMinute)
+    return 'pendingReturnReport.toMinute:IN_FUTURE';
+  return validateStateV40(projectV41ToV40(state)) ? null : 'V40_STATE_INVARIANTS';
+}
+
+export function validateStateV41(value: unknown): value is WorldStateV41 {
+  return validationErrorV41(value) === null;
 }
 
 export async function serializeSaveV41(state: WorldStateV41): Promise<string> {
-  if (!validateStateV41(state)) throw new Error('SAVE_VALIDATION_FAILED');
+  const error = validationErrorV41(state);
+  if (error) throw new Error(`SAVE_VALIDATION_FAILED:${error}`);
   const envelope = { state, checksumSha256: '' };
   return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
 }

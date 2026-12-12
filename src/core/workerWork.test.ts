@@ -21,17 +21,23 @@ function working() {
   field.tenure = 'LEASED';
   field.leaseUntilMinute = 365 * 1440;
   field.moisturePct = 32;
+  field.waterMm = 0.32 * assumptions.soilWaterCapacityMm;
   const day = Array.from({ length: 31 }, (_, index) => index)
     .find((index) => !isRainBlocked(weatherForDate(state.seed, field.oblastId, dateForGameMinute(index * 1440))));
   if (day === undefined) throw new Error('DRY_DAY_NOT_FOUND');
   state.gameMinute = day * 1440;
   state.calendarDate = dateForGameMinute(state.gameMinute);
+  state.market.dayIndex = day;
+  state.scheduledEvents[0]!.dueGameMinute = (day + 1) * 1440;
   state.machines = [
     { unitId: 'tractor', modelId: 'M-03', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0, fault: null },
     { unitId: 'implement', modelId: 'M-14', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0, fault: null },
   ];
   state.workers = [{ ...makeWorker({ workerId: 'operator', specialtyId: 'S-01', monthlySalaryUah: 30_000 }), sickUntilMinute: null }];
   state.fuelStockLiters = 1000;
+  state.processedCommandKeys.push('fixture-fuel');
+  state.fuelMovements.push({ movementId: 'fixture-fuel', minute: state.gameMinute, direction: 'IN',
+    liters: 1000, reason: 'Закупівля пального' });
   return state;
 }
 

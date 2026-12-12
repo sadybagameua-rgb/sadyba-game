@@ -34,11 +34,13 @@ describe('стійкість v41 і довгої відсутності', () => 
     state.lastRealTimestamp = now - days * 1440 / GAME_MINUTES_PER_REAL_SECOND * 1000;
     state.riskEvents = [...Array.from({ length: 60 }, (_, index) => ({
       eventId: `old-${index}`, kind: 'MARKET_NEWS' as const, createdAtMinute: 0, deadlineMinute: 1440,
-      targetId: 'C-03', severityPct: 5, options: [{ id: 'ignore', label: 'Не реагувати', costUah: 0 }],
+      targetId: 'C-03', severityPct: 5, options: [{ id: 'ignore', label: 'Не реагувати', costUah: 0 },
+        { id: 'alert', label: 'Стежити за ціною', costUah: 0 }],
       defaultOptionId: 'ignore', resolvedOptionId: 'ignore', resolvedAtMinute: 1440,
     })), { eventId: 'pending-hail', kind: 'HAIL', createdAtMinute: state.gameMinute,
       deadlineMinute: state.gameMinute + 2 * 1440, targetId: state.fields[0]!.fieldId, severityPct: 18,
-      options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 }], defaultOptionId: 'leave',
+      options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 },
+        { id: 'restore', label: 'Відновити посів', costUah: 0 }], defaultOptionId: 'leave',
       resolvedOptionId: null, resolvedAtMinute: null }];
     const result = advanceOfflineTimeV41(state, now);
     expect(result.error).toBeNull();
