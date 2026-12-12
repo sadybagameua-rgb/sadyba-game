@@ -6,6 +6,8 @@ import { HOSPODARSTVO_TABS } from './ui/router';
 import type { WorldStateV41 } from './core/types';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from './core/parcels';
+import { assumptions } from './core/config';
+import { GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -117,6 +119,7 @@ describe('сталий каркас інтерфейсу', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     try {
+      await page.clock.install();
       await page.goto(url);
       await page.locator('[data-start-screen]').waitFor();
       await inspectSkeleton(page, null);
@@ -157,6 +160,11 @@ describe('сталий каркас інтерфейсу', () => {
       await dismissAdviser(page);
       await page.locator('[data-map-step-toggle]').click();
       await page.locator('[data-todo-action="field:FIELD-01"]').first().click();
+      await page.clock.fastForward((assumptions.soilSamplingDurationGameMinutes + 15) / GAME_MINUTES_PER_REAL_SECOND * 1000);
+      await expect.poll(async () => page.evaluate(() => {
+        const save = localStorage.getItem('sadyba.save.v41');
+        return save ? (JSON.parse(save).state as WorldStateV41).fields[0]?.soilAnalyzed : false;
+      })).toBe(true);
       await page.locator('[data-todo-crop][data-todo-field="FIELD-01"]').selectOption('C-08');
       await expect.poll(async () => page.evaluate(() => {
         const save = localStorage.getItem('sadyba.save.v41');
