@@ -8,6 +8,7 @@ import { icon } from '../../icons';
 import { formatFieldCount, formatHa, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
 import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
+import { parcelIdForField } from '../../selectors/regionPlots';
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
@@ -328,13 +329,6 @@ function restoreFieldsPanel(panel: HTMLElement, state: FieldsPanelState): void {
 }
 
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
-
-function parcelIdForField(fieldId: string, catalog: readonly FieldInstance[], startOblastId: string): string {
-  if (fieldId !== 'FIELD-01') return catalog.find((parcel) => parcel.fieldId === fieldId)?.id ?? fieldId;
-  const startParcelId = selectStartParcelId(catalog, startOblastId);
-  if (!startParcelId) throw new Error('MAP_START_PARCEL_MISSING');
-  return startParcelId;
-}
 
 function mapMarkers(
   state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null,
