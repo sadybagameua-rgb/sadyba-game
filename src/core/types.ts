@@ -126,6 +126,8 @@ export interface LedgerEntry {
   amount: number;
   description: string;
   targetFieldId?: string;
+  marketId?: MarketId;
+  quantityTons?: number;
 }
 
 export interface FuelMovement {
@@ -338,6 +340,7 @@ export interface WorldState {
   gameMinute: number;
   legacyPriceTransition?: { startGameMinute: number } | null;
   market: MarketState;
+  marketShocks?: { marketId: string; pct: number; untilMinute: number }[];
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;

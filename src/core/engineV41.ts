@@ -4,6 +4,7 @@ import { applyRiskDecision } from './riskDecision';
 import { advanceV40Time } from './engineV40';
 import { addMachineFaultRisks } from './machineRisks';
 import { addWorkerIllnessRisks } from './workerRisks';
+import { stepMarketSignals } from './marketSignals';
 import { mergeV40IntoV41, projectV41ForExecution } from './saveV41Migration';
 
 type StageOCommand = Exclude<CommandV41, { commandType: CommandV40['commandType'] }>;
@@ -26,6 +27,7 @@ export function executeV41TimeCommand(current: WorldStateV41, command: Extract<C
   const target = current.gameMinute + command.payload.minutes;
   while (state.gameMinute < target) {
     const nextDay = (Math.floor(state.gameMinute / 1440) + 1) * 1440;
+    const previousMinute = state.gameMinute;
     const result = advanceV40Time(projectV41ForExecution(state), Math.min(target, nextDay) - state.gameMinute);
     if (!result.ok) return { ...result, state: current, events: [] };
     if (result.state.gameMinute <= state.gameMinute) throw new Error('TIME_ADVANCE_STALLED');
@@ -33,6 +35,7 @@ export function executeV41TimeCommand(current: WorldStateV41, command: Extract<C
     events.push(...result.events);
     if (state.gameMinute === nextDay) {
       const before = state.eventLog.length;
+      state = stepMarketSignals(state, previousMinute);
       state = addWorkerIllnessRisks(state, Math.floor(state.gameMinute / 1440));
       events.push(...state.eventLog.slice(before));
     }
