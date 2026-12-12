@@ -168,6 +168,7 @@ describe('три рівні каркаса мапи', () => {
       await page.locator('[data-plot-tab="istoriia"]').click();
       await page.keyboard.press('Escape');
       await page.locator('[data-region-screen="UA-32"]').waitFor();
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.openRegionPlot)).toBe(start);
       const restored = await map.getAttribute('viewBox');
       expect(restored).toBe(beforePlot);
       await page.reload();
@@ -176,6 +177,7 @@ describe('три рівні каркаса мапи', () => {
       await page.goBack();
       await page.locator('.mapa-svg').waitFor();
       expect(new URL(page.url()).hash).toBe('#/mapa');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as SVGElement | null)?.dataset.region)).toBe('UA-32');
 
       await page.goto(`${url}#/mapa/oblast/UA-32/dilyanka/${start}/finansy`);
       await page.locator('[data-plot-back]').click();

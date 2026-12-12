@@ -6,7 +6,7 @@ import { projectMap } from '../panels/mapa/projection';
 import { ukraineOblasts } from '../../data/geo/schema';
 import { pickRegion } from './mapRegions';
 import { selectRegionPlots } from './regionPlots';
-import { selectPlotTarget } from './plotHit';
+import { selectNearestPlotPin, selectPlotTarget } from './plotHit';
 import { isTap } from './mapView';
 
 describe('hit-test областей та ділянок', () => {
@@ -31,5 +31,15 @@ describe('hit-test областей та ділянок', () => {
     expect(selectPlotTarget('not-visible', plots)).toBeNull();
     expect(isTap({ x: 10, y: 10 }, { x: 12, y: 12 })).toBe(true);
     expect(isTap({ x: 10, y: 10 }, { x: 50, y: 50 })).toBe(false);
+  });
+
+  it('обирає найближчий пін у межах дотику, надаючи пріоритет власним полям', () => {
+    const pins = [
+      { parcelId: 'far', x: 20, y: 0, mine: false },
+      { parcelId: 'near', x: 10, y: 0, mine: false },
+    ];
+    expect(selectNearestPlotPin({ x: 0, y: 0 }, pins, 22)).toBe('near');
+    expect(selectNearestPlotPin({ x: -13, y: 0 }, pins, 22)).toBeNull();
+    expect(selectNearestPlotPin({ x: 0, y: 0 }, [...pins, { parcelId: 'mine', x: 21, y: 0, mine: true }], 22)).toBe('mine');
   });
 });

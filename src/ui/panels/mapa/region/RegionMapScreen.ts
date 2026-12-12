@@ -10,7 +10,7 @@ import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
 import { layoutPlotLabels } from '../../../selectors/plotLabels';
 import { searchRegionPlots, type PlotSearchResult } from '../../../selectors/plotSearch';
-import { selectPlotTarget } from '../../../selectors/plotHit';
+import { selectNearestPlotPin, selectPlotTarget } from '../../../selectors/plotHit';
 import { selectMapTint } from '../../../selectors/mapState';
 import { clampView, ensureVisible, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
@@ -470,7 +470,16 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (pointers.size === 1) {
       const targetId = event.target instanceof Element
         ? event.target.closest<SVGElement>('[data-region-plot]')?.dataset.regionPlot ?? null : null;
-      downPlotId = selectPlotTarget(targetId, regionPlots.plots);
+      const currentScale = pixelsPerUnit();
+      const pointInWorld = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y, world);
+      const pins = currentScale > 0 ? regionPlots.plots.flatMap((plot) => {
+        const bounds = plotBounds(plot);
+        if (Math.max(bounds.width, bounds.height) * currentScale >= 24) return [];
+        const [x, y] = projection.project(plot.anchor);
+        return [{ parcelId: plot.parcelId, x, y, mine: plot.fieldId !== null }];
+      }) : [];
+      downPlotId = selectNearestPlotPin(pointInWorld, pins, currentScale > 0 ? pinRadius / currentScale : 0)
+        ?? selectPlotTarget(targetId, regionPlots.plots);
       down = point;
       startView = view;
       startScale = pixelsPerUnit();
