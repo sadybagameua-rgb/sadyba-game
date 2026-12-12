@@ -14,6 +14,13 @@ function changeHash(hash: string, replace: boolean, parent: string | null): void
 export function navigateMapRoute(route: MapRoute): void {
   const target = mapRouteHash(route);
   if (window.location.hash === target) return;
+  const previous = parseMapRoute(window.location.hash);
+  if (previous.level === 'PLOT' && route.level === 'PLOT'
+    && previous.oblastId === route.oblastId && previous.parcelId === route.parcelId) {
+    const marker = window.history.state?.[key] as { session?: string; parent?: string | null } | undefined;
+    changeHash(target, true, marker?.session === session ? marker.parent ?? null : null);
+    return;
+  }
   changeHash(target, false, window.location.hash);
 }
 
