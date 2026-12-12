@@ -1,4 +1,6 @@
 export const assumptions = {
+  // ASSUMPTION: imported save files are limited to 5 MiB before parsing.
+  maxSaveFileBytes: 5 * 1024 * 1024,
   startBalanceUah: 1_450_000,
   gameMinutesPerRealSecond: 1.2,
   // ASSUMPTION: the scenario starts with a single leaseable teaching field.

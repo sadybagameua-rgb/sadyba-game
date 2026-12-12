@@ -371,9 +371,15 @@ export function writeSaveAtomically(
   backupKey: string,
   serialized: string,
   previousSave = storage.getItem(saveKey),
-): void {
-  if (previousSave !== null) storage.setItem(backupKey, previousSave);
-  storage.setItem(saveKey, serialized);
+): { ok: true } | { ok: false; code: 'SAVE_QUOTA_EXCEEDED' } {
+  try {
+    if (previousSave !== null) storage.setItem(backupKey, previousSave);
+    storage.setItem(saveKey, serialized);
+    return { ok: true };
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'QuotaExceededError') return { ok: false, code: 'SAVE_QUOTA_EXCEEDED' };
+    throw error;
+  }
 }
 
 export async function deserializeSave(text: string): Promise<WorldState> {
