@@ -1494,6 +1494,17 @@ document.addEventListener('keydown', (event) => {
     }
   }
 
+  if ((event.key === 'h' || event.key === 'H') && !event.ctrlKey && !event.metaKey && !event.altKey
+    && getSectionFromHash(window.location.hash) === 'mapa'
+    && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    && !(event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select')))
+    && !moreOpen && !settingsOpen && !journalOpen && !cropForecastFieldId && !cycleSummaryOpen
+    && !getRoot().querySelector('[role="dialog"]')) {
+    event.preventDefault();
+    window.location.hash = '#/mapa/hospodarstvo';
+    return;
+  }
+
   if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !moreOpen)) return;
   const dialog = getRoot().querySelector<HTMLElement>(
     moreOpen ? '#more-sheet' : settingsOpen ? '#settings-sheet' : '#journal-sheet',

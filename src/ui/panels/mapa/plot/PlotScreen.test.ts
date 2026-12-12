@@ -19,7 +19,7 @@ describe('вкладка поля на мапі', () => {
     const visibleText = html.replace(/<[^>]*>/g, ' ');
     expect(visibleText).not.toMatch(/\b(?:FIELD|CROP|SOIL|GROWING|WEATHER_BLOCKED|ASSUMPTION|C-0[38])\b/);
     if (step.primary.code === 'WEATHER_BLOCKED') {
-      expect(html).toContain('Дощ: робота можлива в сухий день');
+      expect(html).toContain('Дочекайтеся сухого дня');
       expect(html).toContain('data-plot-primary disabled');
       expect(html).toContain('plot-primary-reason');
     } else {
@@ -42,7 +42,7 @@ describe('вкладка поля на мапі', () => {
     if (!rainyDate) throw new Error('RAINY_DAY_NOT_FOUND');
     fixture.state.calendarDate = rainyDate;
     const html = renderPlotPrimary(fixture.state, 'FIELD-01');
-    expect(html).toContain('Дощ: робота можлива в сухий день');
+    expect(html).toContain('Дочекайтеся сухого дня');
     expect(html).toContain('plot-primary-reason');
     expect(html).toContain('data-plot-primary disabled');
   });

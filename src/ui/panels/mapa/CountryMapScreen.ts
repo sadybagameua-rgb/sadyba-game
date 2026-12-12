@@ -8,7 +8,7 @@ import { navigateMapRoute } from '../../mapHistory';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapWorld, type Point, type PointPair } from '../../selectors/mapView';
 import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
-import { selectMapTint } from '../../selectors/mapState';
+import { selectMapState, selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
 import type { MapScreenOptions } from './MapScreenOptions';
 import './mapa.css';
@@ -36,7 +36,7 @@ export function focusTodoTarget(target: { fieldId?: string; yard?: true }): void
 
 function countrySignature(state: WorldState, stateV40: WorldStateV40): string {
   return JSON.stringify([state.catalog, state.balance.UAH, state.developmentStage, state.seasonYear,
-    state.field.previousCropId, stateV40.fields.map((field) => [field.fieldId, field.areaHa, field.tenure])]);
+    state.field.previousCropId, stateV40.calendarDate, stateV40.fields, stateV40.activeTasks, stateV40.riskEvents]);
 }
 
 export function renderCountryMap(): string {
@@ -110,9 +110,16 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     if (next !== signature) {
       signature = next;
       values = selectCountryOblasts(state, stateV40, selectFieldCatalog(state));
+      const stateByRegion = selectMapState(stateV40).oblasts;
       panel.querySelectorAll<SVGElement>('[data-region]').forEach((element) => {
         const status = values.find((item) => item.oblastId === element.dataset.region);
-        if (status) element.dataset.countryStatus = status.status;
+        if (status) {
+          element.dataset.countryStatus = status.status;
+          const conditions = stateByRegion.find((item) => item.oblastId === status.oblastId);
+          element.setAttribute('aria-label', conditions
+            ? `${status.name}: ${status.mineCount} ваших ділянок, ${status.availableCount} доступних; температура ${Math.round(conditions.weather.tMaxC)} градусів`
+            : `${status.name}: ${status.availableCount} доступних ділянок`);
+        }
       });
     }
     updateView();

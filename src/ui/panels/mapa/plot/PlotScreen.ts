@@ -52,7 +52,7 @@ export function renderPlotPrimary(world: WorldStateV40, fieldId: string): string
     availability: action.enabled ? { enabled: true, reason: null, nextStep: null }
       : explainRefusal(action.code ?? 'FIELD_NOT_AVAILABLE', world, fieldId),
     reasonId: 'plot-primary-reason', content: escapeHtml(action.label) })
-    + (action.code === 'WEATHER_BLOCKED' ? '<p>Дощ: робота можлива в сухий день.</p>' : '');
+    + (action.code === 'WEATHER_BLOCKED' ? '<p>Дочекайтеся сухого дня та придатної вологості ґрунту.</p>' : '');
 }
 
 export function renderPlotFieldOverview(world: WorldStateV40, fieldId: string): string {
