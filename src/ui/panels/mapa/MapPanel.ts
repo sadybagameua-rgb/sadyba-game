@@ -155,7 +155,8 @@ function finishPointer(event: PointerEvent): void {
         active.openParcel(hit.parcelId);
       } else if (hit?.kind === 'oblast') {
         active.closeFieldCard();
-        active.select(hit.oblastId);
+        if (active.svg.dataset.mapLod === 'COUNTRY') active.zoomToOblast(hit.oblastId);
+        else active.select(hit.oblastId);
       } else {
         active.closeFieldCard();
         active.select(null);
@@ -1020,7 +1021,9 @@ export function mountMapPanel(panel: HTMLElement, {
     select(id);
     const bounds = region.getBBox();
     const anchor = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-    animateCamera(zoomAt(view, Math.max(1, 2 / view.zoom), anchor));
+    stopCamera();
+    view = zoomAt(view, Math.max(1, 2 / view.zoom), anchor);
+    updateView();
   };
   const sync = (nextFarmOpen: boolean, nextFocusParcelId: string | null): void => {
     const state = getWorldStateV40?.();

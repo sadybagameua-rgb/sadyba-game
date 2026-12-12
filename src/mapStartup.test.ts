@@ -138,6 +138,42 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('наближає область дотиком до чіпа й контуру навіть за зупиненого годинника', async () => {
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
+    try {
+      await page.clock.install();
+      const save = await serializeSave(createInitialState(42, 'UA-32'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      const svg = page.locator('.mapa-svg');
+      const chip = page.locator('[data-map-oblast-chip="UA-32"]');
+      await chip.waitFor({ state: 'visible' });
+      const country = await svg.getAttribute('viewBox');
+      const box = await chip.boundingBox();
+      if (!box) throw new Error('MAP_CHIP_NOT_VISIBLE');
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(country);
+      expect(await page.locator('[data-region="UA-32"]').getAttribute('aria-pressed')).toBe('true');
+
+      await page.getByRole('button', { name: 'Уся країна' }).click();
+      await expect.poll(() => svg.getAttribute('viewBox')).toBe(country);
+      const point = await svg.evaluate((element, candidates) => {
+        const matrix = (element as SVGSVGElement).getScreenCTM();
+        if (!matrix) throw new Error('MAP_SCREEN_MATRIX_MISSING');
+        for (const candidate of candidates) {
+          const screen = new DOMPoint(candidate.x, candidate.y).matrixTransform(matrix);
+          const target = document.elementFromPoint(screen.x, screen.y);
+          if (target?.closest('[data-region="UA-32"]')) return { x: screen.x, y: screen.y };
+        }
+        return null;
+      }, regionPoints('UA-32'));
+      if (!point) throw new Error('MAP_REGION_NOT_VISIBLE:UA-32');
+      await page.touchscreen.tap(point.x, point.y);
+      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(country);
+      expect(await page.locator('[data-region="UA-32"]').getAttribute('aria-pressed')).toBe('true');
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('переходить із картки області до рівня поля господарства', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     try {

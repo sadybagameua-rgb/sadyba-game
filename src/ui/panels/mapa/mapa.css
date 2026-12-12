@@ -252,6 +252,8 @@
 .mapa-oblast-chip:focus-visible { outline: var(--map-focus-width) solid var(--gold); }
 .mapa-yard { color: var(--map-yard-pin); cursor: pointer; }
 .mapa-yard-target { fill: var(--transparent); pointer-events: all; }
+.mapa-svg[data-map-lod="COUNTRY"] .mapa-yard,
+.mapa-svg[data-map-lod="COUNTRY"] .mapa-yard-target { pointer-events: none; }
 .mapa-yard-ring { fill: var(--map-yard-pin-ring); stroke: var(--map-yard-pin); stroke-width: 2; }
 .mapa-yard svg, .mapa-yard text { pointer-events: none; }
 .mapa-yard-attention { fill: var(--map-yard-attention); stroke: var(--map-yard-pin-ring); stroke-width: 1; }
