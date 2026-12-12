@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createInitialStateV40 } from '../../core/initialStateV40';
 import { weatherForDate, weatherKind } from '../../core/weather';
 import { selectFieldVisualState } from './fieldVisual';
-import { selectMapLod, selectMapLayers, selectMapState, selectMapTint } from './mapState';
+import { selectMapState, selectMapTint } from './mapState';
+import { parseMapRoute } from '../mapRoute';
 
 describe('модель мапи', () => {
   it('включає стартове поле й погоду власної області', () => {
@@ -18,28 +19,20 @@ describe('модель мапи', () => {
     });
   });
 
-  it('визначає масштаби й добове освітлення на межах', () => {
-    expect([1.99, 2, 4.99, 5].map((zoom) => selectMapLod(zoom, null)))
-      .toEqual(['COUNTRY', 'OBLAST', 'OBLAST', 'FARM']);
-    expect(selectMapLod(1, 'UA-32')).toBe('OBLAST');
+  it('визначає рівні за адресою та добове освітлення', () => {
+    expect(parseMapRoute('#/mapa').level).toBe('COUNTRY');
+    expect(parseMapRoute('#/mapa/oblast/UA-32').level).toBe('REGION');
     expect(selectMapTint('2026-07-01', 0)).toEqual({ phase: 'NIGHT', opacity: 0.35 });
     expect(selectMapTint('2026-07-01', 720)).toEqual({ phase: 'DAY', opacity: 0 });
   });
 
-  it('обирає шари країни, області та господарства', () => {
+  it('зберігає власне поле в моделі стану', () => {
     const state = createInitialStateV40();
     const field = state.fields[0]!;
     field.tenure = 'LEASED';
     const model = selectMapState(state);
-    expect(selectMapLayers(model, 'COUNTRY')).toMatchObject({
-      oblastChips: [{ oblastId: 'UA-32', fieldCount: 1 }], fields: [], showCatalogParcels: false, maxContours: 0,
-    });
-    expect(selectMapLayers(model, 'OBLAST')).toMatchObject({
-      oblastChips: [], fields: [{ fieldId: field.fieldId }], showCatalogParcels: false, maxContours: 0,
-    });
-    expect(selectMapLayers(model, 'FARM').maxContours).toBe(200);
-    expect(selectMapLayers(model, 'FARM').showCatalogParcels).toBe(true);
-    expect(selectMapLayers(model, 'FARM').contourFields).toHaveLength(1);
+    expect(model.oblasts).toMatchObject([{ oblastId: 'UA-32', fieldCount: 1 }]);
+    expect(model.fields).toMatchObject([{ fieldId: field.fieldId }]);
   });
 
   it('підсумовує поля та погоду окремо для кожної області', () => {
@@ -60,19 +53,17 @@ describe('модель мапи', () => {
       });
     }
     expect(model.oblasts).toHaveLength(2);
-    expect(selectMapLayers(model, 'OBLAST').fields).toHaveLength(2);
+    expect(model.fields).toHaveLength(2);
   });
 
-  it('обмежує кількість контурів, зберігаючи решту маркерів', () => {
+  it('зберігає всі поля у великому господарстві', () => {
     const state = createInitialStateV40();
     const field = state.fields[0]!;
     field.tenure = 'LEASED';
     state.fields = Array.from({ length: 205 }, (_, i) => ({
       ...structuredClone(field), fieldId: `FIELD-${i + 1}`,
     }));
-    const layers = selectMapLayers(selectMapState(state), 'FARM');
-    expect(layers.fields).toHaveLength(205);
-    expect(layers.contourFields).toHaveLength(200);
+    expect(selectMapState(state).fields).toHaveLength(205);
   });
 
   it('переобчислює змінене поле між копіями стану й реагує на глобальні ресурси', () => {

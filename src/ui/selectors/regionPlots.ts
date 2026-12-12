@@ -16,6 +16,7 @@ export interface RegionPlot {
   stageText: string | null;
   visualBadge: 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
   workedRatio?: number;
+  workExecutor?: string | null;
   rentUahYear: number | null;
   fieldId: string | null;
   shape: [number, number][];
@@ -93,11 +94,15 @@ export function selectRegionPlots(
     const number = Number(parcel.id.slice(-4));
     const areaHa = field?.areaHa ?? parcel.areaHa;
     const visual = field ? selectFieldVisualState(stateV40, field.fieldId) : null;
+    const task = field ? stateV40.activeTasks.find((item) => item.kind !== 'DELIVERY'
+      && item.targetFieldId === field.fieldId) : undefined;
     plots.push({
       parcelId: parcel.id, number, name: field ? fieldLabel(field, stateV40) : `Ділянка ${number}`,
       status, areaHa, cropName: visual?.cropName ?? null, stageText: visual?.status ?? null,
       visualBadge: visual?.badge ?? null, rentUahYear: quoteParcel(parcel, 'rent'),
       workedRatio: visual?.workedRatio ?? 0,
+      workExecutor: task && task.kind !== 'DELIVERY' && task.executor === 'OWN' ? 'Працює власна техніка'
+        : task && task.kind !== 'DELIVERY' && task.executor === 'CONTRACTOR' ? 'Працює підрядник' : null,
       fieldId: field?.fieldId ?? null, shape: plotShape(parcel, areaHa), anchor: [...parcel.anchor],
     });
   }

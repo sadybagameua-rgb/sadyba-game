@@ -20,15 +20,6 @@ export interface MapStateModel {
   tint: MapTint;
   yard: ReturnType<typeof selectYardPin>;
 }
-export type MapLod = 'COUNTRY' | 'OBLAST' | 'FARM';
-export interface MapLayerSelection {
-  lod: MapLod;
-  oblastChips: MapOblastState[];
-  fields: MapStateModel['fields'];
-  contourFields: MapStateModel['fields'];
-  showCatalogParcels: boolean;
-  maxContours: number;
-}
 
 interface CachedFieldVisual {
   globalVersion: string;
@@ -36,24 +27,6 @@ interface CachedFieldVisual {
   rendered: FieldVisualState & { renderKey: string };
 }
 let previousFieldVisuals = new Map<string, CachedFieldVisual>();
-
-export function selectMapLod(zoom: number, focusedOblastId: string | null): MapLod {
-  if (zoom >= visualAssumptions.mapLodFarmZoom) return 'FARM';
-  return zoom >= visualAssumptions.mapLodOblastZoom || focusedOblastId ? 'OBLAST' : 'COUNTRY';
-}
-
-export function selectMapLayers(model: MapStateModel, lod: MapLod): MapLayerSelection {
-  const fields = lod === 'COUNTRY' ? [] : model.fields;
-  const maxContours = lod === 'FARM' ? 200 : 0;
-  return {
-    lod,
-    oblastChips: lod === 'COUNTRY' ? model.oblasts : [],
-    fields,
-    contourFields: fields.slice(0, maxContours),
-    showCatalogParcels: lod === 'FARM',
-    maxContours,
-  };
-}
 
 export function selectMapTint(date: string, minuteOfDay: number): MapTint {
   const day = Date.parse(`${date}T00:00:00Z`);

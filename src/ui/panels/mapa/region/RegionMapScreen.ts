@@ -10,6 +10,7 @@ import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
 import { layoutPlotLabels } from '../../../selectors/plotLabels';
 import { searchRegionPlots, type PlotSearchResult } from '../../../selectors/plotSearch';
+import { selectPlotTarget } from '../../../selectors/plotHit';
 import { selectMapTint } from '../../../selectors/mapState';
 import { clampView, ensureVisible, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
@@ -50,7 +51,7 @@ export function renderRegionPlots(
     const title = `${plot.name}${plot.cropName ? ` · ${plot.cropName}` : ''}`;
     const subtitle = plot.fieldId ? `${plot.stageText ?? 'Поле'} · ${formatHa(plot.areaHa)}`
       : plot.rentUahYear === null ? formatHa(plot.areaHa) : `Оренда ${formatMoney(plot.rentUahYear)}/рік`;
-    return `<g data-region-plot="${escapeHtml(plot.parcelId)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}">
+    return `<g data-region-plot="${escapeHtml(plot.parcelId)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}"${plot.workExecutor ? ` aria-label="${escapeHtml(plot.workExecutor)}"` : ''}>
       <path class="region-plot-shape" data-plot-shape d="${path}"/>
       ${worked ? `<path class="region-plot-worked" d="${worked}Z"/>` : ''}
       <g data-plot-overlay>
@@ -221,7 +222,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const renderPlots = (): void => {
     plotsHost.innerHTML = renderRegionPlots(regionPlots.plots, projection.project, { labelWidth, labelHeight, labelGap, pinRadius });
     plotsList.innerHTML = orderedPlots().map((plot) =>
-      `<li><button type="button" data-open-region-plot="${escapeHtml(plot.parcelId)}">${escapeHtml(plot.name)} · ${formatHa(plot.areaHa)}</button></li>`).join('');
+      `<li><button type="button" data-open-region-plot="${escapeHtml(plot.parcelId)}">${escapeHtml(plot.name)} · ${formatHa(plot.areaHa)}${plot.workExecutor ? ` · ${escapeHtml(plot.workExecutor)}` : ''}</button></li>`).join('');
     const minimapWidth = token('--region-minimap-width');
     const radius = token('--region-minimap-point-size') / 2 * world.width / minimapWidth;
     minimapPlots.innerHTML = regionPlots.plots.map((plot) => {
@@ -452,8 +453,9 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     pointers.set(event.pointerId, point);
     svg.setPointerCapture(event.pointerId);
     if (pointers.size === 1) {
-      downPlotId = event.target instanceof Element
+      const targetId = event.target instanceof Element
         ? event.target.closest<SVGElement>('[data-region-plot]')?.dataset.regionPlot ?? null : null;
+      downPlotId = selectPlotTarget(targetId, regionPlots.plots);
       down = point;
       startView = view;
       startScale = pixelsPerUnit();

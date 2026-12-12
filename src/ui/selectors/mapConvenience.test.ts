@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitBounds, viewBoxOf } from './mapView';
-import { offsetYardPin, pickMapObject } from './mapHit';
+import { renderCountryMap } from '../panels/mapa/CountryMapScreen';
 
 describe('мої поля й видимий вибір', () => {
   it('вміщує всі поля, одне поле збільшує, без полів бере область', () => {
@@ -16,13 +16,9 @@ describe('мої поля й видимий вибір', () => {
     expect(fitBounds([], bounds[0])).toEqual(fitBounds([bounds[0]!]));
   });
 
-  it('зсуває пін на край і вибирає найближчий видимий об’єкт', () => {
-    const fields = [{ fieldId: 'field', x: 100, y: 100, radiusUnits: 20 }];
-    const yard = { ...offsetYardPin({ x: 100, y: 100 }, fields, 0.8, 1), radiusUnits: 22 };
-    expect(yard.x).toBe(168);
-    const model = { fields: [], fieldTargets: fields, parcelTargets: [], regions: [], yard };
-    expect(pickMapObject(model, { x: 110, y: 100 }, 1, 22)).toEqual({ kind: 'field', fieldId: 'field' });
-    expect(pickMapObject(model, { x: 166, y: 100 }, 1, 22)).toEqual({ kind: 'yard' });
-    expect(pickMapObject({ ...model, fieldTargets: [] }, { x: 100, y: 100 }, 1, 22)).toBeNull();
+  it('відкриває господарство окремою кнопкою, що не перекриває поля', () => {
+    const html = renderCountryMap();
+    expect(html).toContain('data-map-control="yard"');
+    expect(html).not.toContain('data-yard-pin');
   });
 });
