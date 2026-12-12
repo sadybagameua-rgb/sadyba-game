@@ -9,6 +9,10 @@
 
 * { box-sizing: border-box; }
 
+html, body { font-size: var(--fs-body); line-height: var(--lh-body); }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
-button { font: inherit; }
-h1, h2, p { margin-top: 0; }
+button { font: inherit; font-size: var(--fs-button); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+h1, h2, h3, h4, p, ul { margin: 0; }
+h1 { font-size: var(--fs-h1); line-height: var(--lh-title); }
+h2, h3, h4 { font-size: var(--fs-title); line-height: var(--lh-title); }
+ul { padding: 0; }

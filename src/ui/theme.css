@@ -1,4 +1,19 @@
 :root {
+  --fs-caption: 12px;
+  --fs-small: 13px;
+  --fs-body: 14px;
+  --fs-button: 14px;
+  --fs-num: var(--fs-body);
+  --fs-title: 17px;
+  --fs-h1: 20px;
+  --lh-body: 1.35;
+  --lh-title: 1.2;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
   --color-map-region: #537c4e;
   --map-phase-unrented: #d4e4a6;
   --map-phase-fallow: #a38a62;
@@ -39,7 +54,7 @@
   --color-map-river: #83c7df;
   --color-map-label: #ffffff;
   --color-map-label-halo: #173320;
-  --type-map-label: 12px;
+  --type-map-label: var(--fs-caption);
   --map-panel-max-width: 1200px;
   --map-target-size: 44px;
   --map-details-min-height: 184px;
@@ -78,24 +93,24 @@
   --radius-none: 0;
   --radius-round: 50%;
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  --space-xxs: 4px;
-  --space-crop-picker-offset: -4px;
-  --space-s: 8px;
-  --space-m: 12px;
-  --space-l: 16px;
-  --space-xl: 24px;
-  --space-xxl: 32px;
+  --space-xxs: var(--space-1);
+  --space-crop-picker-offset: calc(-1 * var(--space-1));
+  --space-s: var(--space-2);
+  --space-m: var(--space-3);
+  --space-l: var(--space-4);
+  --space-xl: var(--space-5);
+  --space-xxl: var(--space-6);
   --z-ui: 1;
   --z-hud: 5;
   --z-modal: 20;
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: Georgia, "Times New Roman", serif;
   --font-scene-performance: 12px/1.4 monospace;
-  --type-hud-value: 18px;
-  --type-label: 12px;
-  --type-panel-title: 20px;
-  --type-body: 14px;
-  --type-logo: 22px;
+  --type-hud-value: var(--fs-num);
+  --type-label: var(--fs-caption);
+  --type-panel-title: var(--fs-title);
+  --type-body: var(--fs-body);
+  --type-logo: var(--fs-h1);
   --start-content-width: 960px;
   --start-target-size: 44px;
   --start-focus-width: 3px;
@@ -104,13 +119,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-height: 500px) {
   :root {
-    --type-hud-value: 16px;
-    --type-panel-title: 18px;
+    --fs-caption: 11px;
+    --fs-small: 12px;
+    --fs-body: 13px;
+    --fs-button: 13px;
+    --fs-title: 15px;
+    --fs-h1: 17px;
   }
 }
 
+@media (min-width: 1600px) and (min-height: 501px) {
+  :root { --fs-body: 15px; }
+}
 @media (max-width: 760px) {
   :root { --map-details-min-height: 300px; }
 }
@@ -193,22 +215,22 @@
   --shadow-nav: 0 -8px 28px var(--color-nav-shadow);
   --shadow-heading: 0 2px 12px var(--color-heading-shadow);
   --shadow-fallback-caption: 0 1px 5px var(--color-caption-shadow);
-  --space-panel-gap: 10px;
-  --space-section-inset: 14px;
-  --space-action-inset: 15px;
-  --space-card-inset: 18px;
-  --space-hud-value-gap: 1px;
-  --space-page-inset: 20px;
-  --space-heading-inset: 22px;
-  --space-compact-inset: 2px;
-  --space-empty-panel-inset: 36px;
-  --space-date-gap: 3px;
-  --space-hud-stats-gap: 56px;
-  --space-detail-gap: 5px;
-  --space-control-gap: 6px;
-  --space-badge-inset: 7px;
-  --space-placeholder-block: 80px;
-  --space-control-inset: 9px;
+  --space-panel-gap: var(--space-2);
+  --space-section-inset: var(--space-3);
+  --space-action-inset: var(--space-4);
+  --space-card-inset: var(--space-4);
+  --space-hud-value-gap: var(--space-1);
+  --space-page-inset: var(--space-5);
+  --space-heading-inset: var(--space-5);
+  --space-compact-inset: var(--space-1);
+  --space-empty-panel-inset: var(--space-6);
+  --space-date-gap: var(--space-1);
+  --space-hud-stats-gap: var(--space-6);
+  --space-detail-gap: var(--space-1);
+  --space-control-gap: var(--space-2);
+  --space-badge-inset: var(--space-2);
+  --space-placeholder-block: var(--space-6);
+  --space-control-inset: var(--space-2);
   --tracking-label-positive: 0.08em;
   --tracking-hud-positive: 0.12em;
   --tracking-title-negative: -.02em;
@@ -224,16 +246,16 @@
   --tracking-eyebrow-positive: .17em;
   --tracking-badge-positive: .1em;
   --tracking-brand-caption-positive: .23em;
-  --type-caption: 12px;
-  --type-secondary-body: 13px;
-  --type-control: 14px;
-  --type-crop-value: 15px;
-  --type-subheading: 16px;
-  --type-section-heading: 18px;
-  --type-metric: 20px;
-  --type-hero-min: 24px;
-  --type-panel-hero-max: 32px;
-  --type-hero-max: 34px;
+  --type-caption: var(--fs-caption);
+  --type-secondary-body: var(--fs-small);
+  --type-control: var(--fs-button);
+  --type-crop-value: var(--fs-num);
+  --type-subheading: var(--fs-title);
+  --type-section-heading: var(--fs-h1);
+  --type-metric: var(--fs-num);
+  --type-hero-min: var(--fs-h1);
+  --type-panel-hero-max: var(--fs-h1);
+  --type-hero-max: var(--fs-h1);
 }
 
 :root {
@@ -360,12 +382,12 @@
   --hud-height-desktop: 56px;
   --hud-chip-gap: var(--space-s);
   --hud-chip-pad: var(--space-s);
-  --type-hud-compact: 13px;
-  --type-hud-compact-strong: 14px;
+  --type-hud-compact: var(--fs-small);
+  --type-hud-compact-strong: var(--fs-num);
   --nav-rail-width: 64px;
   --nav-rail-width-desktop: 88px;
   --nav-icon-size: 22px;
-  --type-nav-label: 11px;
+  --type-nav-label: var(--fs-caption);
   --sheet-peek-width: min(340px, 44vw);
   --sheet-peek-max-height: 45%;
   --sheet-radius: var(--radius-lg);
