@@ -135,7 +135,7 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('<h2 id="polya-title">Поля</h2>');
     expect(panel).toContain(field.fieldId);
     expect(panel).toContain(`${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(field.areaHa)} га`);
-    expect(panel).toContain(field.leased ? 'Орендовано' : 'Не орендовано');
+    expect(panel).toContain(field.leased ? 'орендовано' : 'не орендовано');
     expect(panel).toContain('Під паром');
     expect(panel).toContain('—');
     expect(panel).toContain('<details class="polya-assumption">');
@@ -145,7 +145,7 @@ describe('каркас панелі «Поля»', () => {
     expect(stage).toContain('role="option" aria-label="Поле старту · 20 га · —" aria-selected="true"');
     expect(stage).toContain('<span class="polya-field-label">Поле старту · 20 га · —</span>');
     expect(stage).toContain('class="polya-rotation-strip"');
-    expect(panel).toContain('Не орендовано');
+    expect(panel).toContain('не орендовано');
     expect(stage).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
     expect(panel).toContain('title="буде після правила сівозміни в ядрі"');

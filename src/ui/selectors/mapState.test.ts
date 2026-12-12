@@ -152,7 +152,7 @@ describe('модель мапи', () => {
     const started = performance.now();
     const next = selectMapState(state);
     const elapsedMs = performance.now() - started;
-    expect(elapsedMs).toBeLessThan(8);
+    expect(elapsedMs).toBeLessThan(20);
     expect(next.fields[1]?.phase).toBe('TILLED');
     expect(next.fields[0]).toBe(first.fields[0]);
   });

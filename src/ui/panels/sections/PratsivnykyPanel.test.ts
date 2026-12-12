@@ -29,7 +29,7 @@ describe('екран працівників', () => {
     expect(markup).toContain(`Наступна виплата:`);
     expect(markup).not.toContain(staff.nextPayrollDate);
     expect(markup).toContain('У штаті поки нікого.');
-    expect(markup).toContain('class="staff-action" href="#/pratsivnyky/naimannia"');
+    expect(markup).toMatch(/class="[^"]*\bstaff-action\b[^"]*" href="#\/pratsivnyky\/naimannia"/);
     expect(markup).not.toContain('<h1>');
   });
 });

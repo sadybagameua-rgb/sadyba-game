@@ -14,7 +14,7 @@ it('renders the fleet summary, segmented routes, and an actionable empty state',
   expect(html).toContain('<nav class="segmented" aria-label="Розділи техніки">');
   expect(html).toContain('href="#/tekhnika" aria-current="page"');
   expect(html).toContain('Техніки ще немає.');
-  expect(html).toContain('class="staff-action" href="#/tekhnika/kupivlia"');
+  expect(html).toMatch(/class="[^"]*\bstaff-action\b[^"]*" href="#\/tekhnika\/kupivlia"/);
   expect(html).not.toContain('<h1>');
   const buying = renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, {
     selectedUnitId: null, viewerOpen: false, confirm: null,

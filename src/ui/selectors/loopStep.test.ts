@@ -27,7 +27,8 @@ describe('картка кроку петлі', () => {
   it('показує прогрес, одну основну дію й інформацію про наступну подію', () => {
     const view = selectLoopStep(createInitialStateV40(), 'C-08');
     const html = renderLoopStepCard(view, 'C-08');
-    expect(html).toContain(`Крок ${view.index}/12`);
+    expect(html).toContain(`<span class="step-word">Крок </span>${view.index}/12`);
+    expect(html).toContain(`aria-valuenow="${view.index}"`);
     expect(html.match(/data-action="goal"/g)).toHaveLength(1);
     expect(html).not.toContain('⏩');
     expect(html).not.toContain('data-skip');

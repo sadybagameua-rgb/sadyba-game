@@ -44,6 +44,6 @@ describe('картка поля на мапі', () => {
     fixture.state.calendarDate = rainyDate;
     const html = renderMapObjectCard(selectMapObjectCard(fixture.state, 'FIELD-01'));
     expect(html).toContain('Дощ: робота можлива в сухий день');
-    expect(html).not.toContain('data-map-object-primary');
+    expect(html).toContain('data-map-object-primary disabled');
   });
 });
