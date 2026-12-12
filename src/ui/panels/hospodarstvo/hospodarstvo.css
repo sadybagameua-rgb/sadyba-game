@@ -38,7 +38,7 @@
   min-width: 44px;
   min-height: 44px;
 }
-.map-next-step .goal-secondary { border: 0; background: transparent; color: var(--gold); text-align: left; text-decoration: underline; padding-block: 0; }
+.map-next-step .goal-secondary { border: 0; background: var(--transparent); color: var(--gold); text-align: left; text-decoration: underline; padding-block: 0; }
 .sadyba-step > span { flex-shrink: 0; white-space: nowrap; }
 .panel-sheet[data-sheet="hospodarstvo"] .segmented {
   flex: 0 0 auto;
