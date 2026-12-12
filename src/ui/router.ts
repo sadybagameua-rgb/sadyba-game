@@ -14,11 +14,13 @@ export const APP_SECTIONS = [
 ] as const;
 
 export type SectionId = (typeof APP_SECTIONS)[number]['id'];
-export type HospodarstvoTab = 'oglyad' | 'sklad' | 'tvaryny' | 'pererobka' | 'rozvytok' | 'groshi';
+export type HospodarstvoTab = 'oglyad' | 'sklad' | 'tvaryny' | 'pererobka' | 'rozvytok' | 'groshi' | 'spravy' | 'kalendar';
 
 export const HOSPODARSTVO_TABS: readonly { id: HospodarstvoTab; label: string; hash: string }[] = [
   { id: 'oglyad', label: 'Огляд', hash: '#/mapa/hospodarstvo' },
+  { id: 'spravy', label: 'Справи', hash: '#/mapa/hospodarstvo/spravy' },
   { id: 'groshi', label: 'Гроші', hash: '#/mapa/hospodarstvo/groshi' },
+  { id: 'kalendar', label: 'Календар', hash: '#/mapa/hospodarstvo/kalendar' },
   { id: 'sklad', label: 'Склад', hash: '#/mapa/hospodarstvo/sklad' },
   { id: 'tvaryny', label: 'Тварини', hash: '#/mapa/hospodarstvo/tvaryny' },
   { id: 'pererobka', label: 'Переробка', hash: '#/mapa/hospodarstvo/pererobka' },

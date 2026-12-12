@@ -26,6 +26,7 @@ import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
 import { mountRiskPanel } from './ui/panels/risk/lazyRisk';
 import { mountFinancePanel } from './ui/panels/hospodarstvo/lazyFinance';
+import { mountFarmCalendar } from './ui/panels/hospodarstvo/lazyFarmCalendar';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
@@ -743,6 +744,18 @@ function render(): void {
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
+  mountFarmCalendar(appRoot, stateV41, (fieldId) => {
+    selectedFieldId = fieldId;
+    sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+    sessionStorage.setItem(FOCUS_PARCEL_KEY, fieldId);
+    window.location.hash = '#/mapa';
+    mapModule ??= import('./ui/panels/mapa/MapPanel');
+    void mapModule.then(({ focusTodoTarget }) => focusTodoTarget({ fieldId })).catch((error: unknown) => {
+      console.error('Не вдалося показати поле з календаря:', error);
+      enqueueToast({ kind: 'error', text: 'Не вдалося показати поле на мапі.', autoDismissMs: 0 });
+      render();
+    });
+  });
   mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render,
     visible: activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
       && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });

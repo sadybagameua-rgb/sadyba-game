@@ -11,6 +11,7 @@ import { renderProcessing } from './renderProcessing';
 import { renderSadybaOverview } from './renderSadybaOverview';
 import { renderStorage } from './renderStorage';
 import type { TodoItem } from '../../selectors/todo';
+import { renderTodoList } from '../../components/TodoList';
 
 export function renderHospodarstvoPanel(
   state: WorldState,
@@ -37,7 +38,9 @@ export function renderHospodarstvoPanel(
       active: item.id === tab,
     })),
   });
-  const content = tab === 'groshi' ? '<div data-finance-panel aria-busy="true">Завантаження грошей…</div>' : tab === 'oglyad'
+  const content = tab === 'spravy' ? `<section><h2>Справи</h2>${renderTodoList(todos)}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a></section>`
+    : tab === 'kalendar' ? '<div data-farm-calendar aria-busy="true">Завантаження календаря…</div>'
+    : tab === 'groshi' ? '<div data-finance-panel aria-busy="true">Завантаження грошей…</div>' : tab === 'oglyad'
       ? renderSadybaOverview(overview, todos)
       : tab === 'sklad'
         ? renderStorage(
