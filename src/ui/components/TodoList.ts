@@ -18,7 +18,7 @@ export function renderTodoList(items: readonly TodoItem[]): string {
 
 export function renderTodoNextStep(items: readonly TodoItem[], fallback: string, expanded: boolean, phone: boolean): string {
   const first = items[0];
-  if (!first) return fallback;
+  if (!first) return `${fallback}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a>`;
   const count = items.length - 1;
   const noun = count === 1 ? 'справа' : count <= 4 ? 'справи' : 'справ';
   const remaining = phone ? items.slice(1, 4) : items.slice(1);
@@ -35,6 +35,6 @@ export function renderTodoNextStep(items: readonly TodoItem[], fallback: string,
     ${first.mapTarget ? renderButton({ variant: 'ghost', className: 'todo-map',
       attributes: ` data-todo-target="${escapeHtml(first.id)}"`, content: 'Показати на мапі' }) : ''}
     ${count > 0 ? renderButton({ className: 'todo-expand', attributes: ` data-todo-expand aria-expanded="${expanded}" aria-controls="todo-more-list"`, content: `Ще ${count} ${noun} ▾` }) : ''}
-    ${count > 0 ? `<div id="todo-more-list"${expanded ? '' : ' hidden'}>${renderTodoList(remaining)}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/oglyad">Усі справи — Господарство · Огляд</a></div>` : ''}
+    ${count > 0 ? `<div id="todo-more-list"${expanded ? '' : ' hidden'}>${renderTodoList(remaining)}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/spravy">Усі справи — Господарство · Справи</a><a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a></div>` : ''}
   `, first.id);
 }

@@ -12,5 +12,6 @@ it('на телефоні показує до трьох додаткових р
   expect(html).toContain('aria-expanded="true"');
   expect(html).toContain('Усі справи — Господарство · Огляд');
   expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/FIELD-/);
-  expect(renderTodoNextStep([], 'Наступна подія', false, true)).toBe('Наступна подія');
+  expect(renderTodoNextStep([], 'Наступна подія', false, true)).toContain('Наступна подія');
+  expect(renderTodoNextStep([], 'Наступна подія', false, true)).toContain('href="#/mapa/hospodarstvo/kalendar"');
 });

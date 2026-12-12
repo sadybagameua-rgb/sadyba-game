@@ -8,7 +8,7 @@ import { renderTodoList } from '../../components/TodoList';
 export function renderSadybaOverview(view: SadybaOverviewView, todos: readonly TodoItem[] = []): string {
   const tasks = view.activeTasks.filter((task) => task.kind === 'task' || task.kind === 'growth');
   return `<div class="sadyba-overview">
-    <section aria-labelledby="sadyba-todo-title"><h3 id="sadyba-todo-title">Справи</h3>${todos.length ? renderTodoList(todos) : '<p>Немає доступних справ. Стежте за наступною подією.</p>'}</section>
+    <section aria-labelledby="sadyba-todo-title"><h3 id="sadyba-todo-title">Справи</h3>${todos.length ? renderTodoList(todos) : '<p>Немає доступних справ. Стежте за наступною подією.</p>'}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a></section>
     <section aria-labelledby="sadyba-tasks-title"><h3 id="sadyba-tasks-title">Активні роботи</h3>
       ${tasks.map((task) => task.kind === 'task'
         ? `<article class="sadyba-task"><strong>${task.title}</strong><div role="progressbar" aria-label="Прогрес задачі" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${task.progressPct}"><span style="transform:scaleX(${task.progressPct / 100})"></span></div><time>${task.etaDateTime}</time></article>`

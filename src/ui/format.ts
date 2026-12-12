@@ -79,14 +79,14 @@ export function formatHudDate(date: string, minuteOfDay: number): string {
   return `${normalized.getUTCDate()} ${monthLabel} · ${time}`;
 }
 
-export function formatGameDate(date: string): string {
+export function formatGameDate(date: string, referenceDate?: string): string {
   const [year, month, day] = date.split('-').map(Number);
   const normalized = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
   if (!Number.isFinite(normalized.getTime())) throw new RangeError('INVALID_GAME_DATE');
   return new Intl.DateTimeFormat('uk-UA', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
+    year: referenceDate?.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric',
     timeZone: 'UTC',
   }).format(normalized);
 }
