@@ -7,7 +7,7 @@ export const GAME_MINUTES_PER_REAL_SECOND = 0.4;
 const TICK_MINUTES = 15;
 const MAX_OFFLINE_MINUTES = 14 * 24 * 60;
 
-type ClockState = Pick<WorldState, 'isPaused' | 'lastRealTimestamp' | 'gameMinute' | 'processedCommandKeys' | 'eventLog'>;
+type ClockState = Pick<WorldState, 'lastRealTimestamp' | 'gameMinute' | 'processedCommandKeys' | 'eventLog'>;
 type ClockResult<T> = { state: T; minutes: number; error: string | null };
 
 export function gameMinutesForRealMilliseconds(milliseconds: number): number {
@@ -17,7 +17,6 @@ export function gameMinutesForRealMilliseconds(milliseconds: number): number {
 function advanceElapsedState<T extends ClockState>(
   state: T, now: number, advance: (state: T, minutes: number) => { ok: boolean; code: string; state: T },
 ): ClockResult<T> {
-  if (state.isPaused) return { state, minutes: 0, error: null };
   if (state.lastRealTimestamp <= 0 || state.lastRealTimestamp > now) {
     return { state: { ...state, lastRealTimestamp: now }, minutes: 0, error: null };
   }
@@ -54,7 +53,7 @@ export function advanceElapsedTimeV41(state: WorldStateV41, now: number): ClockR
 function advanceOfflineState<T extends ClockState>(
   state: T, now: number, advance: (state: T, now: number) => ClockResult<T>,
 ): ClockResult<T> & { summary: string | null } {
-  if (state.isPaused || state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) {
+  if (state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) {
     return { state: { ...state, lastRealTimestamp: now }, minutes: 0, error: null, summary: null };
   }
   const maxElapsedMilliseconds = MAX_OFFLINE_MINUTES / GAME_MINUTES_PER_REAL_SECOND * 1000;

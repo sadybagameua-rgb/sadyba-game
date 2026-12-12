@@ -12,8 +12,7 @@ let server: ViteDevServer;
 let browser: Browser;
 let url: string;
 
-async function seed(page: Page, state: WorldState, running = false): Promise<void> {
-  state.isPaused = !running;
+async function seed(page: Page, state: WorldState): Promise<void> {
   const value = await serializeSave(state);
   await page.addInitScript((data) => {
     if (!sessionStorage.getItem('test-seeded')) {
@@ -79,7 +78,7 @@ describe('працівники й переглядач техніки', () => {
     const worker = state.workers.find((item) => item.specialtyId === 'S-01')!;
     const page = await browser.newPage();
     try {
-      await seed(page, state, true);
+      await seed(page, state);
       await page.goto(`${url}#/pratsivnyky`);
       await expect.poll(() => savedState(page)).not.toBeNull();
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
@@ -112,7 +111,7 @@ describe('працівники й переглядач техніки', () => {
     const settlement = finalSettlementUah(state, worker);
     const page = await browser.newPage();
     try {
-      await seed(page, state, true);
+      await seed(page, state);
       await page.goto(`${url}#/pratsivnyky`);
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       await page.locator('[data-staff-fire]').click();

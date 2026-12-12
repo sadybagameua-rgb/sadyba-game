@@ -347,7 +347,6 @@ export interface WorldState {
   marketShocks?: { marketId: string; pct: number; untilMinute: number }[];
   riskEvents?: RiskEvent[];
   calendarDate: string;
-  isPaused: boolean;
   timeScale: TimeScale;
   lastRealTimestamp: number;
   balance: Record<Currency, number>;
@@ -382,7 +381,6 @@ export interface WorldState {
 
 export type Command =
   | { commandKey: string; commandType: 'ADVANCE_TIME'; payload: { minutes: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'TOGGLE_PAUSE'; payload: { isPaused: boolean }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SET_TIME_SCALE'; payload: { timeScale: TimeScale }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }

@@ -141,7 +141,6 @@ let lastAnimatedCycleSummaryKey: string | null = null;
 let lastRenderedLoopStepId: string | null = null;
 let lastVisibleAdviserTipId: string | null = null;
 let lastDayCueAt = Number.NEGATIVE_INFINITY;
-let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
 let todoExpanded = false;
@@ -556,9 +555,6 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
   if (result.ok) {
     notice = '';
     if (result.events.length > 0) actionSuccessUntil = Date.now() + 250;
-    if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
-      pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
-    }
     if (result.state.schemaVersion === 41) {
       stateV41 = result.state;
       stateV40 = projectV41ForExecution(stateV41);
@@ -568,10 +564,6 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       state = projectV41ToV39(stateV41);
     } else {
       state = result.state;
-      if (command.commandType === 'TOGGLE_PAUSE') {
-        state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
-        if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
-      }
       stateV41 = mergeV39IntoV41(stateV41, state);
       stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
@@ -1230,11 +1222,6 @@ function render(): void {
     navigateToSection('mapa');
   });
 
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
-    button.addEventListener('click', () => {
-      issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
-    });
-  });
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
       hudDetailsOpen = !hudDetailsOpen;
       render();
@@ -1501,7 +1488,6 @@ void (async () => {
 })();
 function startGameTimer(): void {
   window.setInterval(() => {
-    if (state.isPaused) return;
     const previousDate = state.calendarDate;
     const previousField = stateV40.fields[0];
     const previousStage = previousField?.stage;
@@ -1520,7 +1506,7 @@ function startGameTimer(): void {
     const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
     const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
     if (clock) {
-      clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
+      clock.textContent = `${gameClock} · час іде природно`;
     }
     if (hudDateTime) hudDateTime.textContent = formatHudDate(state.calendarDate, state.gameMinute % 1440);
     if (state.calendarDate !== previousDate) {

@@ -67,7 +67,7 @@ export function renderTekhnikaPanel(
         ${machine?.fault ? `<p>${ready === null ? `Поломка · ремонт ${machine.fault.repairDays} діб` : `Ремонт завершиться ${formatGameDate(dateForGameMinute(ready))}`}</p>` : ''}
         ${quote && risk ? renderButton({ className: 'staff-action',
     attributes: ` data-machine-risk-event="${risk.eventId}"`, reasonId: 'machine-contractor-reason',
-    availability: stageO?.isPaused ? explainRefusal('GAME_PAUSED') : quote.ok ? undefined : explainRefusal(quote.code ?? 'OPERATION_BLOCKED'),
+    availability: quote.ok ? undefined : explainRefusal(quote.code ?? 'OPERATION_BLOCKED'),
     content: `Доробити підрядником · ${formatMoney(quote.feeUah)}` }) : ''}
         ${selected.operator ? `<div class="staff-operator">${renderPortrait(selected.operator.portrait, { label: selected.operator.fullName, size: 'sm' })}<p>Оператор: ${selected.operator.label}</p></div>${selected.operator.blockText ? renderBadge(selected.operator.blockText, 'staff-badge fatigue-exhausted') : ''}` : `<p>Немає: найміть спеціальність «${selected.operatorNeeded}» <a href="#/pratsivnyky/naimannia">Наймання</a></p>`}
         <p><strong>Використання в грі</strong><br>${selected.simulatedUse ?? 'Поки без операцій у грі'}</p>

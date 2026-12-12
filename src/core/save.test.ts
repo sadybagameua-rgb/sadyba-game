@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
 import {
-  deserializeSave, deserializeSaveV40, readStoredSave, serializeSave, serializeSaveV41, validateState, writeSaveAtomically,
+  deserializeSave, deserializeSaveV40, deserializeSaveV41, readStoredSave, serializeSave, serializeSaveV40, serializeSaveV41,
+  validateState, writeSaveAtomically,
 } from './save';
 import { createInitialStateV40 } from './initialStateV40';
 import { migrateToV41 } from './saveV41Migration';
+import { executeV41TimeCommand } from './engineV41';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { makeWorker } from '../testUtils/workerFixture';
 import { executeCommand } from './engine';
@@ -17,6 +19,27 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('читає стару паузу після перевірки контрольної суми й продовжує час', async () => {
+    const initial = createInitialStateV40();
+    const saves = [await serializeSave(createInitialState()), await serializeSaveV40(initial),
+      await serializeSaveV41(migrateToV41(initial))];
+    for (const save of saves) {
+      for (const paused of [true, false]) {
+        const envelope = JSON.parse(save) as { state: Record<string, unknown>; checksumSha256: string };
+        envelope.state.isPaused = paused;
+        envelope.checksumSha256 = await checksum(envelope);
+        const restored = await deserializeSaveV41(JSON.stringify(envelope));
+        expect(restored).not.toHaveProperty('isPaused');
+        const advanced = executeV41TimeCommand(restored, { commandKey: 'after-legacy-pause', commandType: 'ADVANCE_TIME',
+          payload: { minutes: 15 }, issuedAtGameMinute: restored.gameMinute });
+        expect(advanced.ok).toBe(true);
+        expect(advanced.state.gameMinute).toBe(restored.gameMinute + 15);
+        envelope.state.isPaused = !paused;
+        await expect(deserializeSaveV41(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
+      }
+    }
+  });
+
   it('повідомляє шлях до некоректного поля під час серіалізації v41', async () => {
     const state = migrateToV41(createInitialStateV40());
     state.riskEvents.push({ eventId: 'invalid', kind: 'HAIL', targetId: 'FIELD-01',

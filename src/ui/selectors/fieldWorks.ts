@@ -59,7 +59,7 @@ function selectLegacyFieldWorks(state: WorldState, fieldId: string, cropId: Crop
   const makeWork = (
     type: FieldWorkType, refusalCode: string | null, costs: FieldWork['costs'],
   ): FieldWork => {
-    const code = state.isPaused ? 'GAME_PAUSED' : refusalCode;
+    const code = refusalCode;
     if (code !== null) return { type, enabled: false, refusalCode: code, command: null, costs };
     const command: FieldCommand = type === 'SOW_CROP'
       ? {
@@ -184,8 +184,8 @@ export function selectFieldWorksV40(
       : activeTask ? 'FIELD_BUSY'
         : state.balance.UAH < assumptions.soilAnalysisCostUah ? 'INSUFFICIENT_FUNDS'
           : null;
-  const soilEnabled = soilCode === null && !state.isPaused;
-  const soilRefusal = state.isPaused ? 'GAME_PAUSED' : soilCode;
+  const soilEnabled = soilCode === null;
+  const soilRefusal = soilCode;
   const soilCommand: CommandV40 | null = soilEnabled ? {
     commandKey: `field-soil-${fieldId}-${state.gameMinute}-${state.processedCommandKeys.length}`,
     commandType: 'ANALYZE_SOIL',
@@ -216,8 +216,8 @@ export function selectFieldWorksV40(
   for (const { id, label } of operations) {
     const quotes = (['CONTRACTOR', 'OWN'] as const).map((executor): FieldExecutorOption => {
       const quote = quoteOperation(state, fieldId, id, executor, cropId);
-      const refusalCode = state.isPaused ? 'GAME_PAUSED' : quote.code;
-      const enabled = quote.ok && !state.isPaused;
+      const refusalCode = quote.code;
+      const enabled = quote.ok;
       return {
         executor,
         enabled,

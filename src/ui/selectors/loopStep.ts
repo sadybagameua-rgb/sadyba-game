@@ -199,18 +199,17 @@ export function selectLoopStep(
   if (id === 'RENT') {
     title = 'Орендуйте поле';
     primary = action(`Орендувати · ${formatMoney(rent)}`, 'data-action="goal"',
-      !state.isPaused && amountAvailable >= rent,
-      state.isPaused ? 'GAME_PAUSED' : amountAvailable >= rent ? null : 'INSUFFICIENT_FUNDS', `${rent} ₴`,
+      amountAvailable >= rent,
+      amountAvailable >= rent ? null : 'INSUFFICIENT_FUNDS', `${rent} ₴`,
       { commandKey: commandKey(state, 'RENT_FIELD'), commandType: 'RENT_FIELD', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
   } else if (id === 'SOIL') {
     title = 'Перевірте ґрунт';
-    const enabled = !state.isPaused && !busy && amountAvailable >= 4_000;
+    const enabled = !busy && amountAvailable >= 4_000;
     primary = action('Здати ґрунт на аналіз · 4 000 ₴', 'data-action="goal"', enabled,
-      busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED'
-        : amountAvailable >= 4_000 ? null : 'INSUFFICIENT_FUNDS', '4 000 ₴',
+      busy ? 'FIELD_BUSY' : amountAvailable >= 4_000 ? null : 'INSUFFICIENT_FUNDS', '4 000 ₴',
       { commandKey: commandKey(state, 'ANALYZE_SOIL'), commandType: 'ANALYZE_SOIL', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
-    secondary = [action('Пропустити аналіз', 'data-loop-skip-soil', !state.isPaused && !busy,
-      busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : null, null,
+    secondary = [action('Пропустити аналіз', 'data-loop-skip-soil', !busy,
+      busy ? 'FIELD_BUSY' : null, null,
       { commandKey: commandKey(state, 'SKIP_SOIL_ANALYSIS'), commandType: 'SKIP_SOIL_ANALYSIS',
         payload: { fieldId }, issuedAtGameMinute: state.gameMinute })];
   } else if (id === 'CROP') {
@@ -229,9 +228,9 @@ export function selectLoopStep(
       const definition = getInput(inputId);
       return `${definition.name} · ${quantity} ${definition.unit}`;
     }).join(' · ');
-    const enabled = !state.isPaused && amountAvailable >= cost;
+    const enabled = amountAvailable >= cost;
     primary = action(`Купити все за планом · ${formatMoney(cost)}`,
-      'data-action="goal"', enabled, enabled ? null : state.isPaused ? 'GAME_PAUSED' : 'INSUFFICIENT_FUNDS', `${cost} ₴`,
+      'data-action="goal"', enabled, enabled ? null : 'INSUFFICIENT_FUNDS', `${cost} ₴`,
       enabled ? plan[0]!.command : undefined, enabled ? plan.map((item) => item.command) : undefined);
   } else if (id === 'TILL' || id === 'FERTILIZE' || id === 'SOW' || id === 'SPRAY' || id === 'HARVEST') {
     const operation = id;
@@ -249,8 +248,8 @@ export function selectLoopStep(
     primary = action(
       `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? formatLiters(selected.fuelLiters) : formatMoney(selected.feeUah)}`,
       'data-action="goal"',
-      !state.isPaused && !busy && selected.ok,
-      busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : selected.code,
+      !busy && selected.ok,
+      busy ? 'FIELD_BUSY' : selected.code,
       executor === 'OWN' ? `${selected.fuelLiters} л` : `${selected.feeUah} ₴`,
       operationCommand,
     );
@@ -261,8 +260,8 @@ export function selectLoopStep(
       secondary.push(action(
         `${alternateExecutor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${alternateExecutor === 'OWN' ? formatLiters(alternative.fuelLiters) : formatMoney(alternative.feeUah)}`,
         'data-loop-alternative',
-        !state.isPaused && !busy && alternative.ok,
-        busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : alternative.code,
+        !busy && alternative.ok,
+        busy ? 'FIELD_BUSY' : alternative.code,
         alternateExecutor === 'OWN' ? `${alternative.fuelLiters} л` : `${alternative.feeUah} ₴`,
         alternateCommand,
       ));
@@ -304,8 +303,8 @@ export function selectLoopStep(
     title = 'Продайте врожай';
     if (!unsoldBatch) throw new Error('LOOP_SELL_BATCH_MISSING');
     const quantityTons = Number((unsoldBatch.quantityTons - unsoldBatch.reservedTons).toFixed(3));
-    primary = action(`Продати ${formatNumber(quantityTons, 3)} т`, 'data-action="goal"', !state.isPaused,
-      state.isPaused ? 'GAME_PAUSED' : null, null,
+    primary = action(`Продати ${formatNumber(quantityTons, 3)} т`, 'data-action="goal"', true,
+      null, null,
       { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
     secondary = [action('На Базар', 'data-route="bazar"')];
   } else {
@@ -325,8 +324,8 @@ export function selectLoopStep(
         primary = action(
           `${expansion.title === 'Друге поле' ? 'Орендувати' : expansion.title} · ${formatMoney(expansion.costUah)}`,
           'data-action="goal"',
-          !state.isPaused && expansion.enabled,
-          state.isPaused ? 'GAME_PAUSED' : expansion.enabled ? null : 'INSUFFICIENT_FUNDS',
+          expansion.enabled,
+          expansion.enabled ? null : 'INSUFFICIENT_FUNDS',
           `${expansion.costUah} ₴`,
           {
             commandKey: commandKey(state, 'RENT_PARCEL'),

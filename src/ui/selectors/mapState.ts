@@ -79,7 +79,7 @@ export function selectMapState(state: WorldStateV40): MapStateModel {
     }
   }
   const globalVersion = JSON.stringify([
-    state.seed, state.calendarDate, state.balance, state.isPaused,
+    state.seed, state.calendarDate, state.balance,
     state.fuelStockLiters, state.inputs, state.workers, state.machines, state.market, state.catalog,
     [...busyMachines].sort(), [...busyWorkers].sort(),
   ]);

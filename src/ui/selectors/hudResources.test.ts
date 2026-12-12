@@ -18,7 +18,6 @@ describe('селектор ресурсів HUD', () => {
         label: { CLEAR: 'Ясно', RAIN: 'Дощ', SNOW: 'Сніг' }[weatherKind(state.weatherDay)],
         temperatureC: Math.round(state.weatherDay.tMaxC),
       },
-      isPaused: state.isPaused,
       profitLast30DaysUah: 0,
     });
     expect(initial.compact.date).toContain(' · ');

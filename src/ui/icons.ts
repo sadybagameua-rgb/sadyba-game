@@ -17,7 +17,6 @@ const iconPaths: Record<string, string> = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
   rain: '<path d="M20 15.5A4.5 4.5 0 0 0 18 7h-1A6 6 0 1 0 5 9"/><path d="m8 16-1 3m6-3-1 3m6-3-1 3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  pause: '<path d="M8 5v14m8-14v14"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
   skip: '<path d="M5 5v14l10-7zM19 5v14"/>',
   news: '<path d="M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',

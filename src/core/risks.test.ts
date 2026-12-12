@@ -21,7 +21,6 @@ function growing(cropId: 'C-03' | 'C-08' = 'C-03') {
   state.scheduledEvents = state.scheduledEvents.map((event) => event.kind === 'DAILY_WORLD_UPDATE'
     ? { ...event, dueGameMinute: (day + 1) * 1440 } : event);
   state.balance.UAH = 1_000_000;
-  state.isPaused = false;
   const field = state.fields[0]!;
   Object.assign(field, { tenure: 'OWNED', leaseUntilMinute: null, cropId, stage: 'GROWING', tilled: true,
     progressPct: cropId === 'C-03' ? 20 : 55, growthRemainingMinutes: 60_000, moisturePct: 32 });

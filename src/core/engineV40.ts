@@ -69,7 +69,6 @@ export function executeV40SetupCommand(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
-  if (current.isPaused && command.commandType !== 'SELECT_CROP') return rejectV40(current, 'GAME_PAUSED');
   const state = structuredClone(current);
   state.processedCommandKeys.push(command.commandKey);
   let event: string;
@@ -189,7 +188,6 @@ export function executeV40ParcelCommand(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
-  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
   const kind = command.commandType === 'RENT_PARCEL' ? 'rent' : 'buy';
   const checked = checkParcelAction(current, catalog, command.payload.parcelId, kind);
   if (!checked.ok) return rejectV40(current, checked.code);
@@ -232,7 +230,6 @@ export function executeV40FieldOperation(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
-  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
   const operation: OperationId = command.commandType === 'TILL_FIELD' ? 'TILL'
     : command.commandType === 'FERTILIZE_FIELD' ? 'FERTILIZE'
       : command.commandType === 'SPRAY_FIELD' ? 'SPRAY'
@@ -317,7 +314,6 @@ export function executeV40Sale(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
-  if (current.isPaused) return rejectV40(current, 'GAME_PAUSED');
   const state = structuredClone(current);
   const batch = state.batches.find((item) => item.batchId === command.payload.batchId);
   if (!batch) return rejectV40(current, 'BATCH_NOT_FOUND');

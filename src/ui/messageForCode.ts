@@ -31,7 +31,6 @@ export const refusalMessages = {
     INVALID_QUANTITY: 'Некоректна кількість для продажу.',
     INSUFFICIENT_FUNDS: 'Недостатньо коштів для цієї дії.',
     INSUFFICIENT_INPUT: 'На складі недостатньо потрібних матеріалів.',
-    GAME_PAUSED: 'Зніміть паузу, щоб продовжити.',
     LEASE_NOT_RENEWABLE_YET: 'Оренду можна продовжити лише за 30 діб до завершення.',
     RENT_REFERENCE_MISSING: 'Для цієї області немає довідкової ставки оренди.',
     SOIL_NOT_TILLED: 'Спочатку виконайте культивацію.',

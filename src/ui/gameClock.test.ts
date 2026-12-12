@@ -32,10 +32,9 @@ describe('фіксований ігровий час', () => {
     });
 
     it.each([
-      { isPaused: true, lastRealTimestamp: 1_000, now: 7_201_000 },
-      { isPaused: false, lastRealTimestamp: 0, now: 7_201_000 },
-      { isPaused: false, lastRealTimestamp: 2_000, now: 1_000 },
-      { isPaused: false, lastRealTimestamp: 1_000, now: 1_000 },
+      { lastRealTimestamp: 0, now: 7_201_000 },
+      { lastRealTimestamp: 2_000, now: 1_000 },
+      { lastRealTimestamp: 1_000, now: 1_000 },
     ])('не просуває час і не показує підсумок для %j', ({ now, ...clock }) => {
       const state = { ...createInitialState(), ...clock };
       const result = advanceOfflineTime(state, now);
@@ -43,7 +42,6 @@ describe('фіксований ігровий час', () => {
       expect(result.summary).toBeNull();
       expect(result.state.gameMinute).toBe(state.gameMinute);
       expect(result.state.eventLog).toEqual(state.eventLog);
-      expect(result.state.isPaused).toBe(state.isPaused);
       expect(result.state.lastRealTimestamp).toBe(now);
     });
 
@@ -93,11 +91,11 @@ describe('фіксований ігровий час', () => {
     });
   });
 
-  it('не просуває час, поки гра на паузі', () => {
-    const state = { ...createInitialState(), lastRealTimestamp: 1_000, isPaused: true };
-    expect(advanceElapsedTime(state, 1_000_000)).toEqual({
-      state, minutes: 0, error: null,
-    });
+  it('просуває час без паузи', () => {
+    const state = { ...createInitialState(), lastRealTimestamp: 1_000 };
+    const result = advanceElapsedTime(state, 1_000_000);
+    expect(result.minutes).toBeGreaterThan(0);
+    expect(result.state.gameMinute).toBe(state.gameMinute + result.minutes);
   });
 
   it('за реальну годину просуває одну ігрову добу і виконує добову подію один раз', () => {

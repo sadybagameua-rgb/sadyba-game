@@ -12,7 +12,7 @@ export function growingFixture(): WorldStateV41 {
   const day = Array.from({ length: 366 }, (_, day) => day).find((day) => dateForGameMinute(day * 1440).slice(5) === '05-10');
   if (day === undefined) throw new Error('MAY_DATE_MISSING');
   state.gameMinute = day * 1440; state.calendarDate = dateForGameMinute(state.gameMinute); state.market.dayIndex = day;
-  state.isPaused = false; state.weeklySummary.lastWeekIndex = Math.floor(day / 7);
+  state.weeklySummary.lastWeekIndex = Math.floor(day / 7);
   state.scheduledEvents = [{ eventId: 'daily', dueGameMinute: (day + 1) * 1440, priority: 0, sequence: 0, kind: 'DAILY_WORLD_UPDATE' }];
   state.nextScheduledEventSequence = 1;
   const field = state.fields[0]!;

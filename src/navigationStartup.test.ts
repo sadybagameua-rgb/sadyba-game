@@ -161,7 +161,6 @@ describe('навігація v3 та налаштування', () => {
   it('відновлює стан v39 зі сховища та зберігає його після перезапуску', async () => {
     const page = await browser.newPage();
     const legacy = createStaffedState();
-    legacy.isPaused = true;
     legacy.developmentStage = 2;
     legacy.unlockedRegions.push('R-02');
     legacy.field = {
@@ -216,8 +215,6 @@ describe('навігація v3 та налаштування', () => {
     }
     run({ commandKey: 'legacy-sow', commandType: 'SOW_CROP',
       payload: { fieldId: 'FIELD-01', cropId: 'C-03' }, issuedAtGameMinute: legacy.gameMinute });
-    run({ commandKey: 'legacy-pause', commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true }, issuedAtGameMinute: legacy.gameMinute });
     legacy.batches.push({
       batchId: 'legacy-stock', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 0,
       moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,

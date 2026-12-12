@@ -51,7 +51,6 @@ const stateSchemaV38 = z.object({
   gameMinute: z.number().nonnegative(),
   legacyPriceTransition: z.object({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
   calendarDate: z.string(),
-  isPaused: z.boolean(),
   timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
   lastRealTimestamp: z.number(),
   balance: z.object({ UAH: z.number(), EUR: z.number(), USD: z.number() }),
@@ -562,6 +561,14 @@ export async function serializeSaveV40(state: WorldStateV40): Promise<string> {
   return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
 }
 
+function withoutLegacyPause(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('isPaused' in value)) return value;
+  if (typeof value.isPaused !== 'boolean') throw new Error('SAVE_VALIDATION_FAILED');
+  const { isPaused, ...state } = value;
+  void isPaused;
+  return state;
+}
+
 export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
   const input: unknown = JSON.parse(text);
   if (typeof input === 'object' && input !== null && 'schemaVersion' in input
@@ -578,8 +585,9 @@ export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
   if (expected !== parsed.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
   if (typeof parsed.data.state === 'object' && parsed.data.state !== null
     && 'schemaVersion' in parsed.data.state && parsed.data.state.schemaVersion === 40) {
-    if (!validateStateV40(parsed.data.state)) throw new Error('SAVE_VALIDATION_FAILED');
-    return parsed.data.state;
+    const state = withoutLegacyPause(parsed.data.state);
+    if (!validateStateV40(state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return state;
   }
   const migrated = migrateToV40(await deserializeSave(text));
   if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
@@ -722,8 +730,9 @@ export async function deserializeSaveV41(text: string): Promise<WorldStateV41> {
     && 'schemaVersion' in envelope.data.state && envelope.data.state.schemaVersion === 41) {
     const expected = await sha256(JSON.stringify({ ...envelope.data, checksumSha256: '' }));
     if (expected !== envelope.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
-    if (!validateStateV41(envelope.data.state)) throw new Error('SAVE_VALIDATION_FAILED');
-    return envelope.data.state;
+    const state = withoutLegacyPause(envelope.data.state);
+    if (!validateStateV41(state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return state;
   }
   const migrated = migrateToV41(await deserializeSaveV40(text));
   if (!validateStateV41(migrated)) throw new Error('SAVE_VALIDATION_FAILED');

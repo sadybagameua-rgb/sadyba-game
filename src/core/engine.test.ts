@@ -94,10 +94,6 @@ describe('ядро SADYBA', () => {
       ...rent, commandKey: 'PARCEL-POOR', payload: { parcelId: poorField.id },
     }, { catalog: selectFieldCatalog(poor) }).code)
       .toBe('INSUFFICIENT_FUNDS');
-    const paused = structuredClone(state);
-    paused.isPaused = true;
-    expect(executeCommand(paused, { ...rent, commandKey: 'PARCEL-PAUSED' }, { catalog: selectFieldCatalog(paused) }).code)
-      .toBe('GAME_PAUSED');
   });
 
   it('завершує лише оренду після ігрового року', () => {
@@ -218,7 +214,7 @@ describe('ядро SADYBA', () => {
     expect(processedProductCatalog).toHaveLength(2);
   });
 
-  it('обмежує офлайн-дорахунок, округлює до 15 хвилин і поважає паузу', () => {
+  it('обмежує офлайн-дорахунок і округлює до 15 хвилин', () => {
     const state = createInitialState();
     state.lastRealTimestamp = 1_000;
     expect(calculateOfflineMinutes(state, 13_500)).toBe(15);
@@ -227,18 +223,10 @@ describe('ядро SADYBA', () => {
     expect(calculateOfflineMinutes(state, 13_500)).toBe(30);
     state.timeScale = 24;
     expect(calculateOfflineMinutes(state, 13_500)).toBe(360);
-    state.isPaused = true;
-    expect(calculateOfflineMinutes(state, 100_000)).toBe(0);
   });
 
-  it('змінює швидкість симуляції навіть на паузі та зберігає масштаб часу', async () => {
+  it('змінює та зберігає масштаб часу без зупинки симуляції', async () => {
     let state = createInitialState();
-    state = run(state, {
-      commandKey: 'PAUSE-SCALE',
-      commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true },
-      issuedAtGameMinute: state.gameMinute,
-    });
     state = run(state, {
       commandKey: 'SET-SCALE-5',
       commandType: 'SET_TIME_SCALE',
@@ -247,34 +235,19 @@ describe('ядро SADYBA', () => {
     });
     expect(state.timeScale).toBe(5);
     expect(state.eventLog.at(-1)).toBe('2026-03-01 00:00 — Швидкість симуляції: 5x.');
-    expect(executeCommand(state, {
-      commandKey: 'PAUSED-ADVANCE',
-      commandType: 'ADVANCE_TIME',
-      payload: { minutes: 75 },
-      issuedAtGameMinute: state.gameMinute,
-    }).code).toBe('GAME_PAUSED');
-
-    state = run(state, {
-      commandKey: 'RESUME-SCALE',
-      commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: false },
-      issuedAtGameMinute: state.gameMinute,
-    });
     const restored = await deserializeSave(await serializeSave(state));
     expect(advance(restored, 75).gameMinute).toBe(state.gameMinute + 75);
     expect(restored.timeScale).toBe(5);
   });
 
-  it('ставить на чесну паузу і не змінює час', () => {
+  it('просуває час без команди відновлення', () => {
     const initial = createInitialState();
-    const paused = executeCommand(initial, {
-      commandKey: 'TEST-pause', commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true }, issuedAtGameMinute: initial.gameMinute,
-    }).state;
-    expect(executeCommand(paused, {
+    const result = executeCommand(initial, {
       commandKey: 'TIME', commandType: 'ADVANCE_TIME',
-      payload: { minutes: 15 }, issuedAtGameMinute: paused.gameMinute,
-    }).code).toBe('GAME_PAUSED');
+      payload: { minutes: 15 }, issuedAtGameMinute: initial.gameMinute,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.state.gameMinute).toBe(initial.gameMinute + 15);
   });
 
   it('відтворює однакову послідовність команд без системного годинника в рушії', () => {
@@ -286,15 +259,8 @@ describe('ядро SADYBA', () => {
       payload: { minutes: 24 * 60 },
       issuedAtGameMinute: initial.gameMinute,
     };
-    const pauseCommand = {
-      commandKey: 'REPLAY-PAUSE',
-      commandType: 'TOGGLE_PAUSE' as const,
-      payload: { isPaused: true },
-      issuedAtGameMinute: initial.gameMinute + 24 * 60,
-    };
-
-    const first = run(run(initial, advanceCommand), pauseCommand);
-    const second = run(run(initial, advanceCommand), pauseCommand);
+    const first = run(initial, advanceCommand);
+    const second = run(initial, advanceCommand);
 
     expect(first).toEqual(second);
     expect(first.lastRealTimestamp).toBe(1_000);
@@ -363,18 +329,14 @@ describe('ядро SADYBA', () => {
     }]);
   });
 
-  it('дозволяє зберігати світ на паузі', () => {
+  it('дозволяє зберігати світ під час перебігу часу', () => {
     const initial = createInitialState();
-    const paused = run(initial, {
-      commandKey: 'PAUSE', commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true }, issuedAtGameMinute: initial.gameMinute,
-    });
-    const result = executeCommand(paused, {
+    const result = executeCommand(initial, {
       commandKey: 'SAVE', commandType: 'SAVE_STATE',
-      payload: { slotId: 'main' }, issuedAtGameMinute: paused.gameMinute,
+      payload: { slotId: 'main' }, issuedAtGameMinute: initial.gameMinute,
     });
     expect(result.ok).toBe(true);
-    expect(result.state.isPaused).toBe(true);
+    expect(result.state.gameMinute).toBe(initial.gameMinute);
     expect(result.stateDiff.processedCommandKeys).toContain('SAVE');
   });
 

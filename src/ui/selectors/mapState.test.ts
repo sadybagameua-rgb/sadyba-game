@@ -110,11 +110,6 @@ describe('модель мапи', () => {
     const afterExpiryWarning = selectMapState(expiring);
     expect(afterExpiryWarning.fields[0]?.alerts.leaseExpiring).toBe(true);
 
-    const paused = structuredClone(later);
-    paused.isPaused = true;
-    const afterPause = selectMapState(paused);
-    expect(afterPause.fields[0]).not.toBe(afterMinute.fields[0]);
-    expect(afterPause.fields[0]?.badge).toBe(selectFieldVisualState(paused, 'FIELD-01').badge);
   });
 
   it('переобчислює змінений порядок полів і не переносить дані між різними іграми', () => {

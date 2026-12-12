@@ -293,7 +293,7 @@ describe('ігрова розкладка при старті', () => {
         await page.mouse.click(point.x, point.y);
         expect(await page.evaluate(() => location.hash)).toBe(routeBefore);
       }
-      expect(await page.locator('[data-action="pause"]').getAttribute('aria-label')).toBe('Поставити час на паузу');
+      expect(await page.locator('[data-action="pause"]').count()).toBe(0);
 
       await page.setViewportSize({ width: 852, height: 393 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
@@ -307,7 +307,7 @@ describe('ігрова розкладка при старті', () => {
 
       await page.setViewportSize({ width: 393, height: 852 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(true);
-      expect(await page.locator('[data-action="pause"]').getAttribute('aria-label')).toBe('Поставити час на паузу');
+      expect(await page.locator('[data-action="pause"]').count()).toBe(0);
       await page.setViewportSize({ width: 852, height: 393 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
       expect(await page.locator('[data-sheet="hospodarstvo"]').getAttribute('data-sheet-state')).toBe('full');

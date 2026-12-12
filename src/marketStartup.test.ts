@@ -10,7 +10,6 @@ describe('базар у браузері', () => {
   afterAll(async () => { await environment?.browser.close(); await environment?.server.close(); });
   it('показує сім товарів і перемикає діапазон графіка', async () => {
     const state = createMarketHistoryState(45);
-    state.isPaused = true;
     const page = await environment.browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await seedLivingWorld(page, await serializeSave(state));

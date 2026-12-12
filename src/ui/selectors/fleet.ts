@@ -81,8 +81,8 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
       const compatible = compatibleByModel.get(unit.modelId) ?? [];
       hitch = { compatible, note: compatible.length ? '' : `Потрібен трактор ≥ ${def.tractorPowerHpMin} к.с.` };
     }
-    const to250Code = state.isPaused ? 'GAME_PAUSED' : checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'TO250');
-    const repairCode = state.isPaused ? 'GAME_PAUSED' : checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'REPAIR');
+    const to250Code = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'TO250');
+    const repairCode = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'REPAIR');
     const simulatedUse = unit.modelId === 'M-06' ? 'Жнива стартового поля' :
       unit.modelId === 'M-22' ? 'Рейси до регіонів' : null;
     return {

@@ -365,11 +365,6 @@ export function executeCommand(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, stateDiff: {}, events: [] };
   }
-  if (command.commandType !== 'TOGGLE_PAUSE' && command.commandType !== 'SET_TIME_SCALE'
-    && command.commandType !== 'SAVE_STATE' && current.isPaused) {
-    return reject(current, 'GAME_PAUSED');
-  }
-
   const state = cloneState(current);
   state.processedCommandKeys.push(command.commandKey);
   let events: string[] = [];
@@ -379,7 +374,6 @@ export function executeCommand(
     if (command.payload.minutes % 15 !== 0) return reject(current, 'TICK_MUST_BE_15_MINUTES');
     let remaining = command.payload.minutes;
     while (remaining > 0) {
-      if (state.isPaused) break;
       dispatchDueEvents(state, events);
       const nextTickMinute = (Math.floor(state.gameMinute / 15) + 1) * 15;
       const nextEventMinute = state.scheduledEvents[0]?.dueGameMinute ?? Number.POSITIVE_INFINITY;
@@ -413,9 +407,6 @@ export function executeCommand(
       }
       dispatchDueEvents(state, events);
     }
-  } else if (command.commandType === 'TOGGLE_PAUSE') {
-    state.isPaused = command.payload.isPaused;
-    events = [state.isPaused ? 'Гру поставлено на чесну паузу.' : 'Гру відновлено.'];
   } else if (command.commandType === 'SET_TIME_SCALE') {
     if (!TIME_SCALES.includes(command.payload.timeScale)) return reject(current, 'INVALID_TIME_SCALE');
     state.timeScale = command.payload.timeScale;
@@ -803,7 +794,7 @@ export function executeCommand(
 }
 
 export function calculateOfflineMinutes(state: WorldState, now: number): number {
-  if (state.isPaused || state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) return 0;
+  if (state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) return 0;
   const elapsedSeconds = Math.min(
     (now - state.lastRealTimestamp) / 1000,
     assumptions.offlineSafeWindowRealSeconds,

@@ -12,7 +12,6 @@ import { serializeSaveV41, deserializeSaveV41 } from './save';
 
 function stock() {
   const state = migrateToV41(createInitialStateV40());
-  state.isPaused = false;
   state.batches = [
     { batchId: 'new', skuCode: 'SKU-26', quantityTons: 4, reservedTons: 0, moisturePct: 12, qualityPct: 95,
       harvestedAtMinute: 0, expiresAtMinute: 180 * 1440, storageId: 'ST-LOCAL', cycleRef: null },
@@ -47,11 +46,10 @@ describe('торгівля й цінові сигнали', () => {
     expect(chart.sales.map((sale) => sale.label)).toEqual(['Продано 1,5 т', 'Продано 2 т']);
   });
 
-  it('відмовляє на завищену, нечислову й надто дробову кількість та на паузі', () => {
+  it('відмовляє на завищену, нечислову й надто дробову кількість', () => {
     const state = projectV41ForExecution(stock());
     for (const quantity of [0, NaN, 5.6, 0.0001]) expect(quoteSale(state, 'C-08', quantity).ok).toBe(false);
-    state.isPaused = true;
-    expect(quoteSale(state, 'C-08', 1).code).toBe('GAME_PAUSED');
+    expect(quoteSale(state, 'C-08', 1).ok).toBe(true);
   });
 
   it('перевіряє сигнал щодоби, прибирає після спрацювання й залишає справу та один запис', () => {
