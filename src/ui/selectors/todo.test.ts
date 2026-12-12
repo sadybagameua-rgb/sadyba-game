@@ -96,7 +96,7 @@ describe('черга справ', () => {
 
   it('гроші рахують тільки зарплату в межах 14 діб і заборгованість', () => {
     const state = initial();
-    state.workers.push({ ...makeWorker({ workerId: 'WRK-1', specialtyId: 'S-01' }), sickUntilMinute: null });
+    state.workers.push({ ...makeWorker({ workerId: 'WRK-1', specialtyId: 'S-01', monthlySalaryUah: 30_000 }), sickUntilMinute: null });
     state.balance.UAH = 0;
     expect(selectMoneyTodo(state)).toEqual([]);
     state.gameMinute = 20 * 1440;

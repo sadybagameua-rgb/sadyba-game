@@ -59,7 +59,7 @@ export function selectRiskTodo(state: WorldStateV41): TodoItem[] {
       urgency: risk.deadlineMinute !== null && risk.deadlineMinute - state.gameMinute <= 1440 ? 'NOW' : 'SOON',
       dueText: risk.deadlineMinute === null ? null : `Рішення до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}`,
       primary: navigation('Розглянути рішення', `#/mapa?risk=${encodeURIComponent(risk.eventId)}`),
-      mapTarget: null,
+      mapTarget: field ? { fieldId: field.fieldId } : null,
     };
   });
 }
