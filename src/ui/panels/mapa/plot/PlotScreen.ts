@@ -1,0 +1,183 @@
+import { dateForGameMinute } from '../../../../core/calendar';
+import { selectFieldCatalog } from '../../../../core/data/fieldCatalog/catalogSelection';
+import { fieldTiers } from '../../../../data/fields/schema';
+import tierData from '../../../../data/fields/tiers.json';
+import { ukraineOblasts } from '../../../../data/geo/schema';
+import { renderButton } from '../../../components/Button';
+import { renderEmptyState } from '../../../components/EmptyState';
+import { renderSegmented } from '../../../components/Segmented';
+import { formatGameDate, formatHa, formatMoney, formatPricePerTon } from '../../../format';
+import { escapeHtml } from '../../../html';
+import { mapRouteHash, type MapRoute, type PlotTab } from '../../../mapRoute';
+import { explainRefusal } from '../../../selectors/action';
+import { selectParcelActions } from '../../../selectors/oblastFields';
+import { selectRegionPlots } from '../../../selectors/regionPlots';
+import { selectFields } from '../../../selectors/fields';
+import { selectLoopStep } from '../../../selectors/loopStep';
+import { selectFieldVisualState } from '../../../selectors/fieldVisual';
+import { selectFieldEconomics, selectOperationCostComparison } from '../../../selectors/finance';
+import { COST_LABELS, selectCycleReport } from '../../../selectors/cycleReport';
+import { renderCropComparison } from '../../polya/renderCropComparison';
+import { renderFieldWorks } from '../../polya/renderFieldWorks';
+import { renderFieldHistory } from '../../polya/renderFieldHistory';
+import { bindPolyaPanel } from '../../polya/bindPolyaPanel';
+import type { mountMapPanel } from '../CountryMapScreen';
+import { projectRegion } from '../region/regionProjection';
+import './plot.css';
+
+type PlotRoute = Extract<MapRoute, { level: 'PLOT' }>;
+type Options = Parameters<typeof mountMapPanel>[1] & {
+  route: PlotRoute;
+  onOpenCropForecast: (fieldId: string) => void;
+  onOpenCycleSummary: (fieldId: string, cycleNo: number) => void;
+};
+const tabs: { id: PlotTab; label: string }[] = [
+  { id: 'oglyad', label: 'Огляд' }, { id: 'roboty', label: 'Роботи' },
+  { id: 'finansy', label: 'Фінанси' }, { id: 'istoriia', label: 'Історія' },
+];
+
+export function closeOpenMapPanel(): void {
+  document.querySelector<HTMLElement>('[data-plot-confirm]')?.remove();
+}
+
+export function mountPlotScreen(panel: HTMLElement, options: Options): void {
+  const { route } = options;
+  const routeHash = mapRouteHash(route);
+  if (panel.dataset.plotRoute === routeHash && panel.querySelector('[data-plot-confirm]')) return;
+  const state = options.getState();
+  const world = options.getStateV40?.();
+  if (!world) throw new Error('MAP_STATE_V40_MISSING');
+  const catalog = selectFieldCatalog(state);
+  const parcel = catalog.find((item) => item.id === route.parcelId);
+  const region = ukraineOblasts.features.find((item) => item.id === route.oblastId);
+  const plot = selectRegionPlots(state, world, catalog, route.oblastId).plots.find((item) => item.parcelId === route.parcelId);
+  if (!parcel || !region || !plot) {
+    window.history.replaceState(window.history.state, '', '#/mapa');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    return;
+  }
+  const field = plot.fieldId ? world.fields.find((item) => item.fieldId === plot.fieldId) : undefined;
+  const fieldView = field ? selectFields(state, world).find((item) => item.fieldId === field.fieldId) : undefined;
+  const cropId = field?.plannedCropId ?? field?.cropId ?? 'C-03';
+  const visual = field ? selectFieldVisualState(world, field.fieldId) : null;
+  const primary = field ? selectLoopStep(world, cropId, field.fieldId, Boolean(field.plannedCropId)).primary : null;
+  const actions = selectParcelActions(state, catalog, parcel.id);
+  const projection = projectRegion(region, catalog.filter((item) => item.oblastId === region.id));
+  const [x, y] = projection.project(parcel.anchor);
+  const radius = Math.max(projection.bounds.maxX, projection.bounds.maxY) / 55;
+  const previousScroll = panel.querySelector<HTMLElement>('.plot-content')?.scrollTop ?? 0;
+  const tierName = fieldTiers.find((item) => item.id === parcel.tier)?.name ?? 'Невідомий';
+  const tenure = field?.tenure === 'OWNED' ? 'Власна'
+    : field?.tenure === 'LEASED' && field.leaseUntilMinute !== null
+      ? `Оренда до ${formatGameDate(dateForGameMinute(field.leaseUntilMinute))}` : 'Вільна';
+  const actionButton = (kind: 'rent' | 'buy') => {
+    const action = actions[kind];
+    return renderButton({
+      attributes: ` data-plot-acquire="${kind}"`,
+      availability: { enabled: action.enabled, reason: action.reason || null, nextStep: null },
+      reasonId: `plot-${kind}-reason`, content: kind === 'rent' ? 'Орендувати на рік' : 'Купити',
+    });
+  };
+  let content = '';
+  if (!field || !fieldView) {
+    content = route.tab === 'oglyad'
+      ? `<h2>Про ділянку</h2><p>Площа: ${formatHa(plot.areaHa)}</p><p>Категорія: ${escapeHtml(tierName)}</p>
+        <p>Ґрунт: ${escapeHtml(tierData.soilZones[parcel.soilZone])}</p>
+        <p>Оренда: ${parcel.rentRef?.totalUahYear == null ? 'Немає даних' : formatMoney(parcel.rentRef.totalUahYear)} на рік · довідкове</p>
+        <p>Ціна: ${parcel.priceRef?.totalUah == null ? 'Немає даних' : formatMoney(parcel.priceRef.totalUah)} · довідкове</p>`
+      : renderEmptyState('Спершу орендуйте ділянку, щоб переглянути цей розділ.', {
+        attributes: ' data-plot-acquire="rent"',
+        availability: { enabled: actions.rent.enabled, reason: actions.rent.reason || null, nextStep: null },
+        reasonId: 'plot-empty-rent-reason', content: 'Орендувати',
+      });
+  } else if (route.tab === 'oglyad') {
+    content = `<h2>Стан поля</h2><p>${escapeHtml(visual?.status ?? '')}</p>
+      ${primary ? `<p>Наступний крок: ${escapeHtml(primary.label)}</p>` : ''}
+      ${renderCropComparison(world, field.fieldId)}`;
+  } else if (route.tab === 'roboty') {
+    content = renderFieldWorks(state, fieldView, cropId, world);
+  } else if (route.tab === 'finansy') {
+    const economics = selectFieldEconomics(world, field.fieldId);
+    content = `<h2>Витрати поточного циклу</h2><dl>${economics.categories.map((item) =>
+      `<div><dt>${escapeHtml(COST_LABELS[item.category])}</dt><dd>${formatMoney(item.amountUah)}</dd></div>`).join('')}</dl>
+      <p>Разом ${formatMoney(economics.costsUah)} · ${formatMoney(economics.costUahPerHa)}/га</p>
+      <p>Беззбиткова ціна: ${economics.breakEvenUahPerTon === null ? 'Немає прогнозу врожаю' : formatPricePerTon(economics.breakEvenUahPerTon)}</p>
+      <h2>Вартість робіт</h2>${(['TILL', 'SOW', 'HARVEST'] as const).map((operation, index) =>
+    `<p>${['Культивація', 'Сівба', 'Збирання'][index]}: ${escapeHtml(selectOperationCostComparison(world, field.fieldId, operation).detail)}</p>`).join('')}`;
+  } else {
+    content = renderFieldHistory(state, field.fieldId, world) + world.cycleHistory.filter((item) => item.fieldId === field.fieldId).map((item) => {
+      const report = selectCycleReport(world, field.fieldId, item.cycleNo);
+      return report ? `<p>Цикл ${item.cycleNo}: прибуток ${formatMoney(report.profitUah)}</p>` : '';
+    }).join('');
+  }
+  const regionHash = mapRouteHash({ level: 'REGION', oblastId: region.id });
+  panel.dataset.mapScreen = 'plot';
+  panel.dataset.plotRoute = routeHash;
+  panel.innerHTML = `<section class="plot-screen">
+    <header class="plot-header" data-ui-chrome>
+      <a class="ui-button ui-button--secondary" href="${regionHash}">‹ ${escapeHtml(region.name)}</a>
+      <div class="plot-heading"><nav aria-label="Шлях"><a href="#/mapa">Україна</a> › <a href="${regionHash}">${escapeHtml(region.name)}</a> › ${escapeHtml(plot.name)}</nav>
+        <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
+        <p>${formatHa(plot.areaHa)} · ${escapeHtml(tenure)}${plot.stageText ? ` · ${escapeHtml(plot.stageText)}` : ''}</p></div>
+      <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>
+      <div class="plot-actions">${primary ? renderButton({ variant: 'primary', attributes: ' data-plot-primary',
+        availability: primary.enabled ? { enabled: true, reason: null, nextStep: null } : explainRefusal(primary.code ?? 'FIELD_NOT_AVAILABLE', world, field?.fieldId),
+        reasonId: 'plot-primary-reason', content: escapeHtml(primary.label) }) : `${actionButton('rent')}${actionButton('buy')}`}</div>
+    </header>
+    ${renderSegmented({ label: 'Розділи поля', dataAttr: 'data-plot-tab', items: tabs.map((tab) => ({
+    id: tab.id, label: tab.label, active: tab.id === route.tab, tabId: `plot-tab-${tab.id}`,
+    controlsId: 'plot-tabpanel', tabIndex: tab.id === route.tab ? 0 : -1,
+  })) })}
+    <div class="plot-content" id="plot-tabpanel" role="tabpanel" aria-labelledby="plot-tab-${route.tab}" tabindex="0">${content}</div>
+    <div data-plot-confirm-host></div>
+  </section>`;
+  const contentNode = panel.querySelector<HTMLElement>('.plot-content');
+  if (contentNode) contentNode.scrollTop = previousScroll;
+  panel.querySelectorAll<HTMLButtonElement>('[data-plot-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const tab = tabs.find((item) => item.id === button.dataset.plotTab);
+      if (tab) window.location.hash = mapRouteHash({ ...route, tab: tab.id });
+    });
+  });
+  panel.querySelector<HTMLButtonElement>('[data-plot-primary]')?.addEventListener('click', () => {
+    if (field && primary) options.onMapPrimaryAction?.(field.fieldId, primary, cropId);
+  });
+  panel.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const crop = button.dataset.cropChoice;
+      if (!field || (crop !== 'C-03' && crop !== 'C-08')) return;
+      options.issue?.({ commandKey: `plot-crop-${field.fieldId}-${world.gameMinute}-${world.processedCommandKeys.length}`,
+        commandType: 'SELECT_CROP', payload: { fieldId: field.fieldId, cropId: crop }, issuedAtGameMinute: world.gameMinute });
+    });
+  });
+  panel.querySelectorAll<HTMLButtonElement>('[data-plot-acquire]').forEach((button) => button.addEventListener('click', () => {
+    const kind = button.dataset.plotAcquire === 'buy' ? 'buy' : 'rent';
+    const action = actions[kind];
+    if (!action.enabled || action.costUah === null) return;
+    const host = panel.querySelector<HTMLElement>('[data-plot-confirm-host]');
+    if (!host) throw new Error('PLOT_CONFIRM_HOST_MISSING');
+    const balance = kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
+    host.innerHTML = `<div class="plot-confirm" data-plot-confirm role="dialog" aria-modal="true" aria-labelledby="plot-confirm-title">
+      <div><h2 id="plot-confirm-title">${kind === 'rent' ? 'Орендувати ділянку?' : 'Купити ділянку?'}</h2>
+      <p>Сума: ${formatMoney(action.costUah)}. Залишок: ${balance === null ? '—' : formatMoney(balance)}.</p>
+      <button type="button" class="ui-button ui-button--primary" data-plot-confirm-accept>Підтвердити</button>
+      <button type="button" class="ui-button ui-button--secondary" data-plot-confirm-cancel>Скасувати</button></div></div>`;
+    host.querySelector<HTMLButtonElement>('[data-plot-confirm-cancel]')?.addEventListener('click', () => { host.innerHTML = ''; button.focus(); });
+    host.querySelector<HTMLButtonElement>('[data-plot-confirm-accept]')?.addEventListener('click', () => {
+      host.innerHTML = '';
+      options.issue?.({ commandKey: `plot-${kind}-${parcel.id}-${world.gameMinute}-${world.processedCommandKeys.length}`,
+        commandType: kind === 'rent' ? 'RENT_PARCEL' : 'BUY_PARCEL', payload: { parcelId: parcel.id }, issuedAtGameMinute: world.gameMinute });
+    });
+    host.querySelector<HTMLButtonElement>('[data-plot-confirm-accept]')?.focus();
+  }));
+  if (field) bindPolyaPanel({
+    root: panel, state, stateV40: world, selectedCropId: cropId, selectedFieldId: field.fieldId,
+    onCropChange: (crop) => {
+      options.issue?.({ commandKey: `plot-crop-${field.fieldId}-${world.gameMinute}-${world.processedCommandKeys.length}`,
+        commandType: 'SELECT_CROP', payload: { fieldId: field.fieldId, cropId: crop }, issuedAtGameMinute: world.gameMinute });
+    },
+    onFieldSelect: () => {}, onMachineDialog: () => {}, onTabFocus: () => {},
+    onOpenCropForecast: options.onOpenCropForecast, onOpenCycleSummary: options.onOpenCycleSummary,
+    issue: (command) => { options.issue?.(command); },
+  });
+}

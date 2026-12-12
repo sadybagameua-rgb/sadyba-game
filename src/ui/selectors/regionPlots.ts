@@ -49,7 +49,8 @@ export function parcelIdForField(fieldId: string, catalog: readonly FieldInstanc
 
 export function fieldIdForParcel(parcelId: string, catalog: readonly FieldInstance[], startOblastId: string): string | null {
   if (parcelId === selectStartParcelId(catalog, startOblastId)) return 'FIELD-01';
-  return catalog.find((parcel) => parcel.id === parcelId)?.fieldId ?? null;
+  const parcel = catalog.find((item) => item.id === parcelId);
+  return parcel?.fieldId ?? (parcel && (parcel.mode === 'rented' || parcel.mode === 'owned') ? parcel.id : null);
 }
 
 function plotShape(parcel: FieldInstance, areaHa: number): [number, number][] {
@@ -74,7 +75,9 @@ export function selectRegionPlots(
   for (const parcel of catalog) {
     if (parcel.oblastId !== oblastId) continue;
     const mode = parcelMode(state, catalog, parcel);
-    const fieldId = parcel.id === startId ? 'FIELD-01' : parcel.fieldId ?? state.catalog.parcels[parcel.id]?.fieldId ?? null;
+    const fieldId = parcel.id === startId ? 'FIELD-01'
+      : parcel.fieldId ?? state.catalog.parcels[parcel.id]?.fieldId
+        ?? (stateV40.fields.some((item) => item.fieldId === parcel.id) ? parcel.id : null);
     const field = fieldId ? stateV40.fields.find((item) => item.fieldId === fieldId) : undefined;
     let status: RegionPlotStatus;
     if (field && mode === 'owned') status = 'MINE_OWNED';

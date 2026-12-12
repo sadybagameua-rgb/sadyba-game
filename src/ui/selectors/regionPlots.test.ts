@@ -53,4 +53,18 @@ describe('реальні ділянки області', () => {
     expect(country.find((item) => item.oblastId === 'UA-32')).toMatchObject({ status: 'MINE', mineCount: 1 });
     expect(country.find((item) => item.oblastId === 'UA-30')).toMatchObject({ status: 'NONE', mineCount: 0 });
   });
+
+  it('показує щойно орендовану ділянку, коли запис каталогу не містить fieldId', () => {
+    const state = createInitialState(42, 'UA-32');
+    const stateV40 = createInitialStateV40(42, 'UA-32');
+    const initial = selectFieldCatalog(state);
+    const start = selectStartParcelId(initial, 'UA-32');
+    const parcel = initial.find((item) => item.oblastId === 'UA-32' && item.id !== start && item.tier === 'T1')!;
+    state.catalog.parcels[parcel.id] = { mode: 'rented', since: state.gameMinute };
+    stateV40.fields.push({ ...structuredClone(stateV40.fields[0]!), fieldId: parcel.id, tenure: 'LEASED' });
+    const catalog = selectFieldCatalog(state);
+    expect(fieldIdForParcel(parcel.id, catalog, 'UA-32')).toBe(parcel.id);
+    expect(selectRegionPlots(state, stateV40, catalog, 'UA-32').plots.find((plot) => plot.parcelId === parcel.id))
+      .toMatchObject({ fieldId: parcel.id, status: 'MINE_RENTED' });
+  });
 });

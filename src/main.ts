@@ -17,7 +17,7 @@ import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRi
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
-import { parseMapRoute } from './ui/mapRoute';
+import { mapRouteHash, parseMapRoute } from './ui/mapRoute';
 import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
 import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
@@ -152,6 +152,7 @@ let todoExpanded = false;
 let mapStepExpanded = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | null = null;
 let regionMapModule: Promise<typeof import('./ui/panels/mapa/region/RegionMapScreen')> | null = null;
+let plotMapModule: Promise<typeof import('./ui/panels/mapa/plot/PlotScreen')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
@@ -380,12 +381,22 @@ function updateMap(): void {
         mountMapPanel(panel, options);
       });
     })()
-    : (() => {
+    : route.level === 'PLOT' ? (() => {
+      plotMapModule ??= import('./ui/panels/mapa/plot/PlotScreen');
+      return plotMapModule.then(({ mountPlotScreen, closeOpenMapPanel: closeMap }) => {
+        const latest = currentRoute();
+        if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa'
+          || latest.level !== 'PLOT' || latest.oblastId !== route.oblastId
+          || latest.parcelId !== route.parcelId || latest.tab !== route.tab) return;
+        closeOpenMapPanel = closeMap;
+        mountPlotScreen(panel, { ...options, route, onOpenCropForecast: openCropForecast, onOpenCycleSummary: openCycleSummary });
+      });
+    })() : (() => {
       regionMapModule ??= import('./ui/panels/mapa/region/RegionMapScreen');
       return regionMapModule.then(({ mountRegionMapScreen, closeOpenMapPanel: closeMap }) => {
         const latest = currentRoute();
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa'
-          || latest.level === 'COUNTRY' || latest.oblastId !== route.oblastId) return;
+          || latest.level !== 'REGION' || latest.oblastId !== route.oblastId) return;
         closeOpenMapPanel = closeMap;
         mountRegionMapScreen(panel, { ...options, oblastId: route.oblastId });
       });
@@ -394,7 +405,8 @@ function updateMap(): void {
     console.error('Не вдалося завантажити мапу:', error);
     if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
     if (route.level === 'COUNTRY') mapModule = null;
-    else regionMapModule = null;
+    else if (route.level === 'REGION') regionMapModule = null;
+    else plotMapModule = null;
   });
 }
 
@@ -956,7 +968,7 @@ function render(): void {
     });
   });
 
-  bindPolyaPanel({
+  if (activeSection === 'polya') bindPolyaPanel({
     root: appRoot,
     state,
     stateV40,
@@ -1089,6 +1101,7 @@ function render(): void {
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
+    if (button.closest('[data-map-screen="plot"]')) return;
     button.addEventListener('click', () => {
       const cropId = button.dataset.cropChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
@@ -1103,6 +1116,24 @@ function render(): void {
         navigateToSection('polya');
         render();
       } else selectCrop(cropId);
+    });
+    appRoot.querySelectorAll<HTMLButtonElement>('[data-field-open-map]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const field = stateV40.fields.find((item) => item.fieldId === button.dataset.fieldOpenMap);
+        if (!field) throw new Error('FIELD_NOT_FOUND');
+        void Promise.all([
+          import('./core/data/fieldCatalog/catalogSelection'),
+          import('./ui/selectors/regionPlots'),
+        ]).then(([catalogModule, plotsModule]) => {
+          const catalog = catalogModule.selectFieldCatalog(state);
+          const parcelId = plotsModule.parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId);
+          window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: field.oblastId, parcelId, tab: 'oglyad' });
+        }).catch((error: unknown) => {
+          console.error('Не вдалося відкрити поле на мапі:', error);
+          enqueueToast({ kind: 'error', text: 'Не вдалося відкрити поле на мапі.', autoDismissMs: 0 });
+          render();
+        });
+      });
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-close-crop-forecast], [data-sheet-close="crop-forecast"]').forEach((button) => {

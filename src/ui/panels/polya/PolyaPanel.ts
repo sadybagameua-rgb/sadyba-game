@@ -307,7 +307,8 @@ export function renderPolyaPanel(
       <select data-field-choice aria-label="Обрати поле">
         ${fields.map((field) => `<option value="${escapeHtml(field.fieldId)}"${field.fieldId === selectedField.fieldId ? ' selected' : ''}>${escapeHtml(fieldChoiceLabel(field, options.stateV40))}</option>`).join('')}
       </select>
-    </label><div class="polya-header-chips" role="group" aria-label="Поточне поле">${chips}</div>`,
+    </label><div class="polya-header-chips" role="group" aria-label="Поточне поле">${chips}</div>
+    ${renderButton({ attributes: ` data-field-open-map="${escapeHtml(selectedField.fieldId)}"`, content: 'Відкрити на мапі' })}`,
     tabs: `<div class="polya-tabs">${tabs}</div>`,
     state: sheetState,
     size: 'wide',

@@ -13,7 +13,7 @@ export interface CycleReportView {
   explanation: string;
 }
 
-const COST_LABELS: Record<CostCategory, string> = {
+export const COST_LABELS: Record<CostCategory, string> = {
   RENT: 'Оренда', SOIL: 'Аналіз ґрунту', SEED: 'Насіння', FERTILIZER: 'Добрива',
   HERBICIDE: 'Захист рослин', SERVICES: 'Послуги', FUEL: 'Пальне',
 };
