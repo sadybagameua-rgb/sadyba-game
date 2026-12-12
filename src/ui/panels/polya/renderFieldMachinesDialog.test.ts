@@ -18,5 +18,6 @@ it('показує дані машини та залишає невідомі з
   expect(dialog).toContain('aria-valuenow="58"');
   expect(renderPolyaStage(state)).toContain('>Техніка на полі (1)</button>');
   delete state.activeTask.machineUnitId;
-  expect(renderPolyaStage(state)).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
+  expect(renderPolyaStage(state)).toContain('disabled aria-disabled="true" aria-describedby="field-machines-reason">Техніка на полі (0)');
+  expect(renderPolyaStage(state)).toContain('На цьому полі зараз немає техніки.');
 });
