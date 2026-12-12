@@ -3,9 +3,9 @@ import { selectFieldCatalog } from '../../core/data/fieldCatalog/catalogSelectio
 import { createParcelField } from '../../core/fields';
 import { fieldRentUah } from '../../core/lease';
 import { dateForGameMinute } from '../../core/calendar';
-import { fieldOblasts } from '../../data/fields/schema';
+import { parcelMode, quoteParcel } from '../../core/parcels';
 import { formatGameDate, formatHa, formatMoney } from '../format';
-import type { WorldStateV40 } from '../../core/types';
+import type { CropId, WorldStateV40 } from '../../core/types';
 import { selectCropForecast } from './cropForecast';
 
 export interface ExpansionOption {
@@ -16,32 +16,45 @@ export interface ExpansionOption {
   enabled: boolean;
   parcelId: string | null;
   action: 'RENT_PARCEL' | 'RENT_FIELD' | 'NAVIGATE';
+  cropId?: CropId;
+  sowingDate?: string;
 }
 
 export function selectNextExpansion(state: WorldStateV40): ExpansionOption[] {
   const home = state.fields[0];
   if (!home) return [];
   const options: ExpansionOption[] = [];
-  const candidates = selectFieldCatalog({ catalog: state.catalog })
-    .filter((parcel) => parcel.oblastId === home.oblastId && ['T1', 'T2', 'T3'].includes(parcel.tier) && parcel.mode === 'free')
+  const firstCropId = home.cropId ?? home.plannedCropId ?? home.previousCropId;
+  const secondCropId: CropId = firstCropId === 'C-08' ? 'C-03' : 'C-08';
+  const secondCrop = getCrop(secondCropId);
+  const windowClosed = state.calendarDate.slice(5) > secondCrop.sowingWindow.end;
+  const sowingDate = `${Number(state.calendarDate.slice(0, 4)) + (windowClosed ? 1 : 0)}-${secondCrop.sowingWindow.start}`;
+  const catalog = selectFieldCatalog({ catalog: state.catalog });
+  const candidates = catalog
+    .filter((parcel) => parcel.oblastId === home.oblastId && ['T1', 'T2', 'T3'].includes(parcel.tier)
+      && parcelMode(state, catalog, parcel) === 'free'
+      && !state.fields.some((field) => field.fieldId === parcel.id && field.tenure !== 'NONE'))
     .map((parcel) => {
+      const rent = quoteParcel(parcel, 'rent');
+      if (rent === null) throw new Error('PARCEL_PRICE_NOT_AVAILABLE');
       const field = createParcelField(parcel, 'rented', state.gameMinute, state.seed);
+      field.cycle.costs.RENT = rent;
       const previewState = { ...state, fields: [field] };
-      const forecast = selectCropForecast(previewState, field.fieldId, 'C-08');
-      const rate = fieldOblasts.find((oblast) => oblast.id === field.oblastId)?.rent.value ?? 0;
-      return { parcel, forecast, rent: Math.round(rate * field.areaHa) };
+      const forecast = selectCropForecast(previewState, field.fieldId, secondCropId);
+      return { parcel, forecast, rent };
     })
-    .filter((candidate) => candidate.forecast.profitUah > 0)
-    .sort((a, b) => a.rent - b.rent);
+    .sort((a, b) => Number(b.forecast.profitUah > 0) - Number(a.forecast.profitUah > 0) || a.rent - b.rent);
   const best = candidates[0];
-  if (best) options.push({
+  if (best && state.fields.filter((field) => field.tenure !== 'NONE').length < 2) options.push({
     id: 'SECOND_FIELD',
     title: 'Друге поле',
-    detail: `Ділянка · ${formatHa(best.parcel.areaHa)} · оренда ${formatMoney(best.rent)} · прогноз сої +${formatMoney(best.forecast.profitUah)}`,
+    detail: `${secondCrop.name} · ${windowClosed ? 'вікно цього року минуло; наступне' : 'вікно'} з ${formatGameDate(sowingDate)} · ${formatHa(best.parcel.areaHa)} · оренда ${formatMoney(best.rent)} · прогноз ${best.forecast.profitUah >= 0 ? '+' : ''}${formatMoney(best.forecast.profitUah)}`,
     costUah: best.rent,
     enabled: state.balance.UAH >= best.rent,
     parcelId: best.parcel.id,
     action: 'RENT_PARCEL',
+    cropId: secondCropId,
+    sowingDate,
   });
   const crop = getCrop('C-08');
   const monthDay = state.calendarDate.slice(5);

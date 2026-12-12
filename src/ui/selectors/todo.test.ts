@@ -76,6 +76,24 @@ describe('черга справ', () => {
     expect(selectGoalTodo(state)[0]?.kind).toBe('GOAL');
   });
 
+  it('після сівби першого поля пропонує оренду й план другої культури, а не чекає врожаю', () => {
+    const state = initial();
+    const field = state.fields[0]!;
+    expect(selectGoalTodo(state).find((item) => item.id === 'goal:second-field')).toBeUndefined();
+    field.tenure = 'LEASED';
+    field.leaseUntilMinute = state.gameMinute + 365 * 1440;
+    field.cropId = 'C-03';
+    field.stage = 'SOWN';
+    const goal = selectGoalTodo(state).find((item) => item.id === 'goal:second-field');
+    expect(goal?.title).toContain('соя');
+    expect(goal?.primary.commands?.map((command) => command.commandType)).toEqual(['RENT_PARCEL', 'SELECT_CROP']);
+    expect(goal?.primary.commands?.[1]?.payload).toMatchObject({ cropId: 'C-08' });
+    expect(goal?.mapTarget?.fieldId).toBeTruthy();
+    expect(selectTodo(state).some((item) => item.id === goal?.id)).toBe(true);
+    state.fields.push({ ...structuredClone(field), fieldId: goal!.mapTarget!.fieldId!, cropId: null });
+    expect(selectGoalTodo(state).find((item) => item.id === 'goal:second-field')).toBeUndefined();
+  });
+
   it('гроші рахують тільки зарплату в межах 14 діб і заборгованість', () => {
     const state = initial();
     state.workers.push({ ...makeWorker({ workerId: 'WRK-1', specialtyId: 'S-01' }), sickUntilMinute: null });

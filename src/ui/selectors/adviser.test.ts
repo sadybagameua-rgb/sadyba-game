@@ -9,6 +9,20 @@ function state(enabled = true) {
 }
 
 describe('поради агронома', () => {
+  it.each(['C-03', 'C-08'] as const)('після сівби %s пояснює друге поле коротко й чесно', (cropId) => {
+    const current = state();
+    current.calendarDate = '2026-06-01';
+    const field = current.fields[0]!;
+    field.tenure = 'LEASED';
+    field.cropId = cropId;
+    field.stage = 'GROWING';
+    const tip = selectAdviserTip(current, 'GROW');
+    expect(tip?.id).toBe('second-field');
+    expect(tip?.text.length).toBeLessThanOrEqual(140);
+    expect(tip?.text).toContain('на наступну весну');
+    expect(tip?.actionAttr).toBe('data-todo-target="goal:second-field"');
+  });
+
   it('показує першу актуальну пораду, доки її не закрили', () => {
     const current = state();
     expect(selectAdviserTip(current, 'RENT')?.id).toBe('welcome');

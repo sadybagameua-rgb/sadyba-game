@@ -37,6 +37,7 @@ function priority(item: TodoItem, state: WorldStateV41): number {
   if (item.kind === 'WORKER') return item.id.startsWith('ill:') || item.id.startsWith('notice:') ? 2 : 5;
   if (item.kind === 'MARKET' || item.kind === 'MONEY') return 4;
   if (item.kind === 'WEEKLY') return 6;
+  if (item.id === 'goal:second-field') return 6;
   return 7;
 }
 

@@ -116,7 +116,12 @@ export function closeOpenMapPanel(): void {
 export function focusTodoTarget(target: { fieldId?: string; yard?: true }): void {
   const active = activeMap();
   if (!active) throw new Error('MAP_NOT_MOUNTED');
-  if (target.fieldId) active.openFieldCard(target.fieldId);
+  if (target.fieldId) {
+    const state = getWorldStateV40?.();
+    if (!state) throw new Error('MAP_STATE_UNAVAILABLE');
+    if (state.fields.some((field) => field.fieldId === target.fieldId && field.tenure !== 'NONE')) active.openFieldCard(target.fieldId);
+    else active.openParcel(target.fieldId);
+  }
   else if (target.yard) active.openYard();
 }
 

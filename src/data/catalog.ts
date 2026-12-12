@@ -139,18 +139,18 @@ const percentage = () => sourcedRange(z.number().min(0).max(100));
 const days = () => sourcedRange(z.number().int().positive());
 export const riskSchema = z.discriminatedUnion('id', [
   z.strictObject({
-    id: z.literal('HAIL'), dailyChance: probability(),
+    id: z.literal('HAIL'), name: z.string().min(1), dailyChance: probability(),
     activeMonths: z.strictObject({ value: z.array(z.number().int().min(1).max(12)).min(1), source: riskSource }),
     outsideSeasonDailyChance: probability(), lossPct: percentage(),
     replantWindowSource: riskSource, foliarLossMultiplier: probability(),
   }),
   z.strictObject({
-    id: z.literal('PEST_BARLEY'), cropId: z.literal('C-03'), phaseStart: z.string().min(1),
+    id: z.literal('PEST_BARLEY'), name: z.string().min(1), cropId: z.literal('C-03'), phaseStart: z.string().min(1),
     phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
     dailyChance: probability(), untreatedLossPct: percentage(),
   }),
   z.strictObject({
-    id: z.literal('PEST_SOY'), cropId: z.literal('C-08'), phaseStart: z.string().min(1),
+    id: z.literal('PEST_SOY'), name: z.string().min(1), cropId: z.literal('C-08'), phaseStart: z.string().min(1),
     phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
     heatMinC: sourcedNumber(z.number()), heatConsecutiveDays: sourcedNumber(z.number().int().positive()),
     dailyChance: probability(), untreatedLossPct: percentage(),

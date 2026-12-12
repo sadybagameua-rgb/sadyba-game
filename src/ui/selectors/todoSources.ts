@@ -12,6 +12,7 @@ import { selectLoopStep } from './loopStep';
 import { workerIdentity } from './workerIdentity';
 import type { TodoItem } from './todo';
 import { selectNextExpansion } from './nextExpansion';
+import { explainRefusal } from './action';
 
 const navigation = (label: string, route: string): TodoItem['primary'] => ({
   label, route, attr: '', enabled: true, reason: null, nextStep: null,
@@ -128,10 +129,30 @@ export function selectMarketTodo(state: WorldStateV41): TodoItem[] {
 
 export function selectGoalTodo(state: WorldStateV41): TodoItem[] {
   if (!state.fields.some((field) => field.cropId || state.cycleHistory.some((cycle) => cycle.fieldId === field.fieldId))) return [];
-  const equipment = selectNextExpansion(projectV41ToV40(state)).find((item) => item.id === 'OWN_EQUIPMENT');
-  if (!equipment) return [];
-  return [{ id: 'goal:equipment', kind: 'GOAL', title: 'Власна техніка', detail: equipment.detail,
-    urgency: 'LATER', dueText: null, primary: navigation('До магазину', '#/tekhnika/kupivlia'), mapTarget: { yard: true } }];
+  const projected = projectV41ToV40(state);
+  const expansion = selectNextExpansion(projected);
+  const items: TodoItem[] = [];
+  const second = expansion.find((item) => item.id === 'SECOND_FIELD');
+  if (second && (state.fields[0]?.cropId || state.cycleHistory.some((cycle) => cycle.fieldId === state.fields[0]?.fieldId))) {
+    if (!second.parcelId || !second.cropId || !second.sowingDate) throw new Error('SECOND_FIELD_FORECAST_MISSING');
+    const availability = state.isPaused ? explainRefusal('GAME_PAUSED', projected)
+      : !second.enabled ? explainRefusal('INSUFFICIENT_FUNDS', projected)
+        : { enabled: true, reason: null, nextStep: null };
+    items.push({ id: 'goal:second-field', kind: 'GOAL', title: `Друге поле: ${getCrop(second.cropId).name.toLowerCase()}`,
+      detail: second.detail, urgency: 'SOON', dueText: null,
+      primary: { ...availability, label: 'Орендувати', attr: '', route: '#/polya',
+        commands: [
+          { commandKey: `todo-rent-${second.parcelId}-${state.gameMinute}`, commandType: 'RENT_PARCEL',
+            payload: { parcelId: second.parcelId }, issuedAtGameMinute: state.gameMinute },
+          { commandKey: `todo-plan-${second.parcelId}-${state.gameMinute}`, commandType: 'SELECT_CROP',
+            payload: { fieldId: second.parcelId, cropId: second.cropId }, issuedAtGameMinute: state.gameMinute },
+        ] },
+      mapTarget: { fieldId: second.parcelId } });
+  }
+  const equipment = expansion.find((item) => item.id === 'OWN_EQUIPMENT');
+  if (equipment) items.push({ id: 'goal:equipment', kind: 'GOAL', title: 'Власна техніка', detail: equipment.detail,
+    urgency: 'LATER', dueText: null, primary: navigation('До магазину', '#/tekhnika/kupivlia'), mapTarget: { yard: true } });
+  return items;
 }
 
 export function selectMoneyTodo(state: WorldStateV41): TodoItem[] {
