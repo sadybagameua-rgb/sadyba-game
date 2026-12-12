@@ -30,6 +30,7 @@ import './mapa.css';
 
 const lines = z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).parse(dnipro.lines);
 const map = projectMap(ukraineOblasts.features, lines);
+const YARD_OFFSET_PX = 48;
 let selectedId: string | null = null;
 let view: MapView = fullView();
 let startId: string | null = null;
@@ -407,7 +408,7 @@ function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: numb
   const [yardX, yardY] = map.project(model.yard.anchor);
   return {
     ...model,
-    yard: { x: yardX, y: yardY, radiusUnits },
+    yard: { x: yardX + YARD_OFFSET_PX / Math.max(pxPerUnit, Number.EPSILON), y: yardY, radiusUnits },
     fieldTargets,
     parcelTargets,
     regions: map.regions,
@@ -694,7 +695,7 @@ export function mountMapPanel(panel: HTMLElement, {
       width: 2 * target.radiusUnits, height: 2 * target.radiusUnits,
     }, visibleWorldRect(svg, panel));
     refreshOwnedLayers();
-    updateLabels();
+    updateView();
     renderObjectCard();
   };
   const openParcel = (parcelId: string): void => {
@@ -702,6 +703,7 @@ export function mountMapPanel(panel: HTMLElement, {
     if (!parcel) throw new Error(`MAP_PARCEL_NOT_FOUND:${parcelId}`);
     select(parcel.oblastId);
     selectedFieldId = parcelId;
+    refreshFieldsPanel();
     updateFieldMarkers(svg, pixelsPerMapUnit(svg));
   };
   const updateLabels = (): void => {
@@ -736,7 +738,9 @@ export function mountMapPanel(panel: HTMLElement, {
       overlay.setAttribute('transform', `translate(${overlay.dataset.mapOverlayX} ${overlay.dataset.mapOverlayY}) scale(${1 / scale})`);
     });
     const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
-    if (yard) yard.setAttribute('transform', `translate(${yard.dataset.yardX} ${yard.dataset.yardY}) scale(${1 / scale})`);
+    if (yard) {
+      yard.setAttribute('transform', `translate(${Number(yard.dataset.yardX) + YARD_OFFSET_PX / scale} ${yard.dataset.yardY}) scale(${1 / scale})`);
+    }
     updateObjectCardPosition();
   };
   const checkMapBadges = (state: WorldStateV40): void => {
@@ -756,6 +760,15 @@ export function mountMapPanel(panel: HTMLElement, {
     if (state) checkMapBadges(state);
     const layer = renderOwnedMapLayers(state, displayedOblastId, view);
     if (layer) updateMapState(svg, layer);
+    const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
+    if (state && yard) {
+      const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      wrapper.innerHTML = renderYardPin(selectYardPin(state));
+      const updatedYard = wrapper.querySelector<SVGGElement>('[data-yard-pin]');
+      if (!updatedYard) throw new Error('MAP_YARD_PIN_MISSING');
+      yard.innerHTML = updatedYard.innerHTML;
+      yard.setAttribute('aria-label', updatedYard.getAttribute('aria-label') ?? '');
+    }
     const host = panel.querySelector<HTMLElement>('[data-map-objects-host]');
     if (host) host.innerHTML = layer?.accessibilityHtml ?? '';
     updateLabels();
