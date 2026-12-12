@@ -71,13 +71,12 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
     <ul>${details.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
     ${(model.causes ?? []).map((cause) => `<p>${escapeHtml(cause.text)} ${cause.route ? `<a class="ui-button ui-button--secondary" data-map-cause href="${escapeHtml(cause.route)}">${escapeHtml(cause.label ?? 'Розглянути')}</a>` : ''}</p>`).join('')}
     ${weatherBlocked ? '<p class="mapa-object-card-weather">Дощ: робота можлива в сухий день</p>' : ''}
-    ${renderButton({
+    </div>
+    <footer class="mapa-object-card-footer">${renderButton({
       className: 'mapa-control mapa-object-card-open',
       attributes: ` data-map-open-field="${escapeHtml(visual.fieldId)}"`,
       content: 'Відкрити поле',
-    })}
-    </div>
-    <footer class="mapa-object-card-footer">${renderButton({
+    })}${renderButton({
       variant: 'primary',
       className: 'mapa-control mapa-object-card-primary',
       attributes: ' data-map-object-primary',

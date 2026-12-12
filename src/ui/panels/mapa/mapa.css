@@ -129,7 +129,7 @@
 .mapa-object-card-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: var(--space-s); }
 .mapa-object-card h2 { min-width: 0; overflow-wrap: anywhere; font-size: var(--type-panel-title); }
 .mapa-object-card-body { display: grid; flex: 1 1 auto; min-height: 0; gap: var(--space-s); overflow-y: auto; }
-.mapa-object-card-footer { flex: 0 0 auto; }
+.mapa-object-card-footer { display: grid; flex: 0 0 auto; gap: var(--space-s); }
 .mapa-object-card ul { display: grid; gap: var(--space-xxs); padding-left: var(--space-l); }
 .mapa-object-card-close { flex: 0 0 var(--map-target-size); min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .mapa-object-card-primary, .mapa-object-card-open { width: 100%; }
