@@ -138,6 +138,19 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('переходить із картки області до рівня поля господарства', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-05'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('[data-map-oblast-chip="UA-05"]').focus();
+      await page.keyboard.press('Enter');
+      await page.locator('[data-map-zoom-farm]').click();
+      await expect.poll(() => page.locator('.mapa-svg').getAttribute('data-map-lod')).toBe('FARM');
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('вибирає області, зберігає вибір під час панорамування і підтримує масштаб', async () => {
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {

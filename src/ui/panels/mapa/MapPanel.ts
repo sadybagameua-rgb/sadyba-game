@@ -17,6 +17,7 @@ import { pickMapObject, type MapHitModel } from '../../selectors/mapHit';
 import { renderMapObjectCard, selectMapObjectCard } from '../../components/MapObjectCard';
 import { weatherForDate, weatherKind } from '../../../core/weather';
 import { fieldTemplates } from '../../../data/fields/schema';
+import { visualAssumptions } from '../../../core/config';
 import type { FieldInstance } from '../../../data/fields/schema';
 import { renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
@@ -183,11 +184,13 @@ function renderDetails(id: string): string {
   const summary = selectOblastFieldSummary(state, catalog, id);
   const refs = selectOblastLandRefs(id);
   const weather = selectOblastWeather(state, id);
+  const hasField = getWorldStateV40?.().fields.some((field) => field.oblastId === id) ?? false;
   return `<section class="mapa-region-summary">
     <p data-oblast-weather="${escapeHtml(id)}"><strong>Погода сьогодні · ${escapeHtml(weather.stationName)}</strong> · ${weather.label} · ${formatTemperature(weather.tMaxC)} / ${formatTemperature(weather.tMinC)} · ${formatRain(weather.rainMm)} · ${weather.normalLine}${weather.isHome ? ` · ${renderBadge('Ваша область', 'pause-badge')}` : ''}</p>
     <p>${formatFieldCount(summary.total)} · ${summary.free} вільні · ${summary.rented} в оренді · ${summary.owned} власні</p>
     <p>Довідкова ціна: ${formatMoney(refs.price.uahPerHa)}/га (${escapeHtml(refs.price.label)})</p>
     <p>Довідкова оренда: ${formatMoney(refs.rent.uahPerHaYear)}/га/рік (${escapeHtml(refs.rent.label)})</p>
+    ${hasField ? renderButton({ className: 'mapa-control', attributes: ' data-map-zoom-farm', content: 'Відкрити господарство' }) : ''}
   </section>`;
 }
 
@@ -553,11 +556,11 @@ function mapInsets(svg: SVGSVGElement, panel: HTMLElement): MapInsets {
   };
 }
 
-function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement): MapRect {
+function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement, mapView: MapView = view): MapRect {
   const rect = svg.getBoundingClientRect();
   const visible = visibleMapPixels(svg, panel);
-  const topLeft = screenToWorld(view, rect, visible.left, visible.top);
-  const bottomRight = screenToWorld(view, rect, visible.left + visible.width, visible.top + visible.height);
+  const topLeft = screenToWorld(mapView, rect, visible.left, visible.top);
+  const bottomRight = screenToWorld(mapView, rect, visible.left + visible.width, visible.top + visible.height);
   return {
     left: topLeft.x,
     top: topLeft.y,
@@ -965,7 +968,21 @@ export function mountMapPanel(panel: HTMLElement, {
   sheetHost.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest('[data-sheet-close="mapa"]')) closeSheet();
+    if (target.closest('[data-map-zoom-farm]')) {
+      const state = getWorldStateV40?.();
+      const field = state?.fields.find((item) => item.oblastId === displayedOblastId);
+      if (!state || !field) throw new Error('MAP_OBLAST_FIELD_MISSING');
+      const catalog = selectFieldCatalog({ catalog: state.catalog });
+      const parcelId = parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId);
+      const parcel = catalog.find((item) => item.id === parcelId);
+      if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
+      const [x, y] = map.project(parcel.anchor);
+      const destination = clampView({ zoom: Math.max(view.zoom, visualAssumptions.mapLodFarmZoom), cx: x, cy: y });
+      const radius = 22 / pixelsPerMapUnit(svg, destination);
+      animateCamera(ensureVisible(destination, {
+        left: x - radius, top: y - radius, width: radius * 2, height: radius * 2,
+      }, visibleWorldRect(svg, panel, destination)));
+    } else if (target.closest('[data-sheet-close="mapa"]')) closeSheet();
     else if (target.closest('[data-sheet-toggle]')) {
       mapSheetState = mapSheetState === 'half' ? 'full' : 'half';
       renderSelectedSheet();
