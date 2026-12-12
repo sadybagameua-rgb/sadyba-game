@@ -16,6 +16,7 @@ import { renderBadge } from '../../components/Badge';
 import { renderSegmented } from '../../components/Segmented';
 import { renderSheet } from '../../components/Sheet';
 import { selectFieldAgronomy } from '../../selectors/fieldAgronomy';
+import { selectFieldEconomics } from '../../selectors/finance';
 import { fieldLabel } from '../../selectors/labels';
 import { renderButton } from '../../components/Button';
 
@@ -164,6 +165,7 @@ function renderAgronomyMeter(label: string, valuePct: number, detail: string): s
 
 function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: WorldStateV40): string {
   const agronomy = stateV40 ? selectFieldAgronomy(stateV40, field.fieldId) : null;
+  const economics = stateV40 ? selectFieldEconomics(stateV40, field.fieldId) : null;
   const status = !field.leased ? 'До оренди' : !field.soilAnalyzed ? 'До аналізу' : 'Ґрунт проаналізовано';
   const readyAt = field.stage === 'GROWING' && field.growthRemainingMinutes > 0
     ? formatGameDateTime(state.calendarDate, state.gameMinute % 1440 + field.growthRemainingMinutes)
@@ -189,6 +191,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: W
   return `
     <div class="polya-state-content">
       <div class="polya-state-status" role="status">${status}</div>
+      ${economics ? `<p>Витрати ${formatMoney(economics.costUahPerHa)}/га · беззбиткова ціна ${economics.breakEvenUahPerTon === null ? 'ще невідома' : `${formatMoney(economics.breakEvenUahPerTon)}/т`}.</p>` : ''}
       <div class="polya-state-grid">
         ${renderObjectCard(`
           <h2>Ділянка</h2>

@@ -37,7 +37,7 @@ export function renderHospodarstvoPanel(
       active: item.id === tab,
     })),
   });
-  const content = tab === 'oglyad'
+  const content = tab === 'groshi' ? '<div data-finance-panel aria-busy="true">Завантаження грошей…</div>' : tab === 'oglyad'
       ? renderSadybaOverview(overview, todos)
       : tab === 'sklad'
         ? renderStorage(

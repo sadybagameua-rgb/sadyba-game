@@ -2,7 +2,7 @@ import { getAgronomy, getCrop, getInput, getOperation } from '../../data/catalog
 import { fieldOblasts } from '../../data/fields/schema';
 import { assumptions } from '../../core/config';
 import { anchorPrice } from '../../core/market';
-import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg } from '../../core/agronomy';
+import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg, expectedYieldT } from '../../core/agronomy';
 import { quoteOperation } from '../../core/operations';
 import { getField, taskForField } from '../../core/fields';
 import type { CostCategory, CropId, Executor, FieldV40, InputId, WorldStateV40 } from '../../core/types';
@@ -120,8 +120,10 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
       k: Math.max(field.appliedNpk.k, norm.k - field.npk.k),
     },
   };
-  const yieldTPerHa = getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(afterFertilizing, cropId);
-  const tons = Number((field.areaHa * yieldTPerHa).toFixed(3));
+  const tons = field.cropId === cropId && field.growth ? expectedYieldT(field)
+    : Number((field.areaHa * getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(afterFertilizing, cropId)
+      * (1 - (field.riskLossPct ?? 0) / 100)).toFixed(3));
+  const yieldTPerHa = tons / field.areaHa;
   const priceUahPerT = anchorPrice(cropId, expectedHarvestDate);
   const revenueUah = Number((tons * priceUahPerT).toFixed(2));
   const costsUah = lines.reduce((sum, line) => sum + line.amountUah, 0);
