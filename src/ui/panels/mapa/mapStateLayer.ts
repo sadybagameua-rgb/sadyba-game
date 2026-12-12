@@ -121,10 +121,10 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       <g class="mapa-weather-strokes" clip-path="url(#map-weather-clip)" aria-hidden="true">${weatherStrokes}</g>`
     : '';
   const accessibilityHtml = options.includeAccessibility === false ? '' : (() => {
-    const srFields = model.fields.map((field) => `<li><button type="button" data-map-object="field:${escapeHtml(field.fieldId)}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">${escapeHtml(`${field.title} · ${field.status}`)}</button></li>`).join('');
-    const srOblasts = options.accessibleOblasts.map((oblast) => `<li><button type="button" data-map-object="oblast:${escapeHtml(oblast.oblastId)}" aria-label="${escapeHtml(oblast.name)}">${escapeHtml(oblast.name)}</button></li>`).join('');
+    const srFields = model.fields.map((field) => `<li><button class="ui-button ui-button--secondary" type="button" data-map-object="field:${escapeHtml(field.fieldId)}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">${escapeHtml(`${field.title} · ${field.status}`)}</button></li>`).join('');
+    const srOblasts = options.accessibleOblasts.map((oblast) => `<li><button class="ui-button ui-button--secondary" type="button" data-map-object="oblast:${escapeHtml(oblast.oblastId)}" aria-label="${escapeHtml(oblast.name)}">${escapeHtml(oblast.name)}</button></li>`).join('');
     return `<ul class="mapa-objects sr-only" data-map-objects aria-label="Об’єкти мапи">${srFields}${srOblasts}
-      <li><button type="button" data-map-object="yard" aria-label="Господарство">Господарство</button></li></ul>`;
+      <li><button class="ui-button ui-button--secondary" type="button" data-map-object="yard" aria-label="Господарство">Господарство</button></li></ul>`;
   })();
   const tint = `<rect class="mapa-tint" x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" opacity="${model.tint.opacity}"/>`;
   const content = `${tint}${weatherOverlay}${weatherChip}<g class="mapa-phases">${phasePaths}<path class="mapa-worked-path" d="${workedPaths}"/></g><g class="mapa-state-markers">${oblastChips}${fieldMarkers}</g>`;

@@ -38,6 +38,7 @@ import { createPanelController } from './ui/selectors/openPanel';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
+import './ui/components/components.css';
 import './ui/panels/polya/polya.css';
 import './ui/panels/hospodarstvo/hospodarstvo.css';
 import './ui/panels/settings/settings.css';
@@ -193,7 +194,7 @@ function renderCycleSummaryOverlay(): string {
   if (!report) return '';
   if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40));
   return `<div class="cycle-summary-overlay">
-    <button class="sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
+    <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
     ${renderSheet({
       id: 'cycle-summary', title: 'Підсумок циклу', titleId: 'cycle-summary-title',
       state: 'full', size: 'wide', content: cycleSummaryLoadError ? 'Не вдалося завантажити підсумок.' : 'Завантаження…',
@@ -267,7 +268,7 @@ function renderJournalSheet(currentState: WorldState): string {
     </section>
   `).join('') || '<p class="empty-state">Подій поки немає.</p>';
   return `<div class="journal-sheet-overlay">
-    <button type="button" class="sheet-scrim" data-action="close-journal" aria-label="Закрити журнал подій"></button>
+    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-journal" aria-label="Закрити журнал подій"></button>
     ${renderSheet({
       id: 'journal',
       title: 'Журнал подій',
@@ -630,7 +631,7 @@ function render(): void {
   appRoot.innerHTML = renderAppShell(state, overlays
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
-      : `<div class="field-machines-overlay"><button type="button" class="sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>${renderSheet({
+      : `<div class="field-machines-overlay"><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>${renderSheet({
         id: 'field-machines', title: 'Техніка на полі', titleId: 'field-machines-title',
         state: 'full', size: 'narrow',
         content: `<div class="field-machines-content">${fieldMachinesLoadError ? 'Не вдалося завантажити дані техніки.' : 'Завантаження…'}</div>`,
@@ -646,7 +647,7 @@ function render(): void {
     + (cropForecastFieldId
       ? cropForecastModule
         ? cropForecastModule.renderCropForecast(stateV40, cropForecastFieldId)
-        : `<div class="crop-forecast-overlay"><button type="button" class="sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>${renderSheet({
+        : `<div class="crop-forecast-overlay"><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>${renderSheet({
           id: 'crop-forecast', title: 'Прогноз культур', titleId: 'crop-forecast-title',
           state: 'full', size: 'wide',
           content: cropForecastLoadError ? 'Не вдалося завантажити прогноз культур.' : 'Завантаження…',
@@ -961,12 +962,13 @@ function render(): void {
       });
     });
   });
-  appRoot.querySelector<HTMLInputElement>('[data-adviser-setting]')?.addEventListener('change', (event) => {
-    const input = event.currentTarget as HTMLInputElement;
+  appRoot.querySelector<HTMLButtonElement>('[data-adviser-setting]')?.addEventListener('click', (event) => {
+    const input = event.currentTarget as HTMLButtonElement;
+    const enabled = input.getAttribute('aria-checked') !== 'true';
     issue({
-      commandKey: `adviser-setting-${state.gameMinute}-${state.processedCommandKeys.length}-${input.checked}`,
+      commandKey: `adviser-setting-${state.gameMinute}-${state.processedCommandKeys.length}-${enabled}`,
       commandType: 'ADVISER_SET',
-      payload: { enabled: input.checked },
+      payload: { enabled },
       issuedAtGameMinute: state.gameMinute,
     });
   });
@@ -1002,6 +1004,7 @@ function render(): void {
     button.addEventListener('click', () => {
       issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
     });
+  });
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
       hudDetailsOpen = !hudDetailsOpen;
       render();
@@ -1037,15 +1040,21 @@ function render(): void {
       focusAfterRenderKey = settingsReturnFocusKey;
       render();
       });
-      appRoot.querySelector<HTMLInputElement>('[data-sfx-toggle]')?.addEventListener('change', (event) => {
-        const input = event.currentTarget as HTMLInputElement;
-        void import('./ui/sound/sfx').then(({ setSoundEnabled, playCue }) => {
-          setSoundEnabled(input.checked);
-          if (input.checked) playCue('success');
-        }).catch(() => undefined);
+    });
+    appRoot.querySelector<HTMLButtonElement>('[data-sfx-toggle]')?.addEventListener('click', (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      const enabled = button.getAttribute('aria-checked') !== 'true';
+      button.disabled = true;
+      void import('./ui/sound/sfx').then(({ setSoundEnabled, playCue }) => {
+        setSoundEnabled(enabled);
+        if (enabled) playCue('success');
+        render();
+      }).catch((error: unknown) => {
+        console.error('Не вдалося змінити звукові ефекти:', error);
+        enqueueToast({ kind: 'error', text: 'Не вдалося змінити звукові ефекти.', autoDismissMs: 4000 });
+        render();
       });
     });
-  });
   appRoot.querySelector<HTMLButtonElement>('[data-install-button]')?.addEventListener('click', () => {
     void promptInstall().catch((error: unknown) => {
       console.warn('Не вдалося встановити застосунок:', error);

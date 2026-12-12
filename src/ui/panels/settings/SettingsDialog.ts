@@ -1,4 +1,4 @@
-import { renderBadge, renderButton, renderSheet } from '../../components';
+import { renderBadge, renderButton, renderSheet, renderToggle } from '../../components';
 import { DONATE_URL, donateMode } from '../../donate';
 import { escapeHtml } from '../../html';
 import { icon } from '../../icons';
@@ -19,7 +19,7 @@ export function renderSettingsSheet(
     ? `<div class="settings-row"><div><strong>На весь екран</strong></div>${renderButton({ className: 'settings-action', attributes: ' data-action="toggle-fullscreen" data-focus-key="settings-fullscreen"', content: 'Увімкнути' })}</div>`
     : '';
   return `<div class="settings-sheet-overlay">
-    <button type="button" class="sheet-scrim" data-action="close-settings" aria-label="Закрити налаштування"></button>
+    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-settings" aria-label="Закрити налаштування"></button>
     ${renderSheet({
       id: 'settings',
       title: 'Налаштування',
@@ -33,9 +33,9 @@ export function renderSettingsSheet(
       content: `<div class="settings-content">
         <div class="settings-row"><div><strong>Зберегти зараз</strong><small>Гра зберігається автоматично після кожної дії</small></div>${renderButton({ className: 'settings-action', attributes: ' data-action="save"', content: 'Зберегти' })}</div>
         ${fullscreenRow}
-        <div class="settings-row"><div><strong>Звукові ефекти</strong><small>Короткі сигнали без музики</small></div><input type="checkbox" data-sfx-toggle aria-label="Звукові ефекти"${soundEnabled() ? ' checked' : ''}></div>
-        <div class="settings-row"><div><strong>Поради агронома</strong><small>Показувати підказки під час гри</small></div><input type="checkbox" data-adviser-setting aria-label="Поради агронома"${adviserEnabled ? ' checked' : ''}></div>
-        <div class="settings-row"><div><strong>Показати поради знову</strong><small>Скинути позначки прочитаних порад</small></div><button type="button" class="settings-action" data-adviser-reset>Показати</button></div>
+        <div class="settings-row"><div><strong>Звукові ефекти</strong><small>Короткі сигнали без музики</small></div>${renderToggle({ label: 'Звукові ефекти', checked: soundEnabled(), dataAttr: 'data-sfx-toggle' })}</div>
+        <div class="settings-row"><div><strong>Поради агронома</strong><small>Показувати підказки під час гри</small></div>${renderToggle({ label: 'Поради агронома', checked: adviserEnabled, dataAttr: 'data-adviser-setting' })}</div>
+        <div class="settings-row"><div><strong>Показати поради знову</strong><small>Скинути позначки прочитаних порад</small></div><button type="button" class="ui-button ui-button--secondary settings-action" data-adviser-reset>Показати</button></div>
         <div class="settings-row" data-install-row data-install-state="${installState}"><div><strong>Встановити застосунок</strong><small>${installHintText(installState)}</small></div>${installState === 'available' ? renderButton({ className: 'settings-action', attributes: ' data-install-button', content: 'Встановити' }) : ''}</div>
         <div class="settings-row"><div><strong>Підтримати проєкт</strong></div>${donateAction}</div>
         <div class="settings-row settings-about"><div><strong>Про гру</strong><small>САДИБА</small></div></div>

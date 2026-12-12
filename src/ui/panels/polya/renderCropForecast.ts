@@ -9,7 +9,7 @@ import { selectCropForecasts } from '../../selectors/cropForecast';
 export function renderCropForecast(state: WorldStateV40, fieldId: string): string {
   const forecasts = selectCropForecasts(state, fieldId);
   return `<div class="crop-forecast-overlay">
-    <button type="button" class="sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>
+    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>
     ${renderSheet({
       id: 'crop-forecast',
       title: 'Прогноз культур',

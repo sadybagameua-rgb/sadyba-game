@@ -48,7 +48,7 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
   const weatherBlocked = loopStep.primary.code === 'WEATHER_BLOCKED';
   return `<section class="mapa-object-card" data-map-object-card="${escapeHtml(visual.fieldId)}" aria-label="${escapeHtml(visual.title)}">
     <header class="mapa-object-card-header"><h2>${escapeHtml(visual.title)}</h2>
-      <button class="mapa-object-card-close" type="button" data-map-object-close aria-label="Закрити картку">×</button>
+      <button class="ui-button ui-button--secondary mapa-object-card-close" type="button" data-map-object-close aria-label="Закрити картку">×</button>
     </header>
     <div class="mapa-object-card-body">
     <p class="mapa-object-card-status">${escapeHtml(status)}</p>
@@ -61,6 +61,7 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
     })}
     </div>
     <footer class="mapa-object-card-footer">${renderButton({
+      variant: 'primary',
       className: 'mapa-control mapa-object-card-primary',
       attributes: ` data-map-object-primary${loopStep.primary.enabled && !weatherBlocked ? '' : ' disabled'}`,
       content: escapeHtml(loopStep.primary.label),

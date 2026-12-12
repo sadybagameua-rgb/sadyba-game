@@ -81,15 +81,15 @@ export function renderAppShell(
   const homeWeather = selectHomeWeather(state);
   const fullFuel = formatLiters(resources.fuel.capacityLiters);
   const moreTiles = navigation.more.map((item) => renderNavItem(item, 'tile')).join('');
-  const moreSheet = `<div data-more-sheet${notifications.moreOpen ? '' : ' hidden'}><button type="button" class="sheet-scrim" data-sheet-close="more" aria-label="Закрити меню «Ще»"></button>${renderSheet({
+  const moreSheet = `<div data-more-sheet${notifications.moreOpen ? '' : ' hidden'}><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-sheet-close="more" aria-label="Закрити меню «Ще»"></button>${renderSheet({
     id: 'more', title: 'Ще', titleId: 'more-title', state: 'half', size: 'narrow',
     content: `<div class="more-grid">${moreTiles}</div>`, closable: true, modal: true,
   })}</div>`;
   const isFullscreen = Boolean(document.fullscreenElement);
-  const fullScreenButton = `<button type="button" class="hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
+  const fullScreenButton = `<button type="button" class="ui-button ui-button--secondary hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
   const hud = `
     <header class="app-hud" data-ui-chrome aria-label="Ігровий HUD">
-      <button type="button" class="hud-summary" data-action="toggle-hud" aria-expanded="${hudExpanded}" aria-controls="hud-details">
+      <button type="button" class="ui-button ui-button--secondary hud-summary" data-action="toggle-hud" aria-expanded="${hudExpanded}" aria-controls="hud-details">
         <div class="hud-chip-row">
           ${renderHudChip({ icon: 'clock', value: resources.compact.date, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}
           ${renderHudChip({ icon: 'coin', value: resources.compact.cash, label: 'Каса', ariaLabel: `Каса: ${formatMoney(resources.cashUah)}`, priority: 1, valueDataAttribute: 'data-hud-money', extra: '<small class="cash-delta" data-money-delta aria-hidden="true"></small>' })}
@@ -107,14 +107,14 @@ export function renderAppShell(
         ${renderStatTile({ label: 'Прибуток за 30 діб', value: formatMoney(resources.profitLast30DaysUah) })}
       </div>
       <div class="hud-actions">
-        <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}${isDesktop ? `<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span>` : ''}</button>
+        <button type="button" class="ui-button ui-button--secondary hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}${isDesktop ? `<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span>` : ''}</button>
         ${!isDesktop ? fullScreenButton : ''}
       </div>
     </header>`;
 
   const primaryItems = navigation.primary.map((item) => renderNavItem(item, 'rail')).join('');
   const desktopMoreItems = navigation.more.map((item) => renderNavItem(item, 'rail')).join('');
-  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more data-focus-key="nav-more" aria-expanded="${notifications.moreOpen === true}" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}<span class="nav-label">Ще</span>${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(navigation.moreAttention > 9 ? '9+' : String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
+  const mobileMore = `<button type="button" class="ui-button ui-button--secondary nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more data-focus-key="nav-more" aria-expanded="${notifications.moreOpen === true}" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}<span class="nav-label">Ще</span>${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(navigation.moreAttention > 9 ? '9+' : String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>

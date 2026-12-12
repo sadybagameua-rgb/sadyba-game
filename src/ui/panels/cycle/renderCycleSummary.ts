@@ -15,7 +15,7 @@ export function renderCycleSummary(report: CycleReportView, expansion: Expansion
   const profitClass = report.profitUah >= 0 ? 'is-positive' : 'is-negative';
   const possibleYield = getAgronomy(report.report.cropId).referenceYieldTPerHa;
   return `<div class="cycle-summary-overlay">
-    <button class="sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
+    <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
     ${renderSheet({
       id: 'cycle-summary', title: `Урожай ${dateForGameMinute(report.report.harvestedAtMinute).slice(0, 4)} · ${report.report.cropId === 'C-08' ? 'Соя' : 'Ярий ячмінь'} · ${report.report.areaHa} га`,
       titleId: 'cycle-summary-title', state: 'full', size: 'wide', modal: true, closable: true,

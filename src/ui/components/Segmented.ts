@@ -38,7 +38,7 @@ export function renderSegmented(options: {
     ].join('');
     return item.href !== undefined
       ? `<a class="segmented-item${item.active ? ' is-active' : ''}" ${dataAttr}="${escapeHtml(item.id)}" href="${escapeHtml(item.href)}"${active}${tabAttributes}>${escapeHtml(item.label)}${attention}</a>`
-      : `<button type="button" class="segmented-item${item.active ? ' is-active' : ''}" role="tab" ${dataAttr}="${escapeHtml(item.id)}"${active}${tabAttributes}>${escapeHtml(item.label)}${attention}</button>`;
+      : `<button type="button" class="ui-button ui-button--secondary segmented-item${item.active ? ' is-active' : ''}" role="tab" ${dataAttr}="${escapeHtml(item.id)}"${active}${tabAttributes}>${escapeHtml(item.label)}${attention}</button>`;
   }).join('');
   return `<${tag} class="segmented" aria-label="${escapeHtml(label)}"${role}>${children}</${tag}>`;
 }

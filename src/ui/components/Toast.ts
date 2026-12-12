@@ -15,9 +15,9 @@ export function renderToast(options: {
   if (actionLabel !== undefined) {
     const match = actionAttr?.match(/^(data-[a-z][a-z0-9-]*)="([^"]*)"$/);
     if (!match) throw new Error('INVALID_TOAST_ACTION_ATTRIBUTE');
-    action = `<button type="button" class="toast-action" ${match[1]}="${escapeHtml(match[2] ?? '')}">${escapeHtml(actionLabel)}</button>`;
+    action = `<button type="button" class="ui-button ui-button--secondary toast-action" ${match[1]}="${escapeHtml(match[2] ?? '')}">${escapeHtml(actionLabel)}</button>`;
   } else if (actionAttr !== undefined) {
     throw new Error('TOAST_ACTION_LABEL_REQUIRED');
   }
-  return `<div class="toast toast-${kind}" data-toast="${escapeHtml(id)}" data-autodismiss-ms="${autoDismissMs}" role="${kind === 'error' ? 'alert' : 'status'}">${escapeHtml(text)}${action}<button type="button" class="toast-close" aria-label="Закрити">${icon('close', 18)}</button></div>`;
+  return `<div class="toast toast-${kind}" data-toast="${escapeHtml(id)}" data-autodismiss-ms="${autoDismissMs}" role="${kind === 'error' ? 'alert' : 'status'}">${escapeHtml(text)}${action}<button type="button" class="ui-button ui-button--secondary toast-close" aria-label="Закрити">${icon('close', 18)}</button></div>`;
 }

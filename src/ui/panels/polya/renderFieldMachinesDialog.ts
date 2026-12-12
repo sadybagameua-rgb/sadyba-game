@@ -25,7 +25,7 @@ export function renderFieldMachinesDialog(state: WorldState, fieldId: string): s
           </article>`).join('')}
       </div>`;
   return `<div class="field-machines-overlay">
-    <button type="button" class="sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>
+    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>
     ${renderSheet({
       id: 'field-machines',
       title: `Техніка на полі · Поле №${fieldId.replace(/^FIELD-/, '')}`,

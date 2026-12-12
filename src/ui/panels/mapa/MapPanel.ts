@@ -235,7 +235,7 @@ function renderFieldsPanel(oblastId = selectedId): string {
     <ul class="mapa-field-list" aria-label="Поля області">${rows.map((row) => `<li>${renderButton({
       className: `mapa-field-item${row.id === selectedFieldId ? ' is-selected' : ''}`,
       attributes: ` data-field-pick="${row.id}" aria-pressed="${row.id === selectedFieldId}"`,
-      content: `<span>${parcelName(row.id)} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span>${modeName[row.mode]}</span><span>≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
+      content: `<span>${parcelName(row.id)} · ${escapeHtml(row.tierName)} · ${row.areaHa.toFixed(1)} га</span><span> · ${modeName[row.mode]}</span><span> · ≈ ціна ${row.priceTotalUah === null ? '—' : formatMoney(row.priceTotalUah)} · оренда/рік ${row.rentTotalUahYear === null ? '—' : formatMoney(row.rentTotalUahYear)}</span>`,
     })}</li>`).join('')}</ul>
   ` : '<p>Полів немає</p>';
   const parcelCard = selectedField && selectedRow ? (() => {

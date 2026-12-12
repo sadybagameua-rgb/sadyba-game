@@ -41,7 +41,7 @@ export function renderFieldWorks(
       </select>
     </label>
     ${renderBadge(inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном', 'polya-sowing-window', 'p')}
-    <button type="button" class="polya-machines-button" data-open-crop-forecast>Порівняти прогноз культур</button>
+    <button type="button" class="ui-button ui-button--secondary polya-machines-button" data-open-crop-forecast>Порівняти прогноз культур</button>
     <div class="polya-state-grid">
       ${selectFieldWorks(stateV40, field.fieldId, cropId).map((work) => renderCard(`
         <h2>${work.label}</h2>

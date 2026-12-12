@@ -90,7 +90,7 @@ function renderFieldMap(fields: FieldViewModel[], selectedFieldId: string, inclu
     const name = index === 0 ? 'Поле старту' : `Поле ${index + 1}`;
     const label = `${name} · ${formatArea(field.areaHa)} га · ${field.crop?.name ?? '—'}`;
     return `
-        <button type="button" class="polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
+        <button type="button" class="ui-button ui-button--secondary polya-field-area stage-${field.stage.toLowerCase()}${selected ? ' is-selected' : ''}"
           role="option" aria-label="${label}" aria-selected="${selected}"
           data-field-id="${field.fieldId}" data-focus-key="polya-field-${field.fieldId}">
           ${renderFieldPlan(field)}
@@ -126,7 +126,7 @@ function renderRotationStrip(field: FieldViewModel): string {
 
 function renderMapCrop(field: FieldViewModel, state: WorldState): string {
   const count = activeFieldMachineTask(state, field.fieldId) ? 1 : 0;
-  return `<button type="button" class="polya-machines-button" data-action="open-field-machines"
+  return `<button type="button" class="ui-button ui-button--secondary polya-machines-button" data-action="open-field-machines"
       data-focus-key="field-machines-open"${count === 0 ? ' disabled title="На полі зараз немає техніки"' : ''}>Техніка на полі (${count})</button>
   `;
 }
