@@ -28,7 +28,12 @@ import { selectTodo } from './selectors/todo';
 import { renderTodoNextStep } from './components/TodoList';
 
 let browser: Browser;
-beforeAll(async () => { browser = await chromium.launch({ headless: true }); });
+beforeAll(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+    headless: true, args: ['--no-sandbox'],
+  });
+});
 afterAll(async () => { await browser?.close(); });
 
 function frames(): { name: string; html: string }[] {
