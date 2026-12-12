@@ -45,7 +45,7 @@ export function messageForCode(code: string): string {
     RISK_NOT_FOUND: 'Подію не знайдено. Перевірте журнал.',
     RISK_ALREADY_RESOLVED: 'Рішення щодо цієї події вже прийнято.',
     RISK_OPTION_NOT_FOUND: 'Цей варіант рішення недоступний.',
-    RISK_RESOLUTION_UNAVAILABLE: 'Рішення щодо цієї події зараз недоступне.',
+    RISK_OPTION_UNAVAILABLE: 'Це рішення зараз недоступне. Виберіть інший варіант.',
     OPERATION_BLOCKED: 'Цю роботу зараз неможливо виконати.',
     STORAGE_CAPACITY_EXCEEDED: 'На складі немає місця для цієї кількості.',
     POULTRY_HOUSE_ALREADY_OWNED: 'Пташник уже збудований.',

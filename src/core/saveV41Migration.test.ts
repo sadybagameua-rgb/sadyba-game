@@ -53,6 +53,12 @@ describe('міграція v40 у v41', () => {
     expect(result.machines[0]?.fault).toEqual(state.machines[0]?.fault);
     expect(result.workers[0]?.sickUntilMinute).toBe(1440);
     expect(result.riskEvents).toEqual(state.riskEvents);
+    projected.machines[0]!.fault = null;
+    projected.workers[0]!.sickUntilMinute = null;
+    const recovered = mergeV39IntoV41(state, projected);
+    expect(recovered.machines[0]?.fault).toBeNull();
+    expect(recovered.workers[0]?.sickUntilMinute).toBeNull();
+    expect(recovered.riskEvents).toEqual(state.riskEvents);
   });
 
   it('завантажує v40 і зберігає v41 з перевіркою цілісності та строгими полями', async () => {

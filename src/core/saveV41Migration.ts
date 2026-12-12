@@ -73,5 +73,18 @@ export function projectV41ToV39(state: WorldStateV41): WorldState {
 }
 
 export function mergeV39IntoV41(previous: WorldStateV41, updated: WorldState): WorldStateV41 {
-  return mergeV40IntoV41(previous, mergeV39IntoV40(projectV41ToV40(previous), updated));
+  const machines = new Map(updated.machines.map((machine) => [machine.unitId, machine]));
+  const workers = new Map(updated.workers.map((worker) => [worker.workerId, worker]));
+  const preserved: WorldStateV41 = {
+    ...previous,
+    machines: previous.machines.map((machine) => {
+      const updatedMachine = machines.get(machine.unitId);
+      return { ...machine, fault: updatedMachine?.fault === undefined ? machine.fault : updatedMachine.fault };
+    }),
+    workers: previous.workers.map((worker) => {
+      const updatedWorker = workers.get(worker.workerId);
+      return { ...worker, sickUntilMinute: updatedWorker?.sickUntilMinute === undefined ? worker.sickUntilMinute : updatedWorker.sickUntilMinute };
+    }),
+  };
+  return mergeV40IntoV41(preserved, mergeV39IntoV40(projectV41ToV40(previous), updated));
 }

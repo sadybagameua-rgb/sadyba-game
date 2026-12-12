@@ -271,6 +271,7 @@ export interface OwnedMachine {
   conditionPct: number;
   engineHours: number;
   hoursSinceTo250: number;
+  fault?: MachineFault | null;
 }
 
 export interface WorkerTraining {
@@ -297,6 +298,7 @@ export interface Worker {
   raise: WorkerRaiseRequest | null;
   notice: WorkerNotice | null;
   nextRaiseMinute: number;
+  sickUntilMinute?: number | null;
 }
 
 export interface HerdBatch {

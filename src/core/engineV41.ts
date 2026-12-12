@@ -1,5 +1,6 @@
 import { MARKET_IDS } from '../data/catalog';
 import type { CommandV40, CommandV41, WorldStateV41 } from './types';
+import { applyRiskDecision } from './riskDecision';
 
 type StageOCommand = Exclude<CommandV41, { commandType: CommandV40['commandType'] }>;
 
@@ -48,11 +49,10 @@ export function executeV41Command(current: WorldStateV41, command: StageOCommand
       state.pendingReturnReport = null;
       break;
     case 'RESOLVE_RISK': {
-      const risk = state.riskEvents.find((event) => event.eventId === command.payload.eventId);
-      if (!risk) return reject('RISK_NOT_FOUND');
-      if (risk.resolvedOptionId !== null) return reject('RISK_ALREADY_RESOLVED');
-      if (!risk.options.some((option) => option.id === command.payload.optionId)) return reject('RISK_OPTION_NOT_FOUND');
-      return reject('RISK_RESOLUTION_UNAVAILABLE');
+      const result = applyRiskDecision(current, command.payload.eventId, command.payload.optionId);
+      if (!result.ok) return result;
+      result.state.processedCommandKeys.push(command.commandKey);
+      return result;
     }
   }
   state.processedCommandKeys.push(command.commandKey);
