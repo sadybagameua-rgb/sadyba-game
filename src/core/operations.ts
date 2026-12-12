@@ -1,4 +1,4 @@
-import { contractorLeadMinutes, getCrop, getMachine, getOperation } from '../data/catalog';
+import { contractorLeadMinutes, getCrop, getMachine, getOperation, getAgronomy, getInput } from '../data/catalog';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { canHitch } from './fleet';
 import { operatorBlockCode } from './staffing';
@@ -24,12 +24,16 @@ export interface OperationQuote {
   operatorWorkerId: string | null;
 }
 
-function inputNeeds(field: FieldV40, operation: OperationId, cropId?: CropId): OperationQuote['inputs'] {
+function inputNeeds(field: FieldV40, operation: OperationId, cropId?: CropId, treatment?: 'FOLIAR' | 'INSECT-01'): OperationQuote['inputs'] {
   if (operation === 'SOW' && cropId) return [{ inputId: fieldSeedInput(cropId), quantity: seedNeedKg(field, cropId) }];
   if (operation === 'FERTILIZE' && cropId) {
+    if (treatment === 'FOLIAR') return [{ inputId: 'FERT-AN',
+      quantity: Math.ceil(getAgronomy(cropId).foliarNkgPerHa / getInput('FERT-AN').activeShare! * field.areaHa) }];
     return fertilizerPlan(field, cropId).map(({ inputId, totalKg }) => ({ inputId, quantity: totalKg }));
   }
-  if (operation === 'SPRAY') return [{ inputId: 'HERB-01', quantity: herbicideNeedL(field) }];
+  if (operation === 'SPRAY') return treatment === 'INSECT-01'
+    ? [{ inputId: 'INSECT-01', quantity: Math.ceil(getInput('INSECT-01').ratePerHa! * field.areaHa * 10) / 10 }]
+    : [{ inputId: 'HERB-01', quantity: herbicideNeedL(field) }];
   return [];
 }
 
@@ -98,6 +102,7 @@ export function quoteOperation(
   executor: Executor,
   cropId?: CropId,
   continuationTaskId?: string,
+  treatment?: 'FOLIAR' | 'INSECT-01',
 ): OperationQuote {
   let code: string | null = null;
   const originalField = state.fields.find((item) => item.fieldId === fieldId);
@@ -108,7 +113,7 @@ export function quoteOperation(
   const safeField = field ?? state.fields[0]!;
   const definition = getOperation(operation);
   const selectedCropId = cropId ?? field?.cropId ?? undefined;
-  const needs = field && !continuation ? inputNeeds(field, operation, selectedCropId) : [];
+  const needs = field && !continuation ? inputNeeds(field, operation, selectedCropId, treatment) : [];
   const feeUah = executor === 'CONTRACTOR' ? definition.contractorFeeUahPerHa * safeField.areaHa : 0;
   let fuelLiters = 0;
   let hours = 0;
@@ -126,16 +131,16 @@ export function quoteOperation(
     if (operation === 'TILL' && (field.stage !== 'FALLOW' || field.cropId || field.tilled)) {
       code = field.tilled ? 'ALREADY_TILLED' : 'FIELD_NOT_AVAILABLE';
     } else if (operation === 'FERTILIZE'
-      && (!selectedCropId || fertilizerPlan(field, selectedCropId).length === 0)) {
+      && (!selectedCropId || (treatment !== 'FOLIAR' && fertilizerPlan(field, selectedCropId).length === 0))) {
       code = 'NOTHING_TO_APPLY';
-    } else if (operation === 'FERTILIZE' && field.stage !== 'FALLOW'
+    } else if (operation === 'FERTILIZE' && treatment !== 'FOLIAR' && field.stage !== 'FALLOW'
       && !(field.stage === 'GROWING' && field.progressPct < 35)) code = 'FERTILIZE_TOO_LATE';
     else if (operation === 'SOW' && (!field.tilled || field.stage !== 'FALLOW')) code = 'SOIL_NOT_TILLED';
     else if (operation === 'SOW' && cropId && !sowingWindowOpen(cropId, state.calendarDate)) code = 'OUTSIDE_SOWING_WINDOW';
     else if (operation === 'SPRAY' && field.stage !== 'GROWING') code = 'FIELD_NOT_AVAILABLE';
-    else if (operation === 'SPRAY' && !field.growth?.weedsControlled
+    else if (operation === 'SPRAY' && treatment !== 'INSECT-01' && !field.growth?.weedsControlled
       && field.growth?.weedWindowMissed) code = 'WEED_WINDOW_MISSED';
-    else if (operation === 'SPRAY' && (!field.growth || field.growth.weedsControlled
+    else if (operation === 'SPRAY' && treatment !== 'INSECT-01' && (!field.growth || field.growth.weedsControlled
       || field.progressPct < 5 || field.progressPct > 35)) code = 'WEED_WINDOW_NOT_OPEN';
     else if (operation === 'HARVEST' && field.stage !== 'READY') code = 'CROP_NOT_READY';
   }

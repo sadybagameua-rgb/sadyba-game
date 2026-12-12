@@ -11,6 +11,8 @@
   },
   {
     "id": "PEST_BARLEY",
+    "scoutingMinutes": { "value": 120, "source": "Issue #37, пункт 9: безоплатний огляд триває 2 ігрові години" },
+    "densityThresholdMultiplier": { "value": [0.5, 1.5], "source": "ASSUMPTION: модель щільності відносно порогу шкідливості" },
     "name": "П'явиця",
     "cropId": "C-03",
     "phaseStart": "Кущіння",
@@ -22,6 +24,8 @@
   },
   {
     "id": "PEST_SOY",
+    "scoutingMinutes": { "value": 120, "source": "Issue #37, пункт 9: безоплатний огляд триває 2 ігрові години" },
+    "densityThresholdMultiplier": { "value": [0.5, 1.5], "source": "ASSUMPTION: модель щільності відносно порогу шкідливості" },
     "name": "Павутинний кліщ",
     "cropId": "C-08",
     "phaseStart": "Цвітіння",
@@ -52,6 +56,7 @@
   },
   {
     "id": "MARKET_NEWS",
+    "topicSigns": { "value": [-1, 1, 1, 1], "source": "ASSUMPTION: напрям тимчасової реакції закупівельної ціни на тему новини" },
     "intervalDays": { "value": [10, 20], "source": "ASSUMPTION: інтервал між агроекономічними новинами" },
     "priceShockPct": { "value": [3, 8], "source": "ASSUMPTION: абсолютний розмір позитивного або негативного шоку" },
     "durationDays": { "value": [5, 15], "source": "ASSUMPTION: тривалість плавного затухання шоку" },

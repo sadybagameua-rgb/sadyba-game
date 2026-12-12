@@ -3,7 +3,7 @@ import { dateForGameMinute } from './calendar';
 import { marketName, marketPrice } from './market';
 import type { WorldStateV41 } from './types';
 
-export function stepMarketSignals(current: WorldStateV41, previousMinute: number): WorldStateV41 {
+export function stepMarketSignals(current: WorldStateV41, previousMinute: number, checkAlerts = true): WorldStateV41 {
   const state = structuredClone(current);
   const previousDayStart = Math.floor(previousMinute / 1440) * 1440;
   state.marketShocks = state.marketShocks.filter((shock) => shock.untilMinute > state.gameMinute)
@@ -12,6 +12,11 @@ export function stepMarketSignals(current: WorldStateV41, previousMinute: number
     const history = state.market.history[id];
     history[history.length - 1] = marketPrice(state, id);
   }
+  return checkAlerts ? checkPriceAlerts(state) : state;
+}
+
+export function checkPriceAlerts(current: WorldStateV41): WorldStateV41 {
+  const state = structuredClone(current);
   state.priceAlerts = state.priceAlerts.filter((alert) => {
     const id = MARKET_IDS.find((id) => id === alert.marketId);
     if (!id) throw new Error(`INVALID_PRICE_ALERT:${alert.marketId}`);

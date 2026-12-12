@@ -4,6 +4,7 @@ import { taskDone } from '../../selectors/taskProgress';
 
 export const TASK_LABELS: Record<FieldTask['kind'] | FieldTaskV40['kind'], string> = {
   SOIL_ANALYSIS: 'Аналіз ґрунту',
+  PEST_SCOUT: 'Огляд шкідників',
   SOWING: 'Посів',
   HARVEST: 'Збір',
   TILL: 'Культивація',

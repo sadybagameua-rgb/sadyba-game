@@ -13,6 +13,7 @@ export function emptyInputs(): Record<InputId, InputStock> {
     'FERT-TSP': { quantity: 0, valueUah: 0 },
     'FERT-MOP': { quantity: 0, valueUah: 0 },
     'HERB-01': { quantity: 0, valueUah: 0 },
+    'INSECT-01': { quantity: 0, valueUah: 0 },
   };
 }
 

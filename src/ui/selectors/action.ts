@@ -32,6 +32,7 @@ export const refusalNextSteps = {
   INVALID_PRICE_ALERT: market, PRICE_ALERT_LIMIT: market, PRICE_ALERT_NOT_FOUND: market,
   INVALID_WEEKLY_SUMMARY: null, RETURN_REPORT_NOT_FOUND: null, RISK_NOT_FOUND: null,
   RISK_ALREADY_RESOLVED: null, RISK_OPTION_NOT_FOUND: null, RISK_OPTION_UNAVAILABLE: null,
+  RISK_SCOUT_REQUIRED: { label: 'Розглянути рішення', route: '#/mapa' }, RISK_ALREADY_SCOUTED: null, PEST_BELOW_THRESHOLD: null,
   OPERATION_BLOCKED: null, STORAGE_CAPACITY_EXCEEDED: null, POULTRY_HOUSE_ALREADY_OWNED: null,
   POULTRY_HOUSE_REQUIRED: { label: 'До тварин', route: '#/mapa/hospodarstvo/tvaryny' },
   INVALID_ANIMAL_COUNT: null, ANIMALS_REQUIRED: { label: 'До тварин', route: '#/mapa/hospodarstvo/tvaryny' },

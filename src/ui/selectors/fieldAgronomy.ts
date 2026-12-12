@@ -57,7 +57,7 @@ export function selectFieldAgronomy(state: WorldStateV40, fieldId: string, field
     frostPct: Math.round(factors.frost * 100),
     expectedTons,
     yieldTPerHa: field.areaHa > 0 ? Number((expectedTons / field.areaHa).toFixed(3)) : 0,
-    factorsText: `Вода ${Math.round(factors.water * 100)} % · Живлення ${Math.round(factors.nutrients * 100)} % · Бур’яни ${Math.round(factors.weeds * 100)} % · Заморозки ${Math.round(factors.frost * 100)} %`,
+    factorsText: `Вода ${Math.round(factors.water * 100)} % · Живлення ${Math.round(factors.nutrients * 100)} % · Бур’яни ${Math.round(factors.weeds * 100)} % · Заморозки ${Math.round(factors.frost * 100)} %${(field.riskLossPct ?? 0) > 0 ? ` · Ризики −${field.riskLossPct!.toLocaleString('uk-UA')} %` : ''}`,
   };
 }
 

@@ -17,7 +17,7 @@ export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
 export type CropId = 'C-03' | 'C-08';
-export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01';
+export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01' | 'INSECT-01';
 export type OperationId = 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
 export type Executor = 'CONTRACTOR' | 'OWN';
 export type CostCategory = 'RENT' | 'SOIL' | 'SEED' | 'FERTILIZER' | 'HERBICIDE' | 'SERVICES' | 'FUEL';
@@ -55,7 +55,7 @@ export interface CycleReport {
   harvestedTons: number;
   soldTons: number;
   revenueUah: number;
-  factors: { water: number; nutrients: number; weeds: number; frost: number; late: number };
+  factors: { water: number; nutrients: number; weeds: number; frost: number; late: number; risks?: number };
 }
 export interface MarketState {
   dayIndex: number;
@@ -168,6 +168,8 @@ export interface Field {
 }
 
 export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
+  riskLossPct?: number;
+  pestScoutedAtMinute?: number | null;
   fieldId: string;
   soilAnalysisSkipped?: boolean;
   plannedCropId?: CropId | null;
@@ -181,7 +183,9 @@ export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
 }
 
 export interface FieldTaskV40 extends Omit<FieldTask, 'kind' | 'targetFieldId'> {
-  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY';
+  inputId?: 'INSECT-01';
+  riskTreatment?: 'FOLIAR';
+  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
   targetFieldId: string;
   executor: Executor;
   cropId?: CropId;
@@ -211,8 +215,8 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'SELECT_CROP'; payload: { fieldId: string; cropId: CropId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
@@ -341,6 +345,7 @@ export interface WorldState {
   legacyPriceTransition?: { startGameMinute: number } | null;
   market: MarketState;
   marketShocks?: { marketId: string; pct: number; untilMinute: number }[];
+  riskEvents?: RiskEvent[];
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;

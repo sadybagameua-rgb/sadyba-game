@@ -3,6 +3,8 @@
   "crops": [
     {
       "cropId": "C-03",
+      "foliarNkgPerHa": 10,
+      "foliarSource": "ASSUMPTION: умовне підживлення після граду, 10 кг N/га; потребує агрономічної перевірки",
       "referenceYieldTPerHa": 3.99,
       "yieldSource": "Держстат, підсумки 2025 станом на 22.01.2026: ячмінь 3,99 т/га — https://superagronom.com/news/22053-v-ukrayini-naybilshe-yachmenyu-v-2026-zibrali-na-odeschini-a-lider-z-urojaynosti--hmelnichchina (04.02.2026)",
       "kc": { "ini": 0.3, "mid": 1.15, "end": 0.25 },
@@ -21,6 +23,8 @@
     },
     {
       "cropId": "C-08",
+      "foliarNkgPerHa": 10,
+      "foliarSource": "ASSUMPTION: умовне підживлення після граду, 10 кг N/га; потребує агрономічної перевірки",
       "referenceYieldTPerHa": 2.43,
       "yieldSource": "Держстат, 2025: соя по Україні 24,3 ц/га — https://agrospravka.com.ua/yak-vyroshchuvaty-soyu-poltavska-2026/ (набір «Площі, валові збори та урожайність…», 24.07.2026)",
       "kc": { "ini": 0.4, "mid": 1.15, "end": 0.5 },

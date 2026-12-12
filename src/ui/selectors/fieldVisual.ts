@@ -12,9 +12,9 @@ export type MapBadge = 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
 export interface FieldVisualState {
   fieldId: string; oblastId: string; areaHa: number; phase: FieldPhaseClass;
   cropId: string | null; cropName: string | null; phaseIndex: number;
-  workKind: 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST' | 'SOIL_ANALYSIS' | null;
+  workKind: 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST' | 'SOIL_ANALYSIS' | 'PEST_SCOUT' | null;
   workedRatio: number;
-  alerts: { drought: boolean; weeds: boolean; frost: boolean; harvestReady: boolean; leaseExpiring: boolean; machineFault: boolean };
+  alerts: { drought: boolean; weeds: boolean; frost: boolean; harvestReady: boolean; leaseExpiring: boolean; machineFault: boolean; hail: boolean; pests: boolean };
   badge: MapBadge;
   title: string; status: string;
 }
@@ -44,6 +44,8 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
   else if (field.previousCropId) phase = 'STUBBLE';
   else phase = 'FALLOW';
   const alerts = {
+    hail: Boolean(state.riskEvents?.some((risk) => risk.targetId === fieldId && risk.kind === 'HAIL' && risk.resolvedOptionId === null)),
+    pests: Boolean(state.riskEvents?.some((risk) => risk.targetId === fieldId && risk.kind === 'PEST' && risk.resolvedOptionId === null)),
     machineFault: Boolean(task?.executor === 'OWN' && state.machines.some((machine) => machine.fault
       && (task.machineUnitIds?.includes(machine.unitId) || task.machineUnitId === machine.unitId))),
     drought: agronomy?.water.status === 'посуха',
@@ -57,10 +59,11 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
   const names: Record<NonNullable<FieldVisualState['workKind']>, string> = {
     TILL: 'Культивація', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
     SPRAY: 'Обприскування', HARVEST: 'Збирання', SOIL_ANALYSIS: 'Аналіз ґрунту',
+    PEST_SCOUT: 'Огляд шкідників',
   };
   const workedRatio = task ? taskDone(task) : 0;
   const crop = field.plannedCropId ?? field.cropId ?? 'C-03';
-  const problem = alerts.machineFault || alerts.drought || alerts.weeds || alerts.frost || alerts.leaseExpiring;
+  const problem = alerts.hail || alerts.pests || alerts.machineFault || alerts.drought || alerts.weeds || alerts.frost || alerts.leaseExpiring;
   const badge: MapBadge = problem ? 'PROBLEM' : alerts.harvestReady ? 'READY'
     : selectLoopStep(state, crop, fieldId, Boolean(field.plannedCropId), index).primary.enabled ? 'ACTION'
       : task ? 'WORKING' : null;

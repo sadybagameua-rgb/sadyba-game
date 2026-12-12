@@ -94,7 +94,7 @@ export type CropDefinition = (typeof cropCatalog)[number];
 
 const inputSchema = z.strictObject({
   id: z.string().min(1),
-  kind: z.enum(['seed', 'fertilizer', 'herbicide']),
+  kind: z.enum(['seed', 'fertilizer', 'herbicide', 'insecticide']),
   cropId: z.enum(['C-03', 'C-08']).optional(),
   name: z.string().min(1),
   unit: z.string().min(1),
@@ -115,6 +115,8 @@ const operationSchema = z.strictObject({
   assumption: z.boolean(),
 });
 const agronomySchema = z.strictObject({
+  foliarNkgPerHa: z.number().positive(),
+  foliarSource: z.string().min(1),
   cropId: z.enum(['C-03', 'C-08']),
   referenceYieldTPerHa: z.number().positive(),
   yieldSource: z.string().min(1),
@@ -146,11 +148,13 @@ export const riskSchema = z.discriminatedUnion('id', [
   }),
   z.strictObject({
     id: z.literal('PEST_BARLEY'), name: z.string().min(1), cropId: z.literal('C-03'), phaseStart: z.string().min(1),
+    scoutingMinutes: sourcedNumber(z.number().int().positive()), densityThresholdMultiplier: sourcedRange(z.number().nonnegative()),
     phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
     dailyChance: probability(), untreatedLossPct: percentage(),
   }),
   z.strictObject({
     id: z.literal('PEST_SOY'), name: z.string().min(1), cropId: z.literal('C-08'), phaseStart: z.string().min(1),
+    scoutingMinutes: sourcedNumber(z.number().int().positive()), densityThresholdMultiplier: sourcedRange(z.number().nonnegative()),
     phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
     heatMinC: sourcedNumber(z.number()), heatConsecutiveDays: sourcedNumber(z.number().int().positive()),
     dailyChance: probability(), untreatedLossPct: percentage(),
@@ -168,6 +172,7 @@ export const riskSchema = z.discriminatedUnion('id', [
   }),
   z.strictObject({
     id: z.literal('MARKET_NEWS'), intervalDays: days(), priceShockPct: percentage(), durationDays: days(),
+    topicSigns: z.strictObject({ value: z.array(z.union([z.literal(-1), z.literal(1)])).length(4), source: riskSource }),
     topics: z.array(z.string().min(1)).min(1),
   }),
 ]);

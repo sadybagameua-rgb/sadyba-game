@@ -28,6 +28,8 @@ export function selectMapObjectCard(state: WorldStateV40, fieldId: string): MapO
 
 function alertText(visual: FieldVisualState, agronomy: FieldAgronomyView | null): string[] {
   const alerts: string[] = [];
+  if (visual.alerts.hail) alerts.push('Град: потрібне рішення щодо пошкоджених посівів.');
+  if (visual.alerts.pests) alerts.push('Можливі шкідники: спочатку огляньте поле.');
   if (visual.alerts.machineFault) alerts.push('Поломка техніки: роботу призупинено до ремонту або передачі підряднику.');
   if (visual.alerts.drought) alerts.push('Посуха: нестача вологи знижує врожайність.');
   if (visual.alerts.weeds) alerts.push(agronomy?.weeds === 'вікно пропущено'

@@ -47,8 +47,8 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
     schemaVersion: 41,
     fields: updated.fields.map((field) => ({
       ...field,
-      riskLossPct: fields.get(field.fieldId)?.riskLossPct ?? 0,
-      pestScoutedAtMinute: fields.get(field.fieldId)?.pestScoutedAtMinute ?? null,
+      riskLossPct: field.riskLossPct ?? (field.cycle.no === fields.get(field.fieldId)?.cycle.no ? fields.get(field.fieldId)?.riskLossPct ?? 0 : 0),
+      pestScoutedAtMinute: field.pestScoutedAtMinute === undefined ? fields.get(field.fieldId)?.pestScoutedAtMinute ?? null : field.pestScoutedAtMinute,
     })),
     machines: updated.machines.map((machine) => ({
       ...machine, fault: machine.fault === undefined ? machines.get(machine.unitId)?.fault ?? null : machine.fault,
@@ -66,8 +66,9 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
 }
 
 export function projectV41ForExecution(state: WorldStateV41): WorldStateV40 {
-  return { ...projectV41ToV40(state), machines: structuredClone(state.machines), workers: structuredClone(state.workers),
-    marketShocks: structuredClone(state.marketShocks) };
+  return { ...projectV41ToV40(state), fields: structuredClone(state.fields),
+    machines: structuredClone(state.machines), workers: structuredClone(state.workers),
+    marketShocks: structuredClone(state.marketShocks), riskEvents: structuredClone(state.riskEvents) };
 }
 
 export function projectV41ToV39(state: WorldStateV41): WorldState {
@@ -76,6 +77,7 @@ export function projectV41ToV39(state: WorldStateV41): WorldState {
     machines: structuredClone(state.machines),
     workers: structuredClone(state.workers),
     marketShocks: structuredClone(state.marketShocks),
+    riskEvents: structuredClone(state.riskEvents),
   };
 }
 

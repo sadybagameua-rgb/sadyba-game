@@ -24,6 +24,7 @@ import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { bindHospodarstvoPanel } from './ui/panels/hospodarstvo/bindHospodarstvoPanel';
 import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
+import { mountRiskPanel } from './ui/panels/risk/lazyRisk';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
@@ -423,6 +424,22 @@ function syncClock(now: number): boolean {
     enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
     return false;
   }
+  if (result.state.gameMinute !== stateV41.gameMinute) {
+    const ids = new Set(stateV41.riskEvents.map((risk) => risk.eventId));
+    const fresh = result.state.riskEvents.filter((risk) => !ids.has(risk.eventId) && risk.resolvedOptionId === null);
+    for (const risk of fresh) {
+      const label = { HAIL: 'Град: потрібне рішення щодо посівів.', PEST: 'Можливі шкідники: огляньте поле.',
+        MACHINE_FAULT: 'Поломка техніки: оберіть спосіб продовжити роботу.', WORKER_ILL: 'Працівник захворів: потрібне рішення.',
+        MARKET_NEWS: 'Новина ринку: перегляньте графік ціни.' }[risk.kind];
+      enqueueToast({ kind: 'warning', text: label, autoDismissMs: 4000 });
+    }
+    if (fresh.length) void import('./ui/sound/sfx').then(({ playCue }) => playCue('alert'))
+      .catch((error: unknown) => console.warn('Не вдалося відтворити сигнал події:', error));
+    const oldLines = new Set(stateV41.eventLog);
+    for (const line of result.state.eventLog) {
+      if (!oldLines.has(line) && line.includes('Ціновий сигнал:')) enqueueToast({ kind: 'success', text: line, autoDismissMs: 4000 });
+    }
+  }
   stateV41 = result.state;
   stateV40 = projectV41ForExecution(stateV41);
   state = projectV41ToV39(stateV41);
@@ -516,6 +533,10 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       if (worker) {
         focusAfterRenderKey = `hire-${worker.specialtyId}`;
         window.location.hash = '#/pratsivnyky/naimannia';
+      }
+      if (command.commandType === 'RESOLVE_RISK' && ['sell', 'alert'].includes(command.payload.optionId)) {
+        const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
+        if (risk?.kind === 'MARKET_NEWS') window.location.hash = `#/bazar?item=${risk.targetId}`;
       }
     }
     const commandNotice = result.events.at(-1);
@@ -611,6 +632,7 @@ function render(): void {
   };
   const loopStateV40 = stateV40;
   const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    && !stateV41.riskEvents.some((risk) => risk.resolvedOptionId === null)
     && (panelController.current === null || panelController.current === 'adviser')
     ? selectAdviserTip(
       loopStateV40,
@@ -719,6 +741,9 @@ function render(): void {
   }
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
+  mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render,
+    visible: activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+      && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
   if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });

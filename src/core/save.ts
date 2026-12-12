@@ -589,11 +589,11 @@ const riskCommandSchema = z.discriminatedUnion('commandType', [
   ...(['RENT_PARCEL', 'BUY_PARCEL'] as const).map((commandType) =>
     z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ parcelId: z.string().min(1) }) })),
   z.strictObject({ ...commandHeader, commandType: z.literal('SELECT_CROP'), payload: z.strictObject({ ...fieldPayload, cropId: cropIdSchema }) }),
-  z.strictObject({ ...commandHeader, commandType: z.literal('BUY_INPUT'), payload: z.strictObject({ inputId: z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01']), quantity: z.number().positive() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('BUY_INPUT'), payload: z.strictObject({ inputId: z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01', 'INSECT-01']), quantity: z.number().positive() }) }),
   ...(['TILL_FIELD', 'SPRAY_FIELD', 'HARVEST_FIELD'] as const).map((commandType) =>
-    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema }) })),
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional() }) })),
   ...(['FERTILIZE_FIELD', 'SOW_CROP'] as const).map((commandType) =>
-    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema }) })),
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema, riskTreatment: z.literal('FOLIAR').optional() }) })),
   z.strictObject({ ...commandHeader, commandType: z.literal('SELL_BATCH'), payload: z.strictObject({ batchId: z.string().min(1), quantityTons: z.number().positive() }) }),
   z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_SET'), payload: z.strictObject({ enabled: z.boolean(), resetSeen: z.boolean().optional() }) }),
   z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_TIP_SEEN'), payload: z.strictObject({ tipId: z.string().min(1) }) }),
