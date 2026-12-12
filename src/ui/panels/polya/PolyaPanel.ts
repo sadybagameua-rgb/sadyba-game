@@ -266,12 +266,9 @@ export function renderPolyaPanel(
   const activeTab = getActiveTab(hash);
   const tabPanelId = 'polya-tabpanel';
   const chips = [
-    fieldChoiceLabel(selectedField, options.stateV40),
-    `${formatArea(selectedField.areaHa)} га`,
     STAGE_LABELS[selectedField.stage],
     selectedField.crop?.name ?? '—',
-    selectedField.leased ? 'Орендовано' : 'Не орендовано',
-  ].map((value, index) => renderBadge(escapeHtml(value), `polya-summary-chip${index === 4 ? ' is-lease' : ''}`)).join('');
+  ].map((value) => renderBadge(escapeHtml(value), 'polya-summary-chip')).join('');
   const tabs = renderSegmented({
     label: 'Розділи панелі «Поля»',
     dataAttr: 'data-hash',

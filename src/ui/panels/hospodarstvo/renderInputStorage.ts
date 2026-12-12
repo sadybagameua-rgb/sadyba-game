@@ -13,7 +13,7 @@ export function renderInputStorage(view: InputStorageView): string {
     ${renderButton({ className: 'storage-input-buy', attributes: ` data-buy-input="${line.inputId}" data-quantity="${line.buyQuantity}"${line.enabled ? '' : ' disabled'}`, content: line.buyQuantity ? `Докупити ${line.buyQuantity} ${line.unit} · ${money(line.costUah)} ₴` : 'Запасу достатньо' })}
   `, 'storage-input')).join('');
   return `<section class="storage-inputs" aria-label="Насіння, добрива, засоби захисту">
-    <h2>Насіння, добрива, засоби захисту</h2>${rows}
+    <h2>Матеріали за планом</h2>${rows}
     ${renderButton({ className: 'storage-input-buy-all', attributes: ` data-buy-all-inputs${view.canBuyAll ? '' : ' disabled'}`, content: `Купити все за планом · ${money(view.totalCostUah)} ₴` })}
     ${view.ownFuelHint ? `<p>${escapeHtml(view.ownFuelHint)}</p>` : ''}
   </section>`;

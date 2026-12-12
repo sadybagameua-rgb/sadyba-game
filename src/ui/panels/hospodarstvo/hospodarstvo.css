@@ -14,6 +14,12 @@
 .sadyba-crop-picker { display: grid; gap: var(--space-xxs); }
 .sadyba-crop-picker select { min-height: 44px; }
 .sadyba-overview, .sadyba-storage, .sadyba-processing, .sadyba-development { display: grid; gap: var(--space-l); }
+.storage-inputs { display: grid; gap: var(--space-3); min-width: 0; }
+.storage-inputs h2 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.storage-input { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--glass-border); border-radius: var(--radius-m); }
+.storage-input > div { display: grid; gap: var(--space-1); min-width: 0; }
+.storage-input small { font-size: var(--fs-small); color: var(--text-dim); }
+.storage-input .ui-button, .storage-inputs > .ui-button { width: 100%; min-height: 44px; }
 .sadyba-overview section, .sadyba-storage section, .sadyba-processing section, .sadyba-development article, .sadyba-animals { display: grid; gap: var(--space-s); }
 .sadyba-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
 .sadyba-task { display: grid; gap: var(--space-s); padding: var(--space-s); border-radius: var(--radius); background: var(--color-accent-subtle-bg); }

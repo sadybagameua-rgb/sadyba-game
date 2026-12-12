@@ -50,7 +50,7 @@ export function selectMapLayers(model: MapStateModel, lod: MapLod): MapLayerSele
     oblastChips: lod === 'COUNTRY' ? model.oblasts : [],
     fields,
     contourFields: fields.slice(0, maxContours),
-    showCatalogParcels: lod !== 'COUNTRY',
+    showCatalogParcels: lod === 'FARM',
     maxContours,
   };
 }

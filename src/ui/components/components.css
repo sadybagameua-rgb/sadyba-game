@@ -48,4 +48,6 @@
 .segmented { overflow-x: auto; flex-wrap: nowrap; }
 .segmented-item { flex-shrink: 0; }
 .sheet-header h2 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.panel-sheet .sheet-handle { display: none; }
+.panel-sheet .sheet-header { padding-left: var(--space-3); }
 .sheet-footer { position: sticky; bottom: 0; flex: 0 0 auto; padding: var(--space-3); background: var(--glass-sheet); }

@@ -35,9 +35,10 @@ describe('модель мапи', () => {
       oblastChips: [{ oblastId: 'UA-32', fieldCount: 1 }], fields: [], showCatalogParcels: false, maxContours: 0,
     });
     expect(selectMapLayers(model, 'OBLAST')).toMatchObject({
-      oblastChips: [], fields: [{ fieldId: field.fieldId }], showCatalogParcels: true, maxContours: 0,
+      oblastChips: [], fields: [{ fieldId: field.fieldId }], showCatalogParcels: false, maxContours: 0,
     });
     expect(selectMapLayers(model, 'FARM').maxContours).toBe(200);
+    expect(selectMapLayers(model, 'FARM').showCatalogParcels).toBe(true);
     expect(selectMapLayers(model, 'FARM').contourFields).toHaveLength(1);
   });
 

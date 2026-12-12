@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countUnread, enqueueUniqueToast, nextToasts, type ToastEntry } from './toasts';
+import { countImportantUnread, countUnread, enqueueUniqueToast, nextToasts, type ToastEntry } from './toasts';
 
 describe('черга сповіщень', () => {
   it('прибирає прострочені тости та залишає не більше двох', () => {
@@ -20,6 +20,14 @@ describe('черга сповіщень', () => {
     expect(enqueueUniqueToast([], recent, toast)).toHaveLength(1);
     expect(enqueueUniqueToast([], recent, { ...toast, id: 'b', createdAt: 3099 })).toHaveLength(0);
     expect(enqueueUniqueToast([], recent, { ...toast, id: 'c', createdAt: 3100 })).toHaveLength(1);
+  });
+
+  it('рахує лише важливі непрочитані події для бейджа «Ще»', () => {
+    expect(countImportantUnread([
+      { date: '', time: '', text: 'Аналіз ґрунту розпочато.' },
+      { date: '', time: '', text: 'Оренда поля завершилась. Продовжте, щоб сіяти далі.' },
+      { date: '', time: '', text: 'Соя страждає від посухи.' },
+    ], null)).toBe(2);
   });
 
   it('рахує лише події новіші за хвилину останнього перегляду', () => {

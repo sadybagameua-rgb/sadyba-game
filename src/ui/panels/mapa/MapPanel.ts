@@ -347,7 +347,8 @@ function markerPath(markers: readonly MapFieldMarker[], radiusFor: (tier: string
 }
 
 function renderMarkerLayers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): string {
-  const markers = mapMarkers(state, startOblastId, selectedOblastId);
+  const markers = selectMapLod(view.zoom, selectedOblastId) === 'FARM'
+    ? mapMarkers(state, startOblastId, selectedOblastId) : [];
   const radius = (): number => 1;
   const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const paths = tiers.map((tier) =>
@@ -501,7 +502,7 @@ function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
     return Number.parseFloat(getComputedStyle(svg).getPropertyValue(token));
   };
   const sizes = new Map(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((tier) => [tier, radiusPixels(tier) / pxPerUnit]));
-  const markers = selectMapLod(view.zoom, displayedOblastId) === 'COUNTRY' ? []
+  const markers = selectMapLod(view.zoom, displayedOblastId) !== 'FARM' ? []
     : mapMarkers(state, startId, displayedOblastId, {
       box: viewBoxOf(view), padding: Math.max(...sizes.values()) * 1.5,
     });
