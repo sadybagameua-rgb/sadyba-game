@@ -40,9 +40,22 @@
 .region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-legend p { margin: var(--space-xxs) 0; }
+.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--map-target-size) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); }
+.region-minimap { display: grid; width: var(--region-minimap-width); gap: var(--space-xxs); }
+.region-minimap button { width: 100%; }
+.region-minimap svg { width: var(--region-minimap-width); height: var(--region-minimap-height); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); touch-action: none; cursor: crosshair; }
+.region-minimap svg[hidden] { display: none; }
+.region-minimap-outline { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-minimap circle { fill: var(--color-map-field-free); }
+.region-minimap circle[data-plot-status="MINE_OWNED"], .region-minimap circle[data-plot-status="MINE_RENTED"] { fill: var(--gold); }
+.region-minimap circle[data-plot-status="AVAILABLE_NO_FUNDS"] { fill: var(--text-dim); }
+.region-minimap-viewport { fill: var(--transparent); stroke: var(--gold); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; pointer-events: none; }
+.region-scale { display: grid; gap: var(--space-xxs); color: var(--text); font-size: var(--fs-caption); }
+.region-scale i { display: block; height: var(--space-1); border: solid var(--text); border-width: 0 var(--map-border-width) var(--map-focus-width); }
 .region-details-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .region-details-host > * { pointer-events: auto; }
 @media (min-width: 1024px) and (min-height: 501px) {
   .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+  .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
 }

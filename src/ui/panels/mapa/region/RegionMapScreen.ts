@@ -8,7 +8,7 @@ import { regionViewMemory } from '../../../mapViewMemory';
 import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
 import { layoutPlotLabels } from '../../../selectors/plotLabels';
-import { clampView, fitBounds, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt,
+import { clampView, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
 import type { mountMapPanel } from '../CountryMapScreen';
@@ -96,6 +96,17 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
         <p>Доступна — можна орендувати або купити.</p><p>Бракує коштів — ділянка доступна після накопичення.</p>
       </div>
     </div>
+    <div class="region-minimap-bar" data-ui-chrome>
+      <div class="region-minimap">
+        <button type="button" class="mapa-control" data-minimap-toggle aria-expanded="true">Уся область</button>
+        <svg data-region-minimap role="img" aria-label="Мінікарта області" viewBox="0 0 ${world.width} ${world.height}" preserveAspectRatio="none">
+          <path class="region-minimap-outline" d="${projection.path}" fill-rule="evenodd"/>
+          <g data-minimap-plots></g>
+          <rect class="region-minimap-viewport" data-minimap-viewport/>
+        </svg>
+      </div>
+      <div class="region-scale" aria-label="Масштаб карти"><span data-scale-label></span><i data-scale-bar></i></div>
+    </div>
     <div class="region-details-host" data-region-details></div>
   </section>`;
   const svg = panel.querySelector<SVGSVGElement>('.region-map');
@@ -103,7 +114,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const details = panel.querySelector<HTMLElement>('[data-region-details]');
   const plotsHost = panel.querySelector<SVGGElement>('[data-region-plots]');
   const plotsList = panel.querySelector<HTMLElement>('[data-region-plot-list]');
-  if (!screen || !svg || !details || !plotsHost || !plotsList) throw new Error('REGION_MAP_MISSING');
+  const minimap = panel.querySelector<SVGSVGElement>('[data-region-minimap]');
+  const minimapPlots = panel.querySelector<SVGGElement>('[data-minimap-plots]');
+  const minimapViewport = panel.querySelector<SVGRectElement>('[data-minimap-viewport]');
+  const scaleLabel = panel.querySelector<HTMLElement>('[data-scale-label]');
+  const scaleLine = panel.querySelector<HTMLElement>('[data-scale-bar]');
+  if (!screen || !svg || !details || !plotsHost || !plotsList || !minimap || !minimapPlots || !minimapViewport || !scaleLabel || !scaleLine) {
+    throw new Error('REGION_MAP_MISSING');
+  }
   const plotBounds = (plot: (typeof regionPlots.plots)[number]): MapRect => {
     const [x, y] = projection.project(plot.anchor);
     const xs = plot.shape.map(([px]) => x + px);
@@ -130,11 +148,13 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   view = stored ? clampView(stored, world)
     : fitBounds((initialPlots.length ? initialPlots : regionPlots.plots).map(plotBounds), undefined, undefined, world);
   let updatePlotOverlays = (): void => {};
+  let updateMinimap = (): void => {};
   const updateView = (): void => {
     view = clampView(view, world);
     const box = viewBoxOf(view, world);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     updatePlotOverlays();
+    updateMinimap();
     regionViewMemory.set(region.id, view);
   };
   const closeDetails = (): void => {
@@ -151,10 +171,29 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const labelHeight = token('--region-label-height');
   const labelGap = token('--region-label-gap');
   const pinRadius = token('--region-pin-radius');
+  updateMinimap = (): void => {
+    const rect = viewportRect(view, world);
+    minimapViewport.setAttribute('x', String(rect.left));
+    minimapViewport.setAttribute('y', String(rect.top));
+    minimapViewport.setAttribute('width', String(rect.width));
+    minimapViewport.setAttribute('height', String(rect.height));
+    const scale = pixelsPerUnit();
+    if (scale > 0) {
+      const bar = scaleBar(projection.metersPerUnit, scale, token('--region-scale-max-width'));
+      scaleLabel.textContent = bar.label;
+      scaleLine.style.width = `${bar.px}px`;
+    }
+  };
   const renderPlots = (): void => {
     plotsHost.innerHTML = renderRegionPlots(regionPlots.plots, projection.project, { labelWidth, labelHeight, labelGap, pinRadius });
     plotsList.innerHTML = orderedPlots().map((plot) =>
       `<li><button type="button" data-open-region-plot="${escapeHtml(plot.parcelId)}">${escapeHtml(plot.name)} · ${formatHa(plot.areaHa)}</button></li>`).join('');
+    const minimapWidth = token('--region-minimap-width');
+    const radius = token('--region-minimap-point-size') / 2 * world.width / minimapWidth;
+    minimapPlots.innerHTML = regionPlots.plots.map((plot) => {
+      const [x, y] = projection.project(plot.anchor);
+      return `<circle data-plot-status="${plot.status}" cx="${x}" cy="${y}" r="${radius}"/>`;
+    }).join('');
   };
   updatePlotOverlays = (): void => {
     const scale = pixelsPerUnit();
@@ -224,6 +263,13 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
     if (event.target.closest('[data-region-back]')) window.location.hash = mapRouteHash({ level: 'COUNTRY' });
     else if (event.target.closest('[data-region-about]')) openDetails();
+    else if (event.target.closest('[data-minimap-toggle]')) {
+      const button = screen.querySelector<HTMLButtonElement>('[data-minimap-toggle]');
+      if (button) {
+        const collapsed = minimap.toggleAttribute('hidden');
+        button.setAttribute('aria-expanded', String(!collapsed));
+      }
+    }
     else if (event.target.closest('[data-open-region-plot]')) {
       const parcelId = event.target.closest<HTMLElement>('[data-open-region-plot]')?.dataset.openRegionPlot;
       if (parcelId) window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
@@ -342,6 +388,27 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     event.preventDefault();
     updateView();
   });
+  let minimapPointer: number | null = null;
+  const moveMinimap = (event: PointerEvent): void => {
+    const target = minimapToWorld({ x: event.clientX, y: event.clientY }, minimap.getBoundingClientRect(), world);
+    view = clampView({ ...view, cx: target.x, cy: target.y }, world);
+    updateView();
+  };
+  minimap.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    minimapPointer = event.pointerId;
+    minimap.setPointerCapture(event.pointerId);
+    moveMinimap(event);
+  });
+  minimap.addEventListener('pointermove', (event) => {
+    if (minimapPointer === event.pointerId) moveMinimap(event);
+  });
+  const stopMinimap = (event: PointerEvent): void => {
+    if (minimapPointer === event.pointerId) minimapPointer = null;
+  };
+  minimap.addEventListener('pointerup', stopMinimap);
+  minimap.addEventListener('pointercancel', stopMinimap);
   if (typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(() => {
       if (!svg.isConnected) observer.disconnect();

@@ -63,6 +63,10 @@
   --region-label-height: 38px;
   --region-label-gap: 4px;
   --region-pin-radius: 22px;
+  --region-minimap-width: 160px;
+  --region-minimap-height: 100px;
+  --region-minimap-point-size: 4px;
+  --region-scale-max-width: 100px;
   --map-details-min-height: 184px;
   --map-field-marker-small: 4px;
   --map-field-marker-medium: 6px;
@@ -142,6 +146,9 @@
     --fs-button: 13px;
     --fs-title: 15px;
     --fs-h1: 17px;
+    --region-minimap-width: 112px;
+    --region-minimap-height: 72px;
+    --region-scale-max-width: 72px;
   }
 }
 
