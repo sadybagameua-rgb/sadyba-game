@@ -752,21 +752,23 @@ export function mountMapPanel(panel: HTMLElement, {
     const bounds = panel.getBoundingClientRect();
     const visible = visibleMapPixels(svg, panel);
     const step = document.querySelector<HTMLElement>('[data-map-next-step]')?.getBoundingClientRect();
+    const toasts = [...document.querySelectorAll<HTMLElement>('.toast')].map((toast) => toast.getBoundingClientRect());
+    const top = Math.max(visible.top, ...toasts.map((toast) => toast.bottom + 8));
     const bottom = Math.min(visible.top + visible.height, step ? step.top - 12 : Infinity);
-    const availableHeight = Math.max(0, bottom - visible.top - 24);
+    const availableHeight = Math.max(0, bottom - top - 24);
     const width = card.getBoundingClientRect().width || Math.min(320, window.innerWidth * 0.44);
     card.style.maxWidth = `${Math.max(0, visible.width - 24)}px`;
     card.style.maxHeight = `${availableHeight}px`;
     card.style.bottom = 'auto';
     const height = card.getBoundingClientRect().height;
     const minLeft = visible.left - bounds.left + 12;
-    const minTop = visible.top - bounds.top + 12;
+    const minTop = top - bounds.top + 12;
     const maxLeft = visible.left - bounds.left + visible.width - width - 12;
     const maxTop = bottom - bounds.top - height - 12;
     const left = Math.max(minLeft, Math.min(maxLeft, screen.x - bounds.left + 18));
-    const top = Math.max(minTop, Math.min(maxTop, screen.y - bounds.top + 16));
+    const cardTop = Math.max(minTop, Math.min(maxTop, screen.y - bounds.top + 16));
     card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    card.style.top = `${cardTop}px`;
   };
   const renderObjectCard = (): void => {
     if (!mapObjectFieldId) {

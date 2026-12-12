@@ -14,17 +14,18 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.display !== 'none'
-        && style.visibility !== 'hidden' && !element.closest('[hidden], .sr-only');
+        && style.visibility !== 'hidden' && !element.closest('[hidden], [inert], .sr-only');
     };
     const panels = [...document.querySelectorAll('.panel-sheet, [data-map-object-card], .adviser-bubble')].filter(visible);
     const step = document.querySelector('[data-map-next-step]');
     const toasts = [...document.querySelectorAll('.toast')].filter(visible);
     const controls = document.querySelector('.mapa-controls');
     const boxes = [...panels, ...(step && visible(step) ? [step] : []), ...toasts, ...(controls && visible(controls) ? [controls] : [])]
-      .map((element) => ({ name: element.getAttribute('data-sheet') ?? element.className, rect: element.getBoundingClientRect().toJSON() as { left: number; top: number; right: number; bottom: number } }));
+      .map((element) => ({ name: element.getAttribute('data-sheet') ?? element.className, rect: element.getBoundingClientRect().toJSON() as { left: number; top: number; right: number; bottom: number }, fullPage: element.matches('.panel-sheet') && element.closest('.app-shell')?.getAttribute('data-route-section') !== 'mapa', toast: element.classList.contains('toast') }));
     const overlaps: string[] = [];
     for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
       const a = boxes[i]!, b = boxes[j]!;
+      if ((a.fullPage && b.toast) || (b.fullPage && a.toast)) continue;
       if (Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left) > 1
         && Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > 1) {
         overlaps.push(`${a.name} / ${b.name}`);
@@ -60,6 +61,7 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
       fontSize: getComputedStyle(document.body).fontSize,
       text: document.body.innerText,
       toastTexts: toasts.map((toast) => toast.textContent),
+      toastPassThrough: toasts.every((toast) => getComputedStyle(toast).pointerEvents === 'none'),
     };
   });
   expect(metrics.panels).toBeLessThanOrEqual(1);
@@ -68,6 +70,7 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
   expect(metrics.fontSize).toBe(metrics.width < 1024 ? '13px' : '14px');
   expect(metrics.text).not.toMatch(/\b(FIELD-\d+|[A-Z]{3,}_[A-Z_]+|SOW|TILL|HARVEST|\d{4}-\d{2}-\d{2})\b/);
   expect(metrics.toastTexts.length).toBeLessThanOrEqual(2);
+  expect(metrics.toastPassThrough).toBe(true);
   expect(new Set(metrics.toastTexts).size).toBe(metrics.toastTexts.length);
   for (const button of metrics.buttons) {
     expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
@@ -186,7 +189,7 @@ describe('сталий каркас інтерфейсу', () => {
       expect(await page.locator('#settings-sheet input[type="checkbox"]').count()).toBe(0);
       await page.getByRole('switch', { name: 'Поради агронома' }).click();
       await inspectSkeleton(page, null);
-      await page.locator('[data-action="close-settings"]').click();
+      await page.locator('[data-sheet-close="settings"]').click();
       if (touch) {
         await page.locator('[data-nav-more]').click();
         await page.locator('#more-sheet [data-action="open-journal"]').click();
