@@ -43,7 +43,9 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
         const rows = new Set([...range.getClientRects()].filter((part) => part.width > 0).map((part) => Math.round(part.top)));
         wraps ||= rows.size > 1;
       }
-      return { label: button.getAttribute('aria-label') ?? button.textContent, width: rect.width, height: rect.height, wraps };
+      return { label: button.getAttribute('aria-label') ?? button.textContent, width: rect.width, height: rect.height,
+        wraps, todoAction: Boolean(button.closest('.todo-actions')),
+        clipped: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1 };
     });
     let mapHits = 0, samples = 0;
     for (let y = 10; y < innerHeight; y += 20) for (let x = 10; x < innerWidth; x += 20) {
@@ -75,7 +77,8 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
   for (const button of metrics.buttons) {
     expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
     expect(button.height, button.label ?? '').toBeGreaterThanOrEqual(44);
-    expect(button.wraps, button.label ?? '').toBe(false);
+    if (button.todoAction) expect(button.clipped, button.label ?? '').toBe(false);
+    else expect(button.wraps, button.label ?? '').toBe(false);
   }
   for (const { rect, name } of metrics.boxes) {
     expect(rect.left, String(name)).toBeGreaterThanOrEqual(0);
@@ -126,6 +129,7 @@ describe('сталий каркас інтерфейсу', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     try {
+      await page.clock.install();
       await page.goto(url);
       await page.locator('[data-start-screen]').waitFor();
       await inspectSkeleton(page, null);
@@ -157,9 +161,11 @@ describe('сталий каркас інтерфейсу', () => {
       await inspectSkeleton(page, mapMinimum);
       await page.locator('[data-map-object-close]').click();
       await dismissAdviser(page);
-      await page.locator('[data-loop-skip-soil]').click();
-      await page.locator('[data-crop-choice]').selectOption('C-08');
-      await page.locator('[data-loop-step="INPUTS"]').waitFor();
+      await page.locator('[data-todo-action="field:FIELD-01"]').click();
+      await page.clock.fastForward(30 * 60_000);
+      await page.locator('[data-todo-crop][data-todo-field="FIELD-01"]').waitFor();
+      await page.locator('[data-todo-crop][data-todo-field="FIELD-01"]').selectOption('C-08');
+      await expect.poll(() => page.locator('[data-loop-step="field:FIELD-01"]').innerText()).toContain('Підготуйте насіння');
       await inspectSkeleton(page, mapMinimum);
       await page.locator('[data-map-control="yard"]').click();
       await page.locator('#hospodarstvo-sheet').waitFor();

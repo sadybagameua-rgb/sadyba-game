@@ -18,7 +18,8 @@ describe('що робити, поки росте: мапа, ризики, зві
       await loadFixture(page, workingFixture());
       expect(await page.locator('.sadyba-next-step').innerText()).not.toContain('Чекаємо росту');
       await revealTodo(page, 'goal:second-field');
-      expect(await page.locator('[data-todo-action="goal:second-field"]').first().locator('..').innerText()).toContain('Друге поле: соя');
+      expect(await page.locator('[data-todo-action="goal:second-field"]').first()
+        .evaluate((button) => button.closest('.todo-row, .sadyba-next-step')?.textContent)).toContain('Друге поле: соя');
       await page.locator('[data-todo-action="goal:second-field"]').first().click();
       await expect.poll(() => readStageSave(page).then((state) => state.fields.length)).toBe(2);
       await goMap(page);

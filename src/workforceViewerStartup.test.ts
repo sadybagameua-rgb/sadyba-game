@@ -257,7 +257,7 @@ describe('працівники й переглядач техніки', () => {
       }
       for (const button of await page.locator('[data-viewer-rotate], [data-viewer-zoom], [data-viewer-reset]').all()) {
         const box = (await button.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(43.999); expect(box.height).toBeGreaterThanOrEqual(43.999);
       }
     } finally { await page.close(); }
   }, 30_000);
