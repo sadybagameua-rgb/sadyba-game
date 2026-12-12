@@ -531,7 +531,7 @@ describe('інтерактивна мапа', () => {
       await fields.locator('[data-parcel-confirm]').dblclick();
       await expect.poll(async () => (await savedState(page))?.catalog.parcels[firstT1.id]?.mode).toBe('rented');
       await expect.poll(async () => (await savedState(page))?.balance.UAH).toBe(initial.balance.UAH - rentCost);
-      expect((await savedState(page))?.ledger.filter((entry) => entry.description.includes(firstT1.id))).toHaveLength(1);
+      expect((await savedState(page))?.ledger.filter((entry) => entry.targetFieldId === firstT1.id)).toHaveLength(1);
       await expect.poll(() => fields.locator(`[data-field-pick="${firstT1.id}"]`).innerText()).toContain('В оренді');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await page.locator('.mapa-control, .mapa-name-item, .mapa-field-item').evaluateAll((buttons) =>
