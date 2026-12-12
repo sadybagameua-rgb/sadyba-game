@@ -11,6 +11,7 @@ export function renderAdviserBubble(tip: AdviserTip | null): string {
   return `<aside class="adviser-bubble" role="status" aria-live="polite">
     <span class="adviser-portrait" aria-hidden="true">${icon('sprout', 24)}</span>
     <div class="adviser-copy"><strong>Степан Іванович</strong><p>${escapeHtml(tip.text)}</p>
+      <details class="adviser-explanation"><summary class="ui-button ui-button--secondary">Чому?</summary><p>Чому: ${escapeHtml(tip.why)}</p><p>Без цього: ${escapeHtml(tip.ifNot)}</p></details>
       <div class="adviser-actions">${action}${renderButton({ className: 'adviser-seen', attributes: ` data-adviser-seen="${escapeHtml(tip.id)}" aria-label="Зрозумів"`, content: `<span class="adviser-button-icon">${icon('checks', 20)}</span><span class="adviser-button-label">Зрозумів</span>` })}
       ${renderButton({ className: 'adviser-off', attributes: ' data-adviser-off aria-label="Вимкнути поради"', content: `<span class="adviser-button-icon">${icon('close', 20)}</span><span class="adviser-button-label">Вимкнути поради</span>` })}</div>
     </div>

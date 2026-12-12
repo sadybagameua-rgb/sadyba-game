@@ -17,7 +17,7 @@ export type ResourceId = 'SKU-55' | 'SKU-59' | 'SKU-60' | 'SKU-64';
 export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
 export type CropId = 'C-03' | 'C-08';
-export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01';
+export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01' | 'INSECT-01';
 export type OperationId = 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
 export type Executor = 'CONTRACTOR' | 'OWN';
 export type CostCategory = 'RENT' | 'SOIL' | 'SEED' | 'FERTILIZER' | 'HERBICIDE' | 'SERVICES' | 'FUEL';
@@ -55,7 +55,7 @@ export interface CycleReport {
   harvestedTons: number;
   soldTons: number;
   revenueUah: number;
-  factors: { water: number; nutrients: number; weeds: number; frost: number; late: number };
+  factors: { water: number; nutrients: number; weeds: number; frost: number; late: number; risks?: number };
 }
 export interface MarketState {
   dayIndex: number;
@@ -125,6 +125,9 @@ export interface LedgerEntry {
   currency: Currency;
   amount: number;
   description: string;
+  targetFieldId?: string;
+  marketId?: MarketId;
+  quantityTons?: number;
 }
 
 export interface FuelMovement {
@@ -165,6 +168,8 @@ export interface Field {
 }
 
 export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
+  riskLossPct?: number;
+  pestScoutedAtMinute?: number | null;
   fieldId: string;
   soilAnalysisSkipped?: boolean;
   plannedCropId?: CropId | null;
@@ -178,7 +183,9 @@ export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
 }
 
 export interface FieldTaskV40 extends Omit<FieldTask, 'kind' | 'targetFieldId'> {
-  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY';
+  inputId?: 'INSECT-01';
+  riskTreatment?: 'FOLIAR';
+  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
   targetFieldId: string;
   executor: Executor;
   cropId?: CropId;
@@ -208,13 +215,63 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'SELECT_CROP'; payload: { fieldId: string; cropId: CropId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ADVISER_SET'; payload: { enabled: boolean; resetSeen?: boolean }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ADVISER_TIP_SEEN'; payload: { tipId: string }; issuedAtGameMinute: number };
+
+export type RiskKind = 'HAIL' | 'PEST' | 'MACHINE_FAULT' | 'WORKER_ILL' | 'MARKET_NEWS';
+export interface RiskOption {
+  id: string;
+  label: string;
+  costUah: number;
+  commands?: CommandV40[];
+}
+export interface RiskEvent {
+  eventId: string;
+  kind: RiskKind;
+  createdAtMinute: number;
+  deadlineMinute: number | null;
+  targetId: string | null;
+  severityPct: number;
+  options: RiskOption[];
+  defaultOptionId: string;
+  resolvedOptionId: string | null;
+  resolvedAtMinute: number | null;
+}
+export interface MachineFault {
+  sinceMinute: number;
+  repairDays: number;
+  repairCostUah: number;
+  taskId: string | null;
+  repairStartedAtMinute?: number;
+}
+export interface PriceAlert {
+  marketId: string;
+  targetUahPerTon: number;
+  direction: 'ABOVE' | 'BELOW';
+  createdAtMinute: number;
+}
+export interface WorldStateV41 extends Omit<WorldStateV40, 'schemaVersion' | 'fields' | 'machines' | 'workers'> {
+  schemaVersion: 41;
+  fields: (FieldV40 & { riskLossPct: number; pestScoutedAtMinute: number | null })[];
+  machines: (OwnedMachine & { fault: MachineFault | null })[];
+  workers: (Worker & { sickUntilMinute: number | null })[];
+  riskEvents: RiskEvent[];
+  priceAlerts: PriceAlert[];
+  marketShocks: { marketId: string; pct: number; untilMinute: number }[];
+  weeklySummary: { lastWeekIndex: number };
+  pendingReturnReport: { fromMinute: number; toMinute: number } | null;
+}
+export type CommandV41 = CommandV40
+  | { commandKey: string; commandType: 'RESOLVE_RISK'; payload: { eventId: string; optionId: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SET_PRICE_ALERT'; payload: { marketId: MarketId; targetUahPerTon: number; direction: 'ABOVE' | 'BELOW' }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'CLEAR_PRICE_ALERT'; payload: { marketId: MarketId }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'WEEKLY_SUMMARY_SEEN'; payload: { weekIndex: number }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'RETURN_REPORT_SEEN'; payload: Record<string, never>; issuedAtGameMinute: number };
 
 export interface OwnedMachine {
   unitId: string;
@@ -222,6 +279,7 @@ export interface OwnedMachine {
   conditionPct: number;
   engineHours: number;
   hoursSinceTo250: number;
+  fault?: MachineFault | null;
 }
 
 export interface WorkerTraining {
@@ -248,6 +306,10 @@ export interface Worker {
   raise: WorkerRaiseRequest | null;
   notice: WorkerNotice | null;
   nextRaiseMinute: number;
+  sickUntilMinute?: number | null;
+  sickStartedAtMinute?: number | null;
+  sickSalaryDeductionUah?: number;
+  sickPayPendingUah?: number;
 }
 
 export interface HerdBatch {
@@ -282,6 +344,8 @@ export interface WorldState {
   gameMinute: number;
   legacyPriceTransition?: { startGameMinute: number } | null;
   market: MarketState;
+  marketShocks?: { marketId: string; pct: number; untilMinute: number }[];
+  riskEvents?: RiskEvent[];
   calendarDate: string;
   isPaused: boolean;
   timeScale: TimeScale;

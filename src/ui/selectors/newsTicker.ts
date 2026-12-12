@@ -1,5 +1,5 @@
 import type { WorldState } from '../../core/types';
-import { formatGameDate } from '../format';
+import { humanizeLogLine } from './labels';
 
 export interface NewsTickerItem {
   date: string;
@@ -12,6 +12,7 @@ const DATE_PREFIX_PATTERN = /^\d{4}-\d{2}-\d{2}\s/;
 const UI_CONFIRMATION = /^(?:Пораду агронома закрито\.|Обрано культуру: .+\.)$/;
 const TASK_LABELS: Record<string, string> = {
   SOIL_ANALYSIS: 'Аналіз ґрунту',
+  PEST_SCOUT: 'Огляд шкідників',
   SOWING: 'Посів',
   HARVEST: 'Збирання',
   TILL: 'Культивація',
@@ -20,25 +21,17 @@ const TASK_LABELS: Record<string, string> = {
   DELIVERY: 'Доставка',
 };
 
+export function taskLabel(kind: string): string {
+  return TASK_LABELS[kind] ?? 'Робота';
+}
+
 export function formatEventMessage(text: string): string {
   const completedTask = /^Завдання завершено: ([A-Z_]+)\.$/.exec(text);
   if (completedTask) {
     const label = TASK_LABELS[completedTask[1]!];
     if (label) return `${label} завершено.`;
   }
-  return text
-    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (value) => {
-      const date = new Date(`${value}T00:00:00Z`);
-      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
-        ? formatGameDate(value).replace(/ р\.$/, '') : value;
-    })
-    .replace(/Поле FIELD-01\b/g, 'Стартове поле')
-    .replace(/\bFIELD-01\b/g, 'стартове поле')
-    .replace(/\bFIELD-[A-Za-z0-9-]+\b/g, 'поле')
-    .replace(/\bBATCH-[A-Za-z0-9-]+\b/g, 'урожаю')
-    .replace(/\bC-03\b/g, 'ярий ячмінь')
-    .replace(/\bC-08\b/g, 'сою')
-    .replace(/\b(?:SKU|FERT)-[A-Z0-9-]+\b/g, 'матеріал');
+  return humanizeLogLine(text);
 }
 
 export function selectNewsTicker(state: WorldState, limit: number): NewsTickerItem[] {

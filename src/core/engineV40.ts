@@ -1,4 +1,5 @@
-import { getAgronomy, getCrop, getInput } from '../data/catalog';
+import { getAgronomy, getCrop, getInput, getMachine } from '../data/catalog';
+import { completeMachineRepair, creditMachineHours, machineRepairReadyMinute, rollMachineFault } from './machineWork';
 import { assumptions } from './config';
 import { dateForGameMinute, shortDateForGameMinute } from './calendar';
 import {
@@ -212,7 +213,8 @@ export function executeV40ParcelCommand(
     kind: 'EXPENSE',
     currency: 'UAH',
     amount: checked.costUah,
-    description: kind === 'rent' ? `Оренда ділянки ${field.fieldId} на рік` : `Купівля ділянки ${field.fieldId}`,
+    description: kind === 'rent' ? `Оренда: ${fieldLabel(state, field)} на рік` : `Купівля: ${fieldLabel(state, field)}`,
+    targetFieldId: field.fieldId,
   });
   state.processedCommandKeys.push(command.commandKey);
   const event = kind === 'rent'
@@ -238,7 +240,9 @@ export function executeV40FieldOperation(
   const executor = command.payload.executor;
   const cropId = command.commandType === 'SOW_CROP' || command.commandType === 'FERTILIZE_FIELD'
     ? command.payload.cropId : undefined;
-  const quote = quoteOperation(current, fieldId, operation, executor, cropId);
+  const treatment = command.commandType === 'SPRAY_FIELD' ? command.payload.inputId
+    : command.commandType === 'FERTILIZE_FIELD' ? command.payload.riskTreatment : undefined;
+  const quote = quoteOperation(current, fieldId, operation, executor, cropId, undefined, treatment);
   if (!quote.ok) return rejectV40(current, quote.code ?? 'OPERATION_BLOCKED');
 
   const state = structuredClone(current);
@@ -271,6 +275,8 @@ export function executeV40FieldOperation(
 
   const taskKind: FieldTaskV40['kind'] = operation === 'SOW' ? 'SOWING' : operation;
   const task: FieldTaskV40 = {
+    ...(command.commandType === 'SPRAY_FIELD' && treatment === 'INSECT-01' ? { inputId: treatment } : {}),
+    ...(command.commandType === 'FERTILIZE_FIELD' && treatment === 'FOLIAR' ? { riskTreatment: treatment } : {}),
     taskId: `TASK-${state.gameMinute}-${operation}-${field.fieldId}-${state.processedCommandKeys.length}`,
     kind: taskKind,
     targetFieldId: field.fieldId,
@@ -325,24 +331,24 @@ export function executeV40Sale(
   const revenue = Number((quantity * price).toFixed(2));
   batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(3));
   state.market = applyMarketTrade(state.market, cropId, -quantity, state.calendarDate);
+  state.market.history[cropId][state.market.history[cropId].length - 1] = marketPrice(state, cropId);
   state.balance.UAH += revenue;
+  const cycleReport = state.cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
   state.ledger.push({
     key: command.commandKey,
     minute: state.gameMinute,
     kind: 'INCOME',
     currency: 'UAH',
     amount: revenue,
-    description: `Продаж партії ${batch.batchId}`,
+    description: `Продаж урожаю: ${getCrop(cropId).name}`,
+    targetFieldId: cycleReport?.fieldId ?? state.fields[0]?.fieldId,
+    marketId: cropId, quantityTons: quantity,
   });
   state.processedCommandKeys.push(command.commandKey);
 
-  if (batch.cycleRef) {
-    const report = state.cycleHistory.find((item) =>
-      `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
-    if (report) {
-      report.soldTons = Number((report.soldTons + quantity).toFixed(3));
-      report.revenueUah = Number((report.revenueUah + revenue).toFixed(2));
-    }
+  if (cycleReport) {
+    cycleReport.soldTons = Number((cycleReport.soldTons + quantity).toFixed(3));
+    cycleReport.revenueUah = Number((cycleReport.revenueUah + revenue).toFixed(2));
   }
   const events = [`Продано ${quantity} т, виручка ${revenue} UAH.`];
   const payrollEvent = settlePayrollArrears(state, command.commandKey);
@@ -478,9 +484,30 @@ export function advanceNonHomeFields(
       && !excludedTaskIds.has(item.taskId));
     let minute = fromMinute;
     while (minute < toMinute) {
+      const workTask = task?.kind !== 'DELIVERY' ? task : undefined;
+      const ids = workTask?.executor === 'OWN'
+        ? workTask.machineUnitIds ?? (workTask.machineUnitId ? [workTask.machineUnitId] : []) : [];
+      const units = ids.map((id) => {
+        const machine = state.machines.find((entry) => entry.unitId === id);
+        if (!machine) throw new Error(`OPERATION_MACHINE_MISSING:${id}`);
+        return machine;
+      });
+      for (const machine of units) {
+        if (completeMachineRepair(machine, minute)) recordWorldEvent(state, `Ремонт завершено: ${getMachine(machine.modelId).name}.`, minute);
+      }
+      const operatorId = workTask?.executor === 'OWN' ? workTask.operatorWorkerId : undefined;
+      const sickUntil = previousState?.workers.find((worker) => worker.workerId === operatorId)?.sickUntilMinute
+        ?? state.workers.find((worker) => worker.workerId === operatorId)?.sickUntilMinute ?? 0;
+      const blocked = units.some((machine) => machine.fault !== undefined && machine.fault !== null)
+        || sickUntil > minute;
       const nextDay = (Math.floor(minute / 1440) + 1) * 1440;
-      const taskDue = task ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
-      const nextMinute = Math.min(toMinute, nextDay, taskDue);
+      const taskDue = task && !blocked ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
+      const rate = task?.kind !== 'DELIVERY' && task?.operationHours && task.durationMinutes > 0
+        ? task.operationHours / task.durationMinutes : 0;
+      const nextHour = rate > 0 && !blocked ? Math.min(...units.map((machine) =>
+        minute + Math.max(1, Math.ceil((Math.floor(machine.engineHours + 1e-9) + 1 - machine.engineHours) / rate - 1e-9)))) : Infinity;
+      const repairDue = Math.min(...units.map((machine) => machineRepairReadyMinute(machine) ?? Infinity));
+      const nextMinute = Math.min(toMinute, nextDay, taskDue, nextHour, repairDue, sickUntil > minute ? sickUntil : Infinity);
       const elapsed = nextMinute - minute;
       if (field.stage === 'GROWING') {
         field.growthRemainingMinutes = Math.max(0, field.growthRemainingMinutes - elapsed);
@@ -490,7 +517,29 @@ export function advanceNonHomeFields(
         field.progressPct = Number((((totalGrowth - field.growthRemainingMinutes) / totalGrowth) * 100).toFixed(1));
         if (field.growthRemainingMinutes === 0) field.stage = 'READY';
       }
-      if (task) task.remainingMinutes = Math.max(0, task.remainingMinutes - elapsed);
+      if (task && !blocked) {
+        task.remainingMinutes = Math.max(0, task.remainingMinutes - elapsed);
+        if (task.kind !== 'DELIVERY' && task.executor === 'OWN' && rate > 0) {
+          const operatorWorkerId = task.operatorWorkerId;
+          const operator = state.workers.find((worker) => worker.workerId === operatorWorkerId);
+          const faultOperator = previousState?.workers.find((worker) => worker.workerId === operatorWorkerId) ?? operator;
+          for (const machine of units) {
+            const before = Math.floor(machine.engineHours + 1e-9);
+            creditMachineHours(machine, elapsed * rate);
+            for (let hour = before + 1; hour <= Math.floor(machine.engineHours + 1e-9); hour += 1) {
+              if (rollMachineFault(machine, faultOperator, state.seed, hour, nextMinute)) {
+                recordWorldEvent(state, `Поломка: ${getMachine(machine.modelId).name} · ${fieldLabel(state, field)}. Роботу призупинено.`, nextMinute);
+                break;
+              }
+            }
+          }
+          if (operator) {
+            operator.workedHours += elapsed * rate;
+            operator.fatiguePct = Math.min(100, operator.fatiguePct + elapsed * rate
+              / assumptions.shiftNormHours * assumptions.fatiguePctPerNormShift);
+          }
+        }
+      }
       minute = nextMinute;
       if (minute === nextDay) {
         const day = weatherForDate(state.seed, field.oblastId, dateForGameMinute(minute));
@@ -552,6 +601,12 @@ export function advanceNonHomeFields(
         completeV40FieldTask(state, task, minute);
         task = undefined;
       }
+      for (const machine of state.machines) {
+        const ready = machineRepairReadyMinute(machine);
+        if (ready !== null && completeMachineRepair(machine, toMinute)) {
+          recordWorldEvent(state, `Ремонт завершено: ${getMachine(machine.modelId).name}.`, ready);
+        }
+      }
     }
   }
   const activeTaskIds = new Set(state.activeTasks.map((task) => task.taskId));
@@ -570,7 +625,10 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
   const field = getField(state, task.targetFieldId);
   const cropId = task.cropId ?? field.cropId;
   let event: string;
-  if (task.kind === 'SOIL_ANALYSIS') {
+  if (task.kind === 'PEST_SCOUT') {
+    field.pestScoutedAtMinute = atMinute;
+    event = `Огляд шкідників завершено · ${fieldLabel(state, field)}.`;
+  } else if (task.kind === 'SOIL_ANALYSIS') {
     field.npk = soilSupply(state.seed, field.fieldId);
     field.soilAnalyzed = true;
     field.stage = 'FALLOW';
@@ -581,6 +639,11 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
   } else if (task.kind === 'FERTILIZE') {
     if (!cropId) throw new Error('FERTILIZER_CROP_MISSING');
     const need = fertilizerNeedKgAiPerHa(field, cropId);
+    if (task.riskTreatment === 'FOLIAR') {
+      need.n = getAgronomy(cropId).foliarNkgPerHa;
+      need.p = 0;
+      need.k = 0;
+    }
     field.appliedNpk.n += need.n;
     field.appliedNpk.p += need.p;
     field.appliedNpk.k += need.k;
@@ -599,8 +662,8 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     event = `${getCrop(cropId).name} посіяно · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'SPRAY') {
     if (!field.growth) throw new Error('FIELD_GROWTH_MISSING');
-    field.growth.weedsControlled = true;
-    event = `Посіви оброблено від бур'янів · ${fieldLabel(state, field)}.`;
+    if (task.inputId !== 'INSECT-01') field.growth.weedsControlled = true;
+    event = `Посіви оброблено ${task.inputId === 'INSECT-01' ? 'від шкідників' : "від бур'янів"} · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'HARVEST') {
     if (!cropId || !field.growth) throw new Error('HARVEST_CROP_MISSING');
     const quantity = expectedYieldT(field);
@@ -629,6 +692,8 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     field.tilled = false;
     field.appliedNpk = { n: 0, p: 0, k: 0 };
     field.growth = null;
+    field.riskLossPct = 0;
+    field.pestScoutedAtMinute = null;
     field.cycle = {
       no: field.cycle.no + 1, openedAtMinute: atMinute,
       costs: { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 },
@@ -637,28 +702,9 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
   } else {
     throw new Error(`UNSUPPORTED_FIELD_TASK:${task.kind}`);
   }
-  creditOwnWork(state, task);
   state.activeTasks = state.activeTasks.filter((active) => active.taskId !== task.taskId);
   state.scheduledEvents = state.scheduledEvents.filter((scheduled) =>
     scheduled.kind !== 'TASK_COMPLETION' || scheduled.taskId !== task.taskId);
   recordWorldEvent(state, event, atMinute);
 }
 
-function creditOwnWork(state: WorldStateV40, task: FieldTaskV40): void {
-  if (task.executor !== 'OWN' || task.operationHours === undefined) return;
-  for (const unitId of task.machineUnitIds ?? (task.machineUnitId ? [task.machineUnitId] : [])) {
-    const machine = state.machines.find((item) => item.unitId === unitId);
-    if (!machine) throw new Error(`OPERATION_MACHINE_MISSING:${unitId}`);
-    machine.engineHours = Number((machine.engineHours + task.operationHours).toFixed(2));
-    machine.hoursSinceTo250 = Number((machine.hoursSinceTo250 + task.operationHours).toFixed(2));
-    machine.conditionPct = Math.max(10, Number((machine.conditionPct
-      - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
-  }
-  if (task.operatorWorkerId) {
-    const worker = state.workers.find((item) => item.workerId === task.operatorWorkerId);
-    if (!worker) throw new Error(`OPERATION_OPERATOR_MISSING:${task.operatorWorkerId}`);
-    worker.workedHours = Number((worker.workedHours + task.operationHours).toFixed(2));
-    worker.fatiguePct = Math.min(100, Number((worker.fatiguePct
-      + task.operationHours / assumptions.shiftNormHours * assumptions.fatiguePctPerNormShift).toFixed(2)));
-  }
-}

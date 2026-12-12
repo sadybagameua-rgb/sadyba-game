@@ -13,7 +13,7 @@ export function renderSettingsSheet(
 ): string {
   const mode = donateMode(url);
   const donateAction = mode === 'soon'
-    ? `${renderButton({ className: 'settings-action', attributes: ' data-donate data-donate-mode="soon" disabled aria-disabled="true"', content: `${icon('heart', 20)} Підтримати проєкт` })}${renderBadge('Скоро', 'settings-badge')}`
+    ? `${renderButton({ className: 'settings-action', attributes: ' data-donate data-donate-mode="soon"', availability: { enabled: false, reason: 'Підтримка проєкту стане доступною пізніше.', nextStep: null }, reasonId: 'donate-reason', content: `${icon('heart', 20)} Підтримати проєкт` })}${renderBadge('Скоро', 'settings-badge')}`
     : `<a class="settings-action" data-donate data-donate-mode="open" href="${escapeHtml(url.trim())}" target="_blank" rel="noopener noreferrer">${icon('heart', 20)} Підтримати проєкт</a>`;
   const fullscreenRow = layoutMode === 'phone'
     ? `<div class="settings-row"><div><strong>На весь екран</strong></div>${renderButton({ className: 'settings-action', attributes: ' data-action="toggle-fullscreen" data-focus-key="settings-fullscreen"', content: 'Увімкнути' })}</div>`
@@ -32,6 +32,8 @@ export function renderSettingsSheet(
       closeLabel: 'Закрити налаштування',
       content: `<div class="settings-content">
         <div class="settings-row"><div><strong>Зберегти зараз</strong><small>Гра зберігається автоматично після кожної дії</small></div>${renderButton({ className: 'settings-action', attributes: ' data-action="save"', content: 'Зберегти' })}</div>
+        <section data-save-transfer aria-label="Перенесення збереження">Завантаження інструментів збереження…</section>
+        <div class="settings-row"><div><strong>Нова гра</strong><small>Замінити гру після підтвердження</small></div><button class="ui-button ui-button--secondary settings-action" type="button" data-new-game>Почати</button></div>
         ${fullscreenRow}
         <div class="settings-row"><div><strong>Звукові ефекти</strong><small>Короткі сигнали без музики</small></div>${renderToggle({ label: 'Звукові ефекти', checked: soundEnabled(), dataAttr: 'data-sfx-toggle' })}</div>
         <div class="settings-row"><div><strong>Поради агронома</strong><small>Показувати підказки під час гри</small></div>${renderToggle({ label: 'Поради агронома', checked: adviserEnabled, dataAttr: 'data-adviser-setting' })}</div>

@@ -1,8 +1,9 @@
 import type { FieldAgronomyView } from '../../selectors/fieldAgronomy';
+import { formatNumber, formatPercent, formatTons } from '../../format';
 
 function progress(label: string, value: number): string {
   const pct = Math.max(0, Math.min(100, value));
-  return `<div class="polya-agronomy-meter"><span>${label}</span><progress max="100" value="${pct}" aria-label="${label}">${pct} %</progress><strong>${pct} %</strong></div>`;
+  return `<div class="polya-agronomy-meter"><span>${label}</span><progress max="100" value="${pct}" aria-label="${label}">${formatPercent(pct)}</progress><strong>${formatPercent(pct)}</strong></div>`;
 }
 
 export function renderFieldAgronomy(view: FieldAgronomyView | null): string {
@@ -14,7 +15,7 @@ export function renderFieldAgronomy(view: FieldAgronomyView | null): string {
     ${progress(`Вода · ${view.water.mm} мм · ${view.water.status}`, view.water.pct)}
     <div class="polya-agronomy-nutrients">${progress(`Азот N · ${view.nutrients.n} %`, view.nutrients.n)}${progress(`Фосфор P · ${view.nutrients.p} %`, view.nutrients.p)}${progress(`Калій K · ${view.nutrients.k} %`, view.nutrients.k)}</div>
     <p>Бур’яни: ${view.weeds} · заморозки: ${view.frostPct} %</p>
-    <p><strong>Очікуваний урожай: ${view.expectedTons.toLocaleString('uk-UA')} т (${view.yieldTPerHa.toLocaleString('uk-UA')} т/га)</strong></p>
+    <p><strong>Очікуваний урожай: ${formatTons(view.expectedTons)} (${formatNumber(view.yieldTPerHa)} т/га)</strong></p>
     <p>${view.factorsText}</p>
   </section>`;
 }

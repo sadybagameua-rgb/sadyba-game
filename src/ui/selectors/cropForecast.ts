@@ -2,7 +2,7 @@ import { getAgronomy, getCrop, getInput, getOperation } from '../../data/catalog
 import { fieldOblasts } from '../../data/fields/schema';
 import { assumptions } from '../../core/config';
 import { anchorPrice } from '../../core/market';
-import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg } from '../../core/agronomy';
+import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg, expectedYieldT } from '../../core/agronomy';
 import { quoteOperation } from '../../core/operations';
 import { getField, taskForField } from '../../core/fields';
 import type { CostCategory, CropId, Executor, FieldV40, InputId, WorldStateV40 } from '../../core/types';
@@ -46,16 +46,15 @@ function rateFor(field: FieldV40): number {
 
 function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, executor: Executor): CropForecast {
   const crop = getCrop(cropId);
-  const daysUntilSowing = state.calendarDate.slice(5) < crop.sowingWindow.start
-    ? Math.max(0, Math.ceil((Date.parse(`${state.calendarDate.slice(0, 4)}-${crop.sowingWindow.start}T00:00:00Z`)
-      - Date.parse(`${state.calendarDate}T00:00:00Z`)) / 86_400_000))
-    : 0;
-  const sowingDate = addDays(state.calendarDate, daysUntilSowing);
+  const canStillSow = state.calendarDate.slice(5) <= crop.sowingWindow.end;
+  const nextYear = !canStillSow && field.cropId === null;
+  const sowingYear = Number(state.calendarDate.slice(0, 4)) + (nextYear ? 1 : 0);
+  const sowingDate = nextYear || state.calendarDate.slice(5) < crop.sowingWindow.start
+    ? `${sowingYear}-${crop.sowingWindow.start}` : state.calendarDate;
   const expectedHarvestDate = addDays(sowingDate,
     Math.ceil((cropId === 'C-03'
       ? assumptions.barleyGrowthDurationGameMinutes
       : assumptions.soybeanGrowthDurationGameMinutes) / 1440));
-  const canStillSow = state.calendarDate.slice(5) <= crop.sowingWindow.end;
   const lines: ForecastLine[] = [];
   const addCost = (category: CostCategory, label: string, amount: number, note: string | null = null, source: string | null = null) => {
     if (amount > 0) lines.push({ category, label, amountUah: Math.ceil(amount), note, source });
@@ -121,8 +120,10 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
       k: Math.max(field.appliedNpk.k, norm.k - field.npk.k),
     },
   };
-  const yieldTPerHa = getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(afterFertilizing, cropId);
-  const tons = Number((field.areaHa * yieldTPerHa).toFixed(3));
+  const tons = field.cropId === cropId && field.growth ? expectedYieldT(field)
+    : Number((field.areaHa * getAgronomy(cropId).referenceYieldTPerHa * nutrientFactor(afterFertilizing, cropId)
+      * (1 - (field.riskLossPct ?? 0) / 100)).toFixed(3));
+  const yieldTPerHa = tons / field.areaHa;
   const priceUahPerT = anchorPrice(cropId, expectedHarvestDate);
   const revenueUah = Number((tons * priceUahPerT).toFixed(2));
   const costsUah = lines.reduce((sum, line) => sum + line.amountUah, 0);

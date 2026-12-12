@@ -146,10 +146,10 @@ describe('навігація v3 та налаштування', () => {
       await page.goto(`${url}#/tekhnika/kupivlia`);
       await page.locator('[data-fleet-offer="M-11"]').waitFor();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
-      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
-      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v41'))).not.toBeNull();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
       const state = JSON.parse(saved!).state;
-      expect(state.schemaVersion).toBe(40);
+      expect(state.schemaVersion).toBe(41);
       expect(state).not.toHaveProperty('seasonComplete');
       expect(state.workers.every((worker: { hiredAtMinute: number }) => worker.hiredAtMinute === 0)).toBe(true);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v37'))).toBe(legacy);
@@ -177,11 +177,11 @@ describe('навігація v3 та налаштування', () => {
     try {
       await seed(page, key, serialized);
       await page.goto(url);
-      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v41'))).not.toBeNull();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
       await page.reload();
-      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
       const state = JSON.parse(saved!).state;
       expect(state.balance).toEqual(legacy.balance);
       expect(state.developmentStage).toBe(legacy.developmentStage);
@@ -229,11 +229,11 @@ describe('навігація v3 та налаштування', () => {
     try {
       await seed(page, key, serialized);
       await page.goto(url);
-      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v41'))).not.toBeNull();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
       await page.reload();
-      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
       const state = JSON.parse(saved!).state;
       expect(state.balance).toEqual(legacy.balance);
       expect(state.developmentStage).toBe(legacy.developmentStage);

@@ -1,5 +1,14 @@
-export function messageForCode(code: string): string {
-  const messages: Record<string, string> = {
+export const refusalMessages = {
+    SAVE_FILE_INVALID: 'Це не збереження гри або його формат неправильний.',
+    SAVE_FILE_TOO_NEW: 'Файл створено новішою версією гри.',
+    SAVE_FILE_CORRUPT: 'Файл пошкоджено: контрольна сума не збігається.',
+    SAVE_FILE_TOO_LARGE: 'Файл завеликий. Максимальний розмір — 5 МБ.',
+    SAVE_QUOTA_EXCEEDED: 'Браузер не дає зберегти гру: не вистачає місця. Збережіть гру у файл.',
+    SAVE_MISSING: 'Збереження немає. Почніть нову гру.',
+    SAVE_PRIMARY_CORRUPT: 'Основне збереження пошкоджене; резервної копії немає. Почніть нову гру або завантажте файл.',
+    SAVE_BOTH_CORRUPT: 'Основне й резервне збереження пошкоджені. Почніть нову гру або завантажте файл.',
+    REPLANT_WINDOW_CLOSED: 'Вікно пересіву закрите. Оберіть підживлення або залиште посів.',
+    NO_INSECTICIDE: 'На складі немає потрібного інсектициду. Придбайте його перед обробкою.',
     FIELD_ALREADY_RENTED: 'Це поле вже орендоване.',
     FIELD_NOT_RENTED: 'Спочатку орендуйте поле.',
     SOIL_NOT_ANALYZED: 'Спочатку завершіть аналіз ґрунту.',
@@ -37,6 +46,18 @@ export function messageForCode(code: string): string {
     NO_OPERATOR: 'Для власної техніки потрібен оператор.',
     OPERATOR_BUSY: 'Оператор уже зайнятий іншою роботою.',
     INVALID_TIP_ID: 'Не вдалося позначити пораду прочитаною.',
+    INVALID_PRICE_ALERT: 'Перевірте товар і вкажіть додатну ціну для сигналу.',
+    PRICE_ALERT_LIMIT: 'Можна зберегти до 10 цінових сигналів. Спочатку видаліть один із них.',
+    PRICE_ALERT_NOT_FOUND: 'Ціновий сигнал не знайдено. Перевірте налаштування на Базарі.',
+    INVALID_WEEKLY_SUMMARY: 'Цей тижневий підсумок недоступний.',
+    RETURN_REPORT_NOT_FOUND: 'Звіту про повернення немає.',
+    RISK_NOT_FOUND: 'Подію не знайдено. Перевірте журнал.',
+    RISK_SCOUT_REQUIRED: 'Спочатку огляньте поле: без огляду щільність шкідників невідома.',
+    RISK_ALREADY_SCOUTED: 'Поле вже оглянуто. Порівняйте щільність із порогом.',
+    PEST_BELOW_THRESHOLD: 'Щільність нижча за поріг: обробка не потрібна.',
+    RISK_ALREADY_RESOLVED: 'Рішення щодо цієї події вже прийнято.',
+    RISK_OPTION_NOT_FOUND: 'Цей варіант рішення недоступний.',
+    RISK_OPTION_UNAVAILABLE: 'Це рішення зараз недоступне. Виберіть інший варіант.',
     OPERATION_BLOCKED: 'Цю роботу зараз неможливо виконати.',
     STORAGE_CAPACITY_EXCEEDED: 'На складі немає місця для цієї кількості.',
     POULTRY_HOUSE_ALREADY_OWNED: 'Пташник уже збудований.',
@@ -52,6 +73,7 @@ export function messageForCode(code: string): string {
     PROCESSED_BATCH_NOT_FOUND: 'Партію готової продукції не знайдено.',
     WORKER_EXHAUSTED: 'Працівник втомився: потрібен відпочинок до наступної доби.',
     WORKER_TRAINING: 'Працівник на навчанні.',
+    WORKER_SICK: 'Працівник на лікарняному — найміть заміну або доручіть роботу підряднику.',
     GRADE_MAX: 'Досягнуто найвищого розряду.',
     NO_RAISE_REQUEST: 'Немає запиту на підвищення від цього працівника.',
     ROUTE_LOCKED: 'Спочатку відкрийте потрібний рівень розвитку та регіон.',
@@ -62,6 +84,7 @@ export function messageForCode(code: string): string {
     INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
     MACHINE_NOT_FOUND: 'Такої одиниці техніки немає.',
     MACHINE_BUSY: 'Машина зайнята поточною операцією.',
+    MACHINE_BROKEN: 'Машина зламана — спершу ремонт.',
     TO250_NOT_DUE: 'Регламентне ТО-250 ще не настало.',
     MACHINE_REPAIR_NOT_NEEDED: 'Ремонт не потрібен.',
     SPECIALTY_ALREADY_STAFFED: 'Ця спеціальність уже представлена в штаті.',
@@ -77,6 +100,14 @@ export function messageForCode(code: string): string {
     TIER_LOCKED: 'Цей тир полів відкриється пізніше за прогресом.',
     TIER_BUY_LATER: 'Такі масиви поки лише в оренду.',
     PARCEL_PRICE_MISSING: 'Для цієї ділянки немає довідкової ціни.',
-  };
-  return messages[code] ?? 'Цю дію зараз не вдалося виконати.';
+  } as const;
+
+export type RefusalCode = keyof typeof refusalMessages;
+
+export function isRefusalCode(code: string): code is RefusalCode {
+  return Object.hasOwn(refusalMessages, code);
+}
+
+export function messageForCode(code: string): string {
+  return isRefusalCode(code) ? refusalMessages[code] : 'Цю дію зараз не вдалося виконати.';
 }

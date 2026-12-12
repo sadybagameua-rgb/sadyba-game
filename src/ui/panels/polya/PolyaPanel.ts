@@ -2,7 +2,7 @@ import type { WorldState, WorldStateV40 } from '../../../core/types';
 import { getCrop, type CropDefinition } from '../../../data/catalog';
 import { renderObjectCard } from '../../components/ObjectCard';
 import { activeFieldMachineTask, isFieldCropId } from '../../fieldConstants';
-import { formatGameDateTime, formatMoney } from '../../format';
+import { formatGameDateTime, formatMoney, formatNumber, formatPercent as displayPercent } from '../../format';
 import { formatGameDate } from '../../format';
 import { dateForGameMinute } from '../../../core/calendar';
 import { selectFields, type FieldViewModel } from '../../selectors/fields';
@@ -16,6 +16,9 @@ import { renderBadge } from '../../components/Badge';
 import { renderSegmented } from '../../components/Segmented';
 import { renderSheet } from '../../components/Sheet';
 import { selectFieldAgronomy } from '../../selectors/fieldAgronomy';
+import { selectFieldEconomics } from '../../selectors/finance';
+import { fieldLabel } from '../../selectors/labels';
+import { renderButton } from '../../components/Button';
 
 export interface PolyaPanelOptions {
   selectedCropId?: CropDefinition['id'];
@@ -41,13 +44,12 @@ const STAGE_LABELS: Record<FieldViewModel['stage'], string> = {
 };
 
 function formatArea(areaHa: number): string {
-  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(areaHa);
+  return formatNumber(areaHa, 1);
 }
 
 function fieldChoiceLabel(field: FieldViewModel, stateV40?: WorldStateV40): string {
   const v40Field = stateV40?.fields.find((item) => item.fieldId === field.fieldId);
-  const index = stateV40?.fields.findIndex((item) => item.fieldId === field.fieldId) ?? 0;
-  const name = index <= 0 ? 'Поле старту' : `Поле ${index + 1}`;
+  const name = fieldLabel(field, stateV40);
   const tenure = v40Field?.tenure === 'OWNED' ? 'у власності'
     : v40Field?.leaseUntilMinute !== null && v40Field?.leaseUntilMinute !== undefined
       ? `орендовано до ${formatGameDate(dateForGameMinute(v40Field.leaseUntilMinute))}`
@@ -59,12 +61,8 @@ function getActiveTab(hash: string): (typeof TABS)[number] {
   return TABS.find((tab) => tab.hash === hash) ?? TABS[0];
 }
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(value);
-}
-
 function formatPercent(value: number | null): string {
-  return value === null ? '—' : `${formatNumber(value)} %`;
+  return value === null ? '—' : displayPercent(value);
 }
 
 function formatWindowDate(value: string): string {
@@ -126,9 +124,10 @@ function renderRotationStrip(field: FieldViewModel): string {
 
 function renderMapCrop(field: FieldViewModel, state: WorldState): string {
   const count = activeFieldMachineTask(state, field.fieldId) ? 1 : 0;
-  return `<button type="button" class="ui-button ui-button--secondary polya-machines-button" data-action="open-field-machines"
-      data-focus-key="field-machines-open"${count === 0 ? ' disabled title="На полі зараз немає техніки"' : ''}>Техніка на полі (${count})</button>
-  `;
+  return renderButton({ className: 'polya-machines-button',
+    attributes: ' data-action="open-field-machines" data-focus-key="field-machines-open"',
+    availability: count > 0 ? undefined : { enabled: false, reason: 'На цьому полі зараз немає техніки.', nextStep: { label: 'До техніки', route: '#/tekhnika' } },
+    reasonId: 'field-machines-reason', content: `Техніка на полі (${count})` });
 }
 
 export function renderPolyaStage(state: WorldState, selectedFieldId?: string | null, stateV40?: WorldStateV40): string {
@@ -166,6 +165,7 @@ function renderAgronomyMeter(label: string, valuePct: number, detail: string): s
 
 function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: WorldStateV40): string {
   const agronomy = stateV40 ? selectFieldAgronomy(stateV40, field.fieldId) : null;
+  const economics = stateV40 ? selectFieldEconomics(stateV40, field.fieldId) : null;
   const status = !field.leased ? 'До оренди' : !field.soilAnalyzed ? 'До аналізу' : 'Ґрунт проаналізовано';
   const readyAt = field.stage === 'GROWING' && field.growthRemainingMinutes > 0
     ? formatGameDateTime(state.calendarDate, state.gameMinute % 1440 + field.growthRemainingMinutes)
@@ -191,6 +191,7 @@ function renderFieldState(field: FieldViewModel, state: WorldState, stateV40?: W
   return `
     <div class="polya-state-content">
       <div class="polya-state-status" role="status">${status}</div>
+      ${economics ? `<p>Витрати ${formatMoney(economics.costUahPerHa)}/га · беззбиткова ціна ${economics.breakEvenUahPerTon === null ? 'ще невідома' : `${formatMoney(economics.breakEvenUahPerTon)}/т`}.</p>` : ''}
       <div class="polya-state-grid">
         ${renderObjectCard(`
           <h2>Ділянка</h2>

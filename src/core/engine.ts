@@ -3,11 +3,13 @@ import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, w
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
 import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
+import { startingWorkerMood } from './workerWork';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
-import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
+import { creditMachineHours } from './machineWork';
+import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
-  getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct,
+  getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct, getRisk,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
@@ -38,8 +40,10 @@ function addLedger(
   kind: 'INCOME' | 'EXPENSE',
   amount: number,
   description: string,
+  targetFieldId?: string,
 ): void {
-  const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description };
+  const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description,
+    ...(targetFieldId ? { targetFieldId } : {}) };
   state.ledger.push(entry);
   state.balance.UAH += kind === 'INCOME' ? amount : -amount;
 }
@@ -92,16 +96,37 @@ export function unlockAfterFirstCycle(state: WorldState | WorldStateV40, events:
   events.push('Урожай реалізовано або перероблено.');
 }
 
+export function payrollDueUah(state: Pick<WorldState, 'workers' | 'payrollArrearsUah'>): number {
+  return Number((state.payrollArrearsUah + state.workers.reduce((sum, worker) => sum
+    + Math.max(0, worker.monthlySalaryUah - (worker.sickSalaryDeductionUah ?? 0))
+    + (worker.sickPayPendingUah ?? 0), 0)).toFixed(2));
+}
+
 function processPayroll(state: WorldState, previousDate: string): string | null {
   const date = state.calendarDate;
   if (date.slice(8, 10) !== assumptions.payrollDayOfMonth || date.slice(0, 7) === previousDate.slice(0, 7)) return null;
   const payrollKey = `PAYROLL-${date.slice(0, 7)}`;
   if (state.ledger.some((entry) => entry.key === payrollKey)) return null;
-  const due = Number((state.payrollArrearsUah + state.workers.reduce((sum, worker) => sum + worker.monthlySalaryUah, 0)).toFixed(2));
-  if (due <= 0) return null;
+  const due = payrollDueUah(state);
+  if (due <= 0) {
+    for (const worker of state.workers) {
+      if (worker.sickPayPendingUah !== undefined) worker.sickPayPendingUah = 0;
+      if (worker.sickSalaryDeductionUah !== undefined) worker.sickSalaryDeductionUah = 0;
+    }
+    return null;
+  }
   const paid = Number(Math.min(state.balance.UAH, due).toFixed(2));
   state.processedCommandKeys.push(payrollKey);
-  addLedger(state, payrollKey, 'EXPENSE', paid, 'Місячний фонд оплати праці');
+  let remaining = paid;
+  for (const worker of state.workers) {
+    const benefit = Number(Math.min(remaining, worker.sickPayPendingUah ?? 0).toFixed(2));
+    if (benefit > 0) addLedger(state, `${payrollKey}:sick:${worker.workerId}`, 'EXPENSE', benefit,
+      `Лікарняні: ${getSpecialty(worker.specialtyId).name} (перші ${getRisk('WORKER_ILL').employerPaidDays.value} днів)`);
+    remaining = Number((remaining - benefit).toFixed(2));
+    if (worker.sickPayPendingUah !== undefined) worker.sickPayPendingUah = 0;
+    if (worker.sickSalaryDeductionUah !== undefined) worker.sickSalaryDeductionUah = 0;
+  }
+  addLedger(state, payrollKey, 'EXPENSE', remaining, 'Місячний фонд оплати праці');
   state.payrollArrearsUah = Number((due - paid).toFixed(2));
   return paid === due
     ? `Нараховано зарплату: ${paid} UAH.`
@@ -138,9 +163,7 @@ function completeActiveTask(state: WorldState): void {
     state.deliveredTonsTotal = Number((state.deliveredTonsTotal + task.quantityTons).toFixed(3));
     const truck = state.machines.find((machine) => machine.unitId === task.truckUnitId);
     if (!truck) throw new Error('DELIVERY_TRUCK_MISSING');
-    truck.engineHours = Number((truck.engineHours + task.operationHours).toFixed(2));
-    truck.hoursSinceTo250 = Number((truck.hoursSinceTo250 + task.operationHours).toFixed(2));
-    truck.conditionPct = Math.max(10, Number((truck.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+    creditMachineHours(truck, task.operationHours);
     creditOperatorHours(state, 'S-04', task.operationHours);
     const payrollEvent = settlePayrollArrears(state, incomeKey);
     recordWorldEvent(state, `Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
@@ -177,9 +200,7 @@ function completeActiveTask(state: WorldState): void {
       const machine = state.machines.find((item) => item.unitId === task.machineUnitId);
       if (machine) {
         creditOperatorHours(state, getMachine(machine.modelId).specialtyId as SpecialtyId, task.operationHours);
-        machine.engineHours = Number((machine.engineHours + task.operationHours).toFixed(2));
-        machine.hoursSinceTo250 = Number((machine.hoursSinceTo250 + task.operationHours).toFixed(2));
-        machine.conditionPct = Math.max(10, Number((machine.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+        creditMachineHours(machine, task.operationHours);
       }
     }
     state.field.previousCropId = cropId;
@@ -412,10 +433,10 @@ export function executeCommand(
     if (!checked.ok) return reject(current, checked.code);
     const { field, costUah } = checked;
     const event = kind === 'rent'
-      ? `Ділянку ${field.id} орендовано на рік за ${costUah} UAH.`
-      : `Ділянку ${field.id} придбано за ${costUah} UAH.`;
+      ? `Ділянку орендовано на рік за ${costUah} UAH.`
+      : `Ділянку придбано за ${costUah} UAH.`;
     addLedger(state, command.commandKey, 'EXPENSE', costUah,
-      kind === 'rent' ? `Оренда ділянки ${field.id} на рік` : `Купівля ділянки ${field.id}`);
+      kind === 'rent' ? 'Оренда ділянки на рік' : 'Купівля ділянки', field.id);
     state.catalog.parcels[field.id] = { mode: kind === 'rent' ? 'rented' : 'owned', since: state.gameMinute };
     events = [event];
   } else if (command.commandType === 'ANALYZE_SOIL') {
@@ -445,7 +466,7 @@ export function executeCommand(
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.cropId = command.payload.cropId;
     state.field.stage = 'SOWN';
-    addLedger(state, command.commandKey, 'EXPENSE', cost, `Посів ${command.payload.cropId}`);
+    addLedger(state, command.commandKey, 'EXPENSE', cost, `Посів: ${crop.name}`, state.field.fieldId);
     scheduleActiveTask(state, {
       taskId: `TASK-${state.gameMinute}-SOW`,
       kind: 'SOWING',
@@ -525,9 +546,15 @@ export function executeCommand(
       machine.conditionPct = Math.min(100, machine.conditionPct + 10);
       events = [`Виконано ТО-250 для ${machine.unitId}.`];
     } else {
-      addLedger(state, command.commandKey, 'EXPENSE', serviceCostUah('REPAIR'), 'Ремонт техніки · ремкомплект SKU-54');
-      machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
-      events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
+      addLedger(state, command.commandKey, 'EXPENSE', machine.fault?.repairCostUah ?? serviceCostUah('REPAIR'), 'Ремонт техніки · ремкомплект SKU-54');
+      if (machine.fault) {
+        machine.fault.taskId = `REPAIR-${command.commandKey}`;
+        machine.fault.repairStartedAtMinute = state.gameMinute;
+        events = [`Ремонт: ${getMachine(machine.modelId).name} · ${machine.fault.repairDays} діб.`];
+      } else {
+        machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
+        events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
+      }
     }
   } else if (command.commandType === 'UPGRADE_DEVELOPMENT_STAGE') {
     if (command.payload.stage !== state.developmentStage + 1) return reject(current, 'INVALID_DEVELOPMENT_STAGE');
@@ -592,7 +619,7 @@ export function executeCommand(
     const revenue = Number((command.payload.quantityTons * price).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
     state.market = applyMarketTrade(state.market, crop.id, -command.payload.quantityTons, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж урожаю: ${crop.name}`, state.field.fieldId);
     events = [`Продано ${command.payload.quantityTons} т, виручка ${revenue} UAH.`];
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
     if (payrollEvent) events.push(payrollEvent);
@@ -615,19 +642,9 @@ export function executeCommand(
     const code = checkHireWorker(state, command.payload.specialtyId, command.payload.grade);
     if (code) return reject(current, code);
     const specialty = getSpecialty(command.payload.specialtyId);
-    const workerId = `WORKER-${specialty.id}-${state.workers.length + 1}`;
-    state.workers.push({
-      workerId,
-      specialtyId: specialty.id,
-      grade: command.payload.grade,
-      monthlySalaryUah: salaryForGrade(specialty.id, command.payload.grade),
-      hiredAtMinute: state.gameMinute,
-      workedHours: 0,
-      fatiguePct: 0,
-      training: null,
-      moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0,
-      raise: null, notice: null, nextRaiseMinute: 0,
-    });
+    state.workers.push(workerForHire(state, specialty.id, command.payload.grade));
+    const hiredWorker = state.workers.at(-1)!;
+    hiredWorker.moodPct = startingWorkerMood(state.seed, hiredWorker);
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
   } else if (command.commandType === 'FIRE_WORKER') {
     const code = checkFireWorker(state, command.payload.workerId);
@@ -720,7 +737,7 @@ export function executeCommand(
     const revenue = Number((command.payload.quantityThousands * price).toFixed(2));
     batch.quantityThousands = Number((batch.quantityThousands - command.payload.quantityThousands).toFixed(6));
     state.market = applyMarketTrade(state.market, 'SKU-64', -command.payload.quantityThousands, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, 'Продаж яєць');
     events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
     if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
@@ -770,7 +787,7 @@ export function executeCommand(
     const revenue = Number((quantity * marketPrice(state, batch.skuCode)).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(6));
     state.market = applyMarketTrade(state.market, batch.skuCode, -quantity, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж ${product.name} · партія ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж: ${product.name}`);
     events = [`Продано ${quantity.toFixed(3)} т · ${product.name} за ${revenue} UAH.`];
     if (batch.quantityTons === 0) state.processedBatches = state.processedBatches.filter((item) => item.batchId !== batch.batchId);
     const payrollEvent = settlePayrollArrears(state, command.commandKey);

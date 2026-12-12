@@ -153,7 +153,7 @@
 .goal-action-icon { display: none; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step { height: 46px; max-height: 46px; padding: 0 0 0 var(--space-s); overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step { display: flex; align-items: center; gap: var(--space-1); height: 100%; max-height: none; overflow: hidden; }
-.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3):not(.goal-action):not(.sadyba-crop-picker),
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3):not(.goal-action):not(.sadyba-crop-picker):not(.todo-map):not([data-goal-snooze]),
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-step-dots,
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-step-progress,
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .step-word,
@@ -164,6 +164,21 @@
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .goal-action-icon { display: inline; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker { display: block; flex: 0 1 100px; min-width: 0; font-size: 0; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker select { width: 100%; min-width: 0; height: 44px; font-size: var(--fs-small); }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has([data-todo-expand]) { height: auto; max-height: 46vh; overflow: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has([data-todo-expand]) .sadyba-next-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px; height: auto; overflow: visible; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > .todo-expand { display: inline-flex; grid-column: 1 / -1; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step #todo-more-list:not([hidden]) { display: block; grid-column: 1 / -1; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has([data-todo-crop]) { height: auto; max-height: 46vh; overflow: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has([data-todo-crop]) .sadyba-next-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px; height: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > .todo-crop { display: grid; grid-column: 1 / -1; }
+.todo-crop select { min-height: 44px; width: 100%; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) { height: auto; max-height: 46vh; padding: var(--space-s); overflow: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) .sadyba-next-step { display: grid; height: auto; overflow: visible; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) #loop-primary-reason { display: grid; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) #todo-primary-reason { display: grid; grid-column: 1 / -1; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.todo-map) { height: auto; max-height: 46vh; overflow: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.todo-map) .sadyba-next-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px; height: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-next-step > .todo-map { display: inline-flex; grid-column: 1 / -1; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
 .panel-sheet {
   position: absolute;

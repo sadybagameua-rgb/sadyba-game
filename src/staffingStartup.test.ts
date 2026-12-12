@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
-import type { WorldStateV40 } from './core/types';
+import type { WorldStateV41 } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -12,9 +12,9 @@ let browser: Browser;
 let url: string;
 
 async function savedState(page: Page) {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
   if (!text) return null;
-  return JSON.parse(text).state as WorldStateV40;
+  return JSON.parse(text).state as WorldStateV41;
 }
 
 describe('старт техніки й працівників', () => {

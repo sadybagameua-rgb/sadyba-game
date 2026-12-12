@@ -30,6 +30,11 @@
 .market-corridor { display: grid; gap: var(--space-s); min-width: 0; font-size: var(--fs-small); }
 .market-corridor .staff-progress { height: 6px; }
 .market-corridor .staff-progress-label { display: none; }
+.market-trade { display: grid; gap: var(--space-s); min-width: 0; }
+.market-trade label { display: grid; gap: var(--space-xs); min-width: 0; }
+.market-trade input, .market-trade select { width: 100%; min-width: 0; min-height: 44px; }
+.price-chart-sale { fill: var(--gold); font: var(--fs-caption) var(--font-ui); }
+.market-news { padding: var(--space-s); border-left: 2px solid var(--gold); background: var(--color-accent-subtle-bg); }
 .staff-panel a, .market-panel a { color: var(--gold); text-decoration: none; }
 .staff-panel a:hover, .staff-panel a:focus-visible, .market-panel a:hover, .market-panel a:focus-visible { text-decoration: underline; }
 .market-panel section { margin-block: var(--space-l); }

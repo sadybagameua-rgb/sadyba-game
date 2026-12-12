@@ -3,11 +3,11 @@ import { selectFleet, selectMachineOffers } from '../../selectors/fleet';
 import { selectStaff, selectHireOffers } from '../../selectors/staff';
 import { renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
 import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPanel';
-import { renderBazarPanel } from './BazarPanel';
+import { renderBazarPanel, renderSalePreview, type BazarUiState } from './BazarPanel';
 import { selectMarket } from '../../selectors/market';
 import { selectPriceChart } from '../../selectors/marketChart';
 import { MARKET_IDS } from '../../../core/market';
-import type { MarketId } from '../../../core/types';
+import { selectSaleOverview } from '../../selectors/sales';
 import { escapeHtml } from '../../html';
 import { machineModelSpec } from '../../selectors/machineModel';
 import { renderMachineSilhouette } from '../../components/MachineSilhouette';
@@ -16,7 +16,7 @@ import './sections.css';
 
 const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null, viewerOpen: false };
 const pratsivnykyUi: PratsivnykyUiState = { selectedWorkerId: null, confirmWorkerId: null, confirmTrainWorkerId: null, grades: {} };
-const bazarUi: { selectedId: MarketId; range: 30 | 90 | 365 } = { selectedId: 'SKU-55', range: 90 };
+const bazarUi: BazarUiState = { selectedId: 'SKU-55', range: 90, quantityTons: 0.1 };
 let boundHost: HTMLElement | null = null;
 type ViewerModule = typeof import('./viewer/MachineViewer');
 let viewerModule: ViewerModule | null = null;
@@ -83,12 +83,17 @@ function syncViewer(host: HTMLElement, context: SectionPanelContext): void {
 
 export function mountSectionPanel(host: HTMLElement, context: SectionPanelContext): void {
   const section = host.dataset.section;
+  if (section === 'bazar') {
+    const selected = new URLSearchParams(window.location.hash.split('?')[1]).get('item');
+    const id = MARKET_IDS.find((id) => id === selected);
+    if (id) bazarUi.selectedId = id;
+  }
   host.setAttribute('aria-busy', 'false');
   const state = context.getState();
   const renderers: Record<string, () => string> = {
-    tekhnika: () => renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi),
+    tekhnika: () => renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi, window.location.hash, context.getStateV41?.()),
     pratsivnyky: () => renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi),
-    bazar: () => renderBazarPanel(selectMarket(state), selectPriceChart(state, bazarUi.selectedId, bazarUi.range), bazarUi),
+    bazar: () => renderBazarPanel(selectMarket(state), selectPriceChart(state, bazarUi.selectedId, bazarUi.range), bazarUi, context.getStateV41?.()),
   };
   if (!section || !renderers[section]) throw new Error(`UNKNOWN_SECTION:${section}`);
   host.innerHTML = (context.notice ? `<p class="staff-notice" role="status">${escapeHtml(context.notice)}</p>` : '') + renderers[section]();
@@ -104,6 +109,16 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
   });
   if (boundHost !== host) {
     boundHost = host;
+    host.addEventListener('input', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement) || !target.hasAttribute('data-market-sale-quantity')) return;
+      bazarUi.quantityTons = target.valueAsNumber;
+      const current = context.getStateV41?.();
+      if (!current || (bazarUi.selectedId !== 'C-03' && bazarUi.selectedId !== 'C-08')) throw new Error('SALE_CONTEXT_MISSING');
+      const summary = host.querySelector<HTMLElement>('[data-market-sale-summary]');
+      if (!summary) throw new Error('SALE_PREVIEW_MISSING');
+      summary.innerHTML = renderSalePreview(selectSaleOverview(current, bazarUi.selectedId, bazarUi.quantityTons));
+    });
     host.addEventListener('keydown', (event) => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement
         && event.target.matches('[data-staff-member], [data-fleet-unit]')) {
@@ -134,11 +149,52 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     });
     host.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      const sell = target.closest<HTMLButtonElement>('[data-market-sell]');
+      if (sell && !sell.disabled) {
+        const current = context.getStateV41?.();
+        const quantity = host.querySelector<HTMLInputElement>('[data-market-sale-quantity]')?.valueAsNumber;
+        if (!current || quantity === undefined || (bazarUi.selectedId !== 'C-03' && bazarUi.selectedId !== 'C-08')) throw new Error('SALE_CONTEXT_MISSING');
+        const sale = selectSaleOverview(current, bazarUi.selectedId, quantity);
+        if (!sale.quote.ok) {
+          context.rerender();
+          return;
+        }
+        for (const command of sale.quote.commands) {
+          if (!context.issue(command)) break;
+        }
+        context.root.querySelector<HTMLElement>('[data-focus-key="market-sale-quantity"]')?.focus();
+        return;
+      }
+      if (target.closest('[data-market-alert-set], [data-market-alert-clear]')) {
+        const current = context.getStateV41?.();
+        if (!current) throw new Error('PRICE_ALERT_CONTEXT_MISSING');
+        const commandKey = `price-alert-${bazarUi.selectedId}-${current.gameMinute}-${current.processedCommandKeys.length}`;
+        if (target.closest('[data-market-alert-clear]')) {
+          context.issue({ commandKey, commandType: 'CLEAR_PRICE_ALERT',
+            payload: { marketId: bazarUi.selectedId }, issuedAtGameMinute: current.gameMinute });
+        } else {
+          const input = host.querySelector<HTMLInputElement>('[data-market-alert-target]');
+          const direction = host.querySelector<HTMLSelectElement>('[data-market-alert-direction]')?.value;
+          if (!input || (direction !== 'ABOVE' && direction !== 'BELOW')) throw new Error('PRICE_ALERT_INPUT_MISSING');
+          context.issue({ commandKey, commandType: 'SET_PRICE_ALERT', payload: {
+            marketId: bazarUi.selectedId, targetUahPerTon: input.valueAsNumber, direction,
+          }, issuedAtGameMinute: current.gameMinute });
+        }
+        return;
+      }
+      const riskChoice = target.closest<HTMLButtonElement>('[data-machine-risk-event]');
+      if (riskChoice && !riskChoice.disabled && riskChoice.dataset.machineRiskEvent) {
+        context.issue({ commandKey: `machine-choice-${riskChoice.dataset.machineRiskEvent}-${state.gameMinute}`,
+          commandType: 'RESOLVE_RISK', payload: { eventId: riskChoice.dataset.machineRiskEvent, optionId: 'contractor' },
+          issuedAtGameMinute: context.getState().gameMinute });
+        return;
+      }
       const marketItem = target.closest<HTMLElement>('[data-market-item]');
       if (marketItem) {
         const id = MARKET_IDS.find((item) => item === marketItem.dataset.marketItem);
         if (id) {
           bazarUi.selectedId = id;
+          if (window.location.hash.includes('?')) history.replaceState(null, '', `#/bazar?item=${id}`);
           context.rerender();
           context.root.querySelector<HTMLElement>(`[data-focus-key="market-${id}"]`)?.focus();
         }

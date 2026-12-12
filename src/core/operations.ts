@@ -1,7 +1,9 @@
-import { contractorLeadMinutes, getCrop, getMachine, getOperation } from '../data/catalog';
+import { contractorLeadMinutes, getCrop, getMachine, getOperation, getAgronomy, getInput } from '../data/catalog';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { canHitch } from './fleet';
 import { operatorBlockCode } from './staffing';
+import { workerBlockCode } from './staffing';
+import { workerWorkRate } from './workerWork';
 import { isRainBlocked, weatherForDate } from './weather';
 import type {
   CropId, Executor, FieldV40, InputId, OperationId, OwnedMachine, WorldStateV40,
@@ -22,12 +24,16 @@ export interface OperationQuote {
   operatorWorkerId: string | null;
 }
 
-function inputNeeds(field: FieldV40, operation: OperationId, cropId?: CropId): OperationQuote['inputs'] {
+function inputNeeds(field: FieldV40, operation: OperationId, cropId?: CropId, treatment?: 'FOLIAR' | 'INSECT-01'): OperationQuote['inputs'] {
   if (operation === 'SOW' && cropId) return [{ inputId: fieldSeedInput(cropId), quantity: seedNeedKg(field, cropId) }];
   if (operation === 'FERTILIZE' && cropId) {
+    if (treatment === 'FOLIAR') return [{ inputId: 'FERT-AN',
+      quantity: Math.ceil(getAgronomy(cropId).foliarNkgPerHa / getInput('FERT-AN').activeShare! * field.areaHa) }];
     return fertilizerPlan(field, cropId).map(({ inputId, totalKg }) => ({ inputId, quantity: totalKg }));
   }
-  if (operation === 'SPRAY') return [{ inputId: 'HERB-01', quantity: herbicideNeedL(field) }];
+  if (operation === 'SPRAY') return treatment === 'INSECT-01'
+    ? [{ inputId: 'INSECT-01', quantity: Math.ceil(getInput('INSECT-01').ratePerHa! * field.areaHa * 10) / 10 }]
+    : [{ inputId: 'HERB-01', quantity: herbicideNeedL(field) }];
   return [];
 }
 
@@ -48,21 +54,23 @@ export function ownExecutorFor(
   const busyMachineIds = new Set(state.activeTasks.flatMap((task) => task.kind === 'DELIVERY'
     ? [task.truckUnitId]
     : [...(task.machineUnitIds ?? []), ...(task.machineUnitId ? [task.machineUnitId] : [])]));
-  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId);
+  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId) && !machine.fault;
+  const unavailable = (machines: OwnedMachine[], absent: string) => machines.some((machine) => !machine.fault)
+    ? 'MACHINE_BUSY' : machines.some((machine) => machine.fault) ? 'MACHINE_BROKEN' : absent;
   const definition = getOperation(operation);
   if (operation === 'HARVEST') {
-    const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10);
+    const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && (machine.conditionPct > 10 || machine.fault));
     const combine = combines.find(available) ?? null;
-    return { tractor: combine, implement: null, reason: combine ? null : combines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
+    return { tractor: combine, implement: null, reason: combine ? null : unavailable(combines, 'NO_IMPLEMENT') };
   }
   const implementDefinition = getMachine(definition.implementModelId as OwnedMachine['modelId']);
   const implementMachines = state.machines.filter((machine) =>
-    machine.modelId === definition.implementModelId && machine.conditionPct > 10);
+    machine.modelId === definition.implementModelId && (machine.conditionPct > 10 || machine.fault));
   const implement = implementMachines.find(available) ?? null;
-  if (!implement) return { tractor: null, implement: null, reason: implementMachines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
+  if (!implement) return { tractor: null, implement: null, reason: unavailable(implementMachines, 'NO_IMPLEMENT') };
   const tractors = state.machines
     .filter((machine) => /^M-0[1-5]$/.test(machine.modelId)
-      && getMachine(machine.modelId).powerHp !== undefined && machine.conditionPct > 10)
+      && getMachine(machine.modelId).powerHp !== undefined && (machine.conditionPct > 10 || machine.fault))
     .sort((a, b) => (getMachine(a.modelId).powerHp ?? 0) - (getMachine(b.modelId).powerHp ?? 0));
   const capable = tractors.filter((machine) => canHitch(getMachine(machine.modelId), implementDefinition));
   const tractor = capable.find(available) ?? null;
@@ -70,7 +78,7 @@ export function ownExecutorFor(
     tractor,
     implement,
     reason: tractor ? null : capable.length
-      ? 'MACHINE_BUSY' : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
+      ? unavailable(capable, 'NO_TRACTOR') : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
   };
 }
 
@@ -93,13 +101,19 @@ export function quoteOperation(
   operation: OperationId,
   executor: Executor,
   cropId?: CropId,
+  continuationTaskId?: string,
+  treatment?: 'FOLIAR' | 'INSECT-01',
 ): OperationQuote {
   let code: string | null = null;
-  const field = state.fields.find((item) => item.fieldId === fieldId);
+  const originalField = state.fields.find((item) => item.fieldId === fieldId);
+  const continuation = state.activeTasks.find((task) => task.kind !== 'DELIVERY' && task.taskId === continuationTaskId
+    && task.targetFieldId === fieldId && task.executor === 'OWN');
+  const field = originalField && continuation ? { ...originalField,
+    areaHa: originalField.areaHa * continuation.remainingMinutes / continuation.durationMinutes } : originalField;
   const safeField = field ?? state.fields[0]!;
   const definition = getOperation(operation);
   const selectedCropId = cropId ?? field?.cropId ?? undefined;
-  const needs = field ? inputNeeds(field, operation, selectedCropId) : [];
+  const needs = field && !continuation ? inputNeeds(field, operation, selectedCropId, treatment) : [];
   const feeUah = executor === 'CONTRACTOR' ? definition.contractorFeeUahPerHa * safeField.areaHa : 0;
   let fuelLiters = 0;
   let hours = 0;
@@ -108,23 +122,25 @@ export function quoteOperation(
   let operatorWorkerId: string | null = null;
 
   if (!field) code = 'FIELD_NOT_FOUND';
+  else if (continuationTaskId !== undefined && (!continuation || executor !== 'CONTRACTOR'
+    || (continuation.kind === 'SOWING' ? 'SOW' : continuation.kind) !== operation)) code = 'OPERATION_BLOCKED';
   else if (field.tenure === 'NONE') code = 'FIELD_NOT_RENTED';
-  else if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId)) code = 'FIELD_BUSY';
+  else if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId && task.taskId !== continuationTaskId)) code = 'FIELD_BUSY';
 
-  if (!code && field) {
+  if (!code && field && !continuation) {
     if (operation === 'TILL' && (field.stage !== 'FALLOW' || field.cropId || field.tilled)) {
       code = field.tilled ? 'ALREADY_TILLED' : 'FIELD_NOT_AVAILABLE';
     } else if (operation === 'FERTILIZE'
-      && (!selectedCropId || fertilizerPlan(field, selectedCropId).length === 0)) {
+      && (!selectedCropId || (treatment !== 'FOLIAR' && fertilizerPlan(field, selectedCropId).length === 0))) {
       code = 'NOTHING_TO_APPLY';
-    } else if (operation === 'FERTILIZE' && field.stage !== 'FALLOW'
+    } else if (operation === 'FERTILIZE' && treatment !== 'FOLIAR' && field.stage !== 'FALLOW'
       && !(field.stage === 'GROWING' && field.progressPct < 35)) code = 'FERTILIZE_TOO_LATE';
     else if (operation === 'SOW' && (!field.tilled || field.stage !== 'FALLOW')) code = 'SOIL_NOT_TILLED';
     else if (operation === 'SOW' && cropId && !sowingWindowOpen(cropId, state.calendarDate)) code = 'OUTSIDE_SOWING_WINDOW';
     else if (operation === 'SPRAY' && field.stage !== 'GROWING') code = 'FIELD_NOT_AVAILABLE';
-    else if (operation === 'SPRAY' && !field.growth?.weedsControlled
+    else if (operation === 'SPRAY' && treatment !== 'INSECT-01' && !field.growth?.weedsControlled
       && field.growth?.weedWindowMissed) code = 'WEED_WINDOW_MISSED';
-    else if (operation === 'SPRAY' && (!field.growth || field.growth.weedsControlled
+    else if (operation === 'SPRAY' && treatment !== 'INSECT-01' && (!field.growth || field.growth.weedsControlled
       || field.progressPct < 5 || field.progressPct > 35)) code = 'WEED_WINDOW_NOT_OPEN';
     else if (operation === 'HARVEST' && field.stage !== 'READY') code = 'CROP_NOT_READY';
   }
@@ -152,7 +168,10 @@ export function quoteOperation(
       if (equipment.tractor) {
         machineUnitIds = [equipment.tractor.unitId];
         const operatorSpecialty = operation === 'HARVEST' ? 'S-02' : 'S-01';
-        const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty);
+        const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty
+          && !workerBlockCode(item) && !state.activeTasks.some((task) => task.kind !== 'DELIVERY'
+            && task.operatorWorkerId === item.workerId))
+          ?? state.workers.find((item) => item.specialtyId === operatorSpecialty);
         operatorWorkerId = worker?.workerId ?? null;
         if (!code && !worker) code = 'NO_OPERATOR';
         if (!code && worker && state.activeTasks.some((task) =>
@@ -167,6 +186,8 @@ export function quoteOperation(
       if (equipment.implement) machineUnitIds.push(equipment.implement.unitId);
     }
     durationMinutes = operationDurationMinutes(operation, field.areaHa, executor);
+    const operator = state.workers.find((worker) => worker.workerId === operatorWorkerId);
+    if (executor === 'OWN' && operator) durationMinutes = Math.ceil(durationMinutes / workerWorkRate(operator));
   }
   return {
     operation, fieldId, executor, ok: code === null, code, feeUah, fuelLiters, hours, durationMinutes,

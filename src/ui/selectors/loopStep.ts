@@ -6,6 +6,8 @@ import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
 import { selectNextExpansion } from './nextExpansion';
+import { formatDuration, formatLiters, formatMoney, formatPercent, formatTons } from '../format';
+import { taskLabel } from './newsTicker';
 import type { ActiveTaskV40, CommandV40, CropId, Executor, FieldV40, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
 export type LoopStepId = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
@@ -196,7 +198,7 @@ export function selectLoopStep(
 
   if (id === 'RENT') {
     title = 'Орендуйте поле';
-    primary = action(`Орендувати · ${rent.toLocaleString('uk-UA')} ₴`, 'data-action="goal"',
+    primary = action(`Орендувати · ${formatMoney(rent)}`, 'data-action="goal"',
       !state.isPaused && amountAvailable >= rent,
       state.isPaused ? 'GAME_PAUSED' : amountAvailable >= rent ? null : 'INSUFFICIENT_FUNDS', `${rent} ₴`,
       { commandKey: commandKey(state, 'RENT_FIELD'), commandType: 'RENT_FIELD', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
@@ -215,7 +217,7 @@ export function selectLoopStep(
     const forecast = selectCropForecast(state, fieldId, selectedCropId);
     title = 'Оберіть культуру';
     detail = 'Порівняйте прогноз і виберіть культуру перед закупівлею вводів.';
-    primary = action(`Обрати ${selectedCropId === 'C-08' ? 'сою' : 'ячмінь'} · ${forecast.profitUah.toLocaleString('uk-UA')} ₴ (прогноз)`,
+    primary = action(`Обрати ${selectedCropId === 'C-08' ? 'сою' : 'ячмінь'} · ${formatMoney(forecast.profitUah)} (прогноз)`,
       'data-loop-focus-crop', true);
     secondary = [action('Порівняти прогноз', 'data-open-crop-forecast')];
   } else if (id === 'INPUTS') {
@@ -228,7 +230,7 @@ export function selectLoopStep(
       return `${definition.name} · ${quantity} ${definition.unit}`;
     }).join(' · ');
     const enabled = !state.isPaused && amountAvailable >= cost;
-    primary = action(`Купити все за планом · ${cost.toLocaleString('uk-UA')} ₴`,
+    primary = action(`Купити все за планом · ${formatMoney(cost)}`,
       'data-action="goal"', enabled, enabled ? null : state.isPaused ? 'GAME_PAUSED' : 'INSUFFICIENT_FUNDS', `${cost} ₴`,
       enabled ? plan[0]!.command : undefined, enabled ? plan.map((item) => item.command) : undefined);
   } else if (id === 'TILL' || id === 'FERTILIZE' || id === 'SOW' || id === 'SPRAY' || id === 'HARVEST') {
@@ -245,7 +247,7 @@ export function selectLoopStep(
     detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день' : '';
     const operationCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, executor);
     primary = action(
-      `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? `${selected.fuelLiters} л` : `${Math.round(selected.feeUah).toLocaleString('uk-UA')} ₴`}`,
+      `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? formatLiters(selected.fuelLiters) : formatMoney(selected.feeUah)}`,
       'data-action="goal"',
       !state.isPaused && !busy && selected.ok,
       busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : selected.code,
@@ -257,7 +259,7 @@ export function selectLoopStep(
     if (alternative.ok) {
       const alternateCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, alternateExecutor);
       secondary.push(action(
-        `${alternateExecutor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${alternateExecutor === 'OWN' ? `${alternative.fuelLiters} л` : `${Math.round(alternative.feeUah).toLocaleString('uk-UA')} ₴`}`,
+        `${alternateExecutor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${alternateExecutor === 'OWN' ? formatLiters(alternative.fuelLiters) : formatMoney(alternative.feeUah)}`,
         'data-loop-alternative',
         !state.isPaused && !busy && alternative.ok,
         busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED' : alternative.code,
@@ -278,7 +280,7 @@ export function selectLoopStep(
   } else if (id === 'GROW') {
     title = 'Посіви ростуть';
     const factors = yieldFactors(field);
-    detail = `${crop.name} · ${field.progressPct.toFixed(1)} % · вода ${Math.round(factors.water * 100)} %`
+    detail = `${crop.name} · ${formatPercent(field.progressPct)} · вода ${formatPercent(factors.water * 100)}`
       + ` · живлення ${Math.round(factors.nutrients * 100)} % · бур’яни ${Math.round(factors.weeds * 100)} %`;
     const phases = agronomy.phases.filter((phase) => phase.fromPct > field.progressPct);
     const nextPhase = phases[0];
@@ -302,7 +304,7 @@ export function selectLoopStep(
     title = 'Продайте врожай';
     if (!unsoldBatch) throw new Error('LOOP_SELL_BATCH_MISSING');
     const quantityTons = Number((unsoldBatch.quantityTons - unsoldBatch.reservedTons).toFixed(3));
-    primary = action(`Продати ${quantityTons.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} т`, 'data-action="goal"', !state.isPaused,
+    primary = action(`Продати ${formatTons(quantityTons)}`, 'data-action="goal"', !state.isPaused,
       state.isPaused ? 'GAME_PAUSED' : null, null,
       { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
     secondary = [action('На Базар', 'data-route="bazar"')];
@@ -321,7 +323,7 @@ export function selectLoopStep(
       title = expansion ? `Розширення: ${expansion.title.toLowerCase()}` : 'Підсумок циклу';
       if (expansion?.action === 'RENT_PARCEL' && expansion.parcelId) {
         primary = action(
-          `${expansion.title === 'Друге поле' ? 'Орендувати' : expansion.title} · ${expansion.costUah.toLocaleString('uk-UA')} ₴`,
+          `${expansion.title === 'Друге поле' ? 'Орендувати' : expansion.title} · ${formatMoney(expansion.costUah)}`,
           'data-action="goal"',
           !state.isPaused && expansion.enabled,
           state.isPaused ? 'GAME_PAUSED' : expansion.enabled ? null : 'INSUFFICIENT_FUNDS',
@@ -342,7 +344,7 @@ export function selectLoopStep(
 
   if (task) {
     const progressPct = Math.max(0, Math.min(100, 100 * (task.durationMinutes - task.remainingMinutes) / task.durationMinutes));
-    detail = `${task.kind} · ${Math.round(progressPct)} % · ще ${Math.ceil(task.remainingMinutes / 60)} год`;
+    detail = `${taskLabel(task.kind)} · ${formatPercent(progressPct)} · ще ${formatDuration(task.remainingMinutes)}`;
     primary.enabled = false;
     primary.code = 'FIELD_BUSY';
     nextEvent = eventHint(state, 'Завершення роботи', state.gameMinute + task.remainingMinutes);

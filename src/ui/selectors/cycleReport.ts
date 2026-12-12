@@ -20,6 +20,7 @@ const COST_LABELS: Record<CostCategory, string> = {
 
 const FACTOR_LABELS = {
   water: 'Посуха', nutrients: 'Живлення', weeds: 'Бур’яни', frost: 'Заморозки', late: 'Пізнє збирання',
+  risks: 'Ризики',
 } as const;
 
 export function selectCycleReport(state: WorldStateV40, fieldId: string, cycleNo: number): CycleReportView | null {
@@ -29,14 +30,15 @@ export function selectCycleReport(state: WorldStateV40, fieldId: string, cycleNo
   const inventoryRevenue = Math.max(0, report.harvestedTons - report.soldTons) * marketPrice(state, report.cropId);
   const revenueUah = Number((report.revenueUah + inventoryRevenue).toFixed(2));
   const sortedFactors = (Object.keys(report.factors) as (keyof CycleReportData['factors'])[])
-    .sort((a, b) => report.factors[a] - report.factors[b]);
+    .sort((a, b) => (report.factors[a] ?? 1) - (report.factors[b] ?? 1));
   const weakest = sortedFactors[0]!;
-  const lostPct = Math.round((1 - report.factors[weakest]) * 100);
+  const lostPct = Math.round((1 - (report.factors[weakest] ?? 1)) * 100);
   const factorsText = [
     `Вода ${Math.round(report.factors.water * 100)} %`,
     `Живлення ${Math.round(report.factors.nutrients * 100)} %`,
     `Бур’яни ${Math.round(report.factors.weeds * 100)} %`,
     `Заморозки ${Math.round(report.factors.frost * 100)} %`,
+    ...(report.factors.risks === undefined ? [] : [`Ризики −${Math.round((1 - report.factors.risks) * 100)} %`]),
   ].join(' · ');
   const explanation = lostPct > 0
     ? `Найбільше врожаю втрачено через: ${FACTOR_LABELS[weakest]} (−${lostPct} %).`

@@ -3,10 +3,10 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
-import type { WorldStateV40 } from './core/types';
+import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
 
-const SAVE_V40 = 'sadyba.save.v40';
+const SAVE_V41 = 'sadyba.save.v41';
 const GAME_MINUTES_PER_REAL_SECOND = 0.4;
 const INITIAL_BALANCE_UAH = 1_450_000;
 
@@ -14,9 +14,9 @@ let server: ViteDevServer;
 let browser: Browser;
 let url: string;
 
-async function readV40(page: Page): Promise<WorldStateV40 | null> {
-  const text = await page.evaluate((key) => localStorage.getItem(key), SAVE_V40);
-  return text === null ? null : JSON.parse(text).state as WorldStateV40;
+async function readV41(page: Page): Promise<WorldStateV41 | null> {
+  const text = await page.evaluate((key) => localStorage.getItem(key), SAVE_V41);
+  return text === null ? null : JSON.parse(text).state as WorldStateV41;
 }
 
 async function closeAdvice(page: Page): Promise<void> {
@@ -157,11 +157,11 @@ describe('перша повна петля v40', () => {
       firstThirtyMinuteActions += 1;
       await page.locator('.sadyba-next-step[data-loop-step="SOIL"] [data-action="goal"]').click();
       firstThirtyMinuteActions += 1;
-      await expect.poll(async () => (await readV40(page))?.activeTasks.some((task) =>
+      await expect.poll(async () => (await readV41(page))?.activeTasks.some((task) =>
         'targetFieldId' in task && task.targetFieldId === 'FIELD-01' && task.kind === 'SOIL_ANALYSIS')).toBe(true);
       await page.clock.fastForward(30 / GAME_MINUTES_PER_REAL_SECOND * 1000);
 
-      const afterFirstThirtyMinutes = await readV40(page);
+      const afterFirstThirtyMinutes = await readV41(page);
       expect(firstThirtyMinuteActions).toBeLessThanOrEqual(12);
       expect(afterFirstThirtyMinutes?.fields[0]?.tenure).toBe('LEASED');
       expect(afterFirstThirtyMinutes?.fields[0]?.soilAnalyzed).toBe(false);
@@ -171,8 +171,8 @@ describe('перша повна петля v40', () => {
       await assertResponsive(page);
 
       await playUntilCycleSummary(page);
-      await expect.poll(async () => (await readV40(page))?.cycleHistory.length).toBe(1);
-      const report = await readV40(page);
+      await expect.poll(async () => (await readV41(page))?.cycleHistory.length).toBe(1);
+      const report = await readV41(page);
       expect(await page.locator('[data-sheet="cycle-summary"]').isVisible()).toBe(true);
       expect(await page.locator('[data-sheet="cycle-summary"]').textContent()).toContain('Прибуток');
       expect(report?.cycleHistory).toHaveLength(1);
@@ -201,7 +201,7 @@ describe('перша повна петля v40', () => {
       await page.goto(url);
       await page.locator('[data-loop-step="GROW"]').waitFor();
       expect(await page.locator('.toast').first().textContent()).toContain('Поки вас не було');
-      const state = await readV40(page);
+      const state = await readV41(page);
       expect(state?.fields[0]?.progressPct).toBeGreaterThan(8);
       expect(state?.gameMinute).toBeGreaterThanOrEqual(3 * 1440);
     } finally {
@@ -216,11 +216,11 @@ describe('перша повна петля v40', () => {
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(url);
       await page.locator('.sadyba-next-step[data-loop-step="GROW"]').waitFor();
-      const state = await readV40(page);
-      expect(state?.schemaVersion).toBe(40);
+      const state = await readV41(page);
+      expect(state?.schemaVersion).toBe(41);
       expect(state?.fields[0]?.cropId).toBe('C-08');
       expect(state?.fields[0]?.stage).toBe('GROWING');
-      expect(await page.evaluate((key) => localStorage.getItem(key) !== null, SAVE_V40)).toBe(true);
+      expect(await page.evaluate((key) => localStorage.getItem(key) !== null, SAVE_V41)).toBe(true);
     } finally {
       await page.close();
     }

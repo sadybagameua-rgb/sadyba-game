@@ -120,6 +120,7 @@ export function yieldFactors(field: FieldV40): CycleReport['factors'] {
     weeds: field.growth.weedsControlled ? 1 : 1 - assumptions.weedYieldLossPct / 100,
     frost: 1 - field.growth.frostLossPct / 100,
     late: 1 - field.growth.lateLossPct / 100,
+    ...((field.riskLossPct ?? 0) > 0 ? { risks: 1 - field.riskLossPct! / 100 } : {}),
   };
 }
 

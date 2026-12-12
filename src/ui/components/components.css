@@ -22,6 +22,12 @@
 .ui-button--ghost { border-color: var(--transparent); background: var(--transparent); }
 .ui-button--danger { border-color: var(--color-warning); color: var(--color-warning); }
 .ui-button:disabled { opacity: .55; cursor: not-allowed; filter: saturate(.4); }
+.ui-disabled-reason { display: grid; gap: var(--space-1); min-width: 0; color: var(--text-dim); }
+.ui-disabled-reason p { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-small); line-height: var(--lh-body); }
+.todo-list, .todo-row { display: grid; gap: var(--space-1); min-width: 0; }
+.todo-row { padding: var(--space-2); border: 1px solid var(--glass-border); border-radius: var(--radius-m); }
+.todo-row h4, .todo-row p { margin: 0; overflow-wrap: anywhere; }
+.todo-target { justify-content: flex-start; white-space: normal; text-align: left; }
 .ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
 .ui-button:active:not(:disabled) { transform: scale(.97); filter: brightness(.85); }
@@ -37,6 +43,11 @@
 }
 .ui-button--s { padding: var(--space-1) var(--space-2); }
 .ui-card { padding: var(--space-3); }
+.adviser-explanation summary { min-height: 44px; cursor: pointer; }
+.adviser-explanation p { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.weekly-report-overlay { position: fixed; inset: 0; z-index: var(--z-modal); color: var(--text); }
+.todo-row, .risk-card { min-width: 0; overflow-wrap: anywhere; }
+.todo-row .ui-button, .todo-list .ui-button, [data-goal-snooze] { min-width: 44px; min-height: 44px; }
 .ui-card h2, .ui-card h3 { font-size: var(--fs-title); line-height: var(--lh-title); }
 .ui-toggle-track { display: flex; align-items: center; width: 40px; height: 24px; padding: var(--space-1); border-radius: var(--radius-round); background: var(--color-progress-track); }
 .ui-toggle-track > span { width: 16px; height: 16px; border-radius: var(--radius-round); background: var(--text); }

@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCompactLiters, formatCompactMoney, formatCompactTons, formatFieldCount, formatGameDate,
   formatGameDateTime, formatHudDate, formatLiters, formatMoney, formatTons,
+  formatDuration, formatHa, formatPercent, formatPricePerTon,
 } from './format';
 
 describe('форматери інтерфейсу', () => {
+  it('однаково показує відсотки, площу, тривалість і ціну за тонну', () => {
+    expect(formatPercent(12)).toBe('12 %');
+    expect(formatHa(12.5)).toBe('12,5 га');
+    expect(formatDuration(200)).toBe('3 год 20 хв');
+    expect(formatDuration(59.1)).toBe('1 год');
+    expect(formatDuration(0)).toBe('0 хв');
+    expect(formatPricePerTon(7050)).toBe('7 050 ₴/т');
+    expect(() => formatDuration(-1)).toThrow('INVALID_DURATION');
+  });
   it('форматує гроші, тонни й літри українською', () => {
     expect(formatMoney(12580)).toContain('12 580');
     expect(formatTons(1.25)).toBe('1,3 т');

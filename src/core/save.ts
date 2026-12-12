@@ -5,11 +5,12 @@ import {
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
 import { corridor, createMarketAt } from './market';
-import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState, WorldStateV40 } from './types';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState, WorldStateV40, WorldStateV41 } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 import { isRainBlocked, weatherForDate } from './weather';
-import { stateV40FieldsSchema } from './saveV40Fields';
+import { fieldV40Schema, stateV40FieldsSchema } from './saveV40Fields';
 import { migrateToV40 } from './saveV40Migration';
+import { migrateToV41, projectV41ToV40 } from './saveV41Migration';
 import { operationDurationMinutes } from './operations';
 
 const workerSchemaV37 = z.object({
@@ -57,6 +58,8 @@ const stateSchemaV38 = z.object({
   ledger: z.array(z.object({
     key: z.string(), minute: z.number(), kind: z.enum(['INCOME', 'EXPENSE']),
     currency: z.enum(['UAH', 'EUR', 'USD']), amount: z.number().nonnegative(), description: z.string(),
+    targetFieldId: z.string().min(1).optional(),
+    marketId: z.enum(MARKET_IDS).optional(), quantityTons: z.number().positive().optional(),
   })),
   fuelStockLiters: z.number().nonnegative(),
   fuelMovements: z.array(z.object({
@@ -368,9 +371,15 @@ export function writeSaveAtomically(
   backupKey: string,
   serialized: string,
   previousSave = storage.getItem(saveKey),
-): void {
-  if (previousSave !== null) storage.setItem(backupKey, previousSave);
-  storage.setItem(saveKey, serialized);
+): { ok: true } | { ok: false; code: 'SAVE_QUOTA_EXCEEDED' } {
+  try {
+    if (previousSave !== null) storage.setItem(backupKey, previousSave);
+    storage.setItem(saveKey, serialized);
+    return { ok: true };
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'QuotaExceededError') return { ok: false, code: 'SAVE_QUOTA_EXCEEDED' };
+    throw error;
+  }
 }
 
 export async function deserializeSave(text: string): Promise<WorldState> {
@@ -569,5 +578,139 @@ export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
   }
   const migrated = migrateToV40(await deserializeSave(text));
   if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+  return migrated;
+}
+
+const commandHeader = {
+  commandKey: z.string().min(1),
+  issuedAtGameMinute: z.number().nonnegative(),
+};
+const fieldPayload = { fieldId: z.string().min(1) };
+const executorSchema = z.enum(['CONTRACTOR', 'OWN']);
+const cropIdSchema = z.enum(['C-03', 'C-08']);
+const riskCommandSchema = z.discriminatedUnion('commandType', [
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVANCE_TIME'), payload: z.strictObject({ minutes: z.number().positive() }) }),
+  ...(['RENT_FIELD', 'ANALYZE_SOIL', 'SKIP_SOIL_ANALYSIS'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject(fieldPayload) })),
+  ...(['RENT_PARCEL', 'BUY_PARCEL'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ parcelId: z.string().min(1) }) })),
+  z.strictObject({ ...commandHeader, commandType: z.literal('SELECT_CROP'), payload: z.strictObject({ ...fieldPayload, cropId: cropIdSchema }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('BUY_INPUT'), payload: z.strictObject({ inputId: z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01', 'INSECT-01']), quantity: z.number().positive() }) }),
+  ...(['TILL_FIELD', 'SPRAY_FIELD', 'HARVEST_FIELD'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional() }) })),
+  ...(['FERTILIZE_FIELD', 'SOW_CROP'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema, riskTreatment: z.literal('FOLIAR').optional() }) })),
+  z.strictObject({ ...commandHeader, commandType: z.literal('SELL_BATCH'), payload: z.strictObject({ batchId: z.string().min(1), quantityTons: z.number().positive() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_SET'), payload: z.strictObject({ enabled: z.boolean(), resetSeen: z.boolean().optional() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_TIP_SEEN'), payload: z.strictObject({ tipId: z.string().min(1) }) }),
+]);
+const machineFaultSchema = z.strictObject({
+  sinceMinute: z.number().nonnegative(), repairDays: z.number().int().positive(),
+  repairCostUah: z.number().nonnegative(), taskId: z.string().min(1).nullable(),
+  repairStartedAtMinute: z.number().nonnegative().optional(),
+});
+const riskEventSchema = z.strictObject({
+  eventId: z.string().min(1), kind: z.enum(['HAIL', 'PEST', 'MACHINE_FAULT', 'WORKER_ILL', 'MARKET_NEWS']),
+  createdAtMinute: z.number().nonnegative(), deadlineMinute: z.number().nonnegative().nullable(),
+  targetId: z.string().min(1).nullable(), severityPct: z.number().min(-100).max(100),
+  options: z.array(z.strictObject({
+    id: z.string().min(1), label: z.string().min(1), costUah: z.number().nonnegative(),
+    commands: z.array(riskCommandSchema).optional(),
+  })).min(2).max(3),
+  defaultOptionId: z.string().min(1), resolvedOptionId: z.string().min(1).nullable(),
+  resolvedAtMinute: z.number().nonnegative().nullable(),
+}).superRefine((event, ctx) => {
+  const ids = event.options.map((option) => option.id);
+  if (new Set(ids).size !== ids.length || !ids.includes(event.defaultOptionId)
+    || (event.resolvedOptionId !== null && !ids.includes(event.resolvedOptionId))
+    || (event.resolvedOptionId === null) !== (event.resolvedAtMinute === null)
+    || (event.deadlineMinute !== null && event.deadlineMinute < event.createdAtMinute)
+    || (event.resolvedAtMinute !== null && event.resolvedAtMinute < event.createdAtMinute)) {
+    ctx.addIssue({ code: 'custom', message: 'Invalid risk decision' });
+  }
+});
+const stateV41Schema = z.strictObject({
+  ...stateSchema.omit({ schemaVersion: true, field: true, activeTask: true, batches: true, machines: true, workers: true }).shape,
+  ...stateV40FieldsSchema.shape,
+  schemaVersion: z.literal(41),
+  legacyPriceTransition: z.strictObject({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
+  balance: stateSchema.shape.balance.strict(),
+  ledger: z.array(stateSchema.shape.ledger.element.strict()),
+  fuelMovements: z.array(stateSchema.shape.fuelMovements.element.strict()),
+  animals: z.array(stateSchema.shape.animals.element.strict()),
+  eggBatches: z.array(stateSchema.shape.eggBatches.element.strict()),
+  processedBatches: z.array(stateSchema.shape.processedBatches.element.strict()),
+  scheduledEvents: z.array(z.discriminatedUnion('kind', [
+    stateSchema.shape.scheduledEvents.element.options[0].strict(),
+    stateSchema.shape.scheduledEvents.element.options[1].strict(),
+  ])),
+  weatherDay: stateSchema.shape.weatherDay.strict(),
+  fields: z.array(z.strictObject({
+    ...fieldV40Schema.shape,
+    riskLossPct: z.number().min(0).max(90),
+    pestScoutedAtMinute: z.number().nonnegative().nullable(),
+  })).min(1),
+  batches: z.array(stateSchema.shape.batches.element.extend({ cycleRef: z.string().nullable() }).strict()),
+  machines: z.array(stateSchema.shape.machines.element.extend({ fault: machineFaultSchema.nullable() }).strict()),
+  workers: z.array(workerSchemaV38.extend({
+    training: workerSchemaV38.shape.training.unwrap().strict().nullable(),
+    moodPct: z.number().min(0).max(100),
+    overloadDays: z.number().int().nonnegative(), underpaidDays: z.number().int().nonnegative(),
+    raise: z.strictObject({ requestedSalaryUah: z.number().positive(), sinceMinute: z.number().int().nonnegative() }).nullable(),
+    notice: z.strictObject({ untilMinute: z.number().int().positive(), reason: z.enum(['OVERLOAD', 'PAY']) }).nullable(),
+    nextRaiseMinute: z.number().int().nonnegative(), sickUntilMinute: z.number().nonnegative().nullable(),
+    sickStartedAtMinute: z.number().nonnegative().nullable().optional(),
+    sickSalaryDeductionUah: z.number().nonnegative().optional(),
+    sickPayPendingUah: z.number().nonnegative().optional(),
+  }).strict()),
+  riskEvents: z.array(riskEventSchema),
+  priceAlerts: z.array(z.strictObject({
+    marketId: z.enum(MARKET_IDS), targetUahPerTon: z.number().positive(),
+    direction: z.enum(['ABOVE', 'BELOW']), createdAtMinute: z.number().nonnegative(),
+  })).max(10),
+  marketShocks: z.array(z.strictObject({
+    marketId: z.enum(MARKET_IDS), pct: z.number(), untilMinute: z.number().nonnegative(),
+  })),
+  weeklySummary: z.strictObject({ lastWeekIndex: z.number().int().nonnegative() }),
+  pendingReturnReport: z.strictObject({ fromMinute: z.number().nonnegative(), toMinute: z.number().nonnegative() })
+    .refine((report) => report.fromMinute <= report.toMinute).nullable(),
+});
+
+export function validateStateV41(value: unknown): value is WorldStateV41 {
+  const parsed = stateV41Schema.safeParse(value);
+  if (!parsed.success) return false;
+  const state: WorldStateV41 = parsed.data;
+  if (state.machines.some((machine) => machine.fault && (machine.fault.sinceMinute > state.gameMinute
+    || (machine.fault.repairStartedAtMinute !== undefined && (machine.fault.taskId === null
+      || machine.fault.repairStartedAtMinute < machine.fault.sinceMinute || machine.fault.repairStartedAtMinute > state.gameMinute))))
+    || new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
+    || state.riskEvents.filter((event) => event.resolvedOptionId !== null).length > 60
+    || new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
+    || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)
+    || state.weeklySummary.lastWeekIndex > Math.floor(state.gameMinute / (7 * 1440))
+    || state.riskEvents.some((event) => event.createdAtMinute > state.gameMinute
+      || (event.resolvedAtMinute !== null && event.resolvedAtMinute > state.gameMinute))
+    || (state.pendingReturnReport !== null && state.pendingReturnReport.toMinute > state.gameMinute)) return false;
+  return validateStateV40(projectV41ToV40(state));
+}
+
+export async function serializeSaveV41(state: WorldStateV41): Promise<string> {
+  if (!validateStateV41(state)) throw new Error('SAVE_VALIDATION_FAILED');
+  const envelope = { state, checksumSha256: '' };
+  return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
+}
+
+export async function deserializeSaveV41(text: string): Promise<WorldStateV41> {
+  const input: unknown = JSON.parse(text);
+  const envelope = z.strictObject({ state: z.unknown(), checksumSha256: z.string() }).safeParse(input);
+  if (envelope.success && typeof envelope.data.state === 'object' && envelope.data.state !== null
+    && 'schemaVersion' in envelope.data.state && envelope.data.state.schemaVersion === 41) {
+    const expected = await sha256(JSON.stringify({ ...envelope.data, checksumSha256: '' }));
+    if (expected !== envelope.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
+    if (!validateStateV41(envelope.data.state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return envelope.data.state;
+  }
+  const migrated = migrateToV41(await deserializeSaveV40(text));
+  if (!validateStateV41(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
   return migrated;
 }

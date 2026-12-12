@@ -1,19 +1,24 @@
 import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
-import { readStoredSave, writeSaveAtomically, deserializeSaveV40, serializeSaveV40 } from './core/save';
-import { mergeV39IntoV40, projectV40ToV39 } from './core/saveV40Migration';
-import type { Command, CommandV40, WorldState, WorldStateV40 } from './core/types';
+import { readStoredSave, writeSaveAtomically, serializeSaveV41 } from './core/save';
+import { loadSavedGame } from './core/loadState';
+import { mountSaveTransfer } from './ui/panels/settings/lazySaveTransfer';
+import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ForExecution } from './core/saveV41Migration';
+import { executeWorkerHireV41 } from './core/workerRisks';
+import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
-import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
-import {
-  executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
-} from './core/engineV40';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41 } from './ui/gameClock';
+import { executeV40SetupCommand } from './core/engineV40';
+import { dispatchV40 } from './core/dispatchV40';
+import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
+import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRisks';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
-import { selectNewsTicker } from './ui/selectors/newsTicker';
+import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
+import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
 import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
@@ -21,6 +26,12 @@ import { bindPolyaPanel } from './ui/panels/polya/bindPolyaPanel';
 import { bindHospodarstvoPanel } from './ui/panels/hospodarstvo/bindHospodarstvoPanel';
 import { renderSettingsSheet } from './ui/panels/settings/SettingsDialog';
 import { mountSectionPanels } from './ui/panels/lazySections';
+import { mountRiskPanel } from './ui/panels/risk/lazyRisk';
+import { mountFinancePanel } from './ui/panels/hospodarstvo/lazyFinance';
+import { mountFarmCalendar } from './ui/panels/hospodarstvo/lazyFarmCalendar';
+import { mountReports } from './ui/panels/weekly/lazyReports';
+import { selectAutoReport } from './ui/selectors/weeklySummary';
+import { goalFacts } from './core/goals';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
@@ -30,10 +41,12 @@ import { lockLandscape } from './ui/orientationLock';
 import { initSoundGestures } from './ui/sound/sfx';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
 import { registerServiceWorker } from './pwa/register';
-import { selectLoopStep } from './ui/selectors/loopStep';
+import { selectLoopStep, type LoopAction } from './ui/selectors/loopStep';
+import { selectTodo } from './ui/selectors/todo';
 import { selectAdviserTip } from './ui/selectors/adviser';
 import { selectCycleReport } from './ui/selectors/cycleReport';
 import { selectNextExpansion } from './ui/selectors/nextExpansion';
+import { selectGoalTodo } from './ui/selectors/todoSources';
 import { createPanelController } from './ui/selectors/openPanel';
 import { bindActionFeedback } from './ui/actionFeedback';
 import './style.css';
@@ -44,9 +57,9 @@ import './ui/panels/polya/polya.css';
 import './ui/panels/hospodarstvo/hospodarstvo.css';
 import './ui/panels/settings/settings.css';
 
-const SAVE_KEY = 'sadyba.save.v40';
-const BACKUP_KEY = 'sadyba.save.v40.backup';
-const LEGACY_SAVE_KEYS = ['sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
+const SAVE_KEY = 'sadyba.save.v41';
+const BACKUP_KEY = 'sadyba.save.v41.backup';
+const LEGACY_SAVE_KEYS = ['sadyba.save.v40', 'sadyba.save.v39', 'sadyba.save.v38', 'sadyba.save.v37', 'sadyba.save.v36', 'sadyba.save.v35', 'sadyba.save.v34', 'sadyba.save.v33', 'sadyba.save.v32', 'sadyba.save.v31', 'sadyba.save.v30', 'sadyba.save.v29', 'sadyba.save.v28', 'sadyba.save.v27'];
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const SELECTED_FIELD_KEY = 'sadyba.ui.selectedFieldId';
 const FOCUS_PARCEL_KEY = 'sadyba.ui.focusParcelId';
@@ -63,10 +76,18 @@ function getRoot(): HTMLDivElement {
 }
 
 let stateV40: WorldStateV40 = createInitialStateV40();
-let state: WorldState = projectV40ToV39(stateV40);
+let stateV41 = migrateToV41(stateV40);
+let state: WorldState = projectV41ToV39(stateV41);
+
+function updateV40(updated: WorldStateV40): void {
+  stateV41 = addMachineFaultRisks(mergeV40IntoV41(stateV41, updated));
+  stateV40 = projectV41ForExecution(stateV41);
+}
 let notice = '';
-let offlineSummary = '';
+let reportOpen: 'weekly' | 'return' | null = null;
 let saveError = '';
+let saveQuotaExceeded = false;
+let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
 let selectedCropId: FieldCropId = 'C-03';
@@ -123,6 +144,7 @@ let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
+let todoExpanded = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
@@ -195,7 +217,7 @@ function renderCycleSummaryOverlay(): string {
   if (!cycleSummaryOpen) return '';
   const report = selectCycleReport(stateV40, cycleSummaryOpen.fieldId, cycleSummaryOpen.cycleNo);
   if (!report) return '';
-  if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40));
+  if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40), stateV40);
   return `<div class="cycle-summary-overlay">
     <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
     ${renderSheet({
@@ -233,6 +255,7 @@ function enqueueToast(input: {
   toastQueue = enqueueUniqueToast(toastQueue, recentToastTimes, {
     id: `toast-${now}-${toastSequence++}`,
     ...input,
+    text: formatEventMessage(input.text),
     autoDismissMs: input.kind === 'error' ? 0 : input.autoDismissMs,
     createdAt: now,
   });
@@ -249,44 +272,6 @@ function markJournalSeen(): void {
   sessionStorage.setItem(JOURNAL_SEEN_KEY, String(journalSeenMinute));
 }
 
-function renderJournalSheet(currentState: WorldState): string {
-  const events = selectNewsTicker(currentState, 50);
-  const days = new Map<string, { title: string; events: typeof events }>();
-  for (const event of events) {
-    const key = event.date || 'undated';
-    const day = days.get(key) ?? {
-      title: event.date ? formatGameDate(event.date) : 'Інші події',
-      events: [],
-    };
-    day.events.push(event);
-    days.set(key, day);
-  }
-  const content = [...days.values()].map((day) => `
-    <section class="journal-day">
-      <h3>${escapeHtml(day.title)}</h3>
-      ${day.events.map((event) => `<article class="journal-entry">
-        ${event.time ? `<time datetime="${event.date}T${event.time}:00Z">${event.time}</time>` : ''}
-        <p>${escapeHtml(event.text)}</p>
-      </article>`).join('')}
-    </section>
-  `).join('') || '<p class="empty-state">Подій поки немає.</p>';
-  return `<div class="journal-sheet-overlay">
-    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-journal" aria-label="Закрити журнал подій"></button>
-    ${renderSheet({
-      id: 'journal',
-      title: 'Журнал подій',
-      titleId: 'journal-title',
-      state: 'full',
-      size: 'narrow',
-      modal: true,
-      closable: true,
-      closeAction: 'close-journal',
-      closeLabel: 'Закрити журнал',
-      content: `<div class="journal-list">${content}</div>`,
-    })}
-  </div>`;
-}
-
 function notifyLatestEvent(): void {
   const latest = selectNewsTicker(state, 1)[0];
   const signature = latest ? JSON.stringify(latest) : '';
@@ -294,6 +279,28 @@ function notifyLatestEvent(): void {
     enqueueToast({ kind: 'info', text: latest.text, autoDismissMs: 4000 });
   }
   lastEventSignature = signature;
+}
+
+function applyLoopAction(fieldId: string, action: LoopAction, cropId: FieldCropId): void {
+  selectedFieldId = fieldId;
+  sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+  if (action.command || action.commands) {
+    for (const command of action.commands ?? (action.command ? [action.command] : [])) {
+      if (!issue(command)) break;
+      if (command.commandType === 'RENT_PARCEL') {
+        selectedFieldId = command.payload.parcelId;
+        navigateToSection('polya');
+      }
+    }
+  } else if (action.attr === 'data-loop-focus-crop') {
+    issue({ commandKey: `crop-choice-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+      commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute });
+  } else if (action.attr === 'data-cycle-summary') {
+    openLatestCycleSummary(fieldId);
+  } else {
+    enqueueToast({ kind: 'warning', text: 'Ця справа змінилася. Перевірте актуальний крок.', autoDismissMs: 4000 });
+    render();
+  }
 }
 
 function updateLayout(): void {
@@ -354,26 +361,7 @@ function updateMap(): void {
           sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
           navigateToSection('polya');
         },
-        onMapPrimaryAction: (fieldId, action, cropId) => {
-          if (action.command || action.commands) {
-            for (const command of action.commands ?? (action.command ? [action.command] : [])) {
-              if (!issue(command)) break;
-              if (command.commandType === 'RENT_PARCEL') {
-                selectedFieldId = command.payload.parcelId;
-                navigateToSection('polya');
-              }
-            }
-          } else if (action.attr === 'data-loop-focus-crop') {
-            issue({
-              commandKey: `crop-choice-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
-              commandType: 'SELECT_CROP',
-              payload: { fieldId, cropId },
-              issuedAtGameMinute: stateV40.gameMinute,
-            });
-          } else if (action.attr === 'data-cycle-summary') {
-            openLatestCycleSummary(fieldId);
-          }
-        },
+        onMapPrimaryAction: applyLoopAction,
         onMapCue: (cue) => {
           void import('./ui/sound/sfx').then(({ playCue }) => playCue(cue)).catch(() => undefined);
         },
@@ -394,82 +382,141 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   const presence = { hasSave: saved !== null, hasBackup: backup !== null };
   if (saved === null && backup === null) return presence;
   try {
-    if (saved === null) throw new Error('SAVE_MISSING');
-    stateV40 = await deserializeSaveV40(saved);
-    state = projectV40ToV39(stateV40);
-  } catch {
-    if (backup === null) {
-      saveError = 'Основне збереження пошкоджене; резервної копії немає.';
+    const loaded = await loadSavedGame(saved, backup);
+    if (!loaded.ok) {
+      saveError = messageForCode(loaded.code);
       saveDisabled = true;
       return presence;
     }
-    try {
-      stateV40 = await deserializeSaveV40(backup);
-      state = projectV40ToV39(stateV40);
-      localStorage.setItem(SAVE_KEY, backup);
-      saveError = 'Відновлено резервну копію збереження.';
-    } catch {
-      saveError = 'Основне й резервне збереження пошкоджені.';
-      saveDisabled = true;
+    stateV41 = loaded.state;
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (loaded.source === 'backup') {
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, await serializeSaveV41(stateV41), null);
+      saveQuotaExceeded = !written.ok;
+      saveError = written.ok ? 'Відновлено резервну копію збереження.' : messageForCode(written.code);
     }
+  } catch (error: unknown) {
+    console.error('Не вдалося перевірити збереження:', error);
+    saveError = 'Не вдалося перевірити збереження. Оновіть сторінку або завантажте файл.';
+    saveDisabled = true;
   }
   return presence;
 }
 
 function persist(): Promise<void> {
   if (saveDisabled || startChoicePending) return Promise.resolve();
-  const snapshot = structuredClone(stateV40);
+  const snapshot = structuredClone(stateV41);
+  const generation = saveGeneration;
   saveQueue = saveQueue.then(async () => {
-    if (saveDisabled) return;
+    if (saveDisabled || generation !== saveGeneration) return;
     try {
-      const serialized = await serializeSaveV40(snapshot);
-      if (saveDisabled) return;
+      const serialized = await serializeSaveV41(snapshot);
+      if (saveDisabled || generation !== saveGeneration) return;
       const current = readStoredSave(localStorage, SAVE_KEY, LEGACY_SAVE_KEYS);
-      writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, current);
+      if (!written.ok) {
+        saveQuotaExceeded = true;
+        saveError = messageForCode(written.code);
+        render();
+        return;
+      }
+      const hadQuotaError = saveQuotaExceeded;
+      saveQuotaExceeded = false;
       saveError = '';
       lastToastSaveError = '';
+      if (hadQuotaError) render();
     } catch (error) {
-      saveError = `Не вдалося зберегти гру: ${error instanceof Error ? error.message : 'невідома помилка'}`;
+      console.error('Не вдалося зберегти гру:', error);
+      saveError = 'Не вдалося зберегти гру. Збережіть її у файл і спробуйте знову.';
       render();
     }
+
   });
   return saveQueue;
 }
 
+function replaceImportedState(incoming: typeof stateV41): Promise<boolean> {
+  const operation = saveQueue.then(async () => {
+    try {
+      const next = structuredClone(incoming);
+      next.lastRealTimestamp = Date.now();
+      const previous = await serializeSaveV41(structuredClone(stateV41));
+      const serialized = await serializeSaveV41(next);
+      const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, serialized, previous);
+      if (!written.ok) {
+        saveQuotaExceeded = true; saveError = messageForCode(written.code); render(); return false;
+      }
+      saveGeneration++;
+      stateV41 = next;
+      stateV40 = projectV41ForExecution(next);
+      state = projectV41ToV39(next);
+      saveDisabled = false; saveQuotaExceeded = false; saveError = '';
+      reportOpen = null; cropSelectionFieldId = null;
+      selectedFieldId = next.fields[0]!.fieldId;
+      sessionStorage.setItem(SELECTED_FIELD_KEY, selectedFieldId);
+      return true;
+    } catch (error: unknown) {
+      console.error('Не вдалося замінити збереження:', error);
+      saveError = 'Не вдалося замінити збереження. Поточна гра не змінена.';
+      render(); return false;
+    }
+  });
+  saveQueue = operation.then(() => undefined);
+  return operation;
+}
+
 function syncClock(now: number): boolean {
-  const result = advanceElapsedTimeV40(stateV40, now);
+  const result = advanceElapsedTimeV41(stateV41, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
     enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
     return false;
   }
-  stateV40 = result.state;
-  state = projectV40ToV39(stateV40);
+  if (result.state.gameMinute !== stateV41.gameMinute) {
+    const ids = new Set(stateV41.riskEvents.map((risk) => risk.eventId));
+    const fresh = result.state.riskEvents.filter((risk) => !ids.has(risk.eventId) && risk.resolvedOptionId === null);
+    for (const risk of fresh) {
+      const label = { HAIL: 'Град: потрібне рішення щодо посівів.', PEST: 'Можливі шкідники: огляньте поле.',
+        MACHINE_FAULT: 'Поломка техніки: оберіть спосіб продовжити роботу.', WORKER_ILL: 'Працівник захворів: потрібне рішення.',
+        MARKET_NEWS: 'Новина ринку: перегляньте графік ціни.' }[risk.kind];
+      enqueueToast({ kind: 'warning', text: label, autoDismissMs: 4000 });
+    }
+    if (fresh.length) void import('./ui/sound/sfx').then(({ playCue }) => playCue('alert'))
+      .catch((error: unknown) => console.warn('Не вдалося відтворити сигнал події:', error));
+    const oldLines = new Set(stateV41.eventLog);
+    for (const line of result.state.eventLog) {
+      if (!oldLines.has(line) && line.includes('Ціновий сигнал:')) enqueueToast({ kind: 'success', text: line, autoDismissMs: 4000 });
+    }
+  }
+  stateV41 = result.state;
+  stateV40 = projectV41ForExecution(stateV41);
+  state = projectV41ToV39(stateV41);
   return true;
 }
 
-function executeAppCommand(command: Command | CommandV40) {
-  if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
-    return executeV40ParcelCommand(
-      stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40),
-    );
+function executeAppCommand(command: Command | CommandV41) {
+  if (command.commandType === 'HIRE_WORKER') return executeWorkerHireV41(stateV41, command);
+  if (command.commandType === 'ADVANCE_TIME') return executeV41TimeCommand(stateV41, command);
+  if (command.commandType === 'SERVICE_MACHINE') return executeMachineServiceV41(stateV41, command);
+  if (command.commandType === 'RESOLVE_RISK' || command.commandType === 'SET_PRICE_ALERT'
+    || command.commandType === 'CLEAR_PRICE_ALERT' || command.commandType === 'WEEKLY_SUMMARY_SEEN'
+    || command.commandType === 'RETURN_REPORT_SEEN') {
+    return executeV41Command(stateV41, command);
   }
-  if (command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
+  if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL'
+    || command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL'
+    || command.commandType === 'SELL_BATCH'
+    || command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
+    || command.commandType === 'SPRAY_FIELD'
+    || command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
     || command.commandType === 'SELECT_CROP'
     || command.commandType === 'ADVISER_SET'
     || command.commandType === 'ADVISER_TIP_SEEN') {
-    return executeV40SetupCommand(stateV40, command);
-  }
-  if (command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL') {
-    return executeV40SetupCommand(stateV40, command);
-  }
-  if (command.commandType === 'SELL_BATCH') return executeV40Sale(stateV40, command);
-  if (command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
-    || command.commandType === 'SPRAY_FIELD') {
-    return executeV40FieldOperation(stateV40, command);
+    return dispatchV40(stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40));
   }
   if (command.commandType === 'SOW_CROP') {
-    return executeV40FieldOperation(stateV40, {
+    return dispatchV40(stateV40, {
       commandKey: command.commandKey,
       commandType: 'SOW_CROP',
       payload: {
@@ -481,7 +528,7 @@ function executeAppCommand(command: Command | CommandV40) {
     });
   }
   if (command.commandType === 'HARVEST_FIELD') {
-    return executeV40FieldOperation(stateV40, {
+    return dispatchV40(stateV40, {
       commandKey: command.commandKey,
       commandType: 'HARVEST_FIELD',
       payload: {
@@ -496,14 +543,14 @@ function executeAppCommand(command: Command | CommandV40) {
   });
 }
 
-function issue(command: Command | CommandV40, refresh = true, save = true): boolean {
+function issue(command: Command | CommandV41, refresh = true, save = true): boolean {
   const now = Date.now();
   const previousMinute = state.gameMinute;
-  offlineSummary = '';
   if (!syncClock(now)) {
     if (refresh) render();
     return false;
   }
+  const previousGoals = goalFacts(stateV41);
   const result = executeAppCommand(command);
   actionFeedback.finish(result.ok);
   if (result.ok) {
@@ -512,20 +559,45 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
     }
-    if (result.state.schemaVersion === 40) {
-      stateV40 = result.state;
-      state = projectV40ToV39(stateV40);
+    if (result.state.schemaVersion === 41) {
+      stateV41 = result.state;
+      stateV40 = projectV41ForExecution(stateV41);
+      state = projectV41ToV39(stateV41);
+    } else if (result.state.schemaVersion === 40) {
+      updateV40(result.state);
+      state = projectV41ToV39(stateV41);
     } else {
       state = result.state;
       if (command.commandType === 'TOGGLE_PAUSE') {
         state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
         if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
       }
-      stateV40 = mergeV39IntoV40(stateV40, state);
+      stateV41 = mergeV39IntoV41(stateV41, state);
+      stateV40 = projectV41ForExecution(stateV41);
+      state = projectV41ToV39(stateV41);
+    }
+    for (const goal of goalFacts(stateV41)) {
+      if (goal.complete && !previousGoals.find((previous) => previous.id === goal.id)?.complete) {
+        stateV41.eventLog.push(`${stateV41.calendarDate} — Ціль виконана: ${goal.title}.`);
+      }
+    }
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (command.commandType === 'RESOLVE_RISK' && command.payload.optionId === 'hire') {
+      const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
+      const worker = risk?.kind === 'WORKER_ILL' ? stateV41.workers.find((worker) => worker.workerId === risk.targetId) : null;
+      if (worker) {
+        focusAfterRenderKey = `hire-${worker.specialtyId}`;
+        window.location.hash = '#/pratsivnyky/naimannia';
+      }
+    }
+    if (command.commandType === 'RESOLVE_RISK' && ['sell', 'alert'].includes(command.payload.optionId)) {
+      const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
+      if (risk?.kind === 'MARKET_NEWS') window.location.hash = `#/bazar?item=${risk.targetId}`;
     }
     const commandNotice = result.events.at(-1);
     if (commandNotice && command.commandType !== 'ADVISER_SET') {
-      notice = commandNotice;
+      notice = formatEventMessage(commandNotice);
       enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 4000 });
     }
     const cue = command.commandType === 'SELL_BATCH' ? 'cash'
@@ -545,7 +617,7 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
 function render(): void {
   const appRoot = getRoot();
   toastQueue = nextToasts(toastQueue, Date.now());
-  if (saveError && saveError !== lastToastSaveError) {
+  if (saveError && !saveQuotaExceeded && saveError !== lastToastSaveError) {
     lastToastSaveError = saveError;
     enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
   }
@@ -564,7 +636,8 @@ function render(): void {
       });
       if (!adviserResult.ok) throw new Error(`START_ADVISER_SETUP_FAILED:${adviserResult.code}`);
       stateV40 = adviserResult.state;
-      state = projectV40ToV39(stateV40);
+      stateV41 = migrateToV41(stateV40);
+      state = projectV41ToV39(stateV41);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
       panelController.open(null);
@@ -577,8 +650,15 @@ function render(): void {
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
+  const previousAdviserId = appRoot.querySelector<HTMLElement>('[data-adviser-seen]')?.dataset.adviserSeen;
+  const adviserExplanationOpen = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation')?.open ?? false;
   const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
+  const onMap = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo');
+  const hasOpenSheet = Boolean(journalOpen || settingsOpen || moreOpen || hudDetailsOpen || fieldMachinesOpenId
+    || cropForecastFieldId || cycleSummaryOpen || (panelController.current !== null && panelController.current !== 'adviser'));
+  if (!onMap) reportOpen = null;
+  reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
     kind: toast.kind,
@@ -614,7 +694,8 @@ function render(): void {
     });
   };
   const loopStateV40 = stateV40;
-  const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+  const adviserTip = !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    && !stateV41.riskEvents.some((risk) => risk.resolvedOptionId === null)
     && (panelController.current === null || panelController.current === 'adviser')
     ? selectAdviserTip(
       loopStateV40,
@@ -634,6 +715,7 @@ function render(): void {
   const preservedMapPanel = activeSection === 'mapa'
     ? appRoot.querySelector<HTMLElement>('#mapa-panel') : null;
   appRoot.innerHTML = renderAppShell(state, overlays
+    + (saveQuotaExceeded ? `<aside class="save-quota-banner" role="alert"><span>${escapeHtml(messageForCode('SAVE_QUOTA_EXCEEDED'))}</span><button type="button" class="ui-button ui-button--secondary" data-save-export>Зберегти у файл</button></aside>` : '')
     + (fieldMachinesOpenId ? fieldMachinesModule
       ? fieldMachinesModule.renderFieldMachinesDialog(state, fieldMachinesOpenId)
       : `<div class="field-machines-overlay"><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-field-machines" aria-label="Закрити вікно техніки"></button>${renderSheet({
@@ -666,6 +748,8 @@ function render(): void {
     moreOpen,
     selectedCropId,
     adviserBubble,
+    todos: selectTodo(stateV41),
+    todoExpanded,
     stateV40,
     loopStateV40,
     cropChoiceConfirmed,
@@ -677,6 +761,10 @@ function render(): void {
     const placeholder = appRoot.querySelector<HTMLElement>('#mapa-panel');
     if (!placeholder) throw new Error('MAP_PANEL_PLACEHOLDER_MISSING');
     placeholder.replaceWith(preservedMapPanel);
+  }
+  if (adviserExplanationOpen && adviserTip?.id === previousAdviserId) {
+    const details = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation');
+    if (details) details.open = true;
   }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
   actionFeedback.restore();
@@ -699,7 +787,7 @@ function render(): void {
     lastAnimatedCycleSummaryKey = summaryKey;
     const target = Number(profitCounter.dataset.profitCounter);
     if (Number.isFinite(target)) {
-      const formatProfit = (value: number): string => `${Math.round(value).toLocaleString('uk-UA')} ₴`;
+      const formatProfit = formatMoney;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         profitCounter.textContent = formatProfit(target);
       } else {
@@ -720,8 +808,54 @@ function render(): void {
     }
   }
   updateMap();
-  mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
-  if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
+  mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
+  mountFinancePanel(appRoot, stateV41);
+  mountSaveTransfer({ root: appRoot, getState: () => stateV41,
+    getBackup: () => readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS),
+    replace: replaceImportedState, rerender: render,
+    reportError: (text) => { enqueueToast({ kind: 'error', text, autoDismissMs: 0 }); render(); } });
+  mountFarmCalendar(appRoot, stateV41, (fieldId) => {
+    selectedFieldId = fieldId;
+    sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+    sessionStorage.setItem(FOCUS_PARCEL_KEY, fieldId);
+    window.location.hash = '#/mapa';
+    mapModule ??= import('./ui/panels/mapa/MapPanel');
+    void mapModule.then(({ focusTodoTarget }) => focusTodoTarget({ fieldId })).catch((error: unknown) => {
+      console.error('Не вдалося показати поле з календаря:', error);
+      enqueueToast({ kind: 'error', text: 'Не вдалося показати поле на мапі.', autoDismissMs: 0 });
+      render();
+    });
+  });
+  mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render, focusKey: previousFocusKey,
+    visible: !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+      && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
+  mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey, onRetry: render,
+    onShown: () => {
+      const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));
+      if (reportOpen === 'weekly' && stateV41.weeklySummary.lastWeekIndex < weekIndex) {
+        issue({ commandKey: `weekly-seen:${weekIndex}`, commandType: 'WEEKLY_SUMMARY_SEEN',
+          payload: { weekIndex }, issuedAtGameMinute: stateV41.gameMinute }, false);
+      }
+    },
+    onClose: () => {
+      const period = stateV41.pendingReturnReport;
+      if (reportOpen === 'return' && period && period.toMinute - period.fromMinute >= 7 * 1440) {
+        const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));
+        issue({ commandKey: `return-week-seen:${period.toMinute}`, commandType: 'WEEKLY_SUMMARY_SEEN',
+          payload: { weekIndex }, issuedAtGameMinute: stateV41.gameMinute }, false);
+      }
+      const wasReturn = reportOpen === 'return';
+      reportOpen = null;
+      if (wasReturn) issue({ commandKey: `return-seen:${period?.toMinute}`, commandType: 'RETURN_REPORT_SEEN',
+        payload: {}, issuedAtGameMinute: stateV41.gameMinute });
+      else render();
+      appRoot.querySelector<HTMLElement>('[data-route="mapa"]')?.focus();
+    },
+  });
+  appRoot.querySelectorAll<HTMLElement>('[data-adviser-risk]').forEach((button) => button.addEventListener('click', () => {
+    window.location.hash = `#/mapa?risk=${encodeURIComponent(button.dataset.adviserRisk!)}`;
+  }));
+  if (reportOpen || fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });
   }
@@ -864,12 +998,95 @@ function render(): void {
       navigateToSection('polya');
     },
   });
+  appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.addEventListener('click', () => {
+    todoExpanded = !todoExpanded;
+    render();
+    const target = todoExpanded ? appRoot.querySelector<HTMLButtonElement>('#todo-more-list button:not(:disabled)')
+      : appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]');
+    target?.focus({ preventScroll: true });
+  });
+  appRoot.querySelector<HTMLElement>('#todo-more-list')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault(); event.stopPropagation(); todoExpanded = false; render();
+    appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.focus();
+  });
+  appRoot.querySelector<HTMLSelectElement>('[data-todo-crop]')?.addEventListener('change', (event) => {
+    const select = event.currentTarget;
+    if (!(select instanceof HTMLSelectElement)) return;
+    const fieldId = select.dataset.todoField;
+    const cropId = select.value;
+    if (!fieldId || (cropId !== 'C-03' && cropId !== 'C-08')) throw new Error('INVALID_CROP_CHOICE');
+    selectedFieldId = fieldId;
+    sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+    issue({ commandKey: `todo-crop-${fieldId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+      commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-goal-snooze]').forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.goalSnooze!;
+    issue({ commandKey: `goal-snooze:${id}:${stateV41.gameMinute}:${stateV41.processedCommandKeys.length}`,
+      commandType: 'ADVISER_TIP_SEEN', payload: { tipId: `goal-snooze:${id}:${stateV41.gameMinute / (7 * 1440)}` },
+      issuedAtGameMinute: stateV41.gameMinute });
+  }));
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const id = button.dataset.todoAction ?? button.dataset.todoTarget;
+      const item = selectTodo(stateV41).find((todo) => todo.id === id)
+        ?? selectGoalTodo(stateV41).find((todo) => todo.id === id);
+      if (!item) {
+        enqueueToast({ kind: 'warning', text: 'Ця справа вже не актуальна. Чергу оновлено.', autoDismissMs: 4000 });
+        render();
+        return;
+      }
+      if ((button.dataset.todoTarget || item.primary.attr === 'data-goal-map') && item.mapTarget) {
+        if (!mapModule) {
+          enqueueToast({ kind: 'warning', text: 'Мапа ще завантажується. Спробуйте після завантаження.', autoDismissMs: 4000 });
+          render();
+          return;
+        }
+        const target = item.mapTarget;
+        void mapModule.then(({ focusTodoTarget }) => focusTodoTarget(target)).catch((error: unknown) => {
+          console.error('Не вдалося показати ціль справи:', error);
+          enqueueToast({ kind: 'error', text: 'Не вдалося показати ціль на мапі.', autoDismissMs: 4000 });
+          render();
+        });
+      } else if (item.kind === 'FIELD' && item.mapTarget?.fieldId) {
+        const field = stateV40.fields.find((entry) => entry.fieldId === item.mapTarget?.fieldId);
+        if (!field) throw new Error('FIELD_NOT_FOUND');
+        const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
+        const step = selectLoopStep(stateV40, cropId, field.fieldId, Boolean(field.plannedCropId));
+        applyLoopAction(field.fieldId, step.primary, cropId);
+      } else if (item.primary.commands?.length) {
+        for (const command of item.primary.commands) if (!issue(command, false)) return;
+        const rent = item.primary.commands.find((command) => command.commandType === 'RENT_PARCEL');
+        if (rent?.commandType === 'RENT_PARCEL') {
+          selectedFieldId = rent.payload.parcelId;
+          sessionStorage.setItem(SELECTED_FIELD_KEY, selectedFieldId);
+        }
+        if (item.primary.route) window.location.hash = item.primary.route;
+        render();
+      } else if (item.primary.attr === 'data-action="open-journal"') {
+        panelController.open('journal');
+        render();
+      } else if (item.primary.route) {
+        window.location.hash = item.primary.route;
+      }
+    });
+  });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
     button.addEventListener('click', () => {
       const cropId = button.dataset.cropChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
       cropForecastFieldId = null;
-      selectCrop(cropId);
+      const fieldId = button.dataset.forecastField;
+      if (fieldId) {
+        if (!issue({ commandKey: `forecast-choice-${fieldId}-${cropId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+          commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute }, false)) return;
+        selectedFieldId = fieldId;
+        sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+        cycleSummaryOpen = null;
+        navigateToSection('polya');
+        render();
+      } else selectCrop(cropId);
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-close-crop-forecast], [data-sheet-close="crop-forecast"]').forEach((button) => {
@@ -904,6 +1121,9 @@ function render(): void {
           payload: { parcelId: option.parcelId },
           issuedAtGameMinute: stateV40.gameMinute,
         }, false)) return;
+        if (option.cropId && !issue({ commandKey: `cycle-expansion-plan-${option.parcelId}-${stateV40.gameMinute}`,
+          commandType: 'SELECT_CROP', payload: { fieldId: option.parcelId, cropId: option.cropId },
+          issuedAtGameMinute: stateV40.gameMinute }, false)) return;
         selectedFieldId = option.parcelId;
         sessionStorage.setItem(SELECTED_FIELD_KEY, option.parcelId);
         cycleSummaryOpen = null;
@@ -1122,6 +1342,11 @@ function render(): void {
       payload: { slotId: 'main' },
       issuedAtGameMinute: state.gameMinute,
     });
+    appRoot.querySelector<HTMLButtonElement>('[data-new-game]')?.addEventListener('click', () => {
+      if (!window.confirm('Почати нову гру? Поточне збереження буде замінено після вибору області.')) return;
+      settingsOpen = false; reportOpen = null; saveDisabled = false; saveError = ''; saveQuotaExceeded = false;
+      saveGeneration++; startChoicePending = true; panelController.open(null); render();
+    });
   });
   const renderedShell = appRoot.querySelector('.app-shell');
   queueMicrotask(() => {
@@ -1203,22 +1428,17 @@ function startGame(): void {
   normalizeInitialRoute();
   farmSheetState = 'half';
   const now = Date.now();
-  const offline = advanceOfflineTimeV40(stateV40, now);
+  const fromMinute = stateV41.gameMinute;
+  const offline = advanceOfflineTimeV41(stateV41, now);
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
-    stateV40 = offline.state;
-    state = projectV40ToV39(stateV40);
-    offlineSummary = offline.summary ?? '';
-    if (offlineSummary) {
-      enqueueToast({
-        kind: 'info',
-        text: `Поки вас не було: ${offlineSummary}`,
-        autoDismissMs: 8000,
-        action: { label: 'Журнал', attr: 'data-action="open-journal"' },
-      });
-      offlineSummary = '';
-    }
+    stateV41 = offline.state;
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
+      fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
+    };
   }
   render();
   if (!saveDisabled) void persist();

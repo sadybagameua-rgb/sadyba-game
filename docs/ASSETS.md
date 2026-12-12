@@ -18,9 +18,13 @@
 | Межі областей і Дніпро | `src/data/geo/` | [Natural Earth 10m Admin 1](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/) і [Rivers + Lake Centerlines](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/), public domain. UA-43 і UA-40 мають `adm0_a3 = RUS`; відбір лише за `iso_3166_2` з префіксом `UA-`. Деталі відтворення — DEC-031. |
 | Форми полів | `docs/fields/data/shape-templates.json` | Процедурні, створені для проєкту (`ASSUMPTION`), без зовнішніх ассетів. Ліцензійних обмежень немає. |
 | Стан і погода на мапі | `src/ui/panels/mapa/mapStateLayer.ts`, `src/ui/theme.css` | Процедурні SVG і токени `--map-*`; зовнішніх графічних чи звукових файлів немає. Сигнали синтезуються Web Audio (DEC-072). |
+| Позначки й поверхні етапу O | `src/ui/theme.css`, `src/ui/panels/risk/`, `src/ui/panels/weekly/`, `src/ui/panels/hospodarstvo/` | Власна розмітка й inline SVG, без нових зовнішніх ассетів. Фази — `--map-phase-*`, культури — `--map-crop-*`, тривоги — `--map-alert-*`, пін — `--map-yard-*`; зона взаємодії — `--map-target-size`, значки — `--map-badge-size`. Картки використовують спільні токени поверхонь, типографіки, відступів і руху (DEC-030, DEC-086…090). |
 | Шрифти | `src/ui/theme.css` | Системні: інтерфейс — `system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; логотип і великі заголовки — `Georgia, "Times New Roman", serif`. Див. DEC-023. |
 
 ## Примітки
 
 - Вигляд шрифтів залежить від операційної системи користувача; для чисел увімкнено `tabular-nums`.
 - Нові ассети додавайте лише з сумісною ліцензією та записом у цю таблицю.
+- Ризики в `src/data/risks.json` — дані, не графічні ассети. Їхні `source`
+  і `ASSUMPTION` наведені в описі PR етапу O; агрономічні та правові
+  посилання потребують перевірки дослідником. Службова мітка не показується в грі.

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
-import type { WorldStateV40 } from './core/types';
+import type { WorldStateV41 } from './core/types';
 import { serializeSave } from './core/save';
 import counts from './data/fields/counts.json';
 import { ukraineOblasts } from './data/geo/schema';
@@ -78,9 +78,9 @@ async function clickRegion(page: Page, id: string): Promise<void> {
   await page.mouse.click(screen.x, screen.y);
 }
 
-async function savedState(page: Page): Promise<WorldStateV40 | null> {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
-  return text === null ? null : JSON.parse(text).state as WorldStateV40;
+async function savedState(page: Page): Promise<WorldStateV41 | null> {
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
+  return text === null ? null : JSON.parse(text).state as WorldStateV41;
 }
 
 describe('інтерактивна мапа', () => {

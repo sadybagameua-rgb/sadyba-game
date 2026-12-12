@@ -18,6 +18,8 @@ import { renderHospodarstvoPanel } from './panels/hospodarstvo/HospodarstvoPanel
 import { renderSadybaPeek } from './panels/hospodarstvo/renderSadybaPeek';
 import { selectSadybaOverview } from './selectors/sadyba';
 import type { FieldCropId } from './fieldConstants';
+import type { TodoItem } from './selectors/todo';
+import { renderTodoNextStep } from './components/TodoList';
 
 export function renderAppShell(
   state: WorldState,
@@ -31,6 +33,8 @@ export function renderAppShell(
     moreOpen?: boolean;
     selectedCropId?: FieldCropId;
     adviserBubble?: string;
+    todos?: TodoItem[];
+    todoExpanded?: boolean;
     stateV40?: WorldStateV40;
     loopStateV40?: WorldStateV40;
     cropChoiceConfirmed?: boolean;
@@ -59,9 +63,10 @@ export function renderAppShell(
   if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
-    step = `<div class="map-next-step" data-map-next-step data-ui-chrome>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
+    const fallback = renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId);
+    step = `<div class="map-next-step" data-map-next-step data-ui-chrome>${renderTodoNextStep(notifications.todos ?? [], fallback, notifications.todoExpanded ?? false, !isDesktop)}</div>`;
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
+      sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId, notifications.todos);
     }
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId, stateV40);

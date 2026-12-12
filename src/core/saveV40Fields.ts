@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assumptions } from './config';
-import type { CropGrowth, FieldCycle, FieldV40, InputStock } from './types';
+import type { CropGrowth, FieldCycle, InputStock } from './types';
 
 const npkSchema = z.strictObject({
   n: z.number().nonnegative(),
@@ -40,7 +40,7 @@ export const inputStockSchema: z.ZodType<InputStock> = z.strictObject({
   valueUah: z.number().nonnegative(),
 });
 
-export const fieldV40Schema: z.ZodType<FieldV40> = z.strictObject({
+export const fieldV40Schema = z.strictObject({
   fieldId: z.string().min(1),
   oblastId: z.string().regex(/^UA-\d{2}$/),
   areaHa: z.number().positive(),
@@ -66,7 +66,8 @@ export const fieldV40Schema: z.ZodType<FieldV40> = z.strictObject({
 
 const activeTaskV40Schema = z.discriminatedUnion('kind', [
   z.strictObject({
-    taskId: z.string().min(1), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST', 'TILL', 'FERTILIZE', 'SPRAY']),
+    taskId: z.string().min(1), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST', 'TILL', 'FERTILIZE', 'SPRAY', 'PEST_SCOUT']),
+    inputId: z.literal('INSECT-01').optional(), riskTreatment: z.literal('FOLIAR').optional(),
     targetFieldId: z.string().min(1),
     durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),
     executor: z.enum(['CONTRACTOR', 'OWN']), cropId: z.enum(['C-03', 'C-08']).optional(),
@@ -84,13 +85,18 @@ const activeTaskV40Schema = z.discriminatedUnion('kind', [
 export const stateV40FieldsSchema = z.strictObject({
   fields: z.array(fieldV40Schema).min(1),
   activeTasks: z.array(activeTaskV40Schema),
-  inputs: z.record(z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01']), inputStockSchema),
+  inputs: z.strictObject({
+    'SKU-02': inputStockSchema, 'SKU-05': inputStockSchema, 'FERT-AN': inputStockSchema,
+    'FERT-TSP': inputStockSchema, 'FERT-MOP': inputStockSchema, 'HERB-01': inputStockSchema,
+    'INSECT-01': inputStockSchema.default({ quantity: 0, valueUah: 0 }),
+  }),
   cycleHistory: z.array(z.strictObject({
     fieldId: z.string().min(1), cycleNo: z.number().int().positive(), cropId: z.enum(['C-03', 'C-08']),
     areaHa: z.number().positive(), sownAtMinute: z.number().nonnegative(), harvestedAtMinute: z.number().nonnegative(),
     costs: costsSchema,
     harvestedTons: z.number().nonnegative(), soldTons: z.number().nonnegative(), revenueUah: z.number().nonnegative(),
     factors: z.strictObject({
+      risks: z.number().min(0).max(1).optional(),
       water: z.number().min(0).max(1), nutrients: z.number().min(0).max(1),
       weeds: z.number().min(0).max(1), frost: z.number().min(0).max(1), late: z.number().min(0).max(1),
     }),
