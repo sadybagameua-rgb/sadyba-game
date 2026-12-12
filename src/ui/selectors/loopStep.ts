@@ -6,7 +6,7 @@ import { fieldRentUah } from '../../core/lease';
 import { quoteOperation } from '../../core/operations';
 import { selectCropForecast } from './cropForecast';
 import { selectNextExpansion } from './nextExpansion';
-import { formatDuration, formatLiters, formatMoney, formatPercent, formatTons } from '../format';
+import { formatDuration, formatLiters, formatMoney, formatNumber, formatPercent } from '../format';
 import { taskLabel } from './newsTicker';
 import type { ActiveTaskV40, CommandV40, CropId, Executor, FieldV40, InputId, OperationId, WorldStateV40 } from '../../core/types';
 
@@ -304,7 +304,7 @@ export function selectLoopStep(
     title = 'Продайте врожай';
     if (!unsoldBatch) throw new Error('LOOP_SELL_BATCH_MISSING');
     const quantityTons = Number((unsoldBatch.quantityTons - unsoldBatch.reservedTons).toFixed(3));
-    primary = action(`Продати ${formatTons(quantityTons)}`, 'data-action="goal"', !state.isPaused,
+    primary = action(`Продати ${formatNumber(quantityTons, 3)} т`, 'data-action="goal"', !state.isPaused,
       state.isPaused ? 'GAME_PAUSED' : null, null,
       { commandKey: commandKey(state, 'SELL_BATCH'), commandType: 'SELL_BATCH', payload: { batchId: unsoldBatch.batchId, quantityTons }, issuedAtGameMinute: state.gameMinute });
     secondary = [action('На Базар', 'data-route="bazar"')];
