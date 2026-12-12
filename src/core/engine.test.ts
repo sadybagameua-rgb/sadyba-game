@@ -214,30 +214,24 @@ describe('ядро SADYBA', () => {
     expect(processedProductCatalog).toHaveLength(2);
   });
 
-  it('обмежує офлайн-дорахунок і округлює до 15 хвилин', () => {
+  it('дораховує весь офлайн-час із фіксованим темпом і округленням до 15 хвилин', () => {
     const state = createInitialState();
     state.lastRealTimestamp = 1_000;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(15);
-    expect(calculateOfflineMinutes(state, 13_600)).toBe(15);
-    state.timeScale = 2;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(30);
-    state.timeScale = 24;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(360);
+    expect(calculateOfflineMinutes(state, 38_499)).toBe(0);
+    expect(calculateOfflineMinutes(state, 38_500)).toBe(15);
+    expect(calculateOfflineMinutes(state, 1_000 + 40 * 3_600_000)).toBe(40 * 1440);
   });
 
-  it('змінює та зберігає масштаб часу без зупинки симуляції', async () => {
-    let state = createInitialState();
-    state = run(state, {
-      commandKey: 'SET-SCALE-5',
-      commandType: 'SET_TIME_SCALE',
-      payload: { timeScale: 5 },
-      issuedAtGameMinute: state.gameMinute,
-    });
-    expect(state.timeScale).toBe(5);
-    expect(state.eventLog.at(-1)).toBe('2026-03-01 00:00 — Швидкість симуляції: 5x.');
-    const restored = await deserializeSave(await serializeSave(state));
-    expect(advance(restored, 75).gameMinute).toBe(state.gameMinute + 75);
-    expect(restored.timeScale).toBe(5);
+  it('великі кроки зберігають строки дозрівання і псування порівняно з 15-хвилинними', () => {
+    const state = createInitialState();
+    state.field = { ...state.field, leased: true, stage: 'GROWING', cropId: 'C-03', growthRemainingMinutes: 80 };
+    state.eggBatches = [{ batchId: 'EGGS-TEST', quantityThousands: 1, harvestedAtMinute: 0, expiresAtMinute: 77 }];
+    const batch = advance(state, 180);
+    let ticks = state;
+    for (let minute = 0; minute < 180; minute += 15) ticks = advance(ticks, 15);
+    expect(batch.field).toEqual(ticks.field);
+    expect(batch.eggBatches).toEqual(ticks.eggBatches);
+    expect(batch.eventLog).toEqual(ticks.eventLog);
   });
 
   it('просуває час без команди відновлення', () => {
@@ -534,7 +528,7 @@ describe('ядро SADYBA', () => {
 
     const restored = await deserializeSave(JSON.stringify(envelope));
     expect(restored.schemaVersion).toBe(39);
-    expect(restored.timeScale).toBe(1);
+    expect(restored).not.toHaveProperty('timeScale');
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
     expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)
@@ -567,7 +561,7 @@ describe('ядро SADYBA', () => {
 
     const restored = await deserializeSave(JSON.stringify(envelope));
     expect(restored.schemaVersion).toBe(39);
-    expect(restored.timeScale).toBe(5);
+    expect(restored).not.toHaveProperty('timeScale');
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
     expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)

@@ -1,11 +1,11 @@
 import { executeCommand } from '../core/engine';
 import { advanceV40Time } from '../core/engineV40';
 import { executeV41TimeCommand } from '../core/engineV41';
+import { GAME_MINUTES_PER_REAL_SECOND } from '../core/config';
 import type { WorldState, WorldStateV40, WorldStateV41 } from '../core/types';
 
-export const GAME_MINUTES_PER_REAL_SECOND = 0.4;
+export { GAME_MINUTES_PER_REAL_SECOND } from '../core/config';
 const TICK_MINUTES = 15;
-const MAX_OFFLINE_MINUTES = 14 * 24 * 60;
 
 type ClockState = Pick<WorldState, 'lastRealTimestamp' | 'gameMinute' | 'processedCommandKeys' | 'eventLog'>;
 type ClockResult<T> = { state: T; minutes: number; error: string | null };
@@ -56,10 +56,7 @@ function advanceOfflineState<T extends ClockState>(
   if (state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) {
     return { state: { ...state, lastRealTimestamp: now }, minutes: 0, error: null, summary: null };
   }
-  const maxElapsedMilliseconds = MAX_OFFLINE_MINUTES / GAME_MINUTES_PER_REAL_SECOND * 1000;
-  const result = advance({
-    ...state, lastRealTimestamp: Math.max(state.lastRealTimestamp, now - maxElapsedMilliseconds),
-  }, now);
+  const result = advance(state, now);
   if (result.error) return { ...result, state, summary: null };
   if (result.minutes === 0) return { ...result, summary: null };
   const days = Math.floor(result.minutes / 1440);
@@ -83,4 +80,27 @@ export function advanceOfflineTimeV40(state: WorldStateV40, now: number): ClockR
 
 export function advanceOfflineTimeV41(state: WorldStateV41, now: number): ClockResult<WorldStateV41> & { summary: string | null } {
   return advanceOfflineState(state, now, advanceElapsedTimeV41);
+}
+
+export async function advanceOfflineTimeV41Batched(
+  state: WorldStateV41, now: number, onProgress: (completed: number, total: number) => void,
+): Promise<ClockResult<WorldStateV41>> {
+  if (state.lastRealTimestamp <= 0 || state.lastRealTimestamp >= now) {
+    return advanceElapsedTimeV41(state, now);
+  }
+  const total = Math.floor(gameMinutesForRealMilliseconds(now - state.lastRealTimestamp) / TICK_MINUTES) * TICK_MINUTES;
+  const chunkMilliseconds = 1440 / GAME_MINUTES_PER_REAL_SECOND * 1000;
+  let current = structuredClone(state);
+  let completed = 0;
+  onProgress(completed, total);
+  while (completed < total) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const result = advanceElapsedTimeV41(current, Math.min(now, current.lastRealTimestamp + chunkMilliseconds));
+    if (result.error) return { state, minutes: 0, error: result.error };
+    if (result.minutes === 0) return { state, minutes: 0, error: 'OFFLINE_PROGRESS_STALLED' };
+    current = result.state;
+    completed += result.minutes;
+    onProgress(completed, total);
+  }
+  return { state: current, minutes: completed, error: null };
 }

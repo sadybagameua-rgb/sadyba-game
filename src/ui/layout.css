@@ -315,6 +315,16 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .hud-chip[data-hud-priority="4"] { display: none; }
 }
 
+.offline-progress {
+  display: grid;
+  place-content: center;
+  gap: var(--space-m);
+  min-height: 100dvh;
+  padding: var(--space-l);
+  text-align: center;
+}
+.offline-progress progress { width: min(80vw, 360px); }
+
 @media (prefers-reduced-motion: reduce) {
   .panel-sheet { transition: none; }
   .cash-delta:not(:empty), .hud-chip [data-hud-datetime].is-new-day,

@@ -24,7 +24,6 @@ export function createInitialState(seed = 20260301, startOblastId: OblastId = 'U
     legacyPriceTransition: null,
     market: createInitialMarket(),
     calendarDate: assumptions.newGameStartDate,
-    timeScale: 1,
     lastRealTimestamp: 0,
     balance: { UAH: assumptions.startBalanceUah, EUR: 0, USD: 0 },
     ledger: [],

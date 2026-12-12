@@ -27,9 +27,11 @@ describe('каталог у збереженні', () => {
       for (const paused of [true, false]) {
         const envelope = JSON.parse(save) as { state: Record<string, unknown>; checksumSha256: string };
         envelope.state.isPaused = paused;
+        envelope.state.timeScale = 24;
         envelope.checksumSha256 = await checksum(envelope);
         const restored = await deserializeSaveV41(JSON.stringify(envelope));
         expect(restored).not.toHaveProperty('isPaused');
+        expect(restored).not.toHaveProperty('timeScale');
         const advanced = executeV41TimeCommand(restored, { commandKey: 'after-legacy-pause', commandType: 'ADVANCE_TIME',
           payload: { minutes: 15 }, issuedAtGameMinute: restored.gameMinute });
         expect(advanced.ok).toBe(true);

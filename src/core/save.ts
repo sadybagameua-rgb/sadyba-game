@@ -51,7 +51,6 @@ const stateSchemaV38 = z.object({
   gameMinute: z.number().nonnegative(),
   legacyPriceTransition: z.object({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
   calendarDate: z.string(),
-  timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
   lastRealTimestamp: z.number(),
   balance: z.object({ UAH: z.number(), EUR: z.number(), USD: z.number() }),
   ledger: z.array(z.object({
@@ -165,7 +164,6 @@ const legacyStateSchema = stateSchemaV37.extend({
   fuelStockLiters: stateSchemaV38.shape.fuelStockLiters.optional(),
   fuelMovements: stateSchemaV38.shape.fuelMovements.optional(),
   activeTask: legacyActiveTaskSchema,
-  timeScale: stateSchemaV38.shape.timeScale.optional(),
   scheduledEvents: z.unknown().optional(),
   nextScheduledEventSequence: stateSchemaV38.shape.nextScheduledEventSequence.optional(),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])).optional(),
@@ -479,7 +477,6 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     schemaVersion: 38,
     legacyPriceTransition: { startGameMinute: legacy.data.gameMinute },
     catalog: migratedCatalog(legacy.data.seed),
-    timeScale: legacy.data.timeScale ?? 1,
     fuelStockLiters: legacy.data.fuelStockLiters ?? 0,
     fuelMovements: legacy.data.fuelMovements ?? [],
     unlockedRegions: legacy.data.unlockedRegions ?? ['R-01'],
@@ -561,11 +558,14 @@ export async function serializeSaveV40(state: WorldStateV40): Promise<string> {
   return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
 }
 
-function withoutLegacyPause(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || !('isPaused' in value)) return value;
-  if (typeof value.isPaused !== 'boolean') throw new Error('SAVE_VALIDATION_FAILED');
-  const { isPaused, ...state } = value;
-  void isPaused;
+function withoutLegacyClockFields(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if ('isPaused' in value && typeof value.isPaused !== 'boolean') throw new Error('SAVE_VALIDATION_FAILED');
+  if ('timeScale' in value && ![1, 2, 5, 10, 24].some((scale) => scale === value.timeScale)) {
+    throw new Error('SAVE_VALIDATION_FAILED');
+  }
+  const { isPaused, timeScale, ...state } = value as { isPaused?: unknown; timeScale?: unknown };
+  void [isPaused, timeScale];
   return state;
 }
 
@@ -585,7 +585,7 @@ export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
   if (expected !== parsed.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
   if (typeof parsed.data.state === 'object' && parsed.data.state !== null
     && 'schemaVersion' in parsed.data.state && parsed.data.state.schemaVersion === 40) {
-    const state = withoutLegacyPause(parsed.data.state);
+    const state = withoutLegacyClockFields(parsed.data.state);
     if (!validateStateV40(state)) throw new Error('SAVE_VALIDATION_FAILED');
     return state;
   }
@@ -730,7 +730,7 @@ export async function deserializeSaveV41(text: string): Promise<WorldStateV41> {
     && 'schemaVersion' in envelope.data.state && envelope.data.state.schemaVersion === 41) {
     const expected = await sha256(JSON.stringify({ ...envelope.data, checksumSha256: '' }));
     if (expected !== envelope.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
-    const state = withoutLegacyPause(envelope.data.state);
+    const state = withoutLegacyClockFields(envelope.data.state);
     if (!validateStateV41(state)) throw new Error('SAVE_VALIDATION_FAILED');
     return state;
   }

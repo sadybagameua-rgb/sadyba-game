@@ -3,7 +3,7 @@ import { createInitialState } from './core/initialState';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { serializeSave, serializeSaveV40, serializeSaveV41, deserializeSaveV41 } from './core/save';
 import { loadSavedGame, loadStateFromText } from './core/loadState';
-import { advanceOfflineTimeV41, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
+import { advanceOfflineTimeV41Batched, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
 import { growingFixture } from './testUtils/stageOFixtures';
 import { messageForCode } from './ui/messageForCode';
 
@@ -28,7 +28,7 @@ describe('стійкість v41 і довгої відсутності', () => 
     expect(await deserializeSaveV41(await serializeSaveV41(state))).toEqual(state);
   });
 
-  it.each([14, 40])('відсутність %i діб обмежена 14 добами й вирішує прострочене', async (days) => {
+  it.each([14, 40])('відсутність %i діб враховується повністю й вирішує прострочене', async (days) => {
     const state = growingFixture();
     const now = 1_800_000_000_000;
     state.lastRealTimestamp = now - days * 1440 / GAME_MINUTES_PER_REAL_SECOND * 1000;
@@ -42,9 +42,9 @@ describe('стійкість v41 і довгої відсутності', () => 
       options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 },
         { id: 'restore', label: 'Відновити посів', costUah: 0 }], defaultOptionId: 'leave',
       resolvedOptionId: null, resolvedAtMinute: null }];
-    const result = advanceOfflineTimeV41(state, now);
+    const result = await advanceOfflineTimeV41Batched(state, now, () => undefined);
     expect(result.error).toBeNull();
-    expect(result.minutes).toBe(14 * 1440);
+    expect(result.minutes).toBe(days * 1440);
     expect(result.state.riskEvents.find((risk) => risk.eventId === 'pending-hail')?.resolvedOptionId).toBe('leave');
     expect(result.state.eventLog.some((line) => line.toLocaleLowerCase('uk-UA').includes('за замовчуванням'))).toBe(true);
     expect(result.state.balance.UAH).toBeGreaterThanOrEqual(0);

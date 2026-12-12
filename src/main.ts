@@ -9,7 +9,7 @@ import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/type
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
-import { advanceElapsedTimeV41, advanceOfflineTimeV41 } from './ui/gameClock';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41Batched, gameMinutesForRealMilliseconds } from './ui/gameClock';
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
 import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
@@ -90,6 +90,7 @@ let saveQuotaExceeded = false;
 let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
+let offlineProgress: { completed: number; total: number; error: string | null } | null = null;
 let selectedCropId: FieldCropId = 'C-03';
 let cropSelectionFieldId: string | null = null;
 let farmSheetState: 'half' | 'full' = 'half';
@@ -466,6 +467,12 @@ function replaceImportedState(incoming: typeof stateV41): Promise<boolean> {
 }
 
 function syncClock(now: number): boolean {
+  if (offlineProgress) return false;
+  if (stateV41.lastRealTimestamp > 0
+    && gameMinutesForRealMilliseconds(now - stateV41.lastRealTimestamp) >= 1440) {
+    void catchUpOffline(now);
+    return false;
+  }
   const result = advanceElapsedTimeV41(stateV41, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
@@ -608,6 +615,16 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
 
 function render(): void {
   const appRoot = getRoot();
+  if (offlineProgress) {
+    const { completed, total, error } = offlineProgress;
+    appRoot.innerHTML = `<main class="offline-progress" role="status">
+      <h1>Поки вас не було</h1>
+      ${error ? `<p role="alert">${escapeHtml(error)}</p><button type="button" data-offline-retry>Спробувати знову</button>`
+    : `<p>Розраховуємо події: ${completed} із ${total} хв.</p><progress max="${Math.max(1, total)}" value="${completed}"></progress>`}
+    </main>`;
+    appRoot.querySelector<HTMLButtonElement>('[data-offline-retry]')?.addEventListener('click', () => location.reload());
+    return;
+  }
   toastQueue = nextToasts(toastQueue, Date.now());
   if (saveError && !saveQuotaExceeded && saveError !== lastToastSaveError) {
     lastToastSaveError = saveError;
@@ -1415,26 +1432,39 @@ document.addEventListener('fullscreenchange', () => {
   render();
 });
 
-function startGame(): void {
-  cropSelectionFieldId = null;
-  normalizeInitialRoute();
-  farmSheetState = 'half';
-  const now = Date.now();
+async function catchUpOffline(now: number): Promise<boolean> {
   const fromMinute = stateV41.gameMinute;
-  const offline = advanceOfflineTimeV41(stateV41, now);
-  if (offline.error) {
-    saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
-  } else {
+  offlineProgress = { completed: 0, total: 0, error: null };
+  render();
+  try {
+    const offline = await advanceOfflineTimeV41Batched(stateV41, now, (completed, total) => {
+      offlineProgress = { completed, total, error: null };
+      render();
+    });
+    if (offline.error) throw new Error(offline.error);
     stateV41 = offline.state;
-    stateV40 = projectV41ForExecution(stateV41);
-    state = projectV41ToV39(stateV41);
     if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
       fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
     };
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (!saveDisabled) await persist();
+    offlineProgress = null;
+    render();
+    return true;
+  } catch (error) {
+    console.error('Не вдалося виконати офлайн-розрахунок:', error);
+    offlineProgress = { completed: 0, total: 0, error: 'Не вдалося виконати офлайн-розрахунок. Збереження не змінено; спробуйте ще раз.' };
+    render();
+    return false;
   }
-  render();
-  if (!saveDisabled) void persist();
-  startGameTimer();
+}
+
+async function startGame(): Promise<void> {
+  cropSelectionFieldId = null;
+  normalizeInitialRoute();
+  farmSheetState = 'half';
+  if (await catchUpOffline(Date.now())) startGameTimer();
 }
 
 const savePresence = await loadGame();

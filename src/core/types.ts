@@ -71,8 +71,6 @@ export interface WeatherDay {
   et0Mm: number;
 }
 export type RegionId = 'R-01' | 'R-02';
-export const TIME_SCALES = [1, 2, 5, 10, 24] as const;
-export type TimeScale = (typeof TIME_SCALES)[number];
 
 export interface DeliveryTask {
   taskId: string;
@@ -347,7 +345,6 @@ export interface WorldState {
   marketShocks?: { marketId: string; pct: number; untilMinute: number }[];
   riskEvents?: RiskEvent[];
   calendarDate: string;
-  timeScale: TimeScale;
   lastRealTimestamp: number;
   balance: Record<Currency, number>;
   ledger: LedgerEntry[];
@@ -381,7 +378,6 @@ export interface WorldState {
 
 export type Command =
   | { commandKey: string; commandType: 'ADVANCE_TIME'; payload: { minutes: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SET_TIME_SCALE'; payload: { timeScale: TimeScale }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_FIELD'; payload: { fieldId: 'FIELD-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'RENT_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_PARCEL'; payload: { parcelId: string }; issuedAtGameMinute: number }
