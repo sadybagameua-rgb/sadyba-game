@@ -6,7 +6,7 @@ import { ukraineOblasts } from '../../../../data/geo/schema';
 import { renderButton } from '../../../components/Button';
 import { renderEmptyState } from '../../../components/EmptyState';
 import { renderSegmented } from '../../../components/Segmented';
-import { formatGameDate, formatHa, formatMoney, formatPricePerTon, formatTons } from '../../../format';
+import { formatGameDate, formatGameDateTime, formatHa, formatMoney, formatNumber, formatPricePerTon, formatTons } from '../../../format';
 import { escapeHtml } from '../../../html';
 import { mapRouteHash, type MapRoute, type PlotTab } from '../../../mapRoute';
 import { backMapLevel, navigateMapRoute } from '../../../mapHistory';
@@ -27,6 +27,7 @@ import { bindPolyaPanel } from '../../polya/bindPolyaPanel';
 import type { mountMapPanel } from '../CountryMapScreen';
 import { renderParcelConfirmation } from '../ParcelConfirmation';
 import { projectRegion } from '../region/regionProjection';
+import type { WorldStateV40 } from '../../../../core/types';
 import '../mapa.css';
 import './plot.css';
 
@@ -41,6 +42,48 @@ const tabs: { id: PlotTab; label: string }[] = [
   { id: 'finansy', label: 'Фінанси' }, { id: 'istoriia', label: 'Історія' },
 ];
 let focusTab: PlotTab | null = null;
+
+export function renderPlotPrimary(world: WorldStateV40, fieldId: string): string {
+  const field = world.fields.find((item) => item.fieldId === fieldId);
+  if (!field) throw new Error('FIELD_NOT_FOUND');
+  const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
+  const action = selectLoopStep(world, cropId, fieldId, Boolean(field.plannedCropId)).primary;
+  return renderButton({ variant: 'primary', attributes: ' data-plot-primary',
+    availability: action.enabled ? { enabled: true, reason: null, nextStep: null }
+      : explainRefusal(action.code ?? 'FIELD_NOT_AVAILABLE', world, fieldId),
+    reasonId: 'plot-primary-reason', content: escapeHtml(action.label) })
+    + (action.code === 'WEATHER_BLOCKED' ? '<p>Дощ: робота можлива в сухий день.</p>' : '');
+}
+
+export function renderPlotFieldOverview(world: WorldStateV40, fieldId: string): string {
+  const field = world.fields.find((item) => item.fieldId === fieldId);
+  if (!field) throw new Error('FIELD_NOT_FOUND');
+  const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
+  const loopStep = selectLoopStep(world, cropId, fieldId, Boolean(field.plannedCropId));
+  const visual = selectFieldVisualState(world, fieldId);
+  const agronomy = selectFieldAgronomy(world, fieldId);
+  const tip = fieldId === 'FIELD-01' ? selectAdviserTip(world, loopStep.id, cropId) : null;
+  const alerts = visual.alerts;
+  const warnings = [
+    alerts.drought && 'Посуха: стежте за станом посівів; зрошення поки недоступне.',
+    alerts.weeds && 'Бур’яни: перевірте можливість обприскування на вкладці робіт.',
+    alerts.frost && 'Заморозки пошкодили посіви; врахуйте це у прогнозі врожаю.',
+    alerts.machineFault && 'Техніка зламалася: перевірте ремонт або підрядника.',
+    alerts.leaseExpiring && 'Оренда скоро завершується: перевірте продовження.',
+  ].filter(Boolean);
+  const risks = (world.riskEvents ?? []).filter((risk) => risk.targetId === fieldId && risk.resolvedOptionId === null
+    && (risk.kind === 'HAIL' || risk.kind === 'PEST'))
+    .map((risk) => {
+      const text = risk.kind === 'HAIL' ? `Град пошкодив ${formatNumber(risk.severityPct)} % посіву` : 'Можливі шкідники — огляньте поле';
+      const deadline = risk.deadlineMinute === null ? '' : ` — вирішіть до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}`;
+      return `<p>${escapeHtml(text + deadline)}. <a class="ui-button ui-button--secondary" href="#/mapa?risk=${encodeURIComponent(risk.eventId)}">${risk.kind === 'HAIL' ? 'Вирішити' : 'Оглянути'}</a></p>`;
+    }).join('');
+  return `<h2>Стан поля</h2><p>${escapeHtml(visual.status)}</p>
+    ${agronomy ? `<p>Фаза: ${escapeHtml(agronomy.phase.name)} · прогноз урожаю ${formatTons(agronomy.expectedTons)}</p><p>${escapeHtml(agronomy.factorsText)}</p>` : ''}
+    ${warnings.map((warning) => `<p>${escapeHtml(warning || '')}</p>`).join('')}${risks}
+    ${tip ? `<aside><strong>Степан Іванович</strong><p>${escapeHtml(tip.text)}</p></aside>` : ''}
+    <p>Наступний крок: ${escapeHtml(loopStep.primary.label)}</p>${renderCropComparison(world, fieldId)}`;
+}
 
 export function closeOpenMapPanel(): void {
   document.querySelector<HTMLElement>('[data-plot-confirm]')?.remove();
@@ -65,7 +108,6 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   const field = plot.fieldId ? world.fields.find((item) => item.fieldId === plot.fieldId) : undefined;
   const fieldView = field ? selectFields(state, world).find((item) => item.fieldId === field.fieldId) : undefined;
   const cropId = field?.plannedCropId ?? field?.cropId ?? 'C-03';
-  const visual = field ? selectFieldVisualState(world, field.fieldId) : null;
   const loopStep = field ? selectLoopStep(world, cropId, field.fieldId, Boolean(field.plannedCropId)) : null;
   const primary = loopStep?.primary ?? null;
   const actions = selectParcelActions(state, catalog, parcel.id);
@@ -99,24 +141,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
         reasonId: 'plot-empty-rent-reason', content: 'Орендувати',
       });
   } else if (route.tab === 'oglyad') {
-    const agronomy = selectFieldAgronomy(world, field.fieldId);
-    const tip = field.fieldId === 'FIELD-01' && loopStep ? selectAdviserTip(world, loopStep.id, cropId) : null;
-    const alerts = visual?.alerts;
-    const warnings = [
-      alerts?.drought && 'Посуха: стежте за станом посівів; зрошення поки недоступне.',
-      alerts?.weeds && 'Бур’яни: перевірте можливість обприскування на вкладці робіт.',
-      alerts?.frost && 'Заморозки пошкодили посіви; врахуйте це у прогнозі врожаю.',
-      alerts?.hail && 'Град пошкодив посіви: розгляньте доступні рішення.',
-      alerts?.pests && 'Виявлено шкідників: огляньте поле та розгляньте обробку.',
-      alerts?.machineFault && 'Техніка зламалася: перевірте ремонт або підрядника.',
-      alerts?.leaseExpiring && 'Оренда скоро завершується: перевірте продовження.',
-    ].filter(Boolean);
-    content = `<h2>Стан поля</h2><p>${escapeHtml(visual?.status ?? '')}</p>
-      ${agronomy ? `<p>Фаза: ${escapeHtml(agronomy.phase.name)} · прогноз урожаю ${formatTons(agronomy.expectedTons)}</p><p>${escapeHtml(agronomy.factorsText)}</p>` : ''}
-      ${warnings.map((warning) => `<p>${escapeHtml(warning || '')}</p>`).join('')}
-      ${tip ? `<aside><strong>Степан Іванович</strong><p>${escapeHtml(tip.text)}</p></aside>` : ''}
-      ${primary ? `<p>Наступний крок: ${escapeHtml(primary.label)}</p>` : ''}
-      ${renderCropComparison(world, field.fieldId)}`;
+    content = renderPlotFieldOverview(world, field.fieldId);
   } else if (route.tab === 'roboty') {
     content = renderFieldWorks(state, fieldView, cropId, world);
   } else if (route.tab === 'finansy') {
@@ -144,9 +169,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
         <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
         <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(tenure)}</span>${plot.stageText ? `<span>${escapeHtml(plot.stageText)}</span>` : ''}</p></div>
       <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>
-      <div class="plot-actions">${primary ? renderButton({ variant: 'primary', attributes: ' data-plot-primary',
-        availability: primary.enabled ? { enabled: true, reason: null, nextStep: null } : explainRefusal(primary.code ?? 'FIELD_NOT_AVAILABLE', world, field?.fieldId),
-        reasonId: 'plot-primary-reason', content: escapeHtml(primary.label) }) : `${actionButton('rent')}${actionButton('buy')}`}</div>
+      <div class="plot-actions">${field ? renderPlotPrimary(world, field.fieldId) : `${actionButton('rent')}${actionButton('buy')}`}</div>
     </header>
     ${renderSegmented({ label: 'Розділи поля', dataAttr: 'data-plot-tab', items: tabs.map((tab) => ({
     id: tab.id, label: tab.label, active: tab.id === route.tab, tabId: `plot-tab-${tab.id}`,

@@ -13,7 +13,7 @@ import { renderPratsivnykyPanel } from './panels/sections/PratsivnykyPanel';
 import { renderBazarPanel } from './panels/sections/BazarPanel';
 import { renderJournalSheet } from './panels/journal/JournalSheet';
 import { renderSettingsSheet } from './panels/settings/SettingsDialog';
-import { renderMapObjectCard, selectMapObjectCard } from './components/MapObjectCard';
+import { renderPlotFieldOverview, renderPlotPrimary } from './panels/mapa/plot/PlotScreen';
 import { renderAdviserBubble } from './components/AdviserBubble';
 import { renderToast } from './components/Toast';
 import { selectFleet, selectMachineOffers } from './selectors/fleet';
@@ -70,7 +70,7 @@ function frames(): { name: string; html: string }[] {
     })),
     { name: 'Прогноз', html: renderCropForecast(stateV40, 'FIELD-01') },
     { name: 'Підсумок', html: renderCycleSummary(report, selectNextExpansion(stateV40)) },
-    { name: 'Картка поля', html: renderMapObjectCard(selectMapObjectCard(stateV40, 'FIELD-01')) },
+    { name: 'Вкладка поля', html: renderPlotPrimary(stateV40, 'FIELD-01') + renderPlotFieldOverview(stateV40, 'FIELD-01') },
     { name: 'Черга справ', html: renderTodoNextStep(todos, 'Наступна подія', true, true) },
     { name: 'Техніка', html: renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state,
       { selectedUnitId: 'UNIT-1', viewerOpen: false, confirm: null }, '#/tekhnika') },

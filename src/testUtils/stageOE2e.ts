@@ -87,7 +87,7 @@ export async function assertStageUI(page: Page): Promise<void> {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
     };
-    const cards = [...document.querySelectorAll<HTMLElement>('.map-next-step,.risk-card,.panel-sheet,.mapa-object-card')].filter(visible).map(rectOf);
+    const cards = [...document.querySelectorAll<HTMLElement>('.map-next-step,.risk-card,.panel-sheet')].filter(visible).map(rectOf);
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('button')].filter(visible);
     return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
       cards, buttons: buttons.map(rectOf), text: document.body.innerText,

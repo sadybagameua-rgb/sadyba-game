@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { stateAtStep } from '../../testUtils/loopFixture';
-import { renderMapObjectCard, selectMapObjectCard } from './MapObjectCard';
-import { selectLoopStep, type LoopStepId } from '../selectors/loopStep';
-import { weatherForDate, isRainBlocked } from '../../core/weather';
+import { stateAtStep } from '../../../../testUtils/loopFixture';
+import { renderPlotFieldOverview, renderPlotPrimary } from './PlotScreen';
+import { selectLoopStep, type LoopStepId } from '../../../selectors/loopStep';
+import { weatherForDate, isRainBlocked } from '../../../../core/weather';
 
-describe('картка поля на мапі', () => {
+describe('вкладка поля на мапі', () => {
   it.each<LoopStepId>([
     'RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
     'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',
@@ -12,21 +12,20 @@ describe('картка поля на мапі', () => {
     const fixture = stateAtStep(stepId);
     const field = fixture.state.fields.find((item) => item.fieldId === 'FIELD-01')!;
     if (fixture.cropChoiceConfirmed && !field.cropId) field.plannedCropId = fixture.cropId;
-    const card = selectMapObjectCard(fixture.state, 'FIELD-01');
-    const html = renderMapObjectCard(card);
-    expect(card.loopStep.id).toBe(stepId);
+    const crop = field.plannedCropId ?? field.cropId ?? 'C-03';
+    const step = selectLoopStep(fixture.state, crop, 'FIELD-01', Boolean(field.plannedCropId));
+    const html = renderPlotPrimary(fixture.state, 'FIELD-01') + renderPlotFieldOverview(fixture.state, 'FIELD-01');
+    expect(step.id).toBe(stepId);
     const visibleText = html.replace(/<[^>]*>/g, ' ');
     expect(visibleText).not.toMatch(/\b(?:FIELD|CROP|SOIL|GROWING|WEATHER_BLOCKED|ASSUMPTION|C-0[38])\b/);
-    expect(card.loopStep.primary).toEqual(selectLoopStep(
-      fixture.state, card.cropId, 'FIELD-01', Boolean(field.plannedCropId),
-    ).primary);
-    if (card.loopStep.primary.code === 'WEATHER_BLOCKED') {
+    if (step.primary.code === 'WEATHER_BLOCKED') {
       expect(html).toContain('Дощ: робота можлива в сухий день');
-      expect(html).toContain('data-map-object-primary disabled');
+      expect(html).toContain('data-plot-primary disabled');
+      expect(html).toContain('plot-primary-reason');
     } else {
-      expect(html).toContain(card.loopStep.primary.label);
-      expect(html.includes('data-map-object-primary')).toBe(true);
-      expect(html.includes(' disabled')).toBe(!card.loopStep.primary.enabled);
+      expect(html).toContain(step.primary.label);
+      expect(html.includes('data-plot-primary')).toBe(true);
+      expect(renderPlotPrimary(fixture.state, 'FIELD-01').includes(' disabled')).toBe(!step.primary.enabled);
     }
   });
 
@@ -42,8 +41,9 @@ describe('картка поля на мапі', () => {
     }
     if (!rainyDate) throw new Error('RAINY_DAY_NOT_FOUND');
     fixture.state.calendarDate = rainyDate;
-    const html = renderMapObjectCard(selectMapObjectCard(fixture.state, 'FIELD-01'));
+    const html = renderPlotPrimary(fixture.state, 'FIELD-01');
     expect(html).toContain('Дощ: робота можлива в сухий день');
-    expect(html).toContain('data-map-object-primary disabled');
+    expect(html).toContain('plot-primary-reason');
+    expect(html).toContain('data-plot-primary disabled');
   });
 });
