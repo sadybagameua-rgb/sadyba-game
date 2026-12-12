@@ -17,6 +17,8 @@ import { machineFieldTask } from '../../core/machineRisks';
 import { machineRepairReadyMinute } from '../../core/machineWork';
 import { checkServiceMachineFor } from '../../core/fleet';
 import { selectCashFlow } from './finance';
+import { selectLongTermGoal } from './longTermGoal';
+import { isGoalSnoozed } from '../../core/goals';
 
 const navigation = (label: string, route: string): TodoItem['primary'] => ({
   label, route, attr: '', enabled: true, reason: null, nextStep: null,
@@ -156,7 +158,8 @@ export function selectGoalTodo(state: WorldStateV41): TodoItem[] {
   const expansion = selectNextExpansion(projected);
   const items: TodoItem[] = [];
   const second = expansion.find((item) => item.id === 'SECOND_FIELD');
-  if (second && (state.fields[0]?.cropId || state.cycleHistory.some((cycle) => cycle.fieldId === state.fields[0]?.fieldId))) {
+  if (second && !isGoalSnoozed(state, 'goal:second-field')
+    && (state.fields[0]?.cropId || state.cycleHistory.some((cycle) => cycle.fieldId === state.fields[0]?.fieldId))) {
     if (!second.parcelId || !second.cropId || !second.sowingDate) throw new Error('SECOND_FIELD_FORECAST_MISSING');
     const availability = state.isPaused ? explainRefusal('GAME_PAUSED', projected)
       : !second.enabled ? explainRefusal('INSUFFICIENT_FUNDS', projected)
@@ -172,9 +175,8 @@ export function selectGoalTodo(state: WorldStateV41): TodoItem[] {
         ] },
       mapTarget: { fieldId: second.parcelId } });
   }
-  const equipment = expansion.find((item) => item.id === 'OWN_EQUIPMENT');
-  if (equipment) items.push({ id: 'goal:equipment', kind: 'GOAL', title: 'Власна техніка', detail: equipment.detail,
-    urgency: 'LATER', dueText: null, primary: navigation('До магазину', '#/tekhnika/kupivlia'), mapTarget: { yard: true } });
+  const longTerm = selectLongTermGoal(projected);
+  if (longTerm) items.push(longTerm);
   return items;
 }
 

@@ -13,6 +13,7 @@ export function renderTodoList(items: readonly TodoItem[]): string {
       availability: item.primary, reasonId: `todo-reason-${item.id}`, content: escapeHtml(item.primary.label) })}
     ${item.id === 'goal:second-field' ? renderButton({ variant: 'ghost',
       attributes: ` data-todo-target="${escapeHtml(item.id)}"`, content: 'Показати на мапі' }) : ''}
+    ${item.kind === 'GOAL' ? renderButton({ variant: 'ghost', attributes: ` data-goal-snooze="${escapeHtml(item.id)}"`, content: 'Пізніше' }) : ''}
   </article>`).join('')}</div>`;
 }
 
@@ -34,6 +35,7 @@ export function renderTodoNextStep(items: readonly TodoItem[], fallback: string,
       availability: first.primary, reasonId: 'todo-primary-reason', content: `<span class="goal-action-label">${escapeHtml(first.primary.label)}</span><span class="goal-action-icon" aria-hidden="true">→</span>` })}
     ${first.mapTarget ? renderButton({ variant: 'ghost', className: 'todo-map',
       attributes: ` data-todo-target="${escapeHtml(first.id)}"`, content: 'Показати на мапі' }) : ''}
+    ${first.kind === 'GOAL' ? renderButton({ variant: 'ghost', attributes: ` data-goal-snooze="${escapeHtml(first.id)}"`, content: 'Пізніше' }) : ''}
     ${count > 0 ? renderButton({ className: 'todo-expand', attributes: ` data-todo-expand aria-expanded="${expanded}" aria-controls="todo-more-list"`, content: `Ще ${count} ${noun} ▾` }) : ''}
     ${count > 0 ? `<div id="todo-more-list"${expanded ? '' : ' hidden'}>${renderTodoList(remaining)}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/spravy">Усі справи — Господарство · Справи</a><a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a></div>` : ''}
   `, first.id);
