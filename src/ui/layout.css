@@ -151,16 +151,16 @@
 .map-next-step { position: absolute; z-index: var(--z-step); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: var(--map-step-width); max-height: 46vh; overflow: auto; padding: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
 .map-next-step .sadyba-next-step { max-height: calc(46vh - 2 * var(--space-s) - 2px); overflow-y: auto; overscroll-behavior: contain; }
 .goal-action-icon { display: none; }
-.map-next-step .sadyba-next-step { gap: var(--space-1); }
+.map-next-step .sadyba-next-step { gap: var(--space-1); padding: 0; }
 .map-next-step .sadyba-next-step h3 { max-height: none; overflow: visible; overflow-wrap: anywhere; }
 .map-next-step .sadyba-next-step > p { margin: 0; }
 .map-next-step .todo-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
-.map-next-step .todo-actions .ui-button { flex: 1 1 0; min-width: 0; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+.map-next-step .todo-actions .ui-button { flex: 1 1 0; min-width: 44px; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
 .map-next-step .todo-actions .ui-disabled-reason { flex-basis: 100%; }
 .map-next-step .todo-expand { justify-self: start; }
 .todo-crop select { min-height: 44px; width: 100%; }
 @media (max-height: 500px) {
-  .map-next-step .sadyba-next-step:has(.todo-actions) > p { display: none; }
+  .map-next-step .sadyba-next-step > .todo-detail--duplicate { display: none; }
 }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
 .app-shell:has(.mapa-object-card) .map-next-step { display: none; }

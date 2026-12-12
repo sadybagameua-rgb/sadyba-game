@@ -30,7 +30,7 @@ export function renderTodoNextStep(items: readonly TodoItem[], fallback: string,
       <select data-todo-crop data-todo-field="${escapeHtml(first.mapTarget.fieldId)}" aria-label="Культура для посіву">
         ${(['C-03', 'C-08'] as const).map((id) => `<option value="${id}">${escapeHtml(getCrop(id).name)}</option>`).join('')}
       </select></label>` : ''}
-    <p>${escapeHtml(first.detail)}</p>${first.dueText ? `<p>${escapeHtml(first.dueText)}</p>` : ''}
+    <p class="todo-detail${first.detail === first.primary.label ? ' todo-detail--duplicate' : ''}">${escapeHtml(first.detail)}</p>${first.dueText ? `<p>${escapeHtml(first.dueText)}</p>` : ''}
     <div class="todo-actions">${renderButton({ variant: 'primary', className: 'goal-action', attributes: ` data-todo-action="${escapeHtml(first.id)}" aria-label="${escapeHtml(first.primary.label)}"`,
       availability: first.primary, reasonId: 'todo-primary-reason', content: `<span class="goal-action-label">${escapeHtml(first.primary.label)}</span><span class="goal-action-icon" aria-hidden="true">→</span>` })}
     ${first.mapTarget ? renderButton({ variant: 'ghost', className: 'todo-map',
