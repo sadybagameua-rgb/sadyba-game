@@ -4,7 +4,8 @@ import { applyRiskDecision } from './riskDecision';
 import { advanceV40Time } from './engineV40';
 import { addMachineFaultRisks } from './machineRisks';
 import { addWorkerIllnessRisks } from './workerRisks';
-import { stepMarketSignals } from './marketSignals';
+import { stepMarketSignals, checkPriceAlerts } from './marketSignals';
+import { addDailyRisks, resolveExpiredRisks } from './risks';
 import { mergeV40IntoV41, projectV41ForExecution } from './saveV41Migration';
 
 type StageOCommand = Exclude<CommandV41, { commandType: CommandV40['commandType'] }>;
@@ -26,17 +27,23 @@ export function executeV41TimeCommand(current: WorldStateV41, command: Extract<C
   const events: string[] = [];
   const target = current.gameMinute + command.payload.minutes;
   while (state.gameMinute < target) {
+    state = resolveExpiredRisks(state, state.gameMinute);
     const nextDay = (Math.floor(state.gameMinute / 1440) + 1) * 1440;
+    const deadline = Math.min(...state.riskEvents.filter((risk) => risk.resolvedOptionId === null
+      && risk.deadlineMinute !== null && risk.deadlineMinute > state.gameMinute).map((risk) => risk.deadlineMinute!));
     const previousMinute = state.gameMinute;
-    const result = advanceV40Time(projectV41ForExecution(state), Math.min(target, nextDay) - state.gameMinute);
+    const result = advanceV40Time(projectV41ForExecution(state), Math.min(target, nextDay, deadline) - state.gameMinute);
     if (!result.ok) return { ...result, state: current, events: [] };
     if (result.state.gameMinute <= state.gameMinute) throw new Error('TIME_ADVANCE_STALLED');
     state = addMachineFaultRisks(mergeV40IntoV41(state, result.state));
     events.push(...result.events);
+    state = resolveExpiredRisks(state, state.gameMinute);
     if (state.gameMinute === nextDay) {
       const before = state.eventLog.length;
-      state = stepMarketSignals(state, previousMinute);
+      state = stepMarketSignals(state, previousMinute, false);
       state = addWorkerIllnessRisks(state, Math.floor(state.gameMinute / 1440));
+      state = addDailyRisks(state, Math.floor(state.gameMinute / 1440));
+      state = checkPriceAlerts(state);
       events.push(...state.eventLog.slice(before));
     }
   }

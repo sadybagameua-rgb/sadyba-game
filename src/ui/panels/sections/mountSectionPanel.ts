@@ -83,6 +83,11 @@ function syncViewer(host: HTMLElement, context: SectionPanelContext): void {
 
 export function mountSectionPanel(host: HTMLElement, context: SectionPanelContext): void {
   const section = host.dataset.section;
+  if (section === 'bazar') {
+    const selected = new URLSearchParams(window.location.hash.split('?')[1]).get('item');
+    const id = MARKET_IDS.find((id) => id === selected);
+    if (id) bazarUi.selectedId = id;
+  }
   host.setAttribute('aria-busy', 'false');
   const state = context.getState();
   const renderers: Record<string, () => string> = {
@@ -189,6 +194,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         const id = MARKET_IDS.find((item) => item === marketItem.dataset.marketItem);
         if (id) {
           bazarUi.selectedId = id;
+          if (window.location.hash.includes('?')) history.replaceState(null, '', `#/bazar?item=${id}`);
           context.rerender();
           context.root.querySelector<HTMLElement>(`[data-focus-key="market-${id}"]`)?.focus();
         }

@@ -4,6 +4,7 @@ import { corridor } from '../../core/market';
 import type { MarketId, WorldState } from '../../core/types';
 import { effectiveHistory, marketName, marketPriceText } from './market';
 import { formatTons } from '../format';
+import { marketNewsDescription } from '../../core/riskChoices';
 
 export interface PriceChartPoint { x: number; y: number; price: number; date: string }
 export interface PriceChartView {
@@ -41,7 +42,11 @@ export function selectPriceChart(state: WorldState, id: MarketId, rangeDays: 30 
       y: pos(entry.amount / entry.quantityTons!), label: `Продано ${formatTons(entry.quantityTons!)}`,
       price: entry.amount / entry.quantityTons! })),
     news: (state.marketShocks ?? []).filter((shock) => shock.marketId === id && shock.untilMinute > state.gameMinute)
-      .map(() => `Новина: змінилася закупівельна ціна · ${marketName(id)}`),
+      .map(() => {
+        const risk = state.riskEvents?.filter((risk) => risk.kind === 'MARKET_NEWS' && risk.targetId === id)
+          .sort((a, b) => b.createdAtMinute - a.createdAtMinute)[0];
+        return risk ? marketNewsDescription(state.seed, risk) : `Новина: змінилася закупівельна ціна · ${marketName(id)}`;
+      }),
     yTicks: [0, 1, 2, 3].map((i) => ({ y: i / 3, label: marketPriceText(id, yMax - (yMax - yMin) * i / 3) })),
     xTicks, corridor: { minY: visible(bounds.min), maxY: visible(bounds.max) }, seedY: visible(entry.seedPriceUah),
     lastPrice, changePct: history.length > 1 ? Number(((lastPrice / history[0]! - 1) * 100).toFixed(1)) : null,

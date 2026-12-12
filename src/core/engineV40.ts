@@ -240,7 +240,9 @@ export function executeV40FieldOperation(
   const executor = command.payload.executor;
   const cropId = command.commandType === 'SOW_CROP' || command.commandType === 'FERTILIZE_FIELD'
     ? command.payload.cropId : undefined;
-  const quote = quoteOperation(current, fieldId, operation, executor, cropId);
+  const treatment = command.commandType === 'SPRAY_FIELD' ? command.payload.inputId
+    : command.commandType === 'FERTILIZE_FIELD' ? command.payload.riskTreatment : undefined;
+  const quote = quoteOperation(current, fieldId, operation, executor, cropId, undefined, treatment);
   if (!quote.ok) return rejectV40(current, quote.code ?? 'OPERATION_BLOCKED');
 
   const state = structuredClone(current);
@@ -273,6 +275,8 @@ export function executeV40FieldOperation(
 
   const taskKind: FieldTaskV40['kind'] = operation === 'SOW' ? 'SOWING' : operation;
   const task: FieldTaskV40 = {
+    ...(command.commandType === 'SPRAY_FIELD' && treatment === 'INSECT-01' ? { inputId: treatment } : {}),
+    ...(command.commandType === 'FERTILIZE_FIELD' && treatment === 'FOLIAR' ? { riskTreatment: treatment } : {}),
     taskId: `TASK-${state.gameMinute}-${operation}-${field.fieldId}-${state.processedCommandKeys.length}`,
     kind: taskKind,
     targetFieldId: field.fieldId,
@@ -621,7 +625,10 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
   const field = getField(state, task.targetFieldId);
   const cropId = task.cropId ?? field.cropId;
   let event: string;
-  if (task.kind === 'SOIL_ANALYSIS') {
+  if (task.kind === 'PEST_SCOUT') {
+    field.pestScoutedAtMinute = atMinute;
+    event = `Огляд шкідників завершено · ${fieldLabel(state, field)}.`;
+  } else if (task.kind === 'SOIL_ANALYSIS') {
     field.npk = soilSupply(state.seed, field.fieldId);
     field.soilAnalyzed = true;
     field.stage = 'FALLOW';
@@ -632,6 +639,11 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
   } else if (task.kind === 'FERTILIZE') {
     if (!cropId) throw new Error('FERTILIZER_CROP_MISSING');
     const need = fertilizerNeedKgAiPerHa(field, cropId);
+    if (task.riskTreatment === 'FOLIAR') {
+      need.n = getAgronomy(cropId).foliarNkgPerHa;
+      need.p = 0;
+      need.k = 0;
+    }
     field.appliedNpk.n += need.n;
     field.appliedNpk.p += need.p;
     field.appliedNpk.k += need.k;
@@ -650,8 +662,8 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     event = `${getCrop(cropId).name} посіяно · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'SPRAY') {
     if (!field.growth) throw new Error('FIELD_GROWTH_MISSING');
-    field.growth.weedsControlled = true;
-    event = `Посіви оброблено від бур'янів · ${fieldLabel(state, field)}.`;
+    if (task.inputId !== 'INSECT-01') field.growth.weedsControlled = true;
+    event = `Посіви оброблено ${task.inputId === 'INSECT-01' ? 'від шкідників' : "від бур'янів"} · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'HARVEST') {
     if (!cropId || !field.growth) throw new Error('HARVEST_CROP_MISSING');
     const quantity = expectedYieldT(field);
@@ -680,6 +692,8 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     field.tilled = false;
     field.appliedNpk = { n: 0, p: 0, k: 0 };
     field.growth = null;
+    field.riskLossPct = 0;
+    field.pestScoutedAtMinute = null;
     field.cycle = {
       no: field.cycle.no + 1, openedAtMinute: atMinute,
       costs: { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 },

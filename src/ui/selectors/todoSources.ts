@@ -2,7 +2,8 @@ import { assumptions } from '../../core/config';
 import { dateForGameMinute } from '../../core/calendar';
 import { marketPrice } from '../../core/market';
 import { nextPayrollDate } from '../../core/staffing';
-import { projectV41ToV39, projectV41ToV40 } from '../../core/saveV41Migration';
+import { projectV41ToV39, projectV41ToV40, projectV41ForExecution } from '../../core/saveV41Migration';
+import { riskDescription } from '../../core/riskChoices';
 import type { WorldStateV41 } from '../../core/types';
 import { getCrop, getMachine, MARKET_IDS } from '../../data/catalog';
 import { formatGameDate, formatGameDateTime, formatMoney, formatPricePerTon, formatTons } from '../format';
@@ -22,7 +23,7 @@ const navigation = (label: string, route: string): TodoItem['primary'] => ({
 });
 
 export function selectFieldTodo(state: WorldStateV41): TodoItem[] {
-  const projected = projectV41ToV40(state);
+  const projected = projectV41ForExecution(state);
   return state.fields.flatMap((field) => {
     const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
     const step = selectLoopStep(projected, cropId, field.fieldId, Boolean(field.plannedCropId));
@@ -52,11 +53,11 @@ export function selectRiskTodo(state: WorldStateV41): TodoItem[] {
     const kind = { HAIL: 'Град', PEST: 'Шкідники', MACHINE_FAULT: 'Поломка', WORKER_ILL: 'Хвороба', MARKET_NEWS: 'Новини ринку' }[risk.kind];
     return {
       id: `risk:${risk.eventId}`, kind: 'RISK', title: `${field ? `${fieldLabel(field, state)} · ` : ''}${kind}`,
-      detail: `Потрібне рішення; доступно ${risk.options.length} варіанти.`,
+      detail: riskDescription(state, risk),
       urgency: risk.deadlineMinute !== null && risk.deadlineMinute - state.gameMinute <= 1440 ? 'NOW' : 'SOON',
       dueText: risk.deadlineMinute === null ? null : `Рішення до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}`,
-      primary: { ...navigation('До журналу', '#/mapa'), attr: 'data-action="open-journal"' },
-      mapTarget: field ? { fieldId: field.fieldId } : { yard: true },
+      primary: navigation('Розглянути рішення', `#/mapa?risk=${encodeURIComponent(risk.eventId)}`),
+      mapTarget: null,
     };
   });
 }

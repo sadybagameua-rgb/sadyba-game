@@ -12,7 +12,7 @@ export function machineFieldTask(state: WorldStateV41, unitId: string): FieldTas
 }
 
 export function taskOperation(task: FieldTaskV40): OperationId | null {
-  return task.kind === 'SOWING' ? 'SOW' : task.kind === 'SOIL_ANALYSIS' ? null : task.kind;
+  return task.kind === 'SOWING' ? 'SOW' : task.kind === 'SOIL_ANALYSIS' || task.kind === 'PEST_SCOUT' ? null : task.kind;
 }
 
 export function addMachineFaultRisks(current: WorldStateV41): WorldStateV41 {
@@ -22,7 +22,7 @@ export function addMachineFaultRisks(current: WorldStateV41): WorldStateV41 {
   const state = structuredClone(current);
   for (const machine of candidates.sort((a, b) => a.fault!.sinceMinute - b.fault!.sinceMinute || a.unitId.localeCompare(b.unitId))) {
     const fault = machine.fault!;
-    const day = Math.floor(fault.sinceMinute / 1440);
+    const day = Math.floor(state.gameMinute / 1440);
     if (state.riskEvents.filter((risk) => risk.resolvedOptionId === null).length >= assumptions.maxPendingRiskEvents
       || state.riskEvents.filter((risk) => Math.floor(risk.createdAtMinute / 1440) === day).length >= assumptions.maxNewRiskEventsPerDay) continue;
     const task = machineFieldTask(state, machine.unitId);
@@ -31,7 +31,7 @@ export function addMachineFaultRisks(current: WorldStateV41): WorldStateV41 {
       'CONTRACTOR', task.cropId, task.taskId) : null;
     state.riskEvents.push({
       eventId: `fault:${machine.unitId}:${fault.sinceMinute}`, kind: 'MACHINE_FAULT',
-      createdAtMinute: fault.sinceMinute, deadlineMinute: fault.sinceMinute + assumptions.riskDecisionDeadlineDays * 1440,
+      createdAtMinute: state.gameMinute, deadlineMinute: state.gameMinute + assumptions.riskDecisionDeadlineDays * 1440,
       targetId: machine.unitId, severityPct: 0, resolvedOptionId: null, resolvedAtMinute: null,
       defaultOptionId: state.balance.UAH >= fault.repairCostUah ? 'repair' : 'wait',
       options: [
