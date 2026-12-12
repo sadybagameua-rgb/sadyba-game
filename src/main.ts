@@ -288,7 +288,7 @@ function notifyLatestEvent(): void {
   lastEventSignature = signature;
 }
 
-function applyLoopAction(fieldId: string, action: LoopAction, cropId: FieldCropId): void {
+function applyLoopAction(fieldId: string, action: LoopAction, cropId: FieldCropId, stayOnMap = false): void {
   selectedFieldId = fieldId;
   sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
   if (action.command || action.commands) {
@@ -296,7 +296,7 @@ function applyLoopAction(fieldId: string, action: LoopAction, cropId: FieldCropI
       if (!issue(command)) break;
       if (command.commandType === 'RENT_PARCEL') {
         selectedFieldId = command.payload.parcelId;
-        navigateToSection('polya');
+        if (!stayOnMap) navigateToSection('polya');
       }
     }
   } else if (action.attr === 'data-loop-focus-crop') {
@@ -389,7 +389,8 @@ function updateMap(): void {
           || latest.level !== 'PLOT' || latest.oblastId !== route.oblastId
           || latest.parcelId !== route.parcelId || latest.tab !== route.tab) return;
         closeOpenMapPanel = closeMap;
-        mountPlotScreen(panel, { ...options, route, onOpenCropForecast: openCropForecast, onOpenCycleSummary: openCycleSummary });
+        mountPlotScreen(panel, { ...options, route, onOpenCropForecast: openCropForecast, onOpenCycleSummary: openCycleSummary,
+          onMapPrimaryAction: (fieldId, action, cropId) => applyLoopAction(fieldId, action, cropId, true) });
       });
     })() : (() => {
       regionMapModule ??= import('./ui/panels/mapa/region/RegionMapScreen');

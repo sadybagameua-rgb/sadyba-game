@@ -24,6 +24,7 @@ import { renderFieldWorks } from '../../polya/renderFieldWorks';
 import { renderFieldHistory } from '../../polya/renderFieldHistory';
 import { bindPolyaPanel } from '../../polya/bindPolyaPanel';
 import type { mountMapPanel } from '../CountryMapScreen';
+import { renderParcelConfirmation } from '../ParcelConfirmation';
 import { projectRegion } from '../region/regionProjection';
 import './plot.css';
 
@@ -121,9 +122,10 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
     content = `<h2>Витрати поточного циклу</h2><dl>${economics.categories.map((item) =>
       `<div><dt>${escapeHtml(COST_LABELS[item.category])}</dt><dd>${formatMoney(item.amountUah)}</dd></div>`).join('')}</dl>
       <p>Разом ${formatMoney(economics.costsUah)} · ${formatMoney(economics.costUahPerHa)}/га</p>
+      <p>Собівартість тонни: ${economics.breakEvenUahPerTon === null ? 'Немає прогнозу врожаю' : formatPricePerTon(economics.breakEvenUahPerTon)}</p>
       <p>Беззбиткова ціна: ${economics.breakEvenUahPerTon === null ? 'Немає прогнозу врожаю' : formatPricePerTon(economics.breakEvenUahPerTon)}</p>
-      <h2>Вартість робіт</h2>${(['TILL', 'SOW', 'HARVEST'] as const).map((operation, index) =>
-    `<p>${['Культивація', 'Сівба', 'Збирання'][index]}: ${escapeHtml(selectOperationCostComparison(world, field.fieldId, operation).detail)}</p>`).join('')}`;
+      <h2>Вартість робіт</h2>${(['TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST'] as const).map((operation, index) =>
+    `<p>${['Культивація', 'Внесення добрив', 'Сівба', 'Обприскування', 'Збирання'][index]}: ${escapeHtml(selectOperationCostComparison(world, field.fieldId, operation).detail)}</p>`).join('')}`;
   } else {
     content = renderFieldHistory(state, field.fieldId, world) + world.cycleHistory.filter((item) => item.fieldId === field.fieldId).map((item) => {
       const report = selectCycleReport(world, field.fieldId, item.cycleNo);
@@ -138,7 +140,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
       <a class="ui-button ui-button--secondary" href="${regionHash}">‹ ${escapeHtml(region.name)}</a>
       <div class="plot-heading"><nav aria-label="Шлях"><a href="#/mapa">Україна</a> › <a href="${regionHash}">${escapeHtml(region.name)}</a> › ${escapeHtml(plot.name)}</nav>
         <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
-        <p>${formatHa(plot.areaHa)} · ${escapeHtml(tenure)}${plot.stageText ? ` · ${escapeHtml(plot.stageText)}` : ''}</p></div>
+        <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(tenure)}</span>${plot.stageText ? `<span>${escapeHtml(plot.stageText)}</span>` : ''}</p></div>
       <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>
       <div class="plot-actions">${primary ? renderButton({ variant: 'primary', attributes: ' data-plot-primary',
         availability: primary.enabled ? { enabled: true, reason: null, nextStep: null } : explainRefusal(primary.code ?? 'FIELD_NOT_AVAILABLE', world, field?.fieldId),
@@ -200,18 +202,15 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
     const host = panel.querySelector<HTMLElement>('[data-plot-confirm-host]');
     if (!host) throw new Error('PLOT_CONFIRM_HOST_MISSING');
     const balance = kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
-    host.innerHTML = `<div class="plot-confirm" data-plot-confirm role="dialog" aria-modal="true" aria-labelledby="plot-confirm-title">
-      <div><h2 id="plot-confirm-title">${kind === 'rent' ? 'Орендувати ділянку?' : 'Купити ділянку?'}</h2>
-      <p>Сума: ${formatMoney(action.costUah)}. Залишок: ${balance === null ? '—' : formatMoney(balance)}.</p>
-      <button type="button" class="ui-button ui-button--primary" data-plot-confirm-accept>Підтвердити</button>
-      <button type="button" class="ui-button ui-button--secondary" data-plot-confirm-cancel>Скасувати</button></div></div>`;
-    host.querySelector<HTMLButtonElement>('[data-plot-confirm-cancel]')?.addEventListener('click', () => { host.innerHTML = ''; button.focus(); });
-    host.querySelector<HTMLButtonElement>('[data-plot-confirm-accept]')?.addEventListener('click', () => {
+    host.innerHTML = `<div class="plot-confirm" data-plot-confirm role="dialog" aria-modal="true" aria-label="Підтвердження дії">
+      <div>${renderParcelConfirmation(kind, plot.name, action.costUah, balance)}</div></div>`;
+    host.querySelector<HTMLButtonElement>('[data-parcel-cancel]')?.addEventListener('click', () => { host.innerHTML = ''; button.focus(); });
+    host.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.addEventListener('click', () => {
       host.innerHTML = '';
       options.issue?.({ commandKey: `plot-${kind}-${parcel.id}-${world.gameMinute}-${world.processedCommandKeys.length}`,
         commandType: kind === 'rent' ? 'RENT_PARCEL' : 'BUY_PARCEL', payload: { parcelId: parcel.id }, issuedAtGameMinute: world.gameMinute });
     });
-    host.querySelector<HTMLButtonElement>('[data-plot-confirm-accept]')?.focus();
+    host.querySelector<HTMLButtonElement>('[data-parcel-confirm]')?.focus();
   }));
   if (field) bindPolyaPanel({
     root: panel, state, stateV40: world, selectedCropId: cropId, selectedFieldId: field.fieldId,

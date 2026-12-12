@@ -28,6 +28,7 @@ import type { Command, CommandV40 } from '../../../core/types';
 import type { LoopAction } from '../../selectors/loopStep';
 import { clampView, ensureVisible, fitBounds, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapInsets, type MapRect, type MapView, type Point, type PointPair } from '../../selectors/mapView';
 import { projectMap } from './projection';
+import { renderParcelConfirmation } from './ParcelConfirmation';
 import './mapa.css';
 
 const lines = z.array(z.array(z.tuple([z.number(), z.number()])).min(2)).min(1).parse(dnipro.lines);
@@ -263,11 +264,7 @@ function renderFieldsPanel(oblastId = selectedId): string {
     if (pendingParcelAction?.id === selectedField.id) {
       const action = pendingParcelAction.kind === 'rent' ? actions.rent : actions.buy;
       const balanceAfter = pendingParcelAction.kind === 'rent' ? actions.balanceAfterRent : actions.balanceAfterBuy;
-      return `<section class="mapa-parcel-confirm" aria-live="polite">
-        <p>${pendingParcelAction.kind === 'rent' ? 'Оренда' : 'Купівля'} ${parcelName(selectedField.id).toLowerCase()}: ${action.costUah === null ? '—' : formatMoney(action.costUah)} · залишок після: ${balanceAfter === null ? '—' : formatMoney(balanceAfter)}</p>
-        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-confirm', content: 'Підтвердити' })}
-        ${renderButton({ className: 'mapa-control', attributes: ' data-parcel-cancel', content: 'Скасувати' })}
-      </section>`;
+      return renderParcelConfirmation(pendingParcelAction.kind, parcelName(selectedField.id), action.costUah, balanceAfter);
     }
 
     const actionButton = (kind: 'rent' | 'buy', label: string, action: typeof actions.rent): string =>
