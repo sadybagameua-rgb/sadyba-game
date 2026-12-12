@@ -240,6 +240,7 @@
   --space-badge-inset: var(--space-2);
   --space-placeholder-block: var(--space-6);
   --space-control-inset: var(--space-2);
+  --space-sheet-header-actions: calc(88px + 2 * var(--space-s));
   --tracking-label-positive: 0.08em;
   --tracking-hud-positive: 0.12em;
   --tracking-title-negative: -.02em;
