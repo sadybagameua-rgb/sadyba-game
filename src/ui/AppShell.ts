@@ -33,6 +33,8 @@ export function renderAppShell(
     moreOpen?: boolean;
     selectedCropId?: FieldCropId;
     adviserBubble?: string;
+    hasAdviserTip?: boolean;
+    mapStepExpanded?: boolean;
     todos?: TodoItem[];
     todoExpanded?: boolean;
     stateV40?: WorldStateV40;
@@ -64,7 +66,10 @@ export function renderAppShell(
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
     const fallback = renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId);
-    step = `<div class="map-next-step" data-map-next-step data-ui-chrome>${renderTodoNextStep(notifications.todos ?? [], fallback, notifications.todoExpanded ?? false, !isDesktop)}</div>`;
+    step = `<div class="map-next-step" data-map-next-step data-ui-chrome>
+      <button type="button" class="map-step-toggle ui-button ui-button--secondary" data-map-step-toggle aria-expanded="${notifications.mapStepExpanded === true}">Наступний крок${notifications.hasAdviserTip ? ' · 💡' : ''}</button>
+      ${notifications.mapStepExpanded ? renderTodoNextStep(notifications.todos ?? [], fallback, notifications.todoExpanded ?? false, !isDesktop) : ''}
+    </div>`;
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
       sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId, notifications.todos);
     }
@@ -86,10 +91,10 @@ export function renderAppShell(
   const homeWeather = selectHomeWeather(state);
   const fullFuel = formatLiters(resources.fuel.capacityLiters);
   const moreTiles = navigation.more.map((item) => renderNavItem(item, 'tile')).join('');
-  const moreSheet = `<div data-more-sheet${notifications.moreOpen ? '' : ' hidden'}><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-sheet-close="more" aria-label="Закрити меню «Ще»"></button>${renderSheet({
+  const moreSheet = notifications.moreOpen ? `<div data-more-sheet><button type="button" class="ui-button ui-button--secondary sheet-scrim" data-sheet-close="more" aria-label="Закрити меню «Ще»"></button>${renderSheet({
     id: 'more', title: 'Ще', titleId: 'more-title', state: 'half', size: 'narrow',
     content: `<div class="more-grid">${moreTiles}</div>`, closable: true, modal: true,
-  })}</div>`;
+  })}</div>` : '';
   const isFullscreen = Boolean(document.fullscreenElement);
   const fullScreenButton = `<button type="button" class="ui-button ui-button--secondary hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
   const hud = `

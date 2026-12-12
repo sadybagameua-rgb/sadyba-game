@@ -149,6 +149,8 @@
 .panel-host:has([data-more-sheet]:not([hidden])) { z-index: var(--z-modal); }
 .panel-host > * { pointer-events: auto; }
 .map-next-step { position: absolute; z-index: var(--z-step); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: var(--map-step-width); max-height: 46vh; overflow: auto; padding: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.map-next-step:has(.map-step-toggle[aria-expanded="false"]) { width: auto; height: var(--map-target-size); padding: 0; overflow: hidden; }
+.map-step-toggle { min-height: var(--map-target-size); }
 .map-next-step .sadyba-next-step { max-height: calc(46vh - 2 * var(--space-s) - 2px); overflow-y: auto; overscroll-behavior: contain; }
 .goal-action-icon { display: none; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step { height: 46px; max-height: 46px; padding: 0 0 0 var(--space-s); overflow: hidden; }

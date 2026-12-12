@@ -34,7 +34,6 @@ import { selectAutoReport } from './ui/selectors/weeklySummary';
 import { goalFacts } from './core/goals';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
-import { renderAdviserBubble } from './ui/components/AdviserBubble';
 import { escapeHtml } from './ui/html';
 import { countImportantUnread, enqueueUniqueToast, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
@@ -90,6 +89,7 @@ let saveQuotaExceeded = false;
 let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
+let allowAutomaticOverlays = false;
 let selectedCropId: FieldCropId = 'C-03';
 let cropSelectionFieldId: string | null = null;
 let farmSheetState: 'half' | 'full' = 'half';
@@ -143,13 +143,13 @@ let settingsReturnFocusKey = 'settings-open';
 let lastRenderedCash = state.balance.UAH;
 let lastAnimatedCycleSummaryKey: string | null = null;
 let lastRenderedLoopStepId: string | null = null;
-let lastVisibleAdviserTipId: string | null = null;
 let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
 let todoExpanded = false;
-let mapModule: Promise<typeof import('./ui/panels/mapa/MapPanel')> | null = null;
+let mapStepExpanded = false;
+let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
@@ -337,7 +337,7 @@ updateLayout();
 function updateMap(): void {
   const panel = document.querySelector<HTMLElement>('#mapa-panel');
   if (!panel) return;
-  mapModule ??= import('./ui/panels/mapa/MapPanel');
+  mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
   void mapModule.then(({ mountMapPanel, closeOpenMapPanel: closeMap }) => {
     closeOpenMapPanel = closeMap;
     if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') {
@@ -626,7 +626,7 @@ function render(): void {
     enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
   }
   notifyLatestEvent();
-  maybeOpenCycleSummary();
+  if (allowAutomaticOverlays) maybeOpenCycleSummary();
   scheduleToastExpiry();
   if (startChoicePending) {
     appRoot.innerHTML = renderStartOblastScreen();
@@ -654,15 +654,13 @@ function render(): void {
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
-  const previousAdviserId = appRoot.querySelector<HTMLElement>('[data-adviser-seen]')?.dataset.adviserSeen;
-  const adviserExplanationOpen = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation')?.open ?? false;
   const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
   const onMap = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo');
   const hasOpenSheet = Boolean(journalOpen || settingsOpen || moreOpen || hudDetailsOpen || fieldMachinesOpenId
     || cropForecastFieldId || cycleSummaryOpen || (panelController.current !== null && panelController.current !== 'adviser'));
   if (!onMap) reportOpen = null;
-  reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
+  if (allowAutomaticOverlays) reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
     kind: toast.kind,
@@ -707,13 +705,7 @@ function render(): void {
       selectedCropId,
     )
     : null;
-  if (adviserTip) panelController.open('adviser');
-  else panelController.close('adviser');
-  if (adviserTip && adviserTip.id !== lastVisibleAdviserTipId) {
-    lastVisibleAdviserTipId = adviserTip.id;
-    void import('./ui/sound/sfx').then(({ playCue }) => playCue('tip')).catch(() => undefined);
-  }
-  const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip) : '';
+  panelController.close('adviser');
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   const preservedMapPanel = activeSection === 'mapa'
@@ -751,7 +743,8 @@ function render(): void {
     toasts: toastMarkup,
     moreOpen,
     selectedCropId,
-    adviserBubble,
+    hasAdviserTip: Boolean(adviserTip),
+    mapStepExpanded,
     todos: selectTodo(stateV41),
     todoExpanded,
     stateV40,
@@ -765,10 +758,6 @@ function render(): void {
     const placeholder = appRoot.querySelector<HTMLElement>('#mapa-panel');
     if (!placeholder) throw new Error('MAP_PANEL_PLACEHOLDER_MISSING');
     placeholder.replaceWith(preservedMapPanel);
-  }
-  if (adviserExplanationOpen && adviserTip?.id === previousAdviserId) {
-    const details = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation');
-    if (details) details.open = true;
   }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
   actionFeedback.restore();
@@ -823,7 +812,7 @@ function render(): void {
     sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
     sessionStorage.setItem(FOCUS_PARCEL_KEY, fieldId);
     window.location.hash = '#/mapa';
-    mapModule ??= import('./ui/panels/mapa/MapPanel');
+    mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
     void mapModule.then(({ focusTodoTarget }) => focusTodoTarget({ fieldId })).catch((error: unknown) => {
       console.error('Не вдалося показати поле з календаря:', error);
       enqueueToast({ kind: 'error', text: 'Не вдалося показати поле на мапі.', autoDismissMs: 0 });
@@ -831,7 +820,7 @@ function render(): void {
     });
   });
   mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render, focusKey: previousFocusKey,
-    visible: !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    visible: allowAutomaticOverlays && !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
       && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
   mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey, onRetry: render,
     onShown: () => {
@@ -1001,6 +990,11 @@ function render(): void {
       sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
       navigateToSection('polya');
     },
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-map-step-toggle]')?.addEventListener('click', () => {
+    mapStepExpanded = !mapStepExpanded;
+    render();
+    appRoot.querySelector<HTMLButtonElement>('[data-map-step-toggle]')?.focus({ preventScroll: true });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.addEventListener('click', () => {
     todoExpanded = !todoExpanded;
@@ -1433,6 +1427,7 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function startGame(): void {
+  allowAutomaticOverlays = false;
   cropSelectionFieldId = null;
   normalizeInitialRoute();
   farmSheetState = 'half';
@@ -1456,6 +1451,9 @@ function startGame(): void {
 
 const savePresence = await loadGame();
 startChoicePending = shouldShowStartScreen({ ...savePresence, saveDisabled });
+for (const event of ['pointerdown', 'keydown'] as const) {
+  window.addEventListener(event, () => { if (!startChoicePending) allowAutomaticOverlays = true; });
+}
 window.addEventListener('resize', scheduleLayoutUpdate);
 window.addEventListener('orientationchange', scheduleLayoutUpdate);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches

@@ -1,0 +1,22 @@
+.mapa-region[data-country-status="MINE"] { fill: var(--map-oblast-owned); }
+.mapa-region[data-country-status="AVAILABLE"] { stroke: var(--gold); }
+.mapa-region[data-country-status="NONE"] { opacity: .55; }
+.country-badge { pointer-events: none; }
+.country-badge text {
+  fill: var(--text);
+  stroke: var(--color-map-label-halo);
+  stroke-width: var(--map-label-halo-width);
+  paint-order: stroke;
+  font: 700 var(--type-map-label) var(--font-ui);
+}
+#mapa-panel .country-list:focus-within {
+  inset: var(--space-xl) auto auto var(--space-xl);
+  z-index: var(--z-drawer);
+  width: auto;
+  height: auto;
+  max-height: 60%;
+  overflow: auto;
+  clip: auto;
+  background: var(--glass-strong);
+}
+.country-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
