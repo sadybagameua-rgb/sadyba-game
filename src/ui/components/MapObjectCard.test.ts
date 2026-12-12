@@ -10,10 +10,13 @@ describe('картка поля на мапі', () => {
     'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',
   ])('повторює головну дію кроку %s без власної логіки', (stepId) => {
     const fixture = stateAtStep(stepId);
+    const field = fixture.state.fields.find((item) => item.fieldId === 'FIELD-01')!;
+    if (fixture.cropChoiceConfirmed && !field.cropId) field.plannedCropId = fixture.cropId;
     const card = selectMapObjectCard(fixture.state, 'FIELD-01');
     const html = renderMapObjectCard(card);
-    const field = fixture.state.fields.find((item) => item.fieldId === 'FIELD-01')!;
     expect(card.loopStep.id).toBe(stepId);
+    const visibleText = html.replace(/<[^>]*>/g, ' ');
+    expect(visibleText).not.toMatch(/\b(?:FIELD|CROP|SOIL|GROWING|WEATHER_BLOCKED|ASSUMPTION|C-0[38])\b/);
     expect(card.loopStep.primary).toEqual(selectLoopStep(
       fixture.state, card.cropId, 'FIELD-01', Boolean(field.plannedCropId),
     ).primary);
@@ -30,6 +33,7 @@ describe('картка поля на мапі', () => {
   it('показує зрозуміле пояснення замість недоступної дії в дощ', () => {
     const fixture = stateAtStep('TILL');
     const field = fixture.state.fields[0]!;
+    field.plannedCropId = fixture.cropId;
     let rainyDate: string | null = null;
     for (let offset = 0; offset < 730 && !rainyDate; offset += 1) {
       const date = new Date(Date.parse(`${fixture.state.calendarDate}T00:00:00Z`) + offset * 86_400_000)

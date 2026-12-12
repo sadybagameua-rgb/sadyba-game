@@ -40,6 +40,38 @@ describe('модель мапи', () => {
     expect(selectMapLayers(model, 'FARM', 'UA-32').contourFields).toHaveLength(1);
   });
 
+  it('підсумовує поля та погоду окремо для кожної області', () => {
+    const state = createInitialStateV40();
+    const first = state.fields[0]!;
+    first.tenure = 'LEASED';
+    first.leaseUntilMinute = state.gameMinute + 100_000;
+    state.fields.push({ ...structuredClone(first), fieldId: 'FIELD-02', oblastId: 'UA-46' });
+    const model = selectMapState(state);
+    for (const id of ['UA-32', 'UA-46']) {
+      const region = model.oblasts.find((item) => item.oblastId === id);
+      const weather = weatherForDate(state.seed, id, state.calendarDate);
+      const fields = model.fields.filter((field) => field.oblastId === id);
+      expect(region).toMatchObject({
+        fieldCount: 1,
+        actions: fields.filter((field) => field.badge === 'ACTION' || field.badge === 'READY').length,
+        weather: { kind: weatherKind(weather), tMaxC: weather.tMaxC, tMinC: weather.tMinC, rainMm: weather.rainMm },
+      });
+    }
+    expect(model.oblasts).toHaveLength(2);
+  });
+
+  it('обмежує кількість контурів, зберігаючи решту маркерів', () => {
+    const state = createInitialStateV40();
+    const field = state.fields[0]!;
+    field.tenure = 'LEASED';
+    state.fields = Array.from({ length: 205 }, (_, i) => ({
+      ...structuredClone(field), fieldId: `FIELD-${i + 1}`,
+    }));
+    const layers = selectMapLayers(selectMapState(state), 'FARM', null);
+    expect(layers.fields).toHaveLength(205);
+    expect(layers.contourFields).toHaveLength(200);
+  });
+
   it('переобчислює лише поля, що змінилися, та містить простий бюджетний бенчмарк', () => {
     const state = createInitialStateV40();
     const template = state.fields[0]!;

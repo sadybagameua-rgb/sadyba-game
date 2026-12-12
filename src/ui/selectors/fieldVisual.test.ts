@@ -33,5 +33,14 @@ describe('стан поля на мапі', () => {
     expect(visual.status).not.toMatch(/FIELD-|C-08|GROWING/);
     field.stage = 'READY';
     expect(selectFieldVisualState(state, field.fieldId).alerts.harvestReady).toBe(true);
+    field.waterMm = 150;
+    field.progressPct = 100;
+    field.growth = {
+      sownAtMinute: 0, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0,
+      lateLossPct: 0, weedsControlled: true, weedWindowMissed: false, lastPhaseIndex: 0,
+    };
+    expect(selectFieldVisualState(state, field.fieldId)).toMatchObject({
+      phase: 'READY', badge: 'READY', alerts: { harvestReady: true },
+    });
   });
 });
