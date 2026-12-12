@@ -78,7 +78,10 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
     const circumference = 2 * Math.PI * 17;
     const dash = circumference * field.workedRatio;
     const cropMark = field.cropId === 'C-03' ? 'Я' : field.cropId === 'C-08' ? 'С' : '';
-    const alert = field.alerts.drought ? 'drought' : field.alerts.weeds ? 'weeds' : field.alerts.frost ? 'frost' : '';
+    const alert = field.alerts.hail ? 'hail' : field.alerts.pests ? 'pests' : field.alerts.machineFault ? 'machine'
+      : field.alerts.drought ? 'drought' : field.alerts.weeds ? 'weeds' : field.alerts.frost ? 'frost' : '';
+    const riskMark = field.alerts.hail ? '◆' : field.alerts.pests ? (field.alerts.pestsAboveThreshold ? '⚠' : '?')
+      : field.alerts.machineFault ? '⚙' : '';
     const cropClass = field.cropId === 'C-03' ? 'mapa-crop-barley' : field.cropId === 'C-08' ? 'mapa-crop-soybean' : '';
     return `<g class="mapa-state-field" data-map-owned-field="${escapeHtml(field.fieldId)}" data-phase="${field.phase}"${alert ? ` data-alert="${alert}"` : ''} data-map-overlay-x="${x}" data-map-overlay-y="${y}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">
       <circle class="mapa-field-hit" r="22"/>
@@ -86,6 +89,7 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       <g class="mapa-field-badge"><circle r="13"/><text text-anchor="middle" y="4">${badge}</text>
         ${cropMark ? `<text class="mapa-field-crop ${cropClass}" x="10" y="-8">${cropMark}</text>` : ''}
       </g>
+      ${riskMark ? `<text x="-12" y="20" text-anchor="middle" aria-hidden="true">${riskMark}</text>` : ''}
       ${machine ? `<text class="mapa-machine" x="-14" y="-15" aria-label="${machine === 'OWN' ? 'Працює власна техніка' : 'Працює підрядник'}">🚜</text>` : ''}
     </g>`;
   }).join('');

@@ -14,7 +14,7 @@ export interface FieldVisualState {
   cropId: string | null; cropName: string | null; phaseIndex: number;
   workKind: 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST' | 'SOIL_ANALYSIS' | 'PEST_SCOUT' | null;
   workedRatio: number;
-  alerts: { drought: boolean; weeds: boolean; frost: boolean; harvestReady: boolean; leaseExpiring: boolean; machineFault: boolean; hail: boolean; pests: boolean };
+  alerts: { drought: boolean; weeds: boolean; frost: boolean; harvestReady: boolean; leaseExpiring: boolean; machineFault: boolean; hail: boolean; pests: boolean; pestsAboveThreshold?: boolean };
   badge: MapBadge;
   title: string; status: string;
 }
@@ -46,6 +46,9 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
   const alerts = {
     hail: Boolean(state.riskEvents?.some((risk) => risk.targetId === fieldId && risk.kind === 'HAIL' && risk.resolvedOptionId === null)),
     pests: Boolean(state.riskEvents?.some((risk) => risk.targetId === fieldId && risk.kind === 'PEST' && risk.resolvedOptionId === null)),
+    pestsAboveThreshold: Boolean(state.riskEvents?.some((risk) => risk.targetId === fieldId && risk.kind === 'PEST'
+      && risk.resolvedOptionId === null && risk.severityPct > 0 && field.pestScoutedAtMinute !== null
+      && field.pestScoutedAtMinute !== undefined && field.pestScoutedAtMinute >= risk.createdAtMinute)),
     machineFault: Boolean(task?.executor === 'OWN' && state.machines.some((machine) => machine.fault
       && (task.machineUnitIds?.includes(machine.unitId) || task.machineUnitId === machine.unitId))),
     drought: agronomy?.water.status === 'посуха',
