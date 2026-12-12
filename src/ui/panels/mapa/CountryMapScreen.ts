@@ -39,19 +39,13 @@ function countrySignature(state: WorldState, stateV40: WorldStateV40): string {
     state.field.previousCropId, stateV40.fields.map((field) => [field.fieldId, field.areaHa, field.tenure])]);
 }
 
-export function mountMapPanel(panel: HTMLElement, options: Options): void {
-  if (current?.panel === panel && panel.dataset.mapScreen === 'country') {
-    current.options = options;
-    current.refresh();
-    return;
-  }
-  panel.dataset.mapScreen = 'country';
+export function renderCountryMap(): string {
   const regions = map.regions.map(({ id, name, path }) =>
     `<path class="mapa-region" data-region="${id}" d="${path}" fill-rule="evenodd" tabindex="0" role="button" aria-label="${escapeHtml(name)}"/>`).join('');
   const labels = map.regions.map(({ id, name }) => `<text data-label="${id}">${escapeHtml(name)}</text>`).join('');
   const list = map.regions.map(({ id, name }) =>
     `<li><button type="button" data-country-region="${id}">${escapeHtml(name)}</button></li>`).join('');
-  panel.innerHTML = `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
+  return `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/><rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
@@ -63,6 +57,16 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       <button type="button" class="mapa-control mapa-map-control" data-country-control="reset" aria-label="Уся Україна">0</button>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
     </div></div>`;
+}
+
+export function mountMapPanel(panel: HTMLElement, options: Options): void {
+  if (current?.panel === panel && panel.dataset.mapScreen === 'country') {
+    current.options = options;
+    current.refresh();
+    return;
+  }
+  panel.dataset.mapScreen = 'country';
+  panel.innerHTML = renderCountryMap();
   const screen = panel.querySelector<HTMLElement>('.country-screen');
   const svg = panel.querySelector<SVGSVGElement>('svg');
   const badgeLayer = panel.querySelector<SVGGElement>('[data-country-badges]');

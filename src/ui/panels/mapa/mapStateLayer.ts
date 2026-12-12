@@ -1,6 +1,7 @@
 import type { MapOblastState, MapStateModel } from '../../selectors/mapState';
 import type { FieldVisualState } from '../../selectors/fieldVisual';
 import { escapeHtml } from '../../html';
+import { renderWeatherOverlay } from './weatherOverlay';
 
 const PHASES: FieldVisualState['phase'][] = [
   'UNRENTED', 'FALLOW', 'TILLED', 'SOWN', 'GROWING', 'READY', 'HARVESTING', 'STUBBLE',
@@ -109,21 +110,7 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       ${weather.kind === 'RAIN' ? '☂' : weather.kind === 'SNOW' ? '❄' : '☀'} ${Math.round(weather.tMaxC)}° / ${Math.round(weather.tMinC)}° · ${weather.rainMm} мм
     </text>
   </g>` : '';
-  const weatherStrokes = weather && weather.kind !== 'CLEAR' && focusedOblastId && !reducedMotion
-    && desktop
-    ? Array.from({ length: 40 }, (_, index) => {
-      const { minX, minY, maxX, maxY } = weather.bounds;
-      const x = minX + ((index * 37) % 97) / 97 * (maxX - minX);
-      const y = minY + ((index * 61) % 89) / 89 * (maxY - minY);
-      return weather.kind === 'SNOW'
-        ? `<path d="M${x} ${y - 1}v2m-1-1h2"/>`
-        : `<path d="M${x} ${y}l-1 3"/>`;
-    }).join('')
-    : '';
-  const weatherOverlay = weatherStrokes
-    ? `<defs><clipPath id="map-weather-clip"><path d="${weather?.path ?? ''}"/></clipPath></defs>
-      <g class="mapa-weather-strokes" clip-path="url(#map-weather-clip)" aria-hidden="true">${weatherStrokes}</g>`
-    : '';
+  const weatherOverlay = renderWeatherOverlay(focusedOblastId ? weather : null, reducedMotion, desktop);
   const accessibilityHtml = options.includeAccessibility === false ? '' : (() => {
     const srFields = model.fields.map((field) => `<li><button class="ui-button ui-button--secondary" type="button" data-map-object="field:${escapeHtml(field.fieldId)}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">${escapeHtml(`${field.title} · ${field.status}`)}</button></li>`).join('');
     const srOblasts = options.accessibleOblasts.map((oblast) => `<li><button class="ui-button ui-button--secondary" type="button" data-map-object="oblast:${escapeHtml(oblast.oblastId)}" aria-label="${escapeHtml(oblast.name)}">${escapeHtml(oblast.name)}</button></li>`).join('');

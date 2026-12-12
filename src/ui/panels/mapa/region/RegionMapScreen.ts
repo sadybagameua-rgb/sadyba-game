@@ -1,4 +1,5 @@
 import { selectFieldCatalog } from '../../../../core/data/fieldCatalog/catalogSelection';
+import { weatherForDate, weatherKind } from '../../../../core/weather';
 import { ukraineOblasts } from '../../../../data/geo/schema';
 import { renderSheet } from '../../../components/Sheet';
 import { formatFieldCount, formatHa, formatMoney } from '../../../format';
@@ -15,6 +16,8 @@ import { clampView, ensureVisible, fitBounds, fullView, isTap, minimapToWorld, p
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
 import type { mountMapPanel } from '../CountryMapScreen';
 import { projectRegion } from './regionProjection';
+import { workedPolygon } from './workedPolygon';
+import { renderWeatherOverlay } from '../weatherOverlay';
 import '../mapa.css';
 import './region.css';
 
@@ -42,11 +45,14 @@ export function renderRegionPlots(
     const [x, y] = project(plot.anchor);
     const path = plot.shape.map(([px, py], index) =>
       `${index ? 'L' : 'M'}${(x + px).toFixed(2)} ${(y + py).toFixed(2)}`).join('') + 'Z';
+    const worked = workedPolygon(plot.shape, plot.workedRatio ?? 0).map(([px, py], index) =>
+      `${index ? 'L' : 'M'}${(x + px).toFixed(2)} ${(y + py).toFixed(2)}`).join('');
     const title = `${plot.name}${plot.cropName ? ` · ${plot.cropName}` : ''}`;
     const subtitle = plot.fieldId ? `${plot.stageText ?? 'Поле'} · ${formatHa(plot.areaHa)}`
       : plot.rentUahYear === null ? formatHa(plot.areaHa) : `Оренда ${formatMoney(plot.rentUahYear)}/рік`;
     return `<g data-region-plot="${escapeHtml(plot.parcelId)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}">
       <path class="region-plot-shape" data-plot-shape d="${path}"/>
+      ${worked ? `<path class="region-plot-worked" d="${worked}Z"/>` : ''}
       <g data-plot-overlay>
         <circle class="region-plot-target" data-plot-pin-target r="${pinRadius}"/>
         <circle class="region-plot-pin" data-plot-pin r="${labelGap + 1}"/>
@@ -97,6 +103,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       ${projection.neighbors.map((item) => `<path class="region-neighbor" d="${item.path}" fill-rule="evenodd"/>`).join('')}
       <path class="region-boundary" d="${projection.path}" fill-rule="evenodd"/>
       <rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
+      <g data-region-weather></g>
       <g data-region-plots></g>
     </svg>
     <div class="sr-only region-plot-list" aria-label="Ділянки області"><ul data-region-plot-list></ul></div>
@@ -257,6 +264,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     }
   };
   let signature = '';
+  let weatherSignature = '';
   const closeSearch = (): void => {
     dropdown.hidden = true;
     search.setAttribute('aria-expanded', 'false');
@@ -318,6 +326,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (!currentV40) return;
     screen.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
       String(selectMapTint(currentV40.calendarDate, currentV40.gameMinute % 1440).opacity));
+    const nextWeather = `${currentV40.seed}:${currentV40.calendarDate}:${window.innerWidth}:${window.matchMedia('(prefers-reduced-motion: reduce)').matches}`;
+    if (weatherSignature !== nextWeather) {
+      weatherSignature = nextWeather;
+      const weather = weatherForDate(currentV40.seed, region.id, currentV40.calendarDate);
+      const host = screen.querySelector<SVGGElement>('[data-region-weather]');
+      if (host) host.innerHTML = renderWeatherOverlay({ kind: weatherKind(weather), path: projection.path, bounds: projection.bounds },
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches, window.innerWidth >= 1024);
+    }
     const next = JSON.stringify([currentState.catalog, currentState.balance.UAH, currentState.developmentStage,
       currentState.seasonYear, currentState.field.previousCropId, currentV40.fields, currentV40.activeTasks, currentV40.riskEvents]);
     if (signature === next) return;

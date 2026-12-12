@@ -234,6 +234,7 @@
 .mapa-work-ring { fill: none; stroke: var(--map-selected); stroke-width: 3; }
 .mapa-tint { fill: var(--map-night-tint); pointer-events: none; transition: opacity 220ms ease; }
 .mapa-weather-strokes { fill: none; stroke: var(--map-alert-frost); stroke-width: 1.5; pointer-events: none; animation: map-weather-drift 4s linear infinite; }
+.mapa-weather-strokes path { vector-effect: non-scaling-stroke; }
 .mapa-objects.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .mapa-legend .mapa-phase-swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid currentColor; }
 .mapa-phase-swatch[data-phase="GROWING"] { background: var(--map-phase-growing); }

@@ -15,6 +15,7 @@ export interface RegionPlot {
   cropName: string | null;
   stageText: string | null;
   visualBadge: 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
+  workedRatio?: number;
   rentUahYear: number | null;
   fieldId: string | null;
   shape: [number, number][];
@@ -96,6 +97,7 @@ export function selectRegionPlots(
       parcelId: parcel.id, number, name: field ? fieldLabel(field, stateV40) : `Ділянка ${number}`,
       status, areaHa, cropName: visual?.cropName ?? null, stageText: visual?.status ?? null,
       visualBadge: visual?.badge ?? null, rentUahYear: quoteParcel(parcel, 'rent'),
+      workedRatio: visual?.workedRatio ?? 0,
       fieldId: field?.fieldId ?? null, shape: plotShape(parcel, areaHa), anchor: [...parcel.anchor],
     });
   }
