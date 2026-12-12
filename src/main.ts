@@ -524,7 +524,7 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
       stateV40 = mergeV39IntoV40(stateV40, state);
     }
     const commandNotice = result.events.at(-1);
-    if (commandNotice) {
+    if (commandNotice && command.commandType !== 'ADVISER_SET') {
       notice = commandNotice;
       enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 4000 });
     }

@@ -14,7 +14,7 @@ export function renderBazarPanel(view: MarketView, chart: PriceChartView, ui: { 
     const trend = change === null || change === 0 ? 'flat' : change > 0 ? 'up' : 'down';
     const text = change === null ? '—' : `${change > 0 ? '↑' : change < 0 ? '↓' : '→'} ${Math.abs(change).toLocaleString('uk-UA')} %`;
     return renderButton({ className: 'market-row', attributes: ` data-market-item="${row.id}" data-focus-key="market-${row.id}" aria-pressed="${row.id === ui.selectedId}"`,
-      content: `<strong>${row.name}</strong><span>${row.priceText}</span>${renderBadge(text, 'market-change')} ${renderProgress({ className: 'staff-progress', label: 'Позиція ціни у коридорі', value: Math.round(row.corridorPct), text: 'У коридорі', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}${renderSparkline(row.sparkline, trend)}` });
+      content: `<strong>${row.name}</strong><span>${row.priceText}</span>${renderBadge(text, 'market-change')}<span class="market-corridor">У коридорі${renderProgress({ className: 'staff-progress', label: 'Позиція ціни у коридорі', value: Math.round(row.corridorPct), text: '', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}</span>${renderSparkline(row.sparkline, trend)}` });
   }).join('')}</section>`).join('');
   const months = ['січні', 'лютому', 'березні', 'квітні', 'травні', 'червні', 'липні', 'серпні', 'вересні', 'жовтні', 'листопаді', 'грудні'];
   const date = formatGameDate(view.date);

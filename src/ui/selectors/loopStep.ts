@@ -195,13 +195,13 @@ export function selectLoopStep(
   let nextEvent: NextEventHint | null = null;
 
   if (id === 'RENT') {
-    title = 'Орендуйте перше поле';
+    title = 'Орендуйте поле';
     primary = action(`Орендувати · ${rent.toLocaleString('uk-UA')} ₴`, 'data-action="goal"',
       !state.isPaused && amountAvailable >= rent,
       state.isPaused ? 'GAME_PAUSED' : amountAvailable >= rent ? null : 'INSUFFICIENT_FUNDS', `${rent} ₴`,
       { commandKey: commandKey(state, 'RENT_FIELD'), commandType: 'RENT_FIELD', payload: { fieldId }, issuedAtGameMinute: state.gameMinute });
   } else if (id === 'SOIL') {
-    title = 'Перевірте ґрунт перед сівбою';
+    title = 'Перевірте ґрунт';
     const enabled = !state.isPaused && !busy && amountAvailable >= 4_000;
     primary = action('Здати ґрунт на аналіз · 4 000 ₴', 'data-action="goal"', enabled,
       busy ? 'FIELD_BUSY' : state.isPaused ? 'GAME_PAUSED'

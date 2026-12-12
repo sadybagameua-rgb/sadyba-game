@@ -27,6 +27,9 @@
 .staff-facts dt { color: var(--text-dim); } .staff-facts dd { margin: 0; font-weight: 700; }
 .staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--gold); border-radius: var(--radius); background: var(--gold-grad); color: var(--bg-0); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
 .market-panel { width: 100%; max-width: none; margin: 0; padding: 0; color: var(--text); }
+.market-corridor { display: grid; gap: var(--space-s); min-width: 0; font-size: var(--fs-small); }
+.market-corridor .staff-progress { height: 6px; }
+.market-corridor .staff-progress-label { display: none; }
 .staff-panel a, .market-panel a { color: var(--gold); text-decoration: none; }
 .staff-panel a:hover, .staff-panel a:focus-visible, .market-panel a:hover, .market-panel a:focus-visible { text-decoration: underline; }
 .market-panel section { margin-block: var(--space-l); }

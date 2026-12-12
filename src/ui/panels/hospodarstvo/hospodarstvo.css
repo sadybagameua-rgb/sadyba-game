@@ -10,7 +10,7 @@
 .sadyba-work [role="progressbar"] > span, .sadyba-task [role="progressbar"] > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
 .sadyba-stock-meter { height: 6px; overflow: hidden; border-radius: var(--radius-status-pill); background: var(--color-progress-track); }
 .sadyba-stock-meter > span { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--gold); }
-.sadyba-next-step h3 { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
+.sadyba-next-step h3 { overflow: hidden; margin: 0; white-space: normal; line-height: 16px; max-height: 32px; }
 .sadyba-crop-picker { display: grid; gap: var(--space-xxs); }
 .sadyba-crop-picker select { min-height: 44px; }
 .sadyba-overview, .sadyba-storage, .sadyba-processing, .sadyba-development { display: grid; gap: var(--space-l); }
