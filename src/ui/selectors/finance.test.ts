@@ -14,6 +14,15 @@ import { dateForGameMinute } from '../../core/calendar';
 import { isRainBlocked, weatherForDate } from '../../core/weather';
 
 describe('гроші з фактичних даних', () => {
+  it('включає доставку між останньою північчю й кінцем горизонту', () => {
+    const state = migrateToV41(createInitialStateV40());
+    state.gameMinute = 60;
+    state.activeTasks = [{ taskId: 'delivery', kind: 'DELIVERY', durationMinutes: 1440, remainingMinutes: 1440,
+      batchId: 'grain', quantityTons: 5, routeId: 'RT-01', salePriceUahPerTon: 8000,
+      truckUnitId: 'truck', operationHours: 24 }];
+    expect(selectCashFlow(state, 1).receipts).toEqual([{ id: 'delivery', minute: 1500,
+      amountUah: 40_000, label: 'Доставка за погодженою ціною' }]);
+  });
   it('ділить саме витрати поточного циклу на площу й очікуваний урожай з ризиками', () => {
     const state = createInitialStateV40();
     const field = state.fields[0]!;

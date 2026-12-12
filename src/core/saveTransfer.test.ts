@@ -6,11 +6,12 @@ import { serializeSaveV40, serializeSave, writeSaveAtomically } from './save';
 import { exportSaveFile, parseSaveFile } from './saveTransfer';
 import { loadSavedGame, loadStateFromText } from './loadState';
 import { assumptions } from './config';
+import { growingFixture } from '../testUtils/stageOFixtures';
 
 describe('файл збереження й копія', () => {
   it('круговий прохід зберігає весь стан і не змінює поточну гру', async () => {
-    const state = migrateToV41(createInitialStateV40());
-    state.pendingReturnReport = { fromMinute: 0, toMinute: 1440 };
+    const state = growingFixture();
+    state.pendingReturnReport = { fromMinute: state.gameMinute - 1440, toMinute: state.gameMinute };
     const before = structuredClone(state);
     const file = await exportSaveFile(state);
     expect(file.fileName).toMatch(/^sadyba-save-\d+\.json$/);

@@ -45,7 +45,7 @@ export function selectOperationCostComparison(state: WorldStateV40, fieldId: str
     * getMachine(unit.modelId).priceUah / 100, 0);
   const operatorUah = operator ? operator.monthlySalaryUah / 30 / assumptions.shiftNormHours * own.hours : 0;
   const ownUah = available ? fuelUah + wearUah + operatorUah : null;
-  const detail = ownUah === null ? 'Своєї техніки або оператора для цієї роботи немає.'
+  const detail = ownUah === null ? `Підрядник ${formatMoney(contractor.feeUah)}. Своєї техніки або оператора для цієї роботи немає.`
     : `Підрядник ${formatMoney(contractor.feeUah)} · Своя техніка ≈ ${formatMoney(ownUah)} (пальне ${formatMoney(fuelUah)} + знос ${formatMoney(wearUah)} + робота оператора ${formatMoney(operatorUah)}; знос і зарплата орієнтовно).`;
   return { contractorUah: contractor.feeUah, ownUah, fuelLiters: own.fuelLiters, fuelUah, wearUah, operatorUah,
     detail, availability: own.ok ? { enabled: true, reason: null, nextStep: null } : explainRefusal(own.code!, state, fieldId) };
@@ -101,6 +101,12 @@ export function selectCashFlow(state: WorldStateV41, horizonDays = 56) {
     }
   }
   const optional: { id: string; label: string; minute: number | null; amountUah: number }[] = [];
+  for (const delivery of deliveries.filter((delivery) => delivery.minute <= horizon && delivery.minute > state.gameMinute
+    && !receipts.some((entry) => entry.id === delivery.id))) {
+    cash += delivery.amountUah;
+    budget += delivery.amountUah;
+    receipts.push({ ...delivery, label: 'Доставка за погодженою ціною' });
+  }
   for (const field of state.fields) {
     if (field.tenure === 'LEASED' && field.leaseUntilMinute !== null && field.leaseUntilMinute <= horizon) {
       optional.push({ id: `renew:${field.fieldId}`, label: `Продовження оренди · ${fieldLabel(field, state)} (за вашим рішенням)`,
