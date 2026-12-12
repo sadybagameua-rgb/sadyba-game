@@ -33,16 +33,16 @@
   min-height: 44px;
 }
 .panel-sheet[data-sheet="hospodarstvo"] .segmented {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   flex: 0 0 auto;
   gap: var(--space-xxs);
+  overflow-x: auto;
 }
 .panel-sheet[data-sheet="hospodarstvo"] .segmented-item {
-  padding-inline: var(--space-xxs);
+  flex: 1 0 max-content;
+  min-width: 44px;
+  padding-inline: var(--space-s);
   font-size: var(--type-caption);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .adviser-bubble {
   display: flex;

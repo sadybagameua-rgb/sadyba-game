@@ -176,6 +176,11 @@ describe('ігрова розкладка при старті', () => {
           return { width: rect.width, height: rect.height };
         }));
       expect(farmTargets.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
+      expect(await farm.locator('[data-sadyba-tab="pererobka"]').evaluate((tab) => {
+        const range = document.createRange();
+        range.selectNodeContents(tab);
+        return range.getClientRects().length;
+      })).toBe(1);
       const uncoveredWidthRatio = await farm.evaluate((element) => {
         const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
         return (element.getBoundingClientRect().left - nav.right) / innerWidth;
