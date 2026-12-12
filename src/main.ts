@@ -36,6 +36,7 @@ import { selectTodo } from './ui/selectors/todo';
 import { selectAdviserTip } from './ui/selectors/adviser';
 import { selectCycleReport } from './ui/selectors/cycleReport';
 import { selectNextExpansion } from './ui/selectors/nextExpansion';
+import { selectGoalTodo } from './ui/selectors/todoSources';
 import { createPanelController } from './ui/selectors/openPanel';
 import { bindActionFeedback } from './ui/actionFeedback';
 import './style.css';
@@ -204,7 +205,7 @@ function renderCycleSummaryOverlay(): string {
   if (!cycleSummaryOpen) return '';
   const report = selectCycleReport(stateV40, cycleSummaryOpen.fieldId, cycleSummaryOpen.cycleNo);
   if (!report) return '';
-  if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40));
+  if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40), stateV40);
   return `<div class="cycle-summary-overlay">
     <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
     ${renderSheet({
@@ -866,7 +867,8 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.todoAction ?? button.dataset.todoTarget;
-      const item = selectTodo(stateV41).find((todo) => todo.id === id);
+      const item = selectTodo(stateV41).find((todo) => todo.id === id)
+        ?? selectGoalTodo(stateV41).find((todo) => todo.id === id);
       if (!item) {
         enqueueToast({ kind: 'warning', text: 'Ця справа вже не актуальна. Чергу оновлено.', autoDismissMs: 4000 });
         render();
@@ -890,6 +892,15 @@ function render(): void {
         const cropId = field.plannedCropId ?? field.cropId ?? 'C-03';
         const step = selectLoopStep(stateV40, cropId, field.fieldId, Boolean(field.plannedCropId));
         applyLoopAction(field.fieldId, step.primary, cropId);
+      } else if (item.primary.commands?.length) {
+        for (const command of item.primary.commands) if (!issue(command, false)) return;
+        const rent = item.primary.commands.find((command) => command.commandType === 'RENT_PARCEL');
+        if (rent?.commandType === 'RENT_PARCEL') {
+          selectedFieldId = rent.payload.parcelId;
+          sessionStorage.setItem(SELECTED_FIELD_KEY, selectedFieldId);
+        }
+        if (item.primary.route) window.location.hash = item.primary.route;
+        render();
       } else if (item.primary.attr === 'data-action="open-journal"') {
         panelController.open('journal');
         render();
@@ -903,7 +914,16 @@ function render(): void {
       const cropId = button.dataset.cropChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
       cropForecastFieldId = null;
-      selectCrop(cropId);
+      const fieldId = button.dataset.forecastField;
+      if (fieldId) {
+        if (!issue({ commandKey: `forecast-choice-${fieldId}-${cropId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
+          commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute }, false)) return;
+        selectedFieldId = fieldId;
+        sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
+        cycleSummaryOpen = null;
+        navigateToSection('polya');
+        render();
+      } else selectCrop(cropId);
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-close-crop-forecast], [data-sheet-close="crop-forecast"]').forEach((button) => {
@@ -938,6 +958,9 @@ function render(): void {
           payload: { parcelId: option.parcelId },
           issuedAtGameMinute: stateV40.gameMinute,
         }, false)) return;
+        if (option.cropId && !issue({ commandKey: `cycle-expansion-plan-${option.parcelId}-${stateV40.gameMinute}`,
+          commandType: 'SELECT_CROP', payload: { fieldId: option.parcelId, cropId: option.cropId },
+          issuedAtGameMinute: stateV40.gameMinute }, false)) return;
         selectedFieldId = option.parcelId;
         sessionStorage.setItem(SELECTED_FIELD_KEY, option.parcelId);
         cycleSummaryOpen = null;

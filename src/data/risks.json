@@ -1,6 +1,7 @@
 [
   {
     "id": "HAIL",
+    "name": "Град",
     "dailyChance": { "value": 0.004, "source": "ASSUMPTION: орієнтир до пошуку статистики УкрГМЦ" },
     "activeMonths": { "value": [5, 6, 7, 8], "source": "ASSUMPTION: сезон граду до перевірки статистики УкрГМЦ" },
     "outsideSeasonDailyChance": { "value": 0, "source": "ASSUMPTION: поза сезоном град не моделюється" },
@@ -10,6 +11,7 @@
   },
   {
     "id": "PEST_BARLEY",
+    "name": "П'явиця",
     "cropId": "C-03",
     "phaseStart": "Кущіння",
     "phaseEnd": "Колосіння",
@@ -20,6 +22,7 @@
   },
   {
     "id": "PEST_SOY",
+    "name": "Павутинний кліщ",
     "cropId": "C-08",
     "phaseStart": "Цвітіння",
     "phaseEnd": "Налив бобів",

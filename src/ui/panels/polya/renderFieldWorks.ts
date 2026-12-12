@@ -61,7 +61,7 @@ export function renderFieldWorks(
           return `${renderButton({
             className: 'polya-machines-button',
             attributes: ` data-field-op="${work.operation}" data-executor="${option.executor}" data-field-id="${field.fieldId}" data-focus-key="field-work-${field.fieldId}-${work.operation}-${option.executor}"`,
-            availability: option.enabled ? undefined : explainRefusal(option.refusalCode ?? 'FIELD_NOT_AVAILABLE', stateV40),
+            availability: option.enabled ? undefined : explainRefusal(option.refusalCode ?? 'FIELD_NOT_AVAILABLE', stateV40, field.fieldId),
             reasonId,
             content: label,
           })}`;

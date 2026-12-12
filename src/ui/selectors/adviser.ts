@@ -53,6 +53,15 @@ export function selectAdviserTip(
   const field = state.fields.find((item) => item.fieldId === 'FIELD-01') ?? state.fields[0];
   if (!field) return null;
   const candidates: AdviserTip[] = [];
+  if (field.cropId && state.fields.filter((item) => item.tenure !== 'NONE').length < 2) {
+    const secondCrop = getCrop(field.cropId === 'C-03' ? 'C-08' : 'C-03');
+    const closed = state.calendarDate.slice(5) > secondCrop.sowingWindow.end;
+    candidates.push({
+      id: 'second-field',
+      text: `Поки ${field.cropId === 'C-03' ? 'ячмінь' : 'соя'} росте — плануйте друге поле під ${field.cropId === 'C-03' ? 'сою' : 'ячмінь'}${closed ? ' на наступну весну: вікно цього року минуло.' : ': різні вікна сівби розділять роботи.'}`,
+      actionLabel: 'Друге поле', actionAttr: 'data-todo-target="goal:second-field"',
+    });
+  }
   if (field.tenure === 'NONE') candidates.push(TIPS.welcome!);
   if (field.tenure !== 'NONE' && !field.soilAnalyzed) candidates.push(TIPS.soil!);
   if (field.soilAnalyzed && !field.cropId && loopStep === 'CROP') {

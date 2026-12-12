@@ -27,7 +27,7 @@ export const refusalNextSteps = {
   RENT_REFERENCE_MISSING: null, SOIL_NOT_TILLED: fields, ALREADY_TILLED: null, NOTHING_TO_APPLY: null,
   FERTILIZE_TOO_LATE: null, WEED_WINDOW_NOT_OPEN: null, WEED_WINDOW_MISSED: null,
   NO_IMPLEMENT: machines, NO_TRACTOR: machines, NO_TRACTOR_POWER: machines,
-  NO_OPERATOR: hiring, OPERATOR_BUSY: null, INVALID_TIP_ID: null,
+  NO_OPERATOR: hiring, OPERATOR_BUSY: fields, INVALID_TIP_ID: null,
   INVALID_PRICE_ALERT: market, PRICE_ALERT_LIMIT: market, PRICE_ALERT_NOT_FOUND: market,
   INVALID_WEEKLY_SUMMARY: null, RETURN_REPORT_NOT_FOUND: null, RISK_NOT_FOUND: null,
   RISK_ALREADY_RESOLVED: null, RISK_OPTION_NOT_FOUND: null, RISK_OPTION_UNAVAILABLE: null,
@@ -41,7 +41,7 @@ export const refusalNextSteps = {
   WORKER_EXHAUSTED: null, WORKER_TRAINING: null, GRADE_MAX: null, NO_RAISE_REQUEST: null,
   ROUTE_LOCKED: null, FREIGHT_TRUCK_REQUIRED: machines, DRIVER_REQUIRED: hiring,
   TRUCK_PAYLOAD_EXCEEDED: null, DELIVERY_MILESTONE_REQUIRED: null, INVALID_DEVELOPMENT_STAGE: null,
-  MACHINE_NOT_FOUND: fleet, MACHINE_BUSY: null, TO250_NOT_DUE: null, MACHINE_REPAIR_NOT_NEEDED: null,
+  MACHINE_NOT_FOUND: fleet, MACHINE_BUSY: fields, TO250_NOT_DUE: null, MACHINE_REPAIR_NOT_NEEDED: null,
   SPECIALTY_ALREADY_STAFFED: null, INVALID_GRADE: null, WORKER_NOT_FOUND: hiring, WORKER_BUSY: null,
   PAYROLL_ARREARS_OUTSTANDING: { label: 'До людей', route: '#/pratsivnyky' },
   FIELD_CATALOG_NOT_READY: null, PARCEL_NOT_FOUND: { label: 'До мапи', route: '#/mapa' },
@@ -49,12 +49,14 @@ export const refusalNextSteps = {
   TIER_LOCKED: null, TIER_BUY_LATER: null, PARCEL_PRICE_MISSING: null,
 } satisfies Record<RefusalCode, ActionAvailability['nextStep']>;
 
-export function explainRefusal(code: string, state?: WorldState | WorldStateV40): ActionAvailability {
+export function explainRefusal(code: string, state?: WorldState | WorldStateV40, fieldId?: string): ActionAvailability {
   let reason = messageForCode(code);
   if (code === 'INSUFFICIENT_FUNDS') reason += ' Продайте частину урожаю на Базарі.';
   if (code === 'NO_OPERATOR') reason += ' Найміть оператора у розділі Люди.';
+  if (code === 'MACHINE_BUSY' || code === 'OPERATOR_BUSY') reason += ' Дочекайтеся завершення роботи або оберіть підрядника.';
   if (code === 'OUTSIDE_SOWING_WINDOW' && state) {
-    const cropId = 'fields' in state ? state.fields[0]?.plannedCropId : state.field.cropId;
+    const field = 'fields' in state ? fieldId ? state.fields.find((item) => item.fieldId === fieldId) : state.fields[0] : null;
+    const cropId = 'fields' in state ? field?.plannedCropId ?? field?.cropId : state.field.cropId;
     if (cropId) {
       const crop = getCrop(cropId);
       const year = Number(state.calendarDate.slice(0, 4)) + (state.calendarDate.slice(5) > crop.sowingWindow.end ? 1 : 0);
