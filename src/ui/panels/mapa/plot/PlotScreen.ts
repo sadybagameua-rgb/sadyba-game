@@ -6,7 +6,7 @@ import { ukraineOblasts } from '../../../../data/geo/schema';
 import { renderButton } from '../../../components/Button';
 import { renderEmptyState } from '../../../components/EmptyState';
 import { renderSegmented } from '../../../components/Segmented';
-import { formatGameDate, formatHa, formatMoney, formatPricePerTon } from '../../../format';
+import { formatGameDate, formatHa, formatMoney, formatPricePerTon, formatTons } from '../../../format';
 import { escapeHtml } from '../../../html';
 import { mapRouteHash, type MapRoute, type PlotTab } from '../../../mapRoute';
 import { explainRefusal } from '../../../selectors/action';
@@ -15,6 +15,8 @@ import { selectRegionPlots } from '../../../selectors/regionPlots';
 import { selectFields } from '../../../selectors/fields';
 import { selectLoopStep } from '../../../selectors/loopStep';
 import { selectFieldVisualState } from '../../../selectors/fieldVisual';
+import { selectFieldAgronomy } from '../../../selectors/fieldAgronomy';
+import { selectAdviserTip } from '../../../selectors/adviser';
 import { selectFieldEconomics, selectOperationCostComparison } from '../../../selectors/finance';
 import { COST_LABELS, selectCycleReport } from '../../../selectors/cycleReport';
 import { renderCropComparison } from '../../polya/renderCropComparison';
@@ -35,6 +37,7 @@ const tabs: { id: PlotTab; label: string }[] = [
   { id: 'oglyad', label: 'Огляд' }, { id: 'roboty', label: 'Роботи' },
   { id: 'finansy', label: 'Фінанси' }, { id: 'istoriia', label: 'Історія' },
 ];
+let focusTab: PlotTab | null = null;
 
 export function closeOpenMapPanel(): void {
   document.querySelector<HTMLElement>('[data-plot-confirm]')?.remove();
@@ -60,12 +63,14 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   const fieldView = field ? selectFields(state, world).find((item) => item.fieldId === field.fieldId) : undefined;
   const cropId = field?.plannedCropId ?? field?.cropId ?? 'C-03';
   const visual = field ? selectFieldVisualState(world, field.fieldId) : null;
-  const primary = field ? selectLoopStep(world, cropId, field.fieldId, Boolean(field.plannedCropId)).primary : null;
+  const loopStep = field ? selectLoopStep(world, cropId, field.fieldId, Boolean(field.plannedCropId)) : null;
+  const primary = loopStep?.primary ?? null;
   const actions = selectParcelActions(state, catalog, parcel.id);
   const projection = projectRegion(region, catalog.filter((item) => item.oblastId === region.id));
   const [x, y] = projection.project(parcel.anchor);
   const radius = Math.max(projection.bounds.maxX, projection.bounds.maxY) / 55;
   const previousScroll = panel.querySelector<HTMLElement>('.plot-content')?.scrollTop ?? 0;
+  const previousFocus = panel.querySelector<HTMLElement>(':focus')?.dataset.focusKey;
   const tierName = fieldTiers.find((item) => item.id === parcel.tier)?.name ?? 'Невідомий';
   const tenure = field?.tenure === 'OWNED' ? 'Власна'
     : field?.tenure === 'LEASED' && field.leaseUntilMinute !== null
@@ -91,7 +96,22 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
         reasonId: 'plot-empty-rent-reason', content: 'Орендувати',
       });
   } else if (route.tab === 'oglyad') {
+    const agronomy = selectFieldAgronomy(world, field.fieldId);
+    const tip = field.fieldId === 'FIELD-01' && loopStep ? selectAdviserTip(world, loopStep.id, cropId) : null;
+    const alerts = visual?.alerts;
+    const warnings = [
+      alerts?.drought && 'Посуха: стежте за станом посівів; зрошення поки недоступне.',
+      alerts?.weeds && 'Бур’яни: перевірте можливість обприскування на вкладці робіт.',
+      alerts?.frost && 'Заморозки пошкодили посіви; врахуйте це у прогнозі врожаю.',
+      alerts?.hail && 'Град пошкодив посіви: розгляньте доступні рішення.',
+      alerts?.pests && 'Виявлено шкідників: огляньте поле та розгляньте обробку.',
+      alerts?.machineFault && 'Техніка зламалася: перевірте ремонт або підрядника.',
+      alerts?.leaseExpiring && 'Оренда скоро завершується: перевірте продовження.',
+    ].filter(Boolean);
     content = `<h2>Стан поля</h2><p>${escapeHtml(visual?.status ?? '')}</p>
+      ${agronomy ? `<p>Фаза: ${escapeHtml(agronomy.phase.name)} · прогноз урожаю ${formatTons(agronomy.expectedTons)}</p><p>${escapeHtml(agronomy.factorsText)}</p>` : ''}
+      ${warnings.map((warning) => `<p>${escapeHtml(warning || '')}</p>`).join('')}
+      ${tip ? `<aside><strong>Степан Іванович</strong><p>${escapeHtml(tip.text)}</p></aside>` : ''}
       ${primary ? `<p>Наступний крок: ${escapeHtml(primary.label)}</p>` : ''}
       ${renderCropComparison(world, field.fieldId)}`;
   } else if (route.tab === 'roboty') {
@@ -133,10 +153,33 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   </section>`;
   const contentNode = panel.querySelector<HTMLElement>('.plot-content');
   if (contentNode) contentNode.scrollTop = previousScroll;
+  if (focusTab === route.tab) {
+    panel.querySelector<HTMLButtonElement>(`#plot-tab-${route.tab}`)?.focus({ preventScroll: true });
+    focusTab = null;
+  } else if (previousFocus) {
+    panel.querySelectorAll<HTMLElement>('[data-focus-key]').forEach((item) => {
+      if (item.dataset.focusKey === previousFocus) item.focus({ preventScroll: true });
+    });
+  }
+  const navigateTab = (tab: PlotTab) => {
+    focusTab = tab;
+    if (tab === route.tab) panel.querySelector<HTMLButtonElement>(`#plot-tab-${tab}`)?.focus();
+    else window.location.hash = mapRouteHash({ ...route, tab });
+  };
   panel.querySelectorAll<HTMLButtonElement>('[data-plot-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       const tab = tabs.find((item) => item.id === button.dataset.plotTab);
-      if (tab) window.location.hash = mapRouteHash({ ...route, tab: tab.id });
+      if (tab) navigateTab(tab.id);
+    });
+    button.addEventListener('keydown', (event) => {
+      const current = tabs.findIndex((tab) => tab.id === button.dataset.plotTab);
+      const target = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : event.key === 'ArrowRight' ? (current + 1) % tabs.length
+          : event.key === 'ArrowLeft' ? (current + tabs.length - 1) % tabs.length : -1;
+      if (target < 0) return;
+      event.preventDefault();
+      const tab = tabs[target];
+      if (tab) navigateTab(tab.id);
     });
   });
   panel.querySelector<HTMLButtonElement>('[data-plot-primary]')?.addEventListener('click', () => {

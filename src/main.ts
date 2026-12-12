@@ -1108,12 +1108,13 @@ function render(): void {
       cropForecastFieldId = null;
       const fieldId = button.dataset.forecastField;
       if (fieldId) {
+        const stayOnPlot = parseMapRoute(window.location.hash).level === 'PLOT';
         if (!issue({ commandKey: `forecast-choice-${fieldId}-${cropId}-${stateV40.gameMinute}-${stateV40.processedCommandKeys.length}`,
           commandType: 'SELECT_CROP', payload: { fieldId, cropId }, issuedAtGameMinute: stateV40.gameMinute }, false)) return;
         selectedFieldId = fieldId;
         sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
         cycleSummaryOpen = null;
-        navigateToSection('polya');
+        if (!stayOnPlot) navigateToSection('polya');
         render();
       } else selectCrop(cropId);
     });
