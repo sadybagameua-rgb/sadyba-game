@@ -7,7 +7,7 @@ import { renderSheet } from '../../components/Sheet';
 import { icon } from '../../icons';
 import { formatFieldCount, formatMoney } from '../../format';
 import { escapeHtml } from '../../html';
-import { layoutLabels, selectRegionDetails } from '../../selectors/mapRegions';
+import { layoutLabels, pickRegion, selectRegionDetails } from '../../selectors/mapRegions';
 import { selectOblastFieldSummary, selectOblastFields, selectOblastLandRefs, selectParcelActions, type FieldSort } from '../../selectors/oblastFields';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelection';
 import { selectStartParcelId } from '../../../core/parcels';
@@ -72,6 +72,7 @@ let mounted: {
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let guardedClickPoint: Point | null = null;
 let downOblastChip: string | null = null;
+let downRegion: string | null = null;
 
 function suppressClickOutsideMap(event: MouseEvent): void {
   if (event.detail === 0) return;
@@ -158,6 +159,9 @@ function finishPointer(event: PointerEvent): void {
       if (downOblastChip) {
         active.closeFieldCard();
         active.zoomToOblast(downOblastChip);
+      } else if (downRegion && active.svg.dataset.mapLod === 'COUNTRY') {
+        active.closeFieldCard();
+        active.zoomToOblast(downRegion);
       } else if (downOnYard || hit?.kind === 'yard') {
         active.closeFieldCard();
         active.openYard();
@@ -184,6 +188,7 @@ function finishPointer(event: PointerEvent): void {
   else {
     downOnYard = false;
     downOblastChip = null;
+    downRegion = null;
     downRect = null;
     window.removeEventListener('pointermove', movePointer);
     window.removeEventListener('pointerup', finishPointer);
@@ -1181,6 +1186,10 @@ export function mountMapPanel(panel: HTMLElement, {
     const state = getWorldStateV40?.();
     if (!state) return null;
     const scale = pixelsPerMapUnit(svg);
+    if (selectMapLod(view.zoom, displayedOblastId) === 'COUNTRY') {
+      const oblastId = pickRegion(map.regions, world.x, world.y, tolerancePx, scale);
+      return oblastId ? { kind: 'oblast', oblastId } : null;
+    }
     return pickMapObject(mapHitModel(getState(), state, scale, true), world, scale, tolerancePx);
   };
   mounted = {
@@ -1301,6 +1310,8 @@ export function mountMapPanel(panel: HTMLElement, {
       downOnYard = event.target instanceof Element && Boolean(event.target.closest('[data-yard-pin]'));
       downOblastChip = event.target instanceof Element
         ? event.target.closest<SVGGElement>('[data-map-oblast-chip]')?.dataset.mapOblastChip ?? null : null;
+      downRegion = event.target instanceof Element
+        ? event.target.closest<SVGElement>('[data-region]')?.dataset.region ?? null : null;
       down = point;
       downRect = svg.getBoundingClientRect();
       gestureView = view;
@@ -1366,4 +1377,5 @@ export function mountMapPanel(panel: HTMLElement, {
     const legend = panel.querySelector<HTMLElement>('#mapa-legend');
     if (legend) legend.hidden = !legendOpen;
   });
+  updateView();
 }
