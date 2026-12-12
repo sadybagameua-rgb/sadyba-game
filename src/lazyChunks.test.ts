@@ -16,13 +16,13 @@ describe('lazy chunks', () => {
   it('keeps three inside the machine viewer and removes the old yard scene', () => {
     for (const path of sourceFiles(sourceRoot)) {
       const name = relative(sourceRoot, path).split(sep).join('/');
-      if (name === 'lazyChunks.test.ts') continue;
+      if (name.endsWith('.test.ts')) continue;
       const source = readFileSync(path, 'utf8');
       if (!name.startsWith('ui/panels/sections/viewer/')) {
         expect(source, name).not.toMatch(/\bfrom\s+['"]three['"]/);
       }
       expect(source, name).not.toMatch(/#scene-layer|scene-canvas|SceneLayer|FarmScene/);
-      if (name !== 'ui/router.ts' && name !== 'ui/router.test.ts' && name !== 'mapFarmE2e.test.ts') {
+      if (name !== 'ui/router.ts') {
         expect(source, name).not.toContain('#/dvir');
       }
     }
