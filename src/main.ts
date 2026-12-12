@@ -1165,6 +1165,11 @@ document.addEventListener('keydown', (event) => {
       navigateToSection('mapa');
       return;
     }
+    if (panelController.current === 'region' || panelController.current === 'field') {
+      panelController.open(null);
+      render();
+      return;
+    }
   }
 
   if (event.key !== 'Tab' || (!settingsOpen && !journalOpen && !moreOpen)) return;

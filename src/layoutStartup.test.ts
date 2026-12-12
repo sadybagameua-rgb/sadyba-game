@@ -237,6 +237,7 @@ describe('ігрова розкладка при старті', () => {
       await seed(page);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      expect(await page.locator('[data-sheet="mapa"]:visible').count()).toBe(0);
       expect(1 - await chromeCoverage(page)).toBeGreaterThanOrEqual(0.6);
       const visibleRatio = await page.locator('.mapa-svg').evaluate((element) => {
         const rect = element.getBoundingClientRect();
