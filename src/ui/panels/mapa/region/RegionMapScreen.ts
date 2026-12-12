@@ -28,7 +28,7 @@ let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetai
 
 function regionMapLabel(name: string, mine: number, available: number): string {
   const place = name === 'м. Київ' ? 'міста Києва' : name === 'м. Севастополь' ? 'міста Севастополя'
-    : name === 'АР Крим' ? 'Автономної Республіки Крим' : `${name.replace(/ська$/, 'ської')} області`;
+    : name === 'АР Крим' ? 'Автономної Республіки Крим' : `${name.replace(/ька$/, 'ької')} області`;
   const last = mine % 10;
   const noun = mine % 100 >= 11 && mine % 100 <= 14 ? 'ваших ділянок'
     : last === 1 ? 'ваша ділянка' : last >= 2 && last <= 4 ? 'ваші ділянки' : 'ваших ділянок';
