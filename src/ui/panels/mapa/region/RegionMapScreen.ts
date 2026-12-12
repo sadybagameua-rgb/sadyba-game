@@ -19,6 +19,7 @@ import type { mountMapPanel } from '../CountryMapScreen';
 import { projectRegion } from './regionProjection';
 import { workedPolygon } from './workedPolygon';
 import { renderWeatherOverlay } from '../weatherOverlay';
+import { updateFarmAttention } from '../farmAttention';
 import '../mapa.css';
 import './region.css';
 
@@ -338,6 +339,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     const currentState = active!.options.getState();
     const currentV40 = active!.options.getStateV40?.();
     if (!currentV40) return;
+    updateFarmAttention(panel, currentV40);
     screen.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
       String(selectMapTint(currentV40.calendarDate, currentV40.gameMinute % 1440).opacity));
     const nextWeather = `${currentV40.seed}:${currentV40.calendarDate}:${window.innerWidth}:${window.matchMedia('(prefers-reduced-motion: reduce)').matches}`;

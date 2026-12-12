@@ -10,6 +10,7 @@ import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
 import { selectMapState, selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
+import { updateFarmAttention } from './farmAttention';
 import type { MapScreenOptions } from './MapScreenOptions';
 import './mapa.css';
 import './country.css';
@@ -104,6 +105,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const state = current!.options.getState();
     const stateV40 = current!.options.getStateV40?.();
     if (!stateV40) return;
+    updateFarmAttention(panel, stateV40);
     panel.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
       String(selectMapTint(stateV40.calendarDate, stateV40.gameMinute % 1440).opacity));
     const next = countrySignature(state, stateV40);

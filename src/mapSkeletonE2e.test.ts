@@ -128,9 +128,25 @@ describe('три рівні каркаса мапи', () => {
         await cdp.detach();
       }
 
+      const minimap = page.locator('[data-region-minimap]');
+      const miniBounds = await minimap.boundingBox();
+      if (!miniBounds) throw new Error('MINIMAP_BOUNDS_MISSING');
+      const beforeMinimapMove = await map.getAttribute('viewBox');
+      const miniX = miniBounds.x + miniBounds.width * .7;
+      const miniY = miniBounds.y + miniBounds.height * .35;
+      if (touch) await page.touchscreen.tap(miniX, miniY);
+      else await page.mouse.click(miniX, miniY);
+      await expect.poll(() => map.getAttribute('viewBox')).not.toBe(beforeMinimapMove);
+
+      const beforeSearch = await map.getAttribute('viewBox');
       await page.locator('.region-search').fill('42');
+      await page.keyboard.press('Escape');
+      expect(await page.locator('.region-search').evaluate((element) => document.activeElement === element)).toBe(true);
+      expect(await page.locator('[data-region-search-dropdown]').isHidden()).toBe(true);
+      await page.locator('.region-search').fill('42 ');
       await page.locator('[data-search-index="0"]').click();
       await page.locator(`[data-region-plot="${available.parcelId}"] [data-plot-highlight]`).waitFor({ state: 'visible' });
+      await expect.poll(() => map.getAttribute('viewBox')).not.toBe(beforeSearch);
       await page.locator(`[data-search-open-plot="${available.parcelId}"]`).click();
       await page.locator('.plot-screen').waitFor();
       expect(await page.locator('[role="tab"]').count()).toBe(4);

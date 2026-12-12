@@ -172,6 +172,8 @@ describe('мапа, поле та продаж урожаю', () => {
 
       await expect.poll(async () => (await savedState(page))?.batches.some((batch) =>
         batch.quantityTons > batch.reservedTons)).toBe(true);
+      await expect.poll(() => page.locator('[data-map-control="yard"]').getAttribute('aria-label')).toContain('Є непроданий урожай');
+      expect(await page.locator('[data-map-control="yard"]').innerText()).toMatch(/Господарство · [1-9]/);
       const harvested = (await savedState(page))!;
       await tap(page, page.locator('[data-map-control="yard"]'), touch);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
