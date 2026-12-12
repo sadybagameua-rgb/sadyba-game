@@ -51,10 +51,10 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
       pestScoutedAtMinute: fields.get(field.fieldId)?.pestScoutedAtMinute ?? null,
     })),
     machines: updated.machines.map((machine) => ({
-      ...machine, fault: machines.get(machine.unitId)?.fault ?? null,
+      ...machine, fault: machine.fault === undefined ? machines.get(machine.unitId)?.fault ?? null : machine.fault,
     })),
     workers: updated.workers.map((worker) => ({
-      ...worker, sickUntilMinute: workers.get(worker.workerId)?.sickUntilMinute ?? null,
+      ...worker, sickUntilMinute: worker.sickUntilMinute === undefined ? workers.get(worker.workerId)?.sickUntilMinute ?? null : worker.sickUntilMinute,
     })),
     riskEvents: previous.riskEvents,
     priceAlerts: previous.priceAlerts,
@@ -62,6 +62,10 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
     weeklySummary: previous.weeklySummary,
     pendingReturnReport: previous.pendingReturnReport,
   };
+}
+
+export function projectV41ForExecution(state: WorldStateV41): WorldStateV40 {
+  return { ...projectV41ToV40(state), machines: structuredClone(state.machines), workers: structuredClone(state.workers) };
 }
 
 export function projectV41ToV39(state: WorldStateV41): WorldState {

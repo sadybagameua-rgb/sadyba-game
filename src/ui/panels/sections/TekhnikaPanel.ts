@@ -1,7 +1,14 @@
 import type { FleetUnitView, MachineOfferView } from '../../selectors/fleet';
-import type { MachineId, WorldState } from '../../../core/types';
+import type { MachineId, WorldState, WorldStateV41 } from '../../../core/types';
+import { machineRepairReadyMinute } from '../../../core/machineWork';
+import { machineFieldTask, taskOperation } from '../../../core/machineRisks';
+import { projectV41ForExecution } from '../../../core/saveV41Migration';
+import { quoteOperation } from '../../../core/operations';
+import { assumptions } from '../../../core/config';
+import { dateForGameMinute } from '../../../core/calendar';
+import { explainRefusal } from '../../selectors/action';
 import { icon } from '../../icons';
-import { formatMoney, formatNumber, formatPercent } from '../../format';
+import { formatGameDate, formatMoney, formatNumber, formatPercent } from '../../format';
 import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 
 export interface TekhnikaUiState {
@@ -17,6 +24,7 @@ export function renderTekhnikaPanel(
   state: WorldState,
   ui: TekhnikaUiState,
   hash: string = typeof window === 'undefined' ? '#/tekhnika' : window.location.hash,
+  stageO?: WorldStateV41,
 ): string {
   const buying = hash === '#/tekhnika/kupivlia';
   const tabs = `<div class="staff-tabs">${renderSegmented({
@@ -30,6 +38,13 @@ export function renderTekhnikaPanel(
   if (!buying) {
     if (ui.selectedUnitId && !fleet.units.some((unit) => unit.unitId === ui.selectedUnitId)) ui.selectedUnitId = fleet.units[0]?.unitId ?? null;
     const selected = fleet.units.find((unit) => unit.unitId === ui.selectedUnitId) ?? fleet.units[0];
+    const machine = state.machines.find((unit) => unit.unitId === selected?.unitId);
+    const ready = machine ? machineRepairReadyMinute(machine) : null;
+    const task = stageO && machine ? machineFieldTask(stageO, machine.unitId) : undefined;
+    const operation = task && taskOperation(task);
+    const quote = stageO && task && operation ? quoteOperation(projectV41ForExecution(stageO), task.targetFieldId,
+      operation, 'CONTRACTOR', task.cropId, task.taskId) : null;
+    const risk = stageO?.riskEvents.find((event) => event.kind === 'MACHINE_FAULT' && event.targetId === machine?.unitId && event.resolvedOptionId === null);
     const list = fleet.units.map((unit) => renderCard(`
       <strong>${unit.name}</strong>
       <small>${unit.kindLabel}</small>
@@ -46,7 +61,14 @@ export function renderTekhnikaPanel(
         ${renderBadge(selected.statusText, `staff-badge status-${selected.status}`)}
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
         <p>Стан: ${formatPercent(selected.conditionPct)} · мотогодини: ${formatNumber(selected.engineHours)}</p>
-        <p>ТО-250: ${selected.hoursSinceTo250} / 250 м.г.</p>
+        <p>${selected.hoursSinceTo250 > assumptions.to250IntervalEngineHours
+    ? `ТО прострочено на ${formatNumber(selected.hoursSinceTo250 - assumptions.to250IntervalEngineHours)} год`
+    : `ТО через ${formatNumber(assumptions.to250IntervalEngineHours - selected.hoursSinceTo250)} год`}</p>
+        ${machine?.fault ? `<p>${ready === null ? `Поломка · ремонт ${machine.fault.repairDays} діб` : `Ремонт завершиться ${formatGameDate(dateForGameMinute(ready))}`}</p>` : ''}
+        ${quote && risk ? renderButton({ className: 'staff-action',
+    attributes: ` data-machine-risk-event="${risk.eventId}"`, reasonId: 'machine-contractor-reason',
+    availability: stageO?.isPaused ? explainRefusal('GAME_PAUSED') : quote.ok ? undefined : explainRefusal(quote.code ?? 'OPERATION_BLOCKED'),
+    content: `Доробити підрядником · ${formatMoney(quote.feeUah)}` }) : ''}
         ${selected.operator ? `<div class="staff-operator">${renderPortrait(selected.operator.portrait, { label: selected.operator.fullName, size: 'sm' })}<p>Оператор: ${selected.operator.label}</p></div>${selected.operator.blockText ? renderBadge(selected.operator.blockText, 'staff-badge fatigue-exhausted') : ''}` : `<p>Немає: найміть спеціальність «${selected.operatorNeeded}» <a href="#/pratsivnyky/naimannia">Наймання</a></p>`}
         <p><strong>Використання в грі</strong><br>${selected.simulatedUse ?? 'Поки без операцій у грі'}</p>
         <p><strong>Агрегатування</strong><br>${selected.hitch.note || (selected.hitch.compatible.length ? `Парк: ${selected.hitch.compatible.map((id) => fleet.units.find((unit) => unit.unitId === id)?.name ?? 'машина').join(', ')}` : '—')}</p>

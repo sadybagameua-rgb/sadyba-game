@@ -69,7 +69,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
     const blockText = blockCode === 'WORKER_TRAINING' ? 'Оператор на навчанні' : blockCode === 'WORKER_EXHAUSTED' ? 'Оператор виснажений' : null;
     let status: FleetUnitView['status'] = busy.has(unit.unitId) ? 'working' : 'idle';
     let statusText = 'Вільна';
-    if (unit.conditionPct <= 10) { status = 'broken'; statusText = 'Потрібен ремонт'; }
+    if (unit.fault || unit.conditionPct <= 10) { status = 'broken'; statusText = unit.fault?.repairStartedAtMinute !== undefined ? 'Ремонт виконується' : 'Потрібен ремонт'; }
     else if (state.activeTask?.kind === 'DELIVERY' && state.activeTask.truckUnitId === unit.unitId) { status = 'delivery'; statusText = 'У рейсі'; }
     else if (busy.has(unit.unitId)) statusText = state.activeTask?.kind === 'HARVEST' ? 'Працює: збирання стартового поля' : 'Працює';
 
@@ -81,8 +81,8 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
       const compatible = compatibleByModel.get(unit.modelId) ?? [];
       hitch = { compatible, note: compatible.length ? '' : `Потрібен трактор ≥ ${def.tractorPowerHpMin} к.с.` };
     }
-    const to250Code = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'TO250');
-    const repairCode = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'REPAIR');
+    const to250Code = state.isPaused ? 'GAME_PAUSED' : checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'TO250');
+    const repairCode = state.isPaused ? 'GAME_PAUSED' : checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'REPAIR');
     const simulatedUse = unit.modelId === 'M-06' ? 'Жнива стартового поля' :
       unit.modelId === 'M-22' ? 'Рейси до регіонів' : null;
     return {
@@ -94,7 +94,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
       facts: factsFor(unit.modelId), hitch,
       actions: {
         to250: actionView(to250Code, serviceCostUah('TO250')),
-        repair: actionView(repairCode, serviceCostUah('REPAIR')),
+        repair: actionView(repairCode, unit.fault?.repairCostUah ?? serviceCostUah('REPAIR')),
       },
     };
   }).map((item) => ({ ...item, operatorNeeded: getSpecialty(getMachine(item.modelId).specialtyId as SpecialtyId).name }));

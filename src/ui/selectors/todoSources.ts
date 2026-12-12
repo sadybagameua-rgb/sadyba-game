@@ -13,6 +13,9 @@ import { workerIdentity } from './workerIdentity';
 import type { TodoItem } from './todo';
 import { selectNextExpansion } from './nextExpansion';
 import { explainRefusal } from './action';
+import { machineFieldTask } from '../../core/machineRisks';
+import { machineRepairReadyMinute } from '../../core/machineWork';
+import { checkServiceMachineFor } from '../../core/fleet';
 
 const navigation = (label: string, route: string): TodoItem['primary'] => ({
   label, route, attr: '', enabled: true, reason: null, nextStep: null,
@@ -44,7 +47,8 @@ export function selectFieldTodo(state: WorldStateV41): TodoItem[] {
 
 export function selectRiskTodo(state: WorldStateV41): TodoItem[] {
   return state.riskEvents.filter((risk) => risk.resolvedOptionId === null).map((risk) => {
-    const field = state.fields.find((item) => item.fieldId === risk.targetId);
+    const targetField = risk.kind === 'MACHINE_FAULT' && risk.targetId ? machineFieldTask(state, risk.targetId)?.targetFieldId : risk.targetId;
+    const field = state.fields.find((item) => item.fieldId === targetField);
     const kind = { HAIL: 'Град', PEST: 'Шкідники', MACHINE_FAULT: 'Поломка', WORKER_ILL: 'Хвороба', MARKET_NEWS: 'Новини ринку' }[risk.kind];
     return {
       id: `risk:${risk.eventId}`, kind: 'RISK', title: `${field ? `${fieldLabel(field, state)} · ` : ''}${kind}`,
@@ -60,19 +64,30 @@ export function selectRiskTodo(state: WorldStateV41): TodoItem[] {
 export function selectMachineTodo(state: WorldStateV41): TodoItem[] {
   return state.machines.flatMap((machine): TodoItem[] => {
     const name = getMachine(machine.modelId).name;
+    const task = machineFieldTask(state, machine.unitId);
+    const action = (serviceType: 'REPAIR' | 'TO250'): TodoItem['primary'] => {
+      const code = checkServiceMachineFor(machine, Boolean(task), state.balance.UAH, serviceType);
+      const availability = state.isPaused ? explainRefusal('GAME_PAUSED') : code ? explainRefusal(code)
+        : { enabled: true, reason: null, nextStep: null };
+      const ready = machineRepairReadyMinute(machine);
+      if (ready !== null && !availability.enabled) availability.reason = `Ремонт завершиться ${formatGameDate(dateForGameMinute(ready))}.`;
+      return { ...availability, attr: '', label: serviceType === 'REPAIR' ? 'Ремонт' : 'Виконати ТО-250',
+        commands: [{ commandKey: `todo-machine:${machine.unitId}:${serviceType}:${state.gameMinute}`,
+          commandType: 'SERVICE_MACHINE', payload: { unitId: machine.unitId, serviceType }, issuedAtGameMinute: state.gameMinute }] };
+    };
     if (machine.fault || machine.conditionPct <= 10) return [{
       id: `fault:${machine.unitId}`, kind: 'MACHINE', title: `${name} · потрібен ремонт`,
       detail: machine.fault ? `Ремонт: ${formatMoney(machine.fault.repairCostUah)} · ${machine.fault.repairDays} діб.` : 'Техніка несправна і не може працювати.',
-      urgency: 'NOW', dueText: null, primary: navigation('До техніки', '#/tekhnika'), mapTarget: { yard: true },
+      urgency: 'NOW', dueText: null, primary: action('REPAIR'), mapTarget: task ? { fieldId: task.targetFieldId } : { yard: true },
     }];
     if (machine.hoursSinceTo250 < assumptions.to250IntervalEngineHours * 0.9) return [];
-    const overdue = machine.hoursSinceTo250 >= assumptions.to250IntervalEngineHours;
+    const overdue = machine.hoursSinceTo250 > assumptions.to250IntervalEngineHours;
     return [{
       id: `service:${machine.unitId}`, kind: 'MACHINE',
       title: `${name} · ${overdue ? 'ТО-250 прострочене' : 'ТО-250 скоро'}`,
       detail: `${machine.hoursSinceTo250} мотогодин після ТО · ${formatMoney(assumptions.to250ServiceCostUah)}.`,
       urgency: overdue ? 'NOW' : 'SOON', dueText: null,
-      primary: navigation('До обслуговування', '#/tekhnika'), mapTarget: { yard: true },
+      primary: action('TO250'), mapTarget: { yard: true },
     }];
   });
 }

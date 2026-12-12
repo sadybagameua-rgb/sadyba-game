@@ -1,6 +1,9 @@
 import { MARKET_IDS } from '../data/catalog';
 import type { CommandV40, CommandV41, WorldStateV41 } from './types';
 import { applyRiskDecision } from './riskDecision';
+import { advanceV40Time } from './engineV40';
+import { addMachineFaultRisks } from './machineRisks';
+import { mergeV40IntoV41, projectV41ForExecution } from './saveV41Migration';
 
 type StageOCommand = Exclude<CommandV41, { commandType: CommandV40['commandType'] }>;
 
@@ -9,6 +12,15 @@ export interface CommandResultV41 {
   code: string;
   state: WorldStateV41;
   events: string[];
+}
+
+export function executeV41TimeCommand(current: WorldStateV41, command: Extract<CommandV40, { commandType: 'ADVANCE_TIME' }>): CommandResultV41 {
+  if (current.processedCommandKeys.includes(command.commandKey)) return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
+  const result = advanceV40Time(projectV41ForExecution(current), command.payload.minutes);
+  if (!result.ok) return { ...result, state: current };
+  const state = addMachineFaultRisks(mergeV40IntoV41(current, result.state));
+  state.processedCommandKeys.push(command.commandKey);
+  return { ...result, state };
 }
 
 export function executeV41Command(current: WorldStateV41, command: StageOCommand): CommandResultV41 {

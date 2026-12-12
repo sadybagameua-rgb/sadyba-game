@@ -48,21 +48,23 @@ export function ownExecutorFor(
   const busyMachineIds = new Set(state.activeTasks.flatMap((task) => task.kind === 'DELIVERY'
     ? [task.truckUnitId]
     : [...(task.machineUnitIds ?? []), ...(task.machineUnitId ? [task.machineUnitId] : [])]));
-  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId);
+  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId) && !machine.fault;
+  const unavailable = (machines: OwnedMachine[], absent: string) => machines.some((machine) => !machine.fault)
+    ? 'MACHINE_BUSY' : machines.some((machine) => machine.fault) ? 'MACHINE_BROKEN' : absent;
   const definition = getOperation(operation);
   if (operation === 'HARVEST') {
-    const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && machine.conditionPct > 10);
+    const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && (machine.conditionPct > 10 || machine.fault));
     const combine = combines.find(available) ?? null;
-    return { tractor: combine, implement: null, reason: combine ? null : combines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
+    return { tractor: combine, implement: null, reason: combine ? null : unavailable(combines, 'NO_IMPLEMENT') };
   }
   const implementDefinition = getMachine(definition.implementModelId as OwnedMachine['modelId']);
   const implementMachines = state.machines.filter((machine) =>
-    machine.modelId === definition.implementModelId && machine.conditionPct > 10);
+    machine.modelId === definition.implementModelId && (machine.conditionPct > 10 || machine.fault));
   const implement = implementMachines.find(available) ?? null;
-  if (!implement) return { tractor: null, implement: null, reason: implementMachines.length ? 'MACHINE_BUSY' : 'NO_IMPLEMENT' };
+  if (!implement) return { tractor: null, implement: null, reason: unavailable(implementMachines, 'NO_IMPLEMENT') };
   const tractors = state.machines
     .filter((machine) => /^M-0[1-5]$/.test(machine.modelId)
-      && getMachine(machine.modelId).powerHp !== undefined && machine.conditionPct > 10)
+      && getMachine(machine.modelId).powerHp !== undefined && (machine.conditionPct > 10 || machine.fault))
     .sort((a, b) => (getMachine(a.modelId).powerHp ?? 0) - (getMachine(b.modelId).powerHp ?? 0));
   const capable = tractors.filter((machine) => canHitch(getMachine(machine.modelId), implementDefinition));
   const tractor = capable.find(available) ?? null;
@@ -70,7 +72,7 @@ export function ownExecutorFor(
     tractor,
     implement,
     reason: tractor ? null : capable.length
-      ? 'MACHINE_BUSY' : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
+      ? unavailable(capable, 'NO_TRACTOR') : tractors.length > 0 ? 'NO_TRACTOR_POWER' : 'NO_TRACTOR',
   };
 }
 
@@ -93,13 +95,18 @@ export function quoteOperation(
   operation: OperationId,
   executor: Executor,
   cropId?: CropId,
+  continuationTaskId?: string,
 ): OperationQuote {
   let code: string | null = null;
-  const field = state.fields.find((item) => item.fieldId === fieldId);
+  const originalField = state.fields.find((item) => item.fieldId === fieldId);
+  const continuation = state.activeTasks.find((task) => task.kind !== 'DELIVERY' && task.taskId === continuationTaskId
+    && task.targetFieldId === fieldId && task.executor === 'OWN');
+  const field = originalField && continuation ? { ...originalField,
+    areaHa: originalField.areaHa * continuation.remainingMinutes / continuation.durationMinutes } : originalField;
   const safeField = field ?? state.fields[0]!;
   const definition = getOperation(operation);
   const selectedCropId = cropId ?? field?.cropId ?? undefined;
-  const needs = field ? inputNeeds(field, operation, selectedCropId) : [];
+  const needs = field && !continuation ? inputNeeds(field, operation, selectedCropId) : [];
   const feeUah = executor === 'CONTRACTOR' ? definition.contractorFeeUahPerHa * safeField.areaHa : 0;
   let fuelLiters = 0;
   let hours = 0;
@@ -108,10 +115,12 @@ export function quoteOperation(
   let operatorWorkerId: string | null = null;
 
   if (!field) code = 'FIELD_NOT_FOUND';
+  else if (continuationTaskId !== undefined && (!continuation || executor !== 'CONTRACTOR'
+    || (continuation.kind === 'SOWING' ? 'SOW' : continuation.kind) !== operation)) code = 'OPERATION_BLOCKED';
   else if (field.tenure === 'NONE') code = 'FIELD_NOT_RENTED';
-  else if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId)) code = 'FIELD_BUSY';
+  else if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId && task.taskId !== continuationTaskId)) code = 'FIELD_BUSY';
 
-  if (!code && field) {
+  if (!code && field && !continuation) {
     if (operation === 'TILL' && (field.stage !== 'FALLOW' || field.cropId || field.tilled)) {
       code = field.tilled ? 'ALREADY_TILLED' : 'FIELD_NOT_AVAILABLE';
     } else if (operation === 'FERTILIZE'
