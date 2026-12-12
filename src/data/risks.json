@@ -1,0 +1,57 @@
+[
+  {
+    "id": "HAIL",
+    "dailyChance": { "value": 0.004, "source": "ASSUMPTION: орієнтир до пошуку статистики УкрГМЦ" },
+    "activeMonths": { "value": [5, 6, 7, 8], "source": "ASSUMPTION: сезон граду до перевірки статистики УкрГМЦ" },
+    "outsideSeasonDailyChance": { "value": 0, "source": "ASSUMPTION: поза сезоном град не моделюється" },
+    "lossPct": { "value": [10, 40], "source": "ASSUMPTION: діапазон пошкодження градом" },
+    "replantWindowSource": "src/data/crops.json: sowingWindow",
+    "foliarLossMultiplier": { "value": 0.7, "source": "ASSUMPTION: вплив позакореневого підживлення після граду" }
+  },
+  {
+    "id": "PEST_BARLEY",
+    "cropId": "C-03",
+    "phaseStart": "Кущіння",
+    "phaseEnd": "Колосіння",
+    "phaseSource": "src/data/agronomy.json: фази ярого ячменю",
+    "threshold": { "value": [0.5, 1], "source": "ASSUMPTION: типовий поріг шкідливості, довідник ЗЗР потрібно уточнити" },
+    "dailyChance": { "value": 0.02, "source": "ASSUMPTION: щодобова ймовірність перевищення порогу" },
+    "untreatedLossPct": { "value": [10, 20], "source": "ASSUMPTION: втрата без обробки" }
+  },
+  {
+    "id": "PEST_SOY",
+    "cropId": "C-08",
+    "phaseStart": "Цвітіння",
+    "phaseEnd": "Налив бобів",
+    "phaseSource": "src/data/agronomy.json: фази сої",
+    "threshold": { "value": [5, 10], "source": "ASSUMPTION: типовий поріг шкідливості, довідник ЗЗР потрібно уточнити" },
+    "heatMinC": { "value": 28, "source": "ASSUMPTION: температура спеки для кліща" },
+    "heatConsecutiveDays": { "value": 2, "source": "ASSUMPTION: тривалість спеки для кліща" },
+    "dailyChance": { "value": 0.03, "source": "ASSUMPTION: щодобова ймовірність у спеку" },
+    "untreatedLossPct": { "value": [10, 25], "source": "ASSUMPTION: втрата без обробки" }
+  },
+  {
+    "id": "MACHINE_FAULT",
+    "baseChancePerEngineHour": { "value": 0.002, "source": "ASSUMPTION: базова частота поломок" },
+    "conditionDivisor": { "value": 50, "source": "ASSUMPTION: зростання ризику зі зносом" },
+    "overdueToMultiplier": { "value": 2, "source": "ASSUMPTION: вплив простроченого ТО на ризик поломки" },
+    "repairDays": { "value": [1, 3], "source": "ASSUMPTION: тривалість ремонту" },
+    "repairCostSource": "src/core/config.ts: machineRepairCostUah, SKU-54"
+  },
+  {
+    "id": "WORKER_ILL",
+    "dailyChance": { "value": 0.003, "source": "ASSUMPTION: щодобова ймовірність хвороби" },
+    "sickDays": { "value": [3, 10], "source": "ASSUMPTION: тривалість хвороби" },
+    "employerPaidDays": { "value": 5, "source": "Закон України № 1105-XIV «Про загальнообов'язкове державне соціальне страхування»; статті потребують перевірки" },
+    "statutorySalaryFraction": { "value": [0.5, 1], "source": "Закон України № 1105-XIV «Про загальнообов'язкове державне соціальне страхування»; залежно від страхового стажу, статті потребують перевірки" },
+    "monthlySalaryDivisor": { "value": 30, "source": "ASSUMPTION: умовна кількість днів для розрахунку лікарняних" },
+    "sickPayFraction": { "value": 0.7, "source": "ASSUMPTION: середній страховий стаж" }
+  },
+  {
+    "id": "MARKET_NEWS",
+    "intervalDays": { "value": [10, 20], "source": "ASSUMPTION: інтервал між агроекономічними новинами" },
+    "priceShockPct": { "value": [3, 8], "source": "ASSUMPTION: абсолютний розмір позитивного або негативного шоку" },
+    "durationDays": { "value": [5, 15], "source": "ASSUMPTION: тривалість плавного затухання шоку" },
+    "topics": ["урожай у регіонах вищий за прогноз", "зросли закупівлі переробників", "подорожчала логістика", "дощі затримали збирання"]
+  }
+]

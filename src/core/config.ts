@@ -16,6 +16,24 @@ export const assumptions = {
   offlineSafeWindowRealSeconds: 24 * 60 * 60,
   // ASSUMPTION: wear is illustrative because F10 lacks model-specific base wear rates.
   machineWearPercentPerEngineHour: 0.12,
+  // Source: SKU-53, регламент ТО-250.
+  to250IntervalEngineHours: 250,
+  // ASSUMPTION: прострочене ТО подвоює знос.
+  overdueTo250WearMultiplier: 2,
+  // ASSUMPTION: вплив настрою на продуктивність і поломки.
+  moodWorkRate: { good: 1.05, ok: 1, low: 0.9, critical: 0.75 },
+  // ASSUMPTION: лінійне зниження продуктивності до порогу блокування втомою.
+  fatigueWorkRateAtBlock: 0.85,
+  // ASSUMPTION: вплив настрою на ймовірність поломки.
+  moodFaultMultiplier: { good: 0.9, ok: 1, low: 1.2, critical: 1.5 },
+  // ASSUMPTION: обмеження кількості подій, щоб не перевантажувати гравця.
+  maxNewRiskEventsPerDay: 1,
+  // ASSUMPTION: одночасно очікують рішення не більше трьох подій.
+  maxPendingRiskEvents: 3,
+  // ASSUMPTION: стандартний строк для ризикового рішення.
+  riskDecisionDeadlineDays: 3,
+  // ASSUMPTION: огляд без оплати займає дві години на поле.
+  pestScoutingHoursPerField: 2,
   // ASSUMPTION: restorative repair adds condition, capped at 100%.
   machineRepairConditionGainPct: 30,
   // Source SKU prices: SKU-53 and SKU-54.
