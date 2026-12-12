@@ -144,7 +144,7 @@ export function updateMapState(svg: SVGSVGElement, rendered: RenderedMapStateLay
   if (!layer) {
     layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     layer.classList.add('mapa-state');
-    svg.append(layer);
+    svg.insertBefore(layer, svg.querySelector('[data-yard-pin]'));
   }
   layer.dataset.mapRenderKey = rendered.renderKey;
   layer.dataset.mapLod = rendered.html.match(/data-map-lod="([^"]+)"/)?.[1] ?? '';

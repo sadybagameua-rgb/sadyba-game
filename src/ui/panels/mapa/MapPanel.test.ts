@@ -66,6 +66,7 @@ describe('мапа України', () => {
     const html = renderMapPanel({ state: projectV40ToV39(stateV40), stateV40 });
     expect(html).not.toContain('data-map-owned-field="FIELD-01"');
     expect(html).toContain('data-map-object="field:FIELD-01"');
+    expect(html.indexOf('data-yard-pin')).toBeGreaterThan(html.lastIndexOf('class="mapa-region"'));
   });
 
   it('обмежує смугу роботи контуром і просуває її вздовж довшої сторони', () => {

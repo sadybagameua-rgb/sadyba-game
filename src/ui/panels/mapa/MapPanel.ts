@@ -173,7 +173,7 @@ function finishPointer(event: PointerEvent): void {
       } else if (downRegion && active.svg.dataset.mapLod === 'COUNTRY') {
         active.closeFieldCard();
         active.zoomToOblast(downRegion);
-      } else if (hit?.kind === 'yard' || (!hit && downOnYard)) {
+      } else if (downOnYard || hit?.kind === 'yard') {
         active.closeFieldCard();
         active.openYard();
       } else if (hit?.kind === 'field') active.openFieldCard(hit.fieldId);
