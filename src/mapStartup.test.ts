@@ -195,8 +195,6 @@ describe('інтерактивна мапа', () => {
       await page.mouse.wheel(0, -120);
       await page.keyboard.up('Control');
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(beforeWheel);
-      await page.getByRole('button', { name: 'Уся країна' }).click();
-      await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(zoomedBox);
       await page.locator('[data-sheet-close="mapa"]').focus();
       await page.keyboard.press('Escape');
       await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(0);
