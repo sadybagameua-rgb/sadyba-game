@@ -67,6 +67,9 @@
   --region-minimap-height: 100px;
   --region-minimap-point-size: 4px;
   --region-scale-max-width: 100px;
+  --region-search-results-width: 360px;
+  --region-search-callout-width: 220px;
+  --region-search-callout-height: 100px;
   --map-details-min-height: 184px;
   --map-field-marker-small: 4px;
   --map-field-marker-medium: 6px;

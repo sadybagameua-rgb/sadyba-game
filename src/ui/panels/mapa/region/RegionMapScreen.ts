@@ -8,7 +8,8 @@ import { regionViewMemory } from '../../../mapViewMemory';
 import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
 import { layoutPlotLabels } from '../../../selectors/plotLabels';
-import { clampView, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
+import { searchRegionPlots, type PlotSearchResult } from '../../../selectors/plotSearch';
+import { clampView, ensureVisible, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
 import type { mountMapPanel } from '../CountryMapScreen';
@@ -16,7 +17,15 @@ import { projectRegion } from './regionProjection';
 import './region.css';
 
 type Options = Parameters<typeof mountMapPanel>[1] & { oblastId: string };
-let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void; refresh: () => void } | null = null;
+let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void; refresh: () => void; focusSearch: () => void } | null = null;
+
+if (typeof document !== 'undefined') document.addEventListener('keydown', (event) => {
+  if (event.key !== '/' || !active?.panel.isConnected || active.panel.dataset.mapScreen !== 'region') return;
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable
+    || event.target.matches('input, textarea, select'))) return;
+  event.preventDefault();
+  active.focusSearch();
+});
 
 export function closeOpenMapPanel(): void {
   active?.closeDetails();
@@ -39,6 +48,7 @@ export function renderRegionPlots(
       <g data-plot-overlay>
         <circle class="region-plot-target" data-plot-pin-target r="${pinRadius}"/>
         <circle class="region-plot-pin" data-plot-pin r="${labelGap + 1}"/>
+        <circle class="region-plot-highlight" data-plot-highlight r="${pinRadius + labelGap}" style="display:none"/>
         <g class="region-plot-label" data-plot-label>
           <rect x="${-labelWidth / 2}" y="${labelGap * 2}" width="${labelWidth}" height="${labelHeight}" rx="${labelGap * 2}"/>
           <circle class="region-plot-status" cx="${-labelWidth / 2 + labelGap * 3}" cy="${labelGap * 5}" r="${labelGap}"/>
@@ -75,7 +85,10 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     <header class="region-toolbar" data-ui-chrome>
       <button type="button" class="mapa-control" data-region-back>‹ Україна</button>
       <h1>${escapeHtml(region.name)} · карта області</h1>
-      <input type="search" class="region-search" placeholder="Пошук ділянки" aria-label="Пошук ділянки області">
+      <div class="region-search-wrap">
+        <input type="search" class="region-search" role="combobox" aria-expanded="false" aria-controls="region-search-results" aria-autocomplete="list" placeholder="Пошук ділянки" aria-label="Пошук ділянки області">
+        <div class="region-search-dropdown" data-region-search-dropdown hidden><p data-search-count></p><div id="region-search-results" role="listbox" aria-label="Знайдені ділянки"></div></div>
+      </div>
       <button type="button" class="mapa-control" data-region-about>Про область</button>
     </header>
     <svg class="region-map" role="img" aria-label="Карта ${escapeHtml(region.name)} області: ${mine} ваших ділянок, ${available} доступних" tabindex="0">
@@ -107,6 +120,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       </div>
       <div class="region-scale" aria-label="Масштаб карти"><span data-scale-label></span><i data-scale-bar></i></div>
     </div>
+    <div class="region-search-callout" data-region-search-callout hidden></div>
     <div class="region-details-host" data-region-details></div>
   </section>`;
   const svg = panel.querySelector<SVGSVGElement>('.region-map');
@@ -119,7 +133,12 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const minimapViewport = panel.querySelector<SVGRectElement>('[data-minimap-viewport]');
   const scaleLabel = panel.querySelector<HTMLElement>('[data-scale-label]');
   const scaleLine = panel.querySelector<HTMLElement>('[data-scale-bar]');
-  if (!screen || !svg || !details || !plotsHost || !plotsList || !minimap || !minimapPlots || !minimapViewport || !scaleLabel || !scaleLine) {
+  const search = panel.querySelector<HTMLInputElement>('.region-search');
+  const dropdown = panel.querySelector<HTMLElement>('[data-region-search-dropdown]');
+  const searchResults = panel.querySelector<HTMLElement>('#region-search-results');
+  const searchCount = panel.querySelector<HTMLElement>('[data-search-count]');
+  const callout = panel.querySelector<HTMLElement>('[data-region-search-callout]');
+  if (!screen || !svg || !details || !plotsHost || !plotsList || !minimap || !minimapPlots || !minimapViewport || !scaleLabel || !scaleLine || !search || !dropdown || !searchResults || !searchCount || !callout) {
     throw new Error('REGION_MAP_MISSING');
   }
   const plotBounds = (plot: (typeof regionPlots.plots)[number]): MapRect => {
@@ -149,12 +168,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     : fitBounds((initialPlots.length ? initialPlots : regionPlots.plots).map(plotBounds), undefined, undefined, world);
   let updatePlotOverlays = (): void => {};
   let updateMinimap = (): void => {};
+  let updateCallout = (): void => {};
   const updateView = (): void => {
     view = clampView(view, world);
     const box = viewBoxOf(view, world);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     updatePlotOverlays();
     updateMinimap();
+    updateCallout();
     regionViewMemory.set(region.id, view);
   };
   const closeDetails = (): void => {
@@ -171,6 +192,9 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const labelHeight = token('--region-label-height');
   const labelGap = token('--region-label-gap');
   const pinRadius = token('--region-pin-radius');
+  let selectedPlotId: string | null = null;
+  let results: PlotSearchResult[] = [];
+  let resultIndex = -1;
   updateMinimap = (): void => {
     const rect = viewportRect(view, world);
     minimapViewport.setAttribute('x', String(rect.left));
@@ -223,11 +247,68 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       }
       const label = element.querySelector<SVGElement>('[data-plot-label]');
       if (label) label.style.display = shown.has(plot.parcelId) ? '' : 'none';
+      const highlight = element.querySelector<SVGElement>('[data-plot-highlight]');
+      if (highlight) highlight.style.display = selectedPlotId === plot.parcelId ? '' : 'none';
       const shape = element.querySelector<SVGElement>('[data-plot-shape]');
       if (shape) shape.style.display = small ? 'none' : '';
     }
   };
   let signature = '';
+  const closeSearch = (): void => {
+    dropdown.hidden = true;
+    search.setAttribute('aria-expanded', 'false');
+    search.removeAttribute('aria-activedescendant');
+    resultIndex = -1;
+  };
+  const renderResults = (): void => {
+    results = searchRegionPlots(regionPlots.plots, search.value);
+    resultIndex = Math.min(resultIndex, results.length - 1);
+    const show = search.value.trim().length > 0;
+    dropdown.hidden = !show;
+    search.setAttribute('aria-expanded', String(show));
+    searchCount.textContent = results.length ? `Знайдено ${results.length}` : 'Нічого не знайдено в цій області';
+    searchResults.innerHTML = results.map(({ plot }, index) => {
+      const summary = plot.fieldId ? [plot.name, plot.cropName, formatHa(plot.areaHa)].filter(Boolean).join(' · ')
+        : `${plot.name} · вільна · ${formatHa(plot.areaHa)}`;
+      return `<button type="button" class="region-search-result" role="option" id="region-search-option-${index}" data-search-index="${index}" aria-selected="${index === resultIndex}">${escapeHtml(summary)}</button>`;
+    }).join('');
+    if (resultIndex >= 0) search.setAttribute('aria-activedescendant', `region-search-option-${resultIndex}`);
+    else search.removeAttribute('aria-activedescendant');
+  };
+  updateCallout = (): void => {
+    const selected = regionPlots.plots.find((plot) => plot.parcelId === selectedPlotId);
+    if (!selected) { callout.hidden = true; return; }
+    const scale = pixelsPerUnit();
+    if (scale <= 0) return;
+    const [x, y] = projection.project(selected.anchor);
+    const box = viewBoxOf(view, world);
+    const rect = svg.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const toolbar = screen.querySelector<HTMLElement>('.region-toolbar')?.getBoundingClientRect();
+    const screenX = rect.left - panelRect.left + (rect.width - box.width * scale) / 2 + (x - box.x) * scale;
+    const screenY = rect.top - panelRect.top + (rect.height - box.height * scale) / 2 + (y - box.y) * scale;
+    const width = token('--region-search-callout-width');
+    const height = token('--region-search-callout-height');
+    const left = Math.max(0, Math.min(panelRect.width - width, screenX + pinRadius));
+    const top = Math.max((toolbar?.bottom ?? rect.top) - panelRect.top,
+      Math.min(panelRect.height - height, screenY + pinRadius));
+    callout.style.left = `${left}px`;
+    callout.style.top = `${top}px`;
+    callout.hidden = false;
+  };
+  const selectResult = (index: number): void => {
+    const plot = results[index]?.plot;
+    if (!plot) return;
+    selectedPlotId = plot.parcelId;
+    const bounds = plotBounds(plot);
+    view = fitBounds([bounds], undefined, undefined, world);
+    const box = viewBoxOf(view, world);
+    view = ensureVisible(view, bounds, { left: box.x, top: box.y, width: box.width, height: box.height }, world);
+    callout.innerHTML = `<p>${escapeHtml(plot.name)} · ${formatHa(plot.areaHa)}</p>
+      <button type="button" class="mapa-control" data-search-open-plot="${escapeHtml(plot.parcelId)}">Відкрити вкладку поля ›</button>`;
+    closeSearch();
+    updateView();
+  };
   const refresh = (): void => {
     const currentState = active!.options.getState();
     const currentV40 = active!.options.getStateV40?.();
@@ -238,14 +319,16 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     signature = next;
     catalog = selectFieldCatalog(currentState);
     regionPlots = selectRegionPlots(currentState, currentV40, catalog, region.id);
+    if (selectedPlotId && !regionPlots.plots.some((plot) => plot.parcelId === selectedPlotId)) selectedPlotId = null;
     const ownCount = regionPlots.plots.filter((plot) => plot.fieldId !== null).length;
     svg.setAttribute('aria-label', `Карта ${region.name.replace(/ська$/, 'ської')} області: ${ownCount} ваших ділянок, ${regionPlots.plots.length - ownCount} доступних`);
     const empty = screen.querySelector<HTMLElement>('[data-region-empty]');
     if (empty) empty.hidden = regionPlots.plots.length > 0;
     renderPlots();
+    if (!dropdown.hidden) renderResults();
     updateView();
   };
-  active = { panel, oblastId: region.id, options, closeDetails, refresh };
+  active = { panel, oblastId: region.id, options, closeDetails, refresh, focusSearch: () => search.focus() };
   const openDetails = (): void => {
     const currentState = active!.options.getState();
     const refs = selectOblastLandRefs(region.id);
@@ -263,6 +346,13 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
     if (event.target.closest('[data-region-back]')) window.location.hash = mapRouteHash({ level: 'COUNTRY' });
     else if (event.target.closest('[data-region-about]')) openDetails();
+    else if (event.target.closest('[data-search-index]')) {
+      const index = Number(event.target.closest<HTMLElement>('[data-search-index]')?.dataset.searchIndex);
+      selectResult(index);
+    } else if (event.target.closest('[data-search-open-plot]')) {
+      const parcelId = event.target.closest<HTMLElement>('[data-search-open-plot]')?.dataset.searchOpenPlot;
+      if (parcelId) window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
+    }
     else if (event.target.closest('[data-minimap-toggle]')) {
       const button = screen.querySelector<HTMLButtonElement>('[data-minimap-toggle]');
       if (button) {
@@ -299,11 +389,32 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     }
   });
   screen.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !dropdown.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSearch();
+      search.focus();
+      return;
+    }
     if (panel.dataset.mapScreen !== 'region' || event.key !== 'Escape' || !details.hasChildNodes()) return;
     event.preventDefault();
     event.stopPropagation();
     closeDetails();
     panel.querySelector<HTMLButtonElement>('[data-region-about]')?.focus({ preventScroll: true });
+  });
+  search.addEventListener('input', () => { resultIndex = -1; renderResults(); });
+  search.addEventListener('focus', () => { if (search.value.trim()) renderResults(); });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!results.length) return;
+      event.preventDefault();
+      resultIndex = event.key === 'ArrowDown' ? (resultIndex + 1) % results.length
+        : (resultIndex <= 0 ? results.length - 1 : resultIndex - 1);
+      renderResults();
+    } else if (event.key === 'Enter' && !dropdown.hidden && results.length) {
+      event.preventDefault();
+      selectResult(resultIndex < 0 ? 0 : resultIndex);
+    }
   });
   const pointers = new Map<number, Point>();
   let down: Point | null = null;

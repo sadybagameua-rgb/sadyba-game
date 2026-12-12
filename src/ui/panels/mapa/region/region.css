@@ -14,7 +14,16 @@
   background: var(--glass-strong);
 }
 .region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
-.region-search { flex: 1 1 auto; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
+.region-search-wrap { position: relative; flex: 1 1 auto; min-width: var(--region-search-min-width); }
+.region-search { box-sizing: border-box; width: 100%; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
+.region-search-dropdown { position: absolute; top: 100%; left: 0; width: min(100%, var(--region-search-results-width)); max-height: 45vh; overflow-y: auto; padding: var(--space-s); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); box-shadow: var(--shadow); }
+.region-search-dropdown[hidden] { display: none; }
+.region-search-dropdown p { margin: 0 0 var(--space-s); }
+.region-search-result { display: block; width: 100%; min-height: var(--map-target-size); border: 0; background: var(--transparent); color: var(--text); font: inherit; text-align: left; }
+.region-search-result[aria-selected="true"], .region-search-result:hover { background: var(--color-accent-subtle-bg); }
+.region-search-callout { position: absolute; z-index: var(--z-drawer); box-sizing: border-box; width: var(--region-search-callout-width); padding: var(--space-s); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); box-shadow: var(--shadow); }
+.region-search-callout[hidden] { display: none; }
+.region-search-callout p { margin: 0 0 var(--space-s); }
 .region-map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .region-boundary { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
@@ -34,6 +43,7 @@
 .region-plot-label rect { fill: var(--glass-strong); stroke: var(--glass-border); }
 .region-plot-label text { fill: var(--text); font: var(--type-map-label) var(--font-ui); dominant-baseline: middle; }
 .region-plot-status { fill: var(--green); }
+.region-plot-highlight { fill: none; stroke: var(--gold); stroke-width: var(--map-focus-width); pointer-events: none; }
 [data-plot-badge="PROBLEM"] .region-plot-status { fill: var(--red); }
 [data-plot-badge="ACTION"] .region-plot-status, [data-plot-badge="READY"] .region-plot-status { fill: var(--gold); }
 #mapa-panel .region-plot-list:focus-within { inset: var(--space-xl) auto auto var(--space-xl); z-index: var(--z-drawer); width: auto; height: auto; max-height: 60%; overflow: auto; clip: auto; background: var(--glass-strong); }
