@@ -1460,6 +1460,18 @@ document.addEventListener('keydown', (event) => {
       render();
       return;
     }
+    const mapSearch = getRoot().querySelector<HTMLInputElement>('.region-search[aria-expanded="true"]');
+    if (mapSearch) {
+      event.preventDefault();
+      mapSearch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return;
+    }
+    const closeRegionDetails = getRoot().querySelector<HTMLButtonElement>('[data-region-details] [data-sheet-close="region-details"]');
+    if (closeRegionDetails) {
+      event.preventDefault();
+      closeRegionDetails.click();
+      return;
+    }
     const cancelParcel = getRoot().querySelector<HTMLButtonElement>('[data-plot-confirm] [data-parcel-cancel]');
     if (cancelParcel) {
       event.preventDefault();
