@@ -27,6 +27,8 @@ import { mountSectionPanels } from './ui/panels/lazySections';
 import { mountRiskPanel } from './ui/panels/risk/lazyRisk';
 import { mountFinancePanel } from './ui/panels/hospodarstvo/lazyFinance';
 import { mountFarmCalendar } from './ui/panels/hospodarstvo/lazyFarmCalendar';
+import { mountReports } from './ui/panels/weekly/lazyReports';
+import { selectAutoReport } from './ui/selectors/weeklySummary';
 import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
@@ -79,7 +81,7 @@ function updateV40(updated: WorldStateV40): void {
   stateV40 = projectV41ForExecution(stateV41);
 }
 let notice = '';
-let offlineSummary = '';
+let reportOpen: 'weekly' | 'return' | null = null;
 let saveError = '';
 let saveDisabled = false;
 let startChoicePending = false;
@@ -499,7 +501,6 @@ function executeAppCommand(command: Command | CommandV41) {
 function issue(command: Command | CommandV41, refresh = true, save = true): boolean {
   const now = Date.now();
   const previousMinute = state.gameMinute;
-  offlineSummary = '';
   if (!syncClock(now)) {
     if (refresh) render();
     return false;
@@ -598,6 +599,11 @@ function render(): void {
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
   const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
+  const onMap = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo');
+  const hasOpenSheet = Boolean(journalOpen || settingsOpen || moreOpen || hudDetailsOpen || fieldMachinesOpenId
+    || cropForecastFieldId || cycleSummaryOpen || (panelController.current !== null && panelController.current !== 'adviser'));
+  if (!onMap) reportOpen = null;
+  reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
     kind: toast.kind,
@@ -633,7 +639,7 @@ function render(): void {
     });
   };
   const loopStateV40 = stateV40;
-  const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+  const adviserTip = !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
     && !stateV41.riskEvents.some((risk) => risk.resolvedOptionId === null)
     && (panelController.current === null || panelController.current === 'adviser')
     ? selectAdviserTip(
@@ -757,9 +763,35 @@ function render(): void {
     });
   });
   mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render,
-    visible: activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    visible: !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
       && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
-  if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
+  mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey,
+    onShown: () => {
+      const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));
+      if (reportOpen === 'weekly' && stateV41.weeklySummary.lastWeekIndex < weekIndex) {
+        issue({ commandKey: `weekly-seen:${weekIndex}`, commandType: 'WEEKLY_SUMMARY_SEEN',
+          payload: { weekIndex }, issuedAtGameMinute: stateV41.gameMinute }, false);
+      }
+    },
+    onClose: () => {
+      const period = stateV41.pendingReturnReport;
+      if (reportOpen === 'return' && period && period.toMinute - period.fromMinute >= 7 * 1440) {
+        const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));
+        issue({ commandKey: `return-week-seen:${period.toMinute}`, commandType: 'WEEKLY_SUMMARY_SEEN',
+          payload: { weekIndex }, issuedAtGameMinute: stateV41.gameMinute }, false);
+      }
+      const wasReturn = reportOpen === 'return';
+      reportOpen = null;
+      if (wasReturn) issue({ commandKey: `return-seen:${period?.toMinute}`, commandType: 'RETURN_REPORT_SEEN',
+        payload: {}, issuedAtGameMinute: stateV41.gameMinute });
+      else render();
+      appRoot.querySelector<HTMLElement>('[data-route="mapa"]')?.focus();
+    },
+  });
+  appRoot.querySelectorAll<HTMLElement>('[data-adviser-risk]').forEach((button) => button.addEventListener('click', () => {
+    window.location.hash = `#/mapa?risk=${encodeURIComponent(button.dataset.adviserRisk!)}`;
+  }));
+  if (reportOpen || fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });
   }
@@ -1314,6 +1346,7 @@ function startGame(): void {
   normalizeInitialRoute();
   farmSheetState = 'half';
   const now = Date.now();
+  const fromMinute = stateV41.gameMinute;
   const offline = advanceOfflineTimeV41(stateV41, now);
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
@@ -1321,16 +1354,9 @@ function startGame(): void {
     stateV41 = offline.state;
     stateV40 = projectV41ForExecution(stateV41);
     state = projectV41ToV39(stateV41);
-    offlineSummary = offline.summary ?? '';
-    if (offlineSummary) {
-      enqueueToast({
-        kind: 'info',
-        text: `Поки вас не було: ${offlineSummary}`,
-        autoDismissMs: 8000,
-        action: { label: 'Журнал', attr: 'data-action="open-journal"' },
-      });
-      offlineSummary = '';
-    }
+    if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
+      fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
+    };
   }
   render();
   if (!saveDisabled) void persist();

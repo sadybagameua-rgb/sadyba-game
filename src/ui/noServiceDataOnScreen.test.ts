@@ -82,7 +82,7 @@ function frames(): { name: string; html: string }[] {
     { name: 'Базар', html: renderBazarPanel(selectMarket(state), selectPriceChart(state, 'C-08', 30), { selectedId: 'C-08', range: 30 }) },
     { name: 'Журнал', html: renderJournalSheet(state) },
     { name: 'Налаштування', html: renderSettingsSheet('', 'unavailable') },
-    { name: 'Радник', html: renderAdviserBubble({ id: 'tip', text: 'Підготуйте насіння до сівби.' }) },
+    { name: 'Радник', html: renderAdviserBubble({ id: 'tip', text: 'Підготуйте насіння до сівби.', why: 'Насіння потрібне для сівби.', ifNot: 'Сівба не почнеться.' }) },
     { name: 'Тост', html: renderToast({ id: 'toast', kind: 'info',
       text: 'FIELD-01 · BATCH-1-C-08 · SKU-74 · 2026-03-02.', autoDismissMs: 4000 }) },
   ];
