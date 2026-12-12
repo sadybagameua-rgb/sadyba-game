@@ -12,5 +12,5 @@ export function renderNavItem(view: NavItemView, variant: 'rail' | 'tile'): stri
   const badge = view.attention > 0
     ? `<span data-nav-attention="${view.id}" aria-label="Потрібна увага: ${view.attention}">${renderBadge(String(view.attention), 'nav-attention')}</span>`
     : '';
-  return `<button type="button" class="nav-item nav-item-${variant}" data-nav-item="${view.id}"${routeAttributes}${actionAttributes} data-focus-key="${focusKey}" aria-label="${escapeHtml(view.label)}"${active}>${icon(view.icon, variant === 'tile' ? 28 : 22)}<span class="nav-label">${escapeHtml(view.shortLabel)}</span>${badge}</button>`;
+  return `<button type="button" class="nav-item nav-item-${variant}" data-nav-item="${view.id}"${routeAttributes}${actionAttributes} data-focus-key="${focusKey}" aria-label="${escapeHtml(view.label)}"${active}>${icon(view.icon, variant === 'tile' ? 28 : 22)}<span class="nav-label">${escapeHtml(variant === 'tile' ? view.label : view.shortLabel)}</span>${badge}</button>`;
 }

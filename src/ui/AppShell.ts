@@ -1,6 +1,6 @@
 import { migrateToV40 } from '../core/saveV40Migration';
 import type { WorldState, WorldStateV40 } from '../core/types';
-import { formatCompactLiters, formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
+import { formatGameDateTime, formatLiters, formatMoney, formatTons } from './format';
 import { icon } from './icons';
 import { selectHudResources } from './selectors/hudResources';
 import { getHospodarstvoTab, getSectionFromHash } from './router';
@@ -94,7 +94,7 @@ export function renderAppShell(
           ${renderHudChip({ icon: 'clock', value: resources.compact.date, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}
           ${renderHudChip({ icon: 'coin', value: resources.compact.cash, label: 'Каса', ariaLabel: `Каса: ${formatMoney(resources.cashUah)}`, priority: 1, valueDataAttribute: 'data-hud-money', extra: '<small class="cash-delta" data-money-delta aria-hidden="true"></small>' })}
           ${renderHudChip({ icon: resources.weather.kind === 'CLEAR' ? 'sun' : 'rain', value: `${resources.weather.label} · ${formatTemperature(resources.weather.temperatureC)}`, label: 'Погода', ariaLabel: `Погода: ${resources.compact.weather}`, priority: 2 })}
-          ${renderHudChip({ icon: 'fuel', value: `${resources.compact.fuel} / ${formatCompactLiters(resources.fuel.capacityLiters)}`, label: 'Пальне', ariaLabel: `Пальне: ${formatLiters(resources.fuel.liters)} з ${fullFuel}`, priority: 3, extra: `<i class="hud-fuel-meter${resources.fuel.low ? ' is-low' : ''}" role="progressbar" aria-label="${resources.fuel.low ? 'Мало пального' : 'Запас пального'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(resources.fuel.fillPct)}"><b style="transform:scaleX(${resources.fuel.fillPct / 100})"></b></i>` })}
+          ${renderHudChip({ icon: 'fuel', value: resources.compact.fuel, label: 'Пальне', ariaLabel: `Пальне: ${formatLiters(resources.fuel.liters)} з ${fullFuel}`, priority: 3 })}
           ${renderHudChip({ icon: 'wheat', value: resources.compact.grain, label: 'Зерно', ariaLabel: `Зерно: ${formatTons(resources.grainTons)}`, priority: 4 })}
         </div>
       </button>
@@ -107,15 +107,14 @@ export function renderAppShell(
         ${renderStatTile({ label: 'Прибуток за 30 діб', value: formatMoney(resources.profitLast30DaysUah) })}
       </div>
       <div class="hud-actions">
-        ${!isDesktop ? fullScreenButton : ''}
         <button type="button" class="hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}${isDesktop ? `<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span>` : ''}</button>
-        ${isDesktop ? '<button type="button" class="hud-journal" data-action="open-journal" data-focus-key="journal-open" aria-label="Журнал">Журнал</button>' : ''}
+        ${!isDesktop ? fullScreenButton : ''}
       </div>
     </header>`;
 
   const primaryItems = navigation.primary.map((item) => renderNavItem(item, 'rail')).join('');
   const desktopMoreItems = navigation.more.map((item) => renderNavItem(item, 'rail')).join('');
-  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more data-focus-key="nav-more" aria-expanded="${notifications.moreOpen === true}" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
+  const mobileMore = `<button type="button" class="nav-item nav-item-rail nav-more${navigation.moreActive ? ' is-active' : ''}" data-nav-more data-focus-key="nav-more" aria-expanded="${notifications.moreOpen === true}" aria-controls="more-sheet" aria-label="Ще"${navigation.moreActive ? ' aria-current="page"' : ''}>${icon('more', 22)}<span class="nav-label">Ще</span>${navigation.moreAttention > 0 ? `<span data-nav-attention="more" aria-label="Потрібна увага: ${navigation.moreAttention}">${renderBadge(navigation.moreAttention > 9 ? '9+' : String(navigation.moreAttention), 'nav-attention')}</span>` : ''}</button>`;
 
   return `
     <a class="skip-link" href="#main-content">Перейти до змісту</a>

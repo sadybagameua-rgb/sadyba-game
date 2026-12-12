@@ -47,19 +47,23 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
   ].filter((line): line is string => Boolean(line)).slice(0, 3);
   const weatherBlocked = loopStep.primary.code === 'WEATHER_BLOCKED';
   return `<section class="mapa-object-card" data-map-object-card="${escapeHtml(visual.fieldId)}" aria-label="${escapeHtml(visual.title)}">
-    <button class="mapa-object-card-close" type="button" data-map-object-close aria-label="Закрити картку">×</button>
-    <h2>${escapeHtml(visual.title)}</h2>
+    <header class="mapa-object-card-header"><h2>${escapeHtml(visual.title)}</h2>
+      <button class="mapa-object-card-close" type="button" data-map-object-close aria-label="Закрити картку">×</button>
+    </header>
+    <div class="mapa-object-card-body">
     <p class="mapa-object-card-status">${escapeHtml(status)}</p>
     <ul>${details.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
-    ${weatherBlocked ? '<p class="mapa-object-card-weather">Дощ: робота можлива в сухий день</p>' : renderButton({
-      className: 'mapa-control mapa-object-card-primary',
-      attributes: ` data-map-object-primary${loopStep.primary.enabled ? '' : ' disabled'}`,
-      content: escapeHtml(loopStep.primary.label),
-    })}
+    ${weatherBlocked ? '<p class="mapa-object-card-weather">Дощ: робота можлива в сухий день</p>' : ''}
     ${renderButton({
       className: 'mapa-control mapa-object-card-open',
       attributes: ` data-map-open-field="${escapeHtml(visual.fieldId)}"`,
       content: 'Відкрити поле',
     })}
+    </div>
+    <footer class="mapa-object-card-footer">${renderButton({
+      className: 'mapa-control mapa-object-card-primary',
+      attributes: ` data-map-object-primary${loopStep.primary.enabled && !weatherBlocked ? '' : ' disabled'}`,
+      content: escapeHtml(loopStep.primary.label),
+    })}</footer>
   </section>`;
 }

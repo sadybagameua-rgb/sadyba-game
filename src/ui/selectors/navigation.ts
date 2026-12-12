@@ -31,7 +31,7 @@ const itemDetails: Record<NavItemId, Pick<NavItemView, 'label' | 'shortLabel' | 
   pratsivnyky: { label: 'Працівники', shortLabel: 'Люди', icon: 'users', kind: 'route' },
   bazar: { label: 'Базар', shortLabel: 'Базар', icon: 'store', kind: 'route' },
   journal: { label: 'Журнал', shortLabel: 'Журнал', icon: 'news', kind: 'action' },
-  settings: { label: 'Налаштування', shortLabel: 'Налаштування', icon: 'settings', kind: 'action' },
+  settings: { label: 'Налаштування', shortLabel: 'Опції', icon: 'settings', kind: 'action' },
 };
 
 export function selectNavAttention(state: WorldState): number {

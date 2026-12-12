@@ -730,13 +730,6 @@ export function mountMapPanel(panel: HTMLElement, {
   const updateObjectCardPosition = (): void => {
     const card = objectCardHost.querySelector<HTMLElement>('[data-map-object-card]');
     if (!card || !mapObjectFieldId) return;
-    if (!window.matchMedia('(min-width: 1024px) and (min-height: 501px)').matches) {
-      card.style.left = '';
-      card.style.top = '';
-      card.style.maxWidth = '';
-      card.style.maxHeight = '';
-      return;
-    }
     const state = getWorldState?.();
     if (!state) return;
     const catalog = selectFieldCatalog(state);
@@ -758,6 +751,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const width = card.getBoundingClientRect().width || Math.min(320, window.innerWidth * 0.44);
     card.style.maxWidth = `${Math.max(0, visible.width - 24)}px`;
     card.style.maxHeight = `${availableHeight}px`;
+    card.style.bottom = 'auto';
     const height = card.getBoundingClientRect().height;
     const minLeft = visible.left - bounds.left + 12;
     const minTop = visible.top - bounds.top + 12;

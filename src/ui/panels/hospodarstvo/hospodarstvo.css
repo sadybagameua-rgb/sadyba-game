@@ -32,6 +32,8 @@
   min-width: 44px;
   min-height: 44px;
 }
+.map-next-step .goal-secondary { border: 0; background: transparent; color: var(--gold); text-align: left; text-decoration: underline; padding-block: 0; }
+.sadyba-step > span { flex-shrink: 0; white-space: nowrap; }
 .panel-sheet[data-sheet="hospodarstvo"] .segmented {
   flex: 0 0 auto;
   gap: var(--space-xxs);
@@ -57,9 +59,9 @@
 .adviser-anchor {
   position: absolute;
   z-index: var(--z-sheet);
-  bottom: calc(var(--safe-bottom) + 43vh + 2 * var(--space-m));
+  bottom: calc(var(--safe-bottom) + 46vh + 2 * var(--space-m));
   left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m));
-  max-height: calc(100vh - var(--hud-height-phone) - 43vh - 3 * var(--space-m));
+  max-height: calc(100vh - var(--hud-height-phone) - 46vh - 3 * var(--space-m));
   overflow: auto;
   pointer-events: none;
 }

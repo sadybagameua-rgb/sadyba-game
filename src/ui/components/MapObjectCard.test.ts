@@ -22,7 +22,7 @@ describe('картка поля на мапі', () => {
     ).primary);
     if (card.loopStep.primary.code === 'WEATHER_BLOCKED') {
       expect(html).toContain('Дощ: робота можлива в сухий день');
-      expect(html).not.toContain('data-map-object-primary');
+      expect(html).toContain('data-map-object-primary disabled');
     } else {
       expect(html).toContain(card.loopStep.primary.label);
       expect(html.includes('data-map-object-primary')).toBe(true);

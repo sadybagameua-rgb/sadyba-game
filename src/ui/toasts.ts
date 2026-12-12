@@ -38,3 +38,8 @@ export function countUnread(events: NewsTickerItem[], seenMinute: number | null)
     return seenMinute === null || (minute !== null && minute > seenMinute);
   }).length;
 }
+
+export function countImportantUnread(events: NewsTickerItem[], seenMinute: number | null): number {
+  return countUnread(events.filter(({ text }) =>
+    /спливає|завершилась|Заморозок|Бур['’]яни взяли гору|посух|осипається|Відкрито вікно|Зібрано|борг|звільн|підвищення зарплат/i.test(text)), seenMinute);
+}

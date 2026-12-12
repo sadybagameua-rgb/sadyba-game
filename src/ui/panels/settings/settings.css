@@ -3,17 +3,23 @@
   position: fixed;
   z-index: var(--z-modal);
   inset: 0;
-  pointer-events: auto;
+  pointer-events: none;
 }
+.journal-sheet-overlay .sheet-scrim,
+.settings-sheet-overlay .sheet-scrim { display: none; }
 
 #journal-sheet,
 #settings-sheet {
   top: calc(var(--hud-height-phone) + var(--safe-top));
   right: 0;
   bottom: 0;
-  left: auto;
-  width: var(--drawer-width-phone);
+  left: calc(var(--nav-rail-width) + var(--safe-left));
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  pointer-events: auto;
 }
+#journal-sheet .sheet-handle, #settings-sheet .sheet-handle { display: none; }
 
 #journal-sheet .sheet-body {
   padding: 0;
@@ -125,6 +131,8 @@
   #journal-sheet,
   #settings-sheet {
     top: calc(var(--hud-height-desktop) + var(--safe-top));
-    width: var(--drawer-width);
+    right: auto;
+    left: calc(var(--nav-rail-width-desktop) + var(--safe-left));
+    width: min(1100px, calc(100vw - var(--nav-rail-width-desktop) - var(--safe-left)));
   }
 }

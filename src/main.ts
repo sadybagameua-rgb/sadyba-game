@@ -25,7 +25,7 @@ import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
 import { escapeHtml } from './ui/html';
-import { countUnread, enqueueUniqueToast, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
+import { countImportantUnread, enqueueUniqueToast, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
 import { initSoundGestures } from './ui/sound/sfx';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
@@ -561,6 +561,7 @@ function render(): void {
       state = projectV40ToV39(stateV40);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
+      panelController.open(null);
       startGame();
     });
     return;
@@ -570,7 +571,7 @@ function render(): void {
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
-  const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
+  const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
