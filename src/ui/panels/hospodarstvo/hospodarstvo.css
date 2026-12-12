@@ -55,7 +55,7 @@
 .adviser-bubble {
   display: flex;
   gap: var(--space-s);
-  max-width: min(360px, 46vw);
+  max-width: 280px;
   padding: var(--space-m);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius);
@@ -65,13 +65,15 @@
 .adviser-anchor {
   position: absolute;
   z-index: var(--z-sheet);
-  bottom: calc(var(--safe-bottom) + 46vh + 2 * var(--space-m));
-  left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m));
-  max-height: calc(100vh - var(--hud-height-phone) - 46vh - 3 * var(--space-m));
+  bottom: calc(var(--safe-bottom) + 44px + 2 * var(--space-s));
+  left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
+  width: min(280px, 42vw);
+  max-height: calc(100vh - var(--hud-height-phone) - 44px - 3 * var(--space-s) - var(--safe-top) - var(--safe-bottom));
   overflow: auto;
   pointer-events: none;
 }
 .adviser-anchor .adviser-bubble { pointer-events: auto; }
+.app-shell:has(.toast) .adviser-anchor { max-height: calc(100vh - var(--hud-height-phone) - 44px - 3 * var(--space-s) - var(--toast-reserve-height) - var(--safe-top) - var(--safe-bottom)); }
 .adviser-portrait {
   display: grid;
   place-items: center;
@@ -86,11 +88,12 @@
 .adviser-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .adviser-actions button { min-width: 44px; min-height: 44px; }
 @media (max-width: 600px) {
-  .adviser-bubble { max-width: min(360px, 46vw); }
+  .adviser-bubble { max-width: 280px; }
   .adviser-actions button { min-width: 44px; }
   .sadyba-step-dots { display: none; }
   .sadyba-step-progress { display: block; }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
-  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); bottom: calc(var(--safe-bottom) + 55vh + 2 * var(--space-m)); max-height: calc(100vh - var(--hud-height-desktop) - 55vh - 3 * var(--space-m)); }
+  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-height: calc(100vh - var(--hud-height-desktop) - 44px - 3 * var(--space-s) - var(--safe-top) - var(--safe-bottom)); }
+  .app-shell:has(.toast) .adviser-anchor { max-height: calc(100vh - var(--hud-height-desktop) - 44px - 3 * var(--space-s) - var(--toast-reserve-height) - var(--safe-top) - var(--safe-bottom)); }
 }

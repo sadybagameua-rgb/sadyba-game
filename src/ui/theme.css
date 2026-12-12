@@ -407,6 +407,7 @@
   --drawer-width-wide: min(1040px, calc(100vw - var(--nav-rail-width-desktop) - 48px));
   --toast-width: min(420px, calc(100vw - 24px));
   --toast-gap: var(--space-s);
+  --toast-reserve-height: 144px;
   --glass-hud: rgba(14, 32, 22, 0.76);
   --glass-sheet: rgba(14, 32, 22, 0.94);
   --glass-sheet-border: rgba(232, 181, 74, 0.28);
