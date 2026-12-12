@@ -287,6 +287,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     resultIndex = -1;
   };
   const renderResults = (): void => {
+    const scrollTop = dropdown.scrollTop;
     results = searchRegionPlots(regionPlots.plots, search.value);
     resultIndex = Math.min(resultIndex, results.length - 1);
     const show = search.value.trim().length > 0;
@@ -298,6 +299,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
         : `${plot.name} · вільна · ${formatHa(plot.areaHa)}`;
       return `<button type="button" class="region-search-result" role="option" id="region-search-option-${index}" data-search-index="${index}" aria-selected="${index === resultIndex}">${escapeHtml(summary)}</button>`;
     }).join('');
+    dropdown.scrollTop = scrollTop;
     if (resultIndex >= 0) search.setAttribute('aria-activedescendant', `region-search-option-${resultIndex}`);
     else search.removeAttribute('aria-activedescendant');
   };

@@ -757,6 +757,9 @@ function render(): void {
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   const preservedMapPanel = activeSection === 'mapa'
     ? appRoot.querySelector<HTMLElement>('#mapa-panel') : null;
+  const mapFocus = previouslyFocused && preservedMapPanel?.contains(previouslyFocused) ? previouslyFocused : null;
+  const searchDropdown = preservedMapPanel?.querySelector<HTMLElement>('[data-region-search-dropdown]');
+  const searchScrollTop = searchDropdown?.scrollTop ?? 0;
   appRoot.innerHTML = renderAppShell(state, overlays
     + (saveQuotaExceeded ? `<aside class="save-quota-banner" role="alert"><span>${escapeHtml(messageForCode('SAVE_QUOTA_EXCEEDED'))}</span><button type="button" class="ui-button ui-button--secondary" data-save-export>Зберегти у файл</button></aside>` : '')
     + (fieldMachinesOpenId ? fieldMachinesModule
@@ -805,6 +808,10 @@ function render(): void {
     const placeholder = appRoot.querySelector<HTMLElement>('#mapa-panel');
     if (!placeholder) throw new Error('MAP_PANEL_PLACEHOLDER_MISSING');
     placeholder.replaceWith(preservedMapPanel);
+    if (searchDropdown) searchDropdown.scrollTop = searchScrollTop;
+    if (!focusAfterRenderKey && mapFocus && !reportOpen && !settingsOpen && !journalOpen && !moreOpen) {
+      mapFocus.focus({ preventScroll: true });
+    }
   }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
   actionFeedback.restore();
