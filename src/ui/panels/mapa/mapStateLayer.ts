@@ -11,6 +11,16 @@ export interface MapStatePlacement {
   x: number;
   y: number;
   outlinePath: string | null;
+  workedPath?: string | null;
+  machine?: 'OWN' | 'CONTRACTOR' | null;
+}
+
+export function intersectsMapView(
+  x: number, y: number, radius: number,
+  box: { x: number; y: number; width: number; height: number },
+): boolean {
+  return x + radius >= box.x && x - radius <= box.x + box.width
+    && y + radius >= box.y && y - radius <= box.y + box.height;
 }
 
 export interface MapOblastPlacement {
@@ -24,6 +34,7 @@ export interface MapStateLayerOptions {
   fields: MapStatePlacement[];
   oblasts: MapOblastPlacement[];
   accessibleOblasts: Array<{ oblastId: string; name: string }>;
+  includeAccessibility?: boolean;
   viewBox: { x: number; y: number; width: number; height: number };
   lod: 'COUNTRY' | 'OBLAST' | 'FARM';
   focusedOblastId: string | null;
@@ -40,8 +51,14 @@ export interface RenderedMapStateLayer {
 
 export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapStateLayer {
   const { model, fields, oblasts, viewBox, lod, focusedOblastId } = options;
+  const reducedMotion = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
   const signature = JSON.stringify([
-    lod, focusedOblastId, model.tint, model.fields.map((field) => field.renderKey),
+    lod, focusedOblastId, model.tint, reducedMotion, desktop,
+    fields.map(({ field, x, y, outlinePath, workedPath, machine }) =>
+      [field.renderKey, x, y, outlinePath, workedPath, machine]),
     model.oblasts, options.selectedWeather, options.yard,
   ]);
   let hash = 2166136261;
@@ -54,7 +71,8 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       .map((item) => item.outlinePath).join('');
     return `<path class="mapa-phase-path" data-phase="${phase}" d="${path}"/>`;
   }).join('');
-  const fieldMarkers = fields.map(({ field, x, y }) => {
+  const workedPaths = fields.map((item) => item.workedPath ?? '').join('');
+  const fieldMarkers = fields.map(({ field, x, y, machine }) => {
     const badge = field.badge === 'PROBLEM' ? '!' : field.badge === 'READY' ? '✓'
       : field.badge === 'WORKING' ? '◷' : field.badge === 'ACTION' ? '•' : '·';
     const circumference = 2 * Math.PI * 17;
@@ -68,6 +86,7 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       <g class="mapa-field-badge"><circle r="13"/><text text-anchor="middle" y="4">${badge}</text>
         ${cropMark ? `<text class="mapa-field-crop ${cropClass}" x="10" y="-8">${cropMark}</text>` : ''}
       </g>
+      ${machine ? `<text class="mapa-machine" x="-14" y="-15" aria-label="${machine === 'OWN' ? 'Працює власна техніка' : 'Працює підрядник'}">🚜</text>` : ''}
     </g>`;
   }).join('');
   const oblastChips = oblasts.map(({ oblast, x, y }) => {
@@ -86,11 +105,8 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
       ${weather.kind === 'RAIN' ? '☂' : weather.kind === 'SNOW' ? '❄' : '☀'} ${Math.round(weather.tMaxC)}° / ${Math.round(weather.tMinC)}° · ${weather.rainMm} мм
     </text>
   </g>` : '';
-  const reducedMotion = typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const weatherStrokes = weather && weather.kind !== 'CLEAR' && focusedOblastId && !reducedMotion
-    && typeof window !== 'undefined' && window.innerWidth >= 1024
+    && desktop
     ? Array.from({ length: 40 }, (_, index) => {
       const { minX, minY, maxX, maxY } = weather.bounds;
       const x = minX + ((index * 37) % 97) / 97 * (maxX - minX);
@@ -104,12 +120,14 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
     ? `<defs><clipPath id="map-weather-clip"><path d="${weather?.path ?? ''}"/></clipPath></defs>
       <g class="mapa-weather-strokes" clip-path="url(#map-weather-clip)" aria-hidden="true">${weatherStrokes}</g>`
     : '';
-  const srFields = fields.map(({ field }) => `<li><button type="button" data-map-object="field:${escapeHtml(field.fieldId)}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">${escapeHtml(`${field.title} · ${field.status}`)}</button></li>`).join('');
-  const srOblasts = options.accessibleOblasts.map((oblast) => `<li><button type="button" data-map-object="oblast:${escapeHtml(oblast.oblastId)}" aria-label="${escapeHtml(oblast.name)}">${escapeHtml(oblast.name)}</button></li>`).join('');
-  const accessibilityHtml = `<ul class="mapa-objects sr-only" data-map-objects aria-label="Об’єкти мапи">${srFields}${srOblasts}
-    <li><button type="button" data-map-object="yard" aria-label="Господарство">Господарство</button></li></ul>`;
+  const accessibilityHtml = options.includeAccessibility === false ? '' : (() => {
+    const srFields = model.fields.map((field) => `<li><button type="button" data-map-object="field:${escapeHtml(field.fieldId)}" aria-label="${escapeHtml(`${field.title} · ${field.status}`)}">${escapeHtml(`${field.title} · ${field.status}`)}</button></li>`).join('');
+    const srOblasts = options.accessibleOblasts.map((oblast) => `<li><button type="button" data-map-object="oblast:${escapeHtml(oblast.oblastId)}" aria-label="${escapeHtml(oblast.name)}">${escapeHtml(oblast.name)}</button></li>`).join('');
+    return `<ul class="mapa-objects sr-only" data-map-objects aria-label="Об’єкти мапи">${srFields}${srOblasts}
+      <li><button type="button" data-map-object="yard" aria-label="Господарство">Господарство</button></li></ul>`;
+  })();
   const tint = `<rect class="mapa-tint" x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" opacity="${model.tint.opacity}"/>`;
-  const content = `${tint}${weatherOverlay}${weatherChip}<g class="mapa-phases">${phasePaths}</g><g class="mapa-state-markers">${oblastChips}${fieldMarkers}</g>`;
+  const content = `${tint}${weatherOverlay}${weatherChip}<g class="mapa-phases">${phasePaths}<path class="mapa-worked-path" d="${workedPaths}"/></g><g class="mapa-state-markers">${oblastChips}${fieldMarkers}</g>`;
   return {
     renderKey, content, accessibilityHtml,
     html: `<g class="mapa-state" data-map-render-key="${escapeHtml(renderKey)}" data-map-lod="${lod}">${content}</g>`,

@@ -59,6 +59,7 @@ describe('модель мапи', () => {
       });
     }
     expect(model.oblasts).toHaveLength(2);
+    expect(selectMapLayers(model, 'OBLAST', 'UA-32').fields).toHaveLength(2);
   });
 
   it('обмежує кількість контурів, зберігаючи решту маркерів', () => {

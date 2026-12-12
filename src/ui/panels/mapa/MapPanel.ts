@@ -19,7 +19,7 @@ import { weatherForDate, weatherKind } from '../../../core/weather';
 import { fieldTemplates } from '../../../data/fields/schema';
 import { visualAssumptions } from '../../../core/config';
 import type { FieldInstance } from '../../../data/fields/schema';
-import { renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
+import { intersectsMapView, renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
 import type { WorldStateV40 } from '../../../core/types';
@@ -304,7 +304,10 @@ function parcelIdForField(fieldId: string, catalog: readonly FieldInstance[], st
   return startParcelId;
 }
 
-function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
+function mapMarkers(
+  state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null,
+  viewport?: { box: ReturnType<typeof viewBoxOf>; padding: number },
+): MapFieldMarker[] {
   if (!state) return [];
   const catalog = selectFieldCatalog(state);
   const selectedField = selectedFieldId ? catalog.find((field) => field.id === selectedFieldId) : undefined;
@@ -312,9 +315,10 @@ function mapMarkers(state: WorldState | undefined, startOblastId: string, select
   const startParcelId = selectStartParcelId(catalog, startOblastId);
   const markers: MapFieldMarker[] = [];
   for (const field of catalog) {
-    if (!visibleIds.includes(field.oblastId)) continue;
+    if (!viewport && !visibleIds.includes(field.oblastId)) continue;
     const fieldMode = field.id === startParcelId ? 'busy' : state.catalog.parcels[field.id]?.mode ?? field.mode;
     const [x, y] = map.project(field.anchor);
+    if (viewport && !intersectsMapView(x, y, viewport.padding, viewport.box)) continue;
     markers.push({ id: field.id, tier: field.tier, mode: fieldMode, x, y });
   }
   return markers;
@@ -337,43 +341,94 @@ function renderMarkerLayers(state: WorldState | undefined, startOblastId: string
   const modes = ['rented', 'owned', 'busy'];
   const overlays = modes.map((mode) => {
     const d = markerPath(markers, radius, mode);
-    return d ? `<path data-field-mode="${mode}" d="${d}"/>` : '';
+    return `<path data-field-mode="${mode}" d="${d}"/>`;
   }).join('');
   return `<g class="mapa-fields" data-map-catalog aria-hidden="true">${paths}${overlays}<path data-field-selected="true"/></g>`;
+}
+
+type ShapePoint = readonly [number, number];
+
+export function workedPolygon(points: readonly ShapePoint[], ratio: number): ShapePoint[] {
+  if (points.length < 3 || ratio <= 0) return [];
+  if (ratio >= 1) return [...points];
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const axis = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys) ? 0 : 1;
+  const values = axis === 0 ? xs : ys;
+  const boundary = Math.min(...values) + (Math.max(...values) - Math.min(...values)) * ratio;
+  const result: ShapePoint[] = [];
+  let previous = points[points.length - 1]!;
+  for (const current of points) {
+    const previousInside = previous[axis] <= boundary;
+    const currentInside = current[axis] <= boundary;
+    if (previousInside !== currentInside) {
+      const fraction = (boundary - previous[axis]) / (current[axis] - previous[axis]);
+      result.push([
+        previous[0] + (current[0] - previous[0]) * fraction,
+        previous[1] + (current[1] - previous[1]) * fraction,
+      ]);
+    }
+    if (currentInside) result.push(current);
+    previous = current;
+  }
+  return result;
+}
+
+function prepareOwnedMapLayers(state: WorldStateV40) {
+  const catalog = selectFieldCatalog({ catalog: state.catalog });
+  return {
+    model: selectMapState(state),
+    parcels: new Map(catalog.map((parcel) => [parcel.id, parcel])),
+    parcelsByField: new Map(catalog.filter((parcel) => parcel.fieldId).map((parcel) => [parcel.fieldId, parcel])),
+    startParcelId: selectStartParcelId(catalog, state.catalog.startOblastId),
+    tasks: new Map(state.activeTasks.filter((task) => task.kind !== 'DELIVERY')
+      .map((task) => [task.targetFieldId, task])),
+  };
 }
 
 function renderOwnedMapLayers(
   state: WorldStateV40 | undefined,
   focusedOblastId: string | null,
   currentView: MapView,
+  markerRadius = 22 / currentView.zoom,
+  cachedContext?: ReturnType<typeof prepareOwnedMapLayers>,
+  includeAccessibility = true,
 ): RenderedMapStateLayer | null {
   if (!state) return null;
-  const model = selectMapState(state);
-  const catalog = selectFieldCatalog({ catalog: state.catalog });
+  const { model, parcels, parcelsByField, startParcelId, tasks } = cachedContext ?? prepareOwnedMapLayers(state);
   const lod = selectMapLod(currentView.zoom, focusedOblastId);
-  const layers = selectMapLayers(model, 'FARM', focusedOblastId);
-  const contourIds = new Set(layers.contourFields.map((field) => field.fieldId));
-  const fieldPlacements = layers.fields.map((field) => {
-    const parcelId = parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId);
-    const parcel = catalog.find((item) => item.id === parcelId);
+  const layers = selectMapLayers(model, lod, focusedOblastId);
+  const box = viewBoxOf(currentView);
+  let contours = 0;
+  const fieldPlacements = layers.fields.flatMap((field) => {
+    const parcel = field.fieldId === 'FIELD-01' ? parcels.get(startParcelId ?? '')
+      : parcelsByField.get(field.fieldId) ?? parcels.get(field.fieldId);
     if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
     const [x, y] = map.project(parcel.anchor);
     const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
-    if (!shape) throw new Error(`MAP_FIELD_SHAPE_MISSING:${parcel.shapeTemplateId}`);
+    const points: readonly ShapePoint[] = shape?.points ?? [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
     const size = Math.sqrt(parcel.areaHa);
+    const radius = Math.max(markerRadius, ...points.map(([px, py]) => Math.hypot(px, py) * size));
+    if (!intersectsMapView(x, y, radius, box)) return [];
     const radians = parcel.rotationDeg * Math.PI / 180;
-    const outlinePath = contourIds.has(field.fieldId)
-      ? shape.points.map(([pointX, pointY], index) => {
+    const toPath = (polygon: readonly ShapePoint[]): string => polygon.map(([pointX, pointY], index) => {
         const mirroredX = pointX * size * (parcel.mirror ? -1 : 1);
         const scaledY = pointY * size;
         const px = x + mirroredX * Math.cos(radians) - scaledY * Math.sin(radians);
         const py = y + mirroredX * Math.sin(radians) + scaledY * Math.cos(radians);
         return `${index === 0 ? 'M' : 'L'}${px.toFixed(2)} ${py.toFixed(2)}`;
-      }).join('') + 'Z'
-      : null;
-    return { field, x, y, outlinePath };
+      }).join('') + (polygon.length ? 'Z' : '');
+    const hasContour = lod === 'FARM' && contours < layers.maxContours;
+    if (hasContour) contours += 1;
+    const task = tasks.get(field.fieldId);
+    const machine = lod === 'FARM' && task && task.kind !== 'SOIL_ANALYSIS' ? task.executor : null;
+    return [{
+      field, x, y, outlinePath: hasContour ? toPath(points) : null,
+      workedPath: hasContour ? toPath(workedPolygon(points, field.workedRatio)) : null,
+      machine,
+    }];
   });
-  const oblastPlacements = selectMapLayers(model, 'COUNTRY', focusedOblastId).oblastChips.map((oblast) => {
+  const oblastPlacements = layers.oblastChips.map((oblast) => {
     const region = map.regions.find((entry) => entry.id === oblast.oblastId);
     if (!region) throw new Error(`MAP_OBLAST_NOT_FOUND:${oblast.oblastId}`);
     return { oblast, x: region.label[0], y: region.label[1] + 22 };
@@ -388,23 +443,28 @@ function renderOwnedMapLayers(
   return renderMapStateLayer({
     model, fields: fieldPlacements, oblasts: oblastPlacements,
     accessibleOblasts: map.regions.map(({ id, name }) => ({ oblastId: id, name })),
-    viewBox: viewBoxOf(currentView),
+    includeAccessibility,
+    viewBox: box,
     lod, focusedOblastId, selectedWeather: weatherChip, yard: { x: yardPoint[0], y: yardPoint[1] },
   });
 }
 
-function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: number): MapHitModel {
+function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: number, interactiveOnly = false): MapHitModel {
   const model = selectMapState(stateV40);
   const catalog = selectFieldCatalog(state);
   const parcels = new Map(catalog.map((parcel) => [parcel.id, parcel]));
+  const parcelsByField = new Map(catalog.filter((parcel) => parcel.fieldId).map((parcel) => [parcel.fieldId, parcel]));
+  const startParcelId = selectStartParcelId(catalog, state.catalog.startOblastId);
+  const layers = selectMapLayers(model, selectMapLod(view.zoom, displayedOblastId), displayedOblastId);
   const radiusUnits = 22 / Math.max(pxPerUnit, Number.EPSILON);
-  const fieldTargets = model.fields.map((field) => {
-    const parcel = parcels.get(parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId));
+  const fieldTargets = (interactiveOnly ? layers.fields : model.fields).map((field) => {
+    const parcel = field.fieldId === 'FIELD-01' ? parcels.get(startParcelId ?? '')
+      : parcelsByField.get(field.fieldId) ?? parcels.get(field.fieldId);
     if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
     const [x, y] = map.project(parcel.anchor);
     return { fieldId: field.fieldId, x, y, radiusUnits };
   });
-  const parcelTargets = catalog.map((parcel) => {
+  const parcelTargets = (interactiveOnly && !layers.showCatalogParcels ? [] : catalog).map((parcel) => {
     const [x, y] = map.project(parcel.anchor);
     return { parcelId: parcel.id, x, y, radiusUnits: 1 / Math.max(pxPerUnit, Number.EPSILON) };
   });
@@ -421,13 +481,16 @@ function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: numb
 function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
   const state = getWorldState?.();
   if (!state || !startId) return;
-  const markers = mapMarkers(state, startId, displayedOblastId);
   const radiusPixels = (tier: string): number => {
     const token = tier === 'T1' || tier === 'T2' ? '--map-field-marker-small'
       : tier === 'T3' || tier === 'T4' ? '--map-field-marker-medium' : '--map-field-marker-large';
     return Number.parseFloat(getComputedStyle(svg).getPropertyValue(token));
   };
   const sizes = new Map(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((tier) => [tier, radiusPixels(tier) / pxPerUnit]));
+  const markers = selectMapLod(view.zoom, displayedOblastId) === 'COUNTRY' ? []
+    : mapMarkers(state, startId, displayedOblastId, {
+      box: viewBoxOf(view), padding: Math.max(...sizes.values()) * 1.5,
+    });
   const radiusFor = (tier: string): number => sizes.get(tier) ?? 1;
   const tiers = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   for (const tier of tiers) {
@@ -474,8 +537,9 @@ export function renderMapPanel(options: {
     attributes: ` data-map-control="${action}" aria-label="${label}" title="${label}"`,
     content,
   })).join('');
+  const ownedOblasts = new Set(options.stateV40?.fields.filter((field) => field.tenure !== 'NONE').map((field) => field.oblastId) ?? []);
   const regions = map.regions.map(({ id, name, path }) => `
-    <path class="mapa-region" data-region="${id}"${id === startOblastId ? ' data-start="true"' : ''} d="${path}" fill-rule="evenodd"
+    <path class="mapa-region" data-region="${id}"${id === startOblastId ? ' data-start="true"' : ''}${ownedOblasts.has(id) ? ' data-owned="true"' : ''} d="${path}" fill-rule="evenodd"
       tabindex="0" role="button" aria-label="${escapeHtml(name)}, ${formatFieldCount(fieldCount(id))}${id === startOblastId ? ', стартова область' : ''}" aria-pressed="${id === selectedOblastId}"/>`).join('');
   const labels = map.regions.map(({ id, name, label: [x, y] }) =>
     `<text data-label="${id}" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${escapeHtml(name)}</text>`).join('');
@@ -679,6 +743,7 @@ export function mountMapPanel(panel: HTMLElement, {
     updateObjectCardPosition();
   };
   const closeFieldCard = (): void => {
+    if (mapObjectFieldId && selectedFieldId === mapObjectFieldId) selectedFieldId = null;
     mapObjectFieldId = null;
     objectCardHost.innerHTML = '';
   };
@@ -758,11 +823,27 @@ export function mountMapPanel(panel: HTMLElement, {
       if (!currentIds.has(fieldId)) previousMapBadges.delete(fieldId);
     }
   };
+  let viewportState = getWorldStateV40?.();
+  let viewportContext = viewportState ? prepareOwnedMapLayers(viewportState) : undefined;
+  const refreshViewportLayers = (includeAccessibility = false): RenderedMapStateLayer | null => {
+    const state = getWorldStateV40?.();
+    if (state !== viewportState) {
+      viewportState = state;
+      viewportContext = state ? prepareOwnedMapLayers(state) : undefined;
+    }
+    const scale = pixelsPerMapUnit(svg);
+    const layer = renderOwnedMapLayers(state, displayedOblastId, view,
+      scale > 0 ? 22 / scale : 22 / view.zoom, viewportContext, includeAccessibility);
+    if (layer) updateMapState(svg, layer);
+    return layer;
+  };
   const refreshOwnedLayers = (): void => {
     const state = getWorldStateV40?.();
     if (state) checkMapBadges(state);
-    const layer = renderOwnedMapLayers(state, displayedOblastId, view);
-    if (layer) updateMapState(svg, layer);
+    const layer = refreshViewportLayers(true);
+    const owned = new Set(state?.fields.filter((field) => field.tenure !== 'NONE').map((field) => field.oblastId) ?? []);
+    svg.querySelectorAll<SVGElement>('[data-region]').forEach((region) =>
+      region.toggleAttribute('data-owned', owned.has(region.dataset.region ?? '')));
     const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
     if (state && yard) {
       const wrapper = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -785,6 +866,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const box = viewBoxOf(view);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     svg.classList.toggle('is-zoomed', view.zoom > 1);
+    refreshViewportLayers();
     updateLabels();
   };
   let cameraFrame: number | null = null;
@@ -1052,7 +1134,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const state = getWorldStateV40?.();
     if (!state) return null;
     const scale = pixelsPerMapUnit(svg);
-    return pickMapObject(mapHitModel(getState(), state, scale), world, scale, tolerancePx);
+    return pickMapObject(mapHitModel(getState(), state, scale, true), world, scale, tolerancePx);
   };
   mounted = {
     panel, svg, updateView, select, openYard, zoomToOblast, hit, openFieldCard, openParcel,

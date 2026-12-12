@@ -183,6 +183,7 @@
 .mapa-region { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); cursor: pointer; vector-effect: non-scaling-stroke; }
 .mapa-region[data-start="true"] { stroke: var(--gold); stroke-width: var(--map-start-stroke-width); }
 .mapa-region:hover, .mapa-region:focus { fill: var(--color-map-hover); }
+.mapa-svg[data-map-lod="COUNTRY"] .mapa-region[data-owned] { fill: var(--map-oblast-owned); }
 .mapa-region[aria-pressed="true"] { fill: var(--color-map-selected); }
 .mapa-fields { pointer-events: none; }
 .mapa-fields path { fill: var(--color-map-field-free); stroke: var(--color-map-label-halo); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
@@ -194,7 +195,9 @@
 .mapa-svg[data-map-lod="COUNTRY"] .mapa-state-field,
 .mapa-svg:not([data-map-lod="COUNTRY"]) .mapa-oblast-chip { display: none; }
 .mapa-svg[data-map-lod="COUNTRY"] .mapa-weather-chip { display: none; }
-.mapa-svg:not([data-map-lod="FARM"]) .mapa-phase-path { display: none; }
+.mapa-svg:not([data-map-lod="FARM"]) .mapa-phase-path,
+.mapa-svg:not([data-map-lod="FARM"]) .mapa-worked-path { display: none; }
+.mapa-svg[data-map-lod="FARM"] .mapa-fields { opacity: .4; }
 .mapa-oblast-chip, .mapa-state-field { pointer-events: all; }
 .mapa-oblast-chip { cursor: pointer; }
 .mapa-oblast-chip rect, .mapa-weather-chip rect { fill: var(--glass-strong); stroke: var(--glass-border); stroke-width: 1; }
@@ -210,9 +213,15 @@
 .mapa-phase-path[data-phase="READY"] { fill: var(--map-phase-ready); stroke-dasharray: var(--map-phase-ready-pattern); }
 .mapa-phase-path[data-phase="HARVESTING"] { fill: var(--map-phase-harvesting); stroke-dasharray: var(--map-phase-harvesting-pattern); }
 .mapa-phase-path[data-phase="STUBBLE"] { fill: var(--map-phase-stubble); stroke-dasharray: var(--map-phase-stubble-pattern); }
+.mapa-worked-path { fill: var(--map-selected); fill-opacity: .45; pointer-events: none; }
+.mapa-state-field[data-phase="FALLOW"] .mapa-field-badge circle { fill: var(--map-phase-fallow); }
+.mapa-state-field[data-phase="TILLED"] .mapa-field-badge circle { fill: var(--map-phase-tilled); }
+.mapa-state-field[data-phase="SOWN"] .mapa-field-badge circle { fill: var(--map-phase-sown); }
 .mapa-state-field[data-phase="READY"] .mapa-field-badge circle { fill: var(--map-phase-ready); }
 .mapa-state-field[data-phase="UNRENTED"] .mapa-field-badge circle { fill: var(--map-phase-unrented); }
 .mapa-state-field[data-phase="GROWING"] .mapa-field-badge circle { fill: var(--map-phase-growing); }
+.mapa-state-field[data-phase="HARVESTING"] .mapa-field-badge circle { fill: var(--map-phase-harvesting); }
+.mapa-state-field[data-phase="STUBBLE"] .mapa-field-badge circle { fill: var(--map-phase-stubble); }
 .mapa-state-field[data-alert="drought"] .mapa-field-badge circle { stroke: var(--map-alert-drought); stroke-width: 3; }
 .mapa-state-field[data-alert="weeds"] .mapa-field-badge circle { stroke: var(--map-alert-weeds); stroke-width: 3; }
 .mapa-state-field[data-alert="frost"] .mapa-field-badge circle { stroke: var(--map-alert-frost); stroke-width: 3; }
@@ -237,8 +246,9 @@
 @keyframes map-weather-drift { to { transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .mapa-tint { transition: none; }
-  .mapa-weather-strokes { animation: none; }
+  .mapa-weather-strokes { display: none; }
 }
+@media (max-width: 1023px) { .mapa-weather-strokes { display: none; } }
 .mapa-oblast-chip:focus-visible { outline: var(--map-focus-width) solid var(--gold); }
 .mapa-yard { color: var(--map-yard-pin); cursor: pointer; }
 .mapa-yard-target { fill: var(--transparent); pointer-events: all; }

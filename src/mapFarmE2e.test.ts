@@ -128,8 +128,11 @@ describe('мапа, поле та продаж урожаю', () => {
 
       const advice = page.locator('.adviser-bubble [data-adviser-seen]').first();
       if (await advice.count()) await advice.click();
-      await page.getByRole('button', { name: 'Збільшити' }).click();
-      await page.getByRole('button', { name: 'Збільшити' }).click();
+      await page.locator('.mapa-svg[data-map-lod]').waitFor();
+      for (let zoom = 0; zoom < 6; zoom += 1) {
+        if (await page.locator('.mapa-svg').getAttribute('data-map-lod') !== 'COUNTRY') break;
+        await page.getByRole('button', { name: 'Збільшити' }).click();
+      }
       const field = page.locator('[data-map-owned-field="FIELD-01"]');
       await field.waitFor({ state: 'visible' });
       await tap(page, field, touch);

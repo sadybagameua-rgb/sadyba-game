@@ -42,8 +42,8 @@ export function selectMapLod(zoom: number, focusedOblastId: string | null): MapL
   return zoom >= visualAssumptions.mapLodOblastZoom || focusedOblastId ? 'OBLAST' : 'COUNTRY';
 }
 
-export function selectMapLayers(model: MapStateModel, lod: MapLod, focusedOblastId: string | null): MapLayerSelection {
-  const fields = lod === 'COUNTRY' ? [] : model.fields.filter((field) => !focusedOblastId || field.oblastId === focusedOblastId);
+export function selectMapLayers(model: MapStateModel, lod: MapLod, _focusedOblastId: string | null): MapLayerSelection {
+  const fields = lod === 'COUNTRY' ? [] : model.fields;
   const maxContours = lod === 'FARM' ? 200 : 0;
   return {
     lod,

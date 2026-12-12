@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderMapPanel, renderYardPin } from './MapPanel';
+import { renderMapPanel, renderYardPin, workedPolygon } from './MapPanel';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import { createInitialState } from '../../../core/initialState';
 import { createInitialStateV40 } from '../../../core/initialStateV40';
@@ -63,10 +63,24 @@ describe('мапа України', () => {
     expect(html).toContain('>1</text>');
   });
 
-  it('розміщує стартове поле v40 на відповідній ділянці каталогу', () => {
+  it('залишає стартове поле доступним на рівні країни', () => {
     const stateV40 = createInitialStateV40();
     const html = renderMapPanel({ state: projectV40ToV39(stateV40), stateV40 });
-    expect(html).toContain('data-map-owned-field="FIELD-01"');
+    expect(html).not.toContain('data-map-owned-field="FIELD-01"');
     expect(html).toContain('data-map-object="field:FIELD-01"');
+  });
+
+  it('обмежує смугу роботи контуром і просуває її вздовж довшої сторони', () => {
+    const rectangle = [[-1, -3], [1, -3], [1, 3], [-1, 3]] as const;
+    expect(workedPolygon(rectangle, 0)).toEqual([]);
+    expect(workedPolygon(rectangle, 1)).toEqual(rectangle);
+    expect(workedPolygon(rectangle, 0.5)).toEqual([[-1, 0], [-1, -3], [1, -3], [1, 0]]);
+  });
+
+  it('позначає області з орендованими полями', () => {
+    const stateV40 = createInitialStateV40();
+    stateV40.fields[0]!.tenure = 'LEASED';
+    const html = renderMapPanel({ state: projectV40ToV39(stateV40), stateV40 });
+    expect(html).toContain('data-region="UA-32" data-start="true" data-owned="true"');
   });
 });
