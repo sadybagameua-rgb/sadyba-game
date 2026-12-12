@@ -8,12 +8,13 @@ import { navigateMapRoute } from '../../mapHistory';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapWorld, type Point, type PointPair } from '../../selectors/mapView';
 import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
+import { selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
-import type { mountMapPanel as mountLegacyMapPanel } from './MapPanel';
+import type { MapScreenOptions } from './MapScreenOptions';
 import './mapa.css';
 import './country.css';
 
-type Options = Parameters<typeof mountLegacyMapPanel>[1];
+type Options = MapScreenOptions;
 const world: MapWorld = { width: 1000, height: 640, minZoom: 1, maxZoom: 4 };
 const map = projectMap(ukraineOblasts.features, dnipro.lines as [number, number][][]);
 let view = fullView(undefined, world);
@@ -52,7 +53,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     `<li><button type="button" data-country-region="${id}">${escapeHtml(name)}</button></li>`).join('');
   panel.innerHTML = `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
-      ${regions}<path class="mapa-river" d="${map.riverPath}"/>
+      ${regions}<path class="mapa-river" d="${map.riverPath}"/><rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
     </svg>
     <div class="sr-only country-list" aria-label="Області України"><ul>${list}</ul></div>
@@ -99,6 +100,8 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const state = current!.options.getState();
     const stateV40 = current!.options.getStateV40?.();
     if (!stateV40) return;
+    panel.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
+      String(selectMapTint(stateV40.calendarDate, stateV40.gameMinute % 1440).opacity));
     const next = countrySignature(state, stateV40);
     if (next !== signature) {
       signature = next;

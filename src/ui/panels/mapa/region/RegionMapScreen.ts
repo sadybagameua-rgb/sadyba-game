@@ -9,11 +9,13 @@ import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
 import { layoutPlotLabels } from '../../../selectors/plotLabels';
 import { searchRegionPlots, type PlotSearchResult } from '../../../selectors/plotSearch';
+import { selectMapTint } from '../../../selectors/mapState';
 import { clampView, ensureVisible, fitBounds, fullView, isTap, minimapToWorld, panByPixels, pinchView, scaleBar, screenToWorld, viewBoxOf, viewportRect, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
 import type { mountMapPanel } from '../CountryMapScreen';
 import { projectRegion } from './regionProjection';
+import '../mapa.css';
 import './region.css';
 
 type Options = Parameters<typeof mountMapPanel>[1] & { oblastId: string };
@@ -94,6 +96,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     <svg class="region-map" role="img" aria-label="Карта ${escapeHtml(region.name)} області: ${mine} ваших ділянок, ${available} доступних" tabindex="0">
       ${projection.neighbors.map((item) => `<path class="region-neighbor" d="${item.path}" fill-rule="evenodd"/>`).join('')}
       <path class="region-boundary" d="${projection.path}" fill-rule="evenodd"/>
+      <rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
       <g data-region-plots></g>
     </svg>
     <div class="sr-only region-plot-list" aria-label="Ділянки області"><ul data-region-plot-list></ul></div>
@@ -313,6 +316,8 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     const currentState = active!.options.getState();
     const currentV40 = active!.options.getStateV40?.();
     if (!currentV40) return;
+    screen.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
+      String(selectMapTint(currentV40.calendarDate, currentV40.gameMinute % 1440).opacity));
     const next = JSON.stringify([currentState.catalog, currentState.balance.UAH, currentState.developmentStage,
       currentState.seasonYear, currentState.field.previousCropId, currentV40.fields, currentV40.activeTasks, currentV40.riskEvents]);
     if (signature === next) return;

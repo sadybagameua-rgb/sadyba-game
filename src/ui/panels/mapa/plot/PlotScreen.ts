@@ -27,6 +27,7 @@ import { bindPolyaPanel } from '../../polya/bindPolyaPanel';
 import type { mountMapPanel } from '../CountryMapScreen';
 import { renderParcelConfirmation } from '../ParcelConfirmation';
 import { projectRegion } from '../region/regionProjection';
+import '../mapa.css';
 import './plot.css';
 
 type PlotRoute = Extract<MapRoute, { level: 'PLOT' }>;
