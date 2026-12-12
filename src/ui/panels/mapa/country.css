@@ -20,3 +20,4 @@
   background: var(--glass-strong);
 }
 .country-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
+.country-screen { position: absolute; inset: 0; }

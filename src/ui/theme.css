@@ -57,6 +57,8 @@
   --type-map-label: var(--fs-caption);
   --map-panel-max-width: 1200px;
   --map-target-size: 44px;
+  --region-toolbar-height: 48px;
+  --region-search-min-width: 160px;
   --map-details-min-height: 184px;
   --map-field-marker-small: 4px;
   --map-field-marker-medium: 6px;

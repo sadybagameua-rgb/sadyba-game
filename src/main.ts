@@ -17,6 +17,7 @@ import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRi
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
+import { parseMapRoute } from './ui/mapRoute';
 import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
 import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
@@ -150,6 +151,7 @@ let focusAfterRenderKey: string | null = null;
 let todoExpanded = false;
 let mapStepExpanded = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | null = null;
+let regionMapModule: Promise<typeof import('./ui/panels/mapa/region/RegionMapScreen')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
@@ -337,12 +339,10 @@ updateLayout();
 function updateMap(): void {
   const panel = document.querySelector<HTMLElement>('#mapa-panel');
   if (!panel) return;
-  mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
-  void mapModule.then(({ mountMapPanel, closeOpenMapPanel: closeMap }) => {
-    closeOpenMapPanel = closeMap;
-    if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') {
-      const focusedRoute = getRoot().querySelector<HTMLElement>('.app-nav-track [data-route]:focus');
-      mountMapPanel(panel, {
+  const currentRoute = () => parseMapRoute(window.location.hash.startsWith('#/mapa/hospodarstvo')
+    ? farmReturnHash : window.location.hash);
+  const route = currentRoute();
+  const options: Parameters<typeof import('./ui/panels/mapa/CountryMapScreen').mountMapPanel>[1] = {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
         getStateV40: () => stateV40,
@@ -370,13 +370,31 @@ function updateMap(): void {
           void import('./ui/sound/sfx').then(({ playCue }) => playCue(cue)).catch(() => undefined);
         },
         issue,
+  };
+  const mounted = route.level === 'COUNTRY'
+    ? (() => {
+      mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
+      return mapModule.then(({ mountMapPanel, closeOpenMapPanel: closeMap }) => {
+        if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa' || currentRoute().level !== 'COUNTRY') return;
+        closeOpenMapPanel = closeMap;
+        mountMapPanel(panel, options);
       });
-      focusedRoute?.focus({ preventScroll: true });
-    }
-  }).catch((error: unknown) => {
+    })()
+    : (() => {
+      regionMapModule ??= import('./ui/panels/mapa/region/RegionMapScreen');
+      return regionMapModule.then(({ mountRegionMapScreen, closeOpenMapPanel: closeMap }) => {
+        const latest = currentRoute();
+        if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa'
+          || latest.level === 'COUNTRY' || latest.oblastId !== route.oblastId) return;
+        closeOpenMapPanel = closeMap;
+        mountRegionMapScreen(panel, { ...options, oblastId: route.oblastId });
+      });
+    })();
+  void mounted.catch((error: unknown) => {
     console.error('Не вдалося завантажити мапу:', error);
     if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
-    mapModule = null;
+    if (route.level === 'COUNTRY') mapModule = null;
+    else regionMapModule = null;
   });
 }
 

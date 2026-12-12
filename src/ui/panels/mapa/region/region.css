@@ -1,0 +1,28 @@
+.region-screen { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; }
+.region-toolbar {
+  position: absolute;
+  z-index: var(--z-chrome);
+  top: calc(var(--hud-height-phone) + var(--safe-top));
+  right: var(--safe-right);
+  left: calc(var(--nav-rail-width) + var(--safe-left));
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  height: var(--region-toolbar-height);
+  padding: 0 var(--space-s);
+  background: var(--glass-strong);
+}
+.region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
+.region-search { flex: 1 1 auto; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
+.region-map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.region-boundary { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); }
+.region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
+.region-details-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
+.region-details-host > * { pointer-events: auto; }
+@media (min-width: 1024px) and (min-height: 501px) {
+  .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+}

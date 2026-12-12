@@ -39,17 +39,18 @@ function countrySignature(state: WorldState, stateV40: WorldStateV40): string {
 }
 
 export function mountMapPanel(panel: HTMLElement, options: Options): void {
-  if (current?.panel === panel) {
+  if (current?.panel === panel && panel.dataset.mapScreen === 'country') {
     current.options = options;
     current.refresh();
     return;
   }
+  panel.dataset.mapScreen = 'country';
   const regions = map.regions.map(({ id, name, path }) =>
     `<path class="mapa-region" data-region="${id}" d="${path}" fill-rule="evenodd" tabindex="0" role="button" aria-label="${escapeHtml(name)}"/>`).join('');
   const labels = map.regions.map(({ id, name }) => `<text data-label="${id}">${escapeHtml(name)}</text>`).join('');
   const list = map.regions.map(({ id, name }) =>
     `<li><button type="button" data-country-region="${id}">${escapeHtml(name)}</button></li>`).join('');
-  panel.innerHTML = `<h1 class="sr-only">Мапа України</h1>
+  panel.innerHTML = `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/>
       <g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
@@ -60,10 +61,11 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       <button type="button" class="mapa-control mapa-map-control" data-country-control="out" aria-label="Зменшити">−</button>
       <button type="button" class="mapa-control mapa-map-control" data-country-control="reset" aria-label="Уся Україна">0</button>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
-    </div>`;
+    </div></div>`;
+  const screen = panel.querySelector<HTMLElement>('.country-screen');
   const svg = panel.querySelector<SVGSVGElement>('svg');
   const badgeLayer = panel.querySelector<SVGGElement>('[data-country-badges]');
-  if (!svg || !badgeLayer) throw new Error('COUNTRY_MAP_MISSING');
+  if (!screen || !svg || !badgeLayer) throw new Error('COUNTRY_MAP_MISSING');
   let signature = '';
   let values: ReturnType<typeof selectCountryOblasts> = [];
   const scale = (): number => {
@@ -164,7 +166,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY, world), world);
     updateView();
   }, { passive: false });
-  panel.addEventListener('click', (event) => {
+  screen.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const region = event.target.closest<HTMLElement>('[data-country-region]');
     if (region?.dataset.countryRegion) open(region.dataset.countryRegion);
@@ -190,7 +192,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   });
   if (typeof ResizeObserver !== 'undefined') {
     const observer = new ResizeObserver(() => {
-      if (!panel.isConnected) observer.disconnect();
+      if (!svg.isConnected) observer.disconnect();
       else updateView();
     });
     observer.observe(panel);
