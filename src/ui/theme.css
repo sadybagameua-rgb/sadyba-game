@@ -388,6 +388,7 @@
   --z-stage: 1;
   --z-chrome: 6;
   --z-sheet: 8;
+  --z-map-card: 9;
   --z-toast: 15;
   --z-rotate: 40;
   --safe-top: env(safe-area-inset-top, 0px);

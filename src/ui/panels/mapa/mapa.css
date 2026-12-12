@@ -108,7 +108,7 @@
 .mapa-first-hint[hidden] { display: none; }
 .mapa-sheet-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .mapa-sheet-host > * { pointer-events: auto; }
-.mapa-object-card-host { position: absolute; z-index: calc(var(--z-sheet) + 1); inset: 0; pointer-events: none; }
+.mapa-object-card-host { position: absolute; z-index: var(--z-map-card); inset: 0; pointer-events: none; }
 .mapa-object-card-host > * { pointer-events: auto; }
 .mapa-object-card {
   position: absolute;
@@ -125,7 +125,7 @@
   backdrop-filter: blur(var(--glass-blur));
 }
 .mapa-object-card h2, .mapa-object-card p, .mapa-object-card ul { margin: 0; }
-.mapa-object-card h2 { padding-right: var(--map-target-size); font-size: var(--type-panel-title); }
+.mapa-object-card h2 { min-width: 0; min-height: var(--map-target-size); padding-right: calc(var(--map-target-size) + var(--space-s)); overflow-wrap: anywhere; font-size: var(--type-panel-title); }
 .mapa-object-card ul { display: grid; gap: var(--space-xxs); padding-left: var(--space-l); }
 .mapa-object-card-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .mapa-object-card-primary, .mapa-object-card-open { width: 100%; }

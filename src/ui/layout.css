@@ -42,6 +42,7 @@
   height: 100%;
   overflow: hidden;
 }
+.app-stage[data-stage="mapa"] { z-index: auto; }
 
 .app-hud {
   position: absolute;

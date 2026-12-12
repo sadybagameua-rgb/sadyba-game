@@ -139,6 +139,12 @@ describe('мапа, поле та продаж урожаю', () => {
       const card = page.locator('[data-map-object-card="FIELD-01"]');
       await card.waitFor({ state: 'visible' });
       expect(await card.innerText()).toContain('Орендувати');
+      await card.locator('[data-map-object-primary]').scrollIntoViewIfNeeded();
+      expect(await card.locator('[data-map-object-primary]').evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === button || button.contains(hit);
+      })).toBe(true);
       const before = await savedState(page);
       await card.locator('[data-map-object-primary]').click();
       await expect.poll(async () => (await savedState(page))?.fields[0]?.tenure).toBe('LEASED');
