@@ -37,7 +37,7 @@
   right: calc(var(--safe-right) + var(--space-s));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-s);
   pointer-events: auto;
 }
@@ -60,6 +60,7 @@
 }
 
 .mapa-map-control { width: var(--map-target-size); height: var(--map-target-size); min-width: var(--map-target-size); padding: 0; }
+.mapa-map-control[data-map-control="my-fields"] { width: auto; padding-inline: var(--space-m); }
 .mapa-control:disabled { opacity: 0.55; cursor: not-allowed; }
 .mapa-control:focus-visible, .mapa-name-item:focus-visible, .mapa-region:focus-visible {
   outline: var(--map-focus-width) solid var(--gold);
