@@ -70,6 +70,7 @@ let mounted: {
   sync: (farmOpen: boolean, focusParcelId: string | null) => void;
 } | null = null;
 let clickGuardTimer: ReturnType<typeof setTimeout> | null = null;
+let guardedClickPoint: Point | null = null;
 let downOblastChip: string | null = null;
 
 function suppressClickOutsideMap(event: MouseEvent): void {
@@ -78,8 +79,10 @@ function suppressClickOutsideMap(event: MouseEvent): void {
     clearClickGuard();
     return;
   }
-  event.preventDefault();
-  event.stopPropagation();
+  if (guardedClickPoint && isTap(guardedClickPoint, { x: event.clientX, y: event.clientY })) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
   clearClickGuard();
 }
 
@@ -87,10 +90,12 @@ function clearClickGuard(): void {
   window.removeEventListener('click', suppressClickOutsideMap, true);
   if (clickGuardTimer !== null) clearTimeout(clickGuardTimer);
   clickGuardTimer = null;
+  guardedClickPoint = null;
 }
 
-function guardNextClick(): void {
+function guardNextClick(point: Point): void {
   clearClickGuard();
+  guardedClickPoint = point;
   window.addEventListener('click', suppressClickOutsideMap, true);
   clickGuardTimer = setTimeout(clearClickGuard, 600);
 }
@@ -141,7 +146,7 @@ function finishPointer(event: PointerEvent): void {
     const rect = downRect;
     if (rect.width > 0) {
       const world = screenToWorld(view, rect, point.x, point.y);
-      guardNextClick();
+      guardNextClick(point);
       const hit = active.hit(world, 22);
       if (downOblastChip) {
         active.closeFieldCard();
