@@ -32,9 +32,9 @@
     left: auto;
     width: var(--drawer-width-phone);
   }
-  @media (min-width: 1024px) and (min-height: 501px) {
-    .panel-sheet[data-sheet="hospodarstvo"] { right: 0; left: auto; width: var(--drawer-width); }
-  }
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  .panel-sheet[data-sheet="hospodarstvo"] { right: 0; left: auto; width: var(--drawer-width); }
 }
 .sadyba-next-step .goal-action,
 .sadyba-next-step .goal-secondary {
