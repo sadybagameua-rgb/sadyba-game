@@ -13,7 +13,8 @@ import { executeV41Command } from './core/engineV41';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
-import { selectNewsTicker } from './ui/selectors/newsTicker';
+import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
+import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
 import { renderStartOblastScreen } from './ui/panels/start/StartOblastScreen';
 import { bindStartOblastScreen } from './ui/panels/start/bindStartOblastScreen';
@@ -239,6 +240,7 @@ function enqueueToast(input: {
   toastQueue = enqueueUniqueToast(toastQueue, recentToastTimes, {
     id: `toast-${now}-${toastSequence++}`,
     ...input,
+    text: formatEventMessage(input.text),
     autoDismissMs: input.kind === 'error' ? 0 : input.autoDismissMs,
     createdAt: now,
   });
@@ -253,44 +255,6 @@ function currentAbsoluteGameMinute(): number {
 function markJournalSeen(): void {
   journalSeenMinute = currentAbsoluteGameMinute();
   sessionStorage.setItem(JOURNAL_SEEN_KEY, String(journalSeenMinute));
-}
-
-function renderJournalSheet(currentState: WorldState): string {
-  const events = selectNewsTicker(currentState, 50);
-  const days = new Map<string, { title: string; events: typeof events }>();
-  for (const event of events) {
-    const key = event.date || 'undated';
-    const day = days.get(key) ?? {
-      title: event.date ? formatGameDate(event.date) : 'Інші події',
-      events: [],
-    };
-    day.events.push(event);
-    days.set(key, day);
-  }
-  const content = [...days.values()].map((day) => `
-    <section class="journal-day">
-      <h3>${escapeHtml(day.title)}</h3>
-      ${day.events.map((event) => `<article class="journal-entry">
-        ${event.time ? `<time datetime="${event.date}T${event.time}:00Z">${event.time}</time>` : ''}
-        <p>${escapeHtml(event.text)}</p>
-      </article>`).join('')}
-    </section>
-  `).join('') || '<p class="empty-state">Подій поки немає.</p>';
-  return `<div class="journal-sheet-overlay">
-    <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-action="close-journal" aria-label="Закрити журнал подій"></button>
-    ${renderSheet({
-      id: 'journal',
-      title: 'Журнал подій',
-      titleId: 'journal-title',
-      state: 'full',
-      size: 'narrow',
-      modal: true,
-      closable: true,
-      closeAction: 'close-journal',
-      closeLabel: 'Закрити журнал',
-      content: `<div class="journal-list">${content}</div>`,
-    })}
-  </div>`;
 }
 
 function notifyLatestEvent(): void {
@@ -536,7 +500,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
     }
     const commandNotice = result.events.at(-1);
     if (commandNotice && command.commandType !== 'ADVISER_SET') {
-      notice = commandNotice;
+      notice = formatEventMessage(commandNotice);
       enqueueToast({ kind: 'success', text: commandNotice, autoDismissMs: 4000 });
     }
     const cue = command.commandType === 'SELL_BATCH' ? 'cash'
@@ -711,7 +675,7 @@ function render(): void {
     lastAnimatedCycleSummaryKey = summaryKey;
     const target = Number(profitCounter.dataset.profitCounter);
     if (Number.isFinite(target)) {
-      const formatProfit = (value: number): string => `${Math.round(value).toLocaleString('uk-UA')} ₴`;
+      const formatProfit = formatMoney;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         profitCounter.textContent = formatProfit(target);
       } else {

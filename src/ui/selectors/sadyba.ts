@@ -9,15 +9,17 @@ import {
   getRegion, getResource, getRoute,
 } from '../../data/catalog';
 import type { FieldCropId } from '../fieldConstants';
-import { formatMoney, formatTons } from '../format';
+import { formatDuration, formatHa, formatMoney, formatNumber, formatPercent, formatTons } from '../format';
 import type { ActiveQuest } from './activeQuests';
 import { selectActiveQuests } from './activeQuests';
 import { selectFarmStatistics } from './farmStatistics';
 import type { NewsTickerItem } from './newsTicker';
 import { selectNewsTicker } from './newsTicker';
 import { selectLoopStep, type LoopStepView } from './loopStep';
+import type { ActionAvailability } from './action';
+import { batchLabel } from './labels';
 
-export interface ActionView { enabled: boolean; code: string; message: string }
+type CommandAction = ActionAvailability & { code: string; message: string };
 export interface SadybaOverviewView {
   loopStep: LoopStepView;
   work: null | { label: string; progressPct: number };
@@ -31,14 +33,14 @@ export interface StorageView {
     liters: number;
     capacityLiters: number;
     pricePerLiter: number;
-    buy: ActionView & { liters: number; costText: string; priceText: string };
+    buy: CommandAction & { liters: number; costText: string; priceText: string };
   };
   grainBatches: Array<{
     batchId: string; cropName: string; availableTons: number; reservedTons: number; qualityPct: number;
-    priceTodayUahPerTon: number; average30DayUahPerTon: number; sell: ActionView;
+    priceTodayUahPerTon: number; average30DayUahPerTon: number; sell: CommandAction;
   }>;
-  eggBatches: Array<{ batchId: string; quantityThousands: number; expiresAtMinute: number; sell: ActionView }>;
-  processed: Array<{ batchId: string; name: string; skuCode: string; quantityTons: number; priceText: string; sell: ActionView }>;
+  eggBatches: Array<{ batchId: string; quantityThousands: number; expiresAtMinute: number; sell: CommandAction }>;
+  processed: Array<{ batchId: string; name: string; skuCode: string; quantityTons: number; priceText: string; sell: CommandAction }>;
 }
 export interface AnimalsView {
   owned: boolean;
@@ -47,10 +49,10 @@ export interface AnimalsView {
   feedKg: number;
   waterCubicMeters: number;
   healthPct: number | null;
-  build: ActionView;
-  buyLayers: ActionView & { heads: number };
-  buyFeed: ActionView & { quantityKg: number };
-  buyWater: ActionView & { quantityCubicMeters: number };
+  build: CommandAction;
+  buyLayers: CommandAction & { heads: number };
+  buyFeed: CommandAction & { quantityKg: number };
+  buyWater: CommandAction & { quantityCubicMeters: number };
   layerPriceEachUah: number;
   feedPricePerTonUah: number;
   waterPricePerCubicMeterUah: number;
@@ -60,8 +62,8 @@ export interface ProcessingView {
   recipeName: string;
   capacityLeftTons: number;
   operatorHired: boolean;
-  install: ActionView;
-  inputs: Array<{ batchId: string; availableTons: number; quantityTons: number; process: ActionView }>;
+  install: CommandAction;
+  inputs: Array<{ batchId: string; label: string; availableTons: number; quantityTons: number; process: CommandAction }>;
   outputs: StorageView['processed'];
 }
 export interface DevelopmentView {
@@ -69,7 +71,7 @@ export interface DevelopmentView {
   stageName: string;
   deliveredTons: number;
   unlockedRegions: string[];
-  nextStage: null | { stage: number; name: string; requirementTons: number; costUah: number; upgrade: ActionView };
+  nextStage: null | { stage: number; name: string; requirementTons: number; costUah: number; upgrade: CommandAction };
   route: {
     destination: string;
     distanceKmOneWay: number;
@@ -79,12 +81,12 @@ export interface DevelopmentView {
     available: boolean;
     requiredDevelopmentStage: number;
     status: string;
-    batches: Array<{ batchId: string; cropName: string; availableTons: number; quantityTons: number; routePriceUahPerTon: number; deliver: ActionView }>;
+    batches: Array<{ batchId: string; cropName: string; availableTons: number; quantityTons: number; routePriceUahPerTon: number; deliver: CommandAction }>;
   };
 }
 
-function action(enabled: boolean, code: string, message: string): ActionView {
-  return { enabled, code, message };
+function action(enabled: boolean, code: string, message: string): CommandAction {
+  return { enabled, code, message, reason: enabled ? null : message, nextStep: null };
 }
 
 export function selectSadybaOverview(
@@ -99,11 +101,11 @@ export function selectSadybaOverview(
   const task = state.activeTask;
   const work = task
     ? {
-      label: `${task.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : task.kind === 'SOWING' ? 'Посів' : task.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${Math.max(0, Math.min(100, ((task.durationMinutes - task.remainingMinutes) / Math.max(1, task.durationMinutes)) * 100)).toFixed(1)} % · ще ${Math.ceil(task.remainingMinutes / 60)} год`,
+      label: `${task.kind === 'SOIL_ANALYSIS' ? 'Аналіз ґрунту' : task.kind === 'SOWING' ? 'Посів' : task.kind === 'DELIVERY' ? 'Доставка' : 'Збирання'} · ${formatPercent(Math.max(0, Math.min(100, ((task.durationMinutes - task.remainingMinutes) / Math.max(1, task.durationMinutes)) * 100)))} · ще ${formatDuration(task.remainingMinutes)}`,
       progressPct: Math.max(0, Math.min(100, ((task.durationMinutes - task.remainingMinutes) / Math.max(1, task.durationMinutes)) * 100)),
     }
     : state.field.stage === 'GROWING'
-      ? { label: `Ріст · ${state.field.progressPct.toFixed(1)} %`, progressPct: state.field.progressPct }
+      ? { label: `Ріст · ${formatPercent(state.field.progressPct)}`, progressPct: state.field.progressPct }
       : null;
   return {
     loopStep,
@@ -111,9 +113,9 @@ export function selectSadybaOverview(
     canChooseCrop: !state.field.cropId && state.field.soilAnalyzed,
     activeTasks: selectActiveQuests(state),
     stats: [
-      { label: 'Земельний банк', value: `${statistics.landBankHa.toLocaleString('uk-UA')} га` },
+      { label: 'Земельний банк', value: formatHa(statistics.landBankHa) },
       { label: 'Зерно на складі', value: formatTons(state.batches.reduce((sum, batch) => sum + batch.quantityTons, 0)) },
-      { label: 'Тварини', value: `${statistics.animalHeads.toLocaleString('uk-UA')} гол.` },
+      { label: 'Тварини', value: `${formatNumber(statistics.animalHeads, 0)} гол.` },
       { label: 'Прибуток за 30 діб', value: formatMoney(statistics.profitLast30DaysUah) },
     ],
     latestEvents: selectNewsTicker(state, 3),
@@ -136,7 +138,7 @@ export function selectStorage(state: WorldState): StorageView {
         ...action(liters > 0 && state.balance.UAH >= cost, 'BUY_FUEL', 'Недостатньо коштів або місця в баку.'),
         liters,
         costText: formatMoney(cost),
-        priceText: `${pricePerLiter.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴/л`,
+        priceText: `${formatNumber(pricePerLiter)} ₴/л`,
       },
     },
     grainBatches: state.batches.filter((batch) => batch.quantityTons > 0).map((batch) => {
@@ -145,7 +147,7 @@ export function selectStorage(state: WorldState): StorageView {
       const priceTodayUahPerTon = marketPrice(state, cropId);
       return {
         batchId: batch.batchId,
-        cropName: getCrop(cropId).name,
+        cropName: batchLabel(batch, state.batches),
         availableTons: Number((batch.quantityTons - batch.reservedTons).toFixed(3)),
         reservedTons: batch.reservedTons,
         qualityPct: batch.qualityPct,
@@ -218,6 +220,7 @@ export function selectProcessing(state: WorldState): ProcessingView {
       const quantityTons = Math.floor(Math.min(batch.quantityTons, capacityLeftTons) * 1000) / 1000;
       return {
         batchId: batch.batchId,
+        label: batchLabel(batch, state.batches),
         availableTons: batch.quantityTons,
         quantityTons,
         process: action(operatorHired && quantityTons > 0
@@ -241,7 +244,7 @@ export function selectDevelopment(state: WorldState): DevelopmentView {
   const nextStage = nextStageNumber === null ? null : getDevelopmentStage(nextStageNumber);
   const driverHired = state.workers.some((worker) => worker.specialtyId === 'S-04');
   const freightTruck = state.machines.some((machine) => machine.modelId === 'M-22' && machine.conditionPct > 10);
-  const activeDelivery = state.activeTask?.kind === 'DELIVERY' ? `У дорозі · ${state.activeTask.quantityTons.toFixed(3)} т` : null;
+  const activeDelivery = state.activeTask?.kind === 'DELIVERY' ? `У дорозі · ${formatTons(state.activeTask.quantityTons)}` : null;
   const routeStatus = activeDelivery ?? (!freightTruck
     ? 'Потрібна справна вантажівка.'
     : !driverHired ? 'Потрібен водій вантажного транспорту.' : 'Готовий до відправлення.');

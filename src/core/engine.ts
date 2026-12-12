@@ -38,8 +38,10 @@ function addLedger(
   kind: 'INCOME' | 'EXPENSE',
   amount: number,
   description: string,
+  targetFieldId?: string,
 ): void {
-  const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description };
+  const entry: LedgerEntry = { key: commandKey, minute: state.gameMinute, kind, currency: 'UAH', amount, description,
+    ...(targetFieldId ? { targetFieldId } : {}) };
   state.ledger.push(entry);
   state.balance.UAH += kind === 'INCOME' ? amount : -amount;
 }
@@ -412,10 +414,10 @@ export function executeCommand(
     if (!checked.ok) return reject(current, checked.code);
     const { field, costUah } = checked;
     const event = kind === 'rent'
-      ? `Ділянку ${field.id} орендовано на рік за ${costUah} UAH.`
-      : `Ділянку ${field.id} придбано за ${costUah} UAH.`;
+      ? `Ділянку орендовано на рік за ${costUah} UAH.`
+      : `Ділянку придбано за ${costUah} UAH.`;
     addLedger(state, command.commandKey, 'EXPENSE', costUah,
-      kind === 'rent' ? `Оренда ділянки ${field.id} на рік` : `Купівля ділянки ${field.id}`);
+      kind === 'rent' ? 'Оренда ділянки на рік' : 'Купівля ділянки', field.id);
     state.catalog.parcels[field.id] = { mode: kind === 'rent' ? 'rented' : 'owned', since: state.gameMinute };
     events = [event];
   } else if (command.commandType === 'ANALYZE_SOIL') {
@@ -445,7 +447,7 @@ export function executeCommand(
     if (state.balance.UAH < cost) return reject(current, 'INSUFFICIENT_FUNDS');
     state.field.cropId = command.payload.cropId;
     state.field.stage = 'SOWN';
-    addLedger(state, command.commandKey, 'EXPENSE', cost, `Посів ${command.payload.cropId}`);
+    addLedger(state, command.commandKey, 'EXPENSE', cost, `Посів: ${crop.name}`, state.field.fieldId);
     scheduleActiveTask(state, {
       taskId: `TASK-${state.gameMinute}-SOW`,
       kind: 'SOWING',
@@ -592,7 +594,7 @@ export function executeCommand(
     const revenue = Number((command.payload.quantityTons * price).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - command.payload.quantityTons).toFixed(3));
     state.market = applyMarketTrade(state.market, crop.id, -command.payload.quantityTons, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж партії ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж урожаю: ${crop.name}`, state.field.fieldId);
     events = [`Продано ${command.payload.quantityTons} т, виручка ${revenue} UAH.`];
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
     if (payrollEvent) events.push(payrollEvent);
@@ -720,7 +722,7 @@ export function executeCommand(
     const revenue = Number((command.payload.quantityThousands * price).toFixed(2));
     batch.quantityThousands = Number((batch.quantityThousands - command.payload.quantityThousands).toFixed(6));
     state.market = applyMarketTrade(state.market, 'SKU-64', -command.payload.quantityThousands, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж яєць · партія ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, 'Продаж яєць');
     events = [`Продано ${command.payload.quantityThousands.toFixed(3)} тис. яєць за ${revenue} UAH.`];
     if (batch.quantityThousands === 0) state.eggBatches = state.eggBatches.filter((item) => item.batchId !== batch.batchId);
     const payrollEvent = settlePayrollArrears(state, command.commandKey);
@@ -770,7 +772,7 @@ export function executeCommand(
     const revenue = Number((quantity * marketPrice(state, batch.skuCode)).toFixed(2));
     batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(6));
     state.market = applyMarketTrade(state.market, batch.skuCode, -quantity, state.calendarDate);
-    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж ${product.name} · партія ${batch.batchId}`);
+    addLedger(state, command.commandKey, 'INCOME', revenue, `Продаж: ${product.name}`);
     events = [`Продано ${quantity.toFixed(3)} т · ${product.name} за ${revenue} UAH.`];
     if (batch.quantityTons === 0) state.processedBatches = state.processedBatches.filter((item) => item.batchId !== batch.batchId);
     const payrollEvent = settlePayrollArrears(state, command.commandKey);

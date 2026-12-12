@@ -164,6 +164,9 @@
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .goal-action-icon { display: inline; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker { display: block; flex: 0 1 100px; min-width: 0; font-size: 0; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step .sadyba-crop-picker select { width: 100%; min-width: 0; height: 44px; font-size: var(--fs-small); }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) { height: auto; max-height: 46vh; padding: var(--space-s); overflow: auto; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) .sadyba-next-step { display: grid; height: auto; overflow: visible; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet, .mapa-object-card, .adviser-bubble) .map-next-step:has(.goal-action:disabled) #loop-primary-reason { display: grid; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
 .panel-sheet {
   position: absolute;

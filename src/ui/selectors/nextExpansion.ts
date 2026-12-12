@@ -4,7 +4,7 @@ import { createParcelField } from '../../core/fields';
 import { fieldRentUah } from '../../core/lease';
 import { dateForGameMinute } from '../../core/calendar';
 import { fieldOblasts } from '../../data/fields/schema';
-import { formatGameDate } from '../format';
+import { formatGameDate, formatHa, formatMoney } from '../format';
 import type { WorldStateV40 } from '../../core/types';
 import { selectCropForecast } from './cropForecast';
 
@@ -37,7 +37,7 @@ export function selectNextExpansion(state: WorldStateV40): ExpansionOption[] {
   if (best) options.push({
     id: 'SECOND_FIELD',
     title: 'Друге поле',
-    detail: `${best.parcel.id} · ${best.parcel.areaHa} га · оренда ${best.rent.toLocaleString('uk-UA')} ₴ · прогноз сої +${best.forecast.profitUah.toLocaleString('uk-UA')} ₴`,
+    detail: `Ділянка · ${formatHa(best.parcel.areaHa)} · оренда ${formatMoney(best.rent)} · прогноз сої +${formatMoney(best.forecast.profitUah)}`,
     costUah: best.rent,
     enabled: state.balance.UAH >= best.rent,
     parcelId: best.parcel.id,
@@ -73,7 +73,7 @@ export function selectNextExpansion(state: WorldStateV40): ExpansionOption[] {
   options.push({
     id: 'OWN_EQUIPMENT',
     title: 'Власна техніка',
-    detail: `Комплект за ${equipmentCost.toLocaleString('uk-UA')} ₴ · підрядникам цього циклу: ${contractorSpend.toLocaleString('uk-UA')} ₴ · окупність ${paybackCycles === null ? 'поки не оцінити' : `≈ ${paybackCycles} циклів на цій площі`}.`,
+    detail: `Комплект за ${formatMoney(equipmentCost)} · підрядникам цього циклу: ${formatMoney(contractorSpend)} · окупність ${paybackCycles === null ? 'поки не оцінити' : `≈ ${paybackCycles} циклів на цій площі`}.`,
     costUah: equipmentCost,
     enabled: true,
     parcelId: null,

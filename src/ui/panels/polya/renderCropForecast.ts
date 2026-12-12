@@ -2,7 +2,7 @@ import type { WorldStateV40 } from '../../../core/types';
 import { getCrop } from '../../../data/catalog';
 import { renderButton, renderCard } from '../../components';
 import { renderSheet } from '../../components/Sheet';
-import { formatGameDate, formatMoney } from '../../format';
+import { formatGameDate, formatMoney, formatNumber, formatPercent, formatPricePerTon, formatTons } from '../../format';
 import { escapeHtml } from '../../html';
 import { selectCropForecasts } from '../../selectors/cropForecast';
 
@@ -25,14 +25,14 @@ export function renderCropForecast(state: WorldStateV40, fieldId: string): strin
     const profitClass = forecast.profitUah >= 0 ? 'is-positive' : 'is-negative';
     return renderCard(`
           <h3>${escapeHtml(crop.name)}${forecast.recommended ? ' · Рекомендовано' : ''}</h3>
-          <p>Очікуваний збір: ${forecast.tons.toLocaleString('uk-UA')} т · ${forecast.yieldTPerHa.toLocaleString('uk-UA')} т/га</p>
-          <p>Збирання орієнтовно ${formatGameDate(forecast.expectedHarvestDate)} · ціна ${formatMoney(forecast.priceUahPerT)}/т</p>
+          <p>Очікуваний збір: ${formatTons(forecast.tons)} · ${formatNumber(forecast.yieldTPerHa)} т/га</p>
+          <p>Збирання орієнтовно ${formatGameDate(forecast.expectedHarvestDate)} · ціна ${formatPricePerTon(forecast.priceUahPerT)}</p>
           <dl>${forecast.lines.map((line) => `<div class="crop-forecast-line">
             <dt>${escapeHtml(line.label)}</dt><dd>${formatMoney(line.amountUah)}</dd>
             ${line.note ? `<dd>${escapeHtml(line.note)}</dd>` : ''}
           </div>`).join('')}</dl>
           <p>Виручка ${formatMoney(forecast.revenueUah)} · Витрати ${formatMoney(forecast.costsUah)}</p>
-          <p class="${profitClass}">Прогноз прибутку: ${formatMoney(forecast.profitUah)} · маржа ${forecast.marginPct.toLocaleString('uk-UA')} %</p>
+          <p class="${profitClass}">Прогноз прибутку: ${formatMoney(forecast.profitUah)} · маржа ${formatPercent(forecast.marginPct)}</p>
           ${forecast.warnings.map((warning) => `<p class="crop-forecast-warning">${escapeHtml(warning)}</p>`).join('')}
           ${renderButton({
     className: 'primary-button',

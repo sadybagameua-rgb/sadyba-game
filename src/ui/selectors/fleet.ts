@@ -3,11 +3,12 @@ import { busyMachineUnitIds, checkBuyMachine, checkServiceMachineFor, impliedWor
 import type { MachineKind } from '../../core/fleet';
 import type { MachineId, SpecialtyId, WorldState } from '../../core/types';
 import { getMachine, getSpecialty, machineryCatalog } from '../../data/catalog';
-import { messageForCode } from '../messageForCode';
 import { workerIdentity, type PortraitSpec } from './workerIdentity';
 import { workerBlockCode } from '../../core/staffing';
+import { explainRefusal, type ActionAvailability } from './action';
+import { formatNumber } from '../format';
 
-export interface ActionView { costUah: number; enabled: boolean; reason: string | null }
+type PricedAction = ActionAvailability & { costUah: number };
 export interface FleetUnitView {
   unitId: string; modelId: MachineId; name: string; kind: MachineKind; kindLabel: string;
   status: 'working' | 'delivery' | 'broken' | 'idle'; statusText: string;
@@ -16,7 +17,7 @@ export interface FleetUnitView {
   simulatedUse: string | null;
   facts: { label: string; value: string }[];
   hitch: { compatible: string[]; note: string };
-  actions: { to250: ActionView; repair: ActionView };
+  actions: { to250: PricedAction; repair: PricedAction };
 }
 
 function kindLabel(kind: MachineKind): string {
@@ -29,9 +30,9 @@ function factsFor(modelId: MachineId) {
   if (def.powerHp !== undefined) facts.push({ label: 'Потужність', value: `${def.powerHp} к.с.` });
   if (def.workRateHaPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateHaPerHour} га/год` });
   if (def.workingWidthM !== undefined) {
-    facts.push({ label: 'Ширина захвату', value: `${def.workingWidthM.toLocaleString('uk-UA')} м` });
+    facts.push({ label: 'Ширина захвату', value: `${formatNumber(def.workingWidthM)} м` });
     const speed = impliedWorkSpeedKph(def);
-    if (speed !== null) facts.push({ label: 'Робоча швидкість (виведена)', value: `${speed.toLocaleString('uk-UA')} км/год` });
+    if (speed !== null) facts.push({ label: 'Робоча швидкість', value: `${formatNumber(speed)} км/год` });
   }
   if (def.workRateTonsPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateTonsPerHour} т/год` });
   if (def.workRateCubicMetersPerHour !== undefined) facts.push({ label: 'Продуктивність', value: `${def.workRateCubicMetersPerHour} м³/год` });
@@ -42,8 +43,8 @@ function factsFor(modelId: MachineId) {
   return facts;
 }
 
-function actionView(code: string | null, costUah: number): ActionView {
-  return { costUah, enabled: code === null, reason: code ? messageForCode(code) : null };
+function actionView(code: string | null, costUah: number): PricedAction {
+  return { costUah, ...(code ? explainRefusal(code) : { enabled: true, reason: null, nextStep: null }) };
 }
 
 export function selectFleet(state: WorldState): { units: FleetUnitView[]; summary: { total: number; working: number; idle: number; broken: number }; tank: { liters: number; capacityLiters: number } } {
@@ -106,7 +107,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
   return { units, summary, tank: { liters: state.fuelStockLiters, capacityLiters: assumptions.fuelStoreCapacityLiters } };
 }
 
-export interface MachineOfferView { machineId: MachineId; name: string; kind: MachineKind; priceUah: number; facts: FleetUnitView['facts']; operatorNeeded: string; operatorHired: boolean; simulatedUse: string | null; ownedCount: number; buy: ActionView; balanceAfter: number }
+export interface MachineOfferView { machineId: MachineId; name: string; kind: MachineKind; priceUah: number; facts: FleetUnitView['facts']; operatorNeeded: string; operatorHired: boolean; simulatedUse: string | null; ownedCount: number; buy: PricedAction; balanceAfter: number }
 export function selectMachineOffers(state: WorldState): { kind: MachineKind; label: string; offers: MachineOfferView[] }[] {
   const order: { kind: MachineKind; label: string }[] = [
     { kind: 'tractor', label: 'Трактори' }, { kind: 'harvester', label: 'Комбайни' },

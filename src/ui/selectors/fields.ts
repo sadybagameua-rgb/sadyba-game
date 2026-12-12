@@ -4,6 +4,7 @@ import { legacySeedPrice } from '../../core/legacyPrices';
 import { fieldRentUah, fieldRentUahFor } from '../../core/lease';
 import type { ActiveTask, ActiveTaskV40, Field, FieldTaskV40, FieldV40, WorldState, WorldStateV40 } from '../../core/types';
 import { getCrop, type CropDefinition } from '../../data/catalog';
+import { formatNumber, formatPercent } from '../format';
 
 export interface FieldCrop {
   id: CropDefinition['id'];
@@ -58,7 +59,7 @@ function selectField(field: Field | FieldV40, activeTask: ActiveTask | FieldTask
     soilAnalyzed: field.soilAnalyzed,
     humusPct: field.soilAnalyzed ? field.humusPct : null,
     moisturePct: field.soilAnalyzed ? field.moisturePct : null,
-    moistureText: field.soilAnalyzed ? `${field.waterMm.toLocaleString('uk-UA')} мм із ${assumptions.soilWaterCapacityMm} (${field.moisturePct.toLocaleString('uk-UA')} %)` : null,
+    moistureText: field.soilAnalyzed ? `${formatNumber(field.waterMm)} мм із ${formatNumber(assumptions.soilWaterCapacityMm)} (${formatPercent(field.moisturePct)})` : null,
     npk: field.soilAnalyzed ? field.npk : null,
     stage: field.stage,
     progressPct: field.progressPct,

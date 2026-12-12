@@ -53,7 +53,7 @@ export function migrateToV40(old: WorldState): WorldStateV40 {
         if (saved.mode === 'rented') {
           const rent = old.ledger.find((entry) =>
             entry.minute === saved.since && entry.kind === 'EXPENSE'
-            && entry.description === `Оренда ділянки ${parcel.id} на рік`);
+            && (entry.targetFieldId === parcel.id || entry.description === `Оренда ділянки ${parcel.id} на рік`));
           if (rent) field.cycle.costs.RENT = rent.amount;
         }
         fields.push(field);

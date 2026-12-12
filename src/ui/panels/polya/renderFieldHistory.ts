@@ -1,5 +1,5 @@
 import type { WorldState, WorldStateV40 } from '../../../core/types';
-import { formatGameDateTime, formatMoney } from '../../format';
+import { formatGameDateTime, formatMoney, formatTons } from '../../format';
 import { escapeHtml } from '../../html';
 import { renderCard } from '../../components';
 import { renderButton } from '../../components';
@@ -26,6 +26,6 @@ export function renderFieldHistory(state: WorldState, fieldId: string, stateV40?
   ${cycles.length ? `<section class="polya-cycle-history"><h2>Підсумки циклів</h2>${cycles.map((cycle) => renderButton({
     className: 'polya-machines-button',
     attributes: ` data-cycle-summary-field="${escapeHtml(cycle.fieldId)}" data-cycle-summary-no="${cycle.cycleNo}"`,
-    content: `Цикл ${cycle.cycleNo} · ${cycle.cropId === 'C-08' ? 'Соя' : 'Ярий ячмінь'} · ${cycle.harvestedTons.toLocaleString('uk-UA')} т`,
+    content: `Цикл ${cycle.cycleNo} · ${cycle.cropId === 'C-08' ? 'Соя' : 'Ярий ячмінь'} · ${formatTons(cycle.harvestedTons)}`,
   })).join('')}</section>` : ''}`;
 }
