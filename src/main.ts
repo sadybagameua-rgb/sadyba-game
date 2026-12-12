@@ -1,16 +1,14 @@
 import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { readStoredSave, writeSaveAtomically, deserializeSaveV41, serializeSaveV41 } from './core/save';
-import { mergeV39IntoV40 } from './core/saveV40Migration';
-import { mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ToV40 } from './core/saveV41Migration';
+import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ToV40 } from './core/saveV41Migration';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
-import {
-  executeV40FieldOperation, executeV40ParcelCommand, executeV40Sale, executeV40SetupCommand,
-} from './core/engineV40';
+import { executeV40SetupCommand } from './core/engineV40';
+import { dispatchV40 } from './core/dispatchV40';
 import { executeV41Command } from './core/engineV41';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
@@ -464,27 +462,19 @@ function executeAppCommand(command: Command | CommandV41) {
     || command.commandType === 'RETURN_REPORT_SEEN') {
     return executeV41Command(stateV41, command);
   }
-  if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL') {
-    return executeV40ParcelCommand(
-      stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40),
-    );
-  }
-  if (command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
+  if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL'
+    || command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL'
+    || command.commandType === 'SELL_BATCH'
+    || command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
+    || command.commandType === 'SPRAY_FIELD'
+    || command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
     || command.commandType === 'SELECT_CROP'
     || command.commandType === 'ADVISER_SET'
     || command.commandType === 'ADVISER_TIP_SEEN') {
-    return executeV40SetupCommand(stateV40, command);
-  }
-  if (command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL') {
-    return executeV40SetupCommand(stateV40, command);
-  }
-  if (command.commandType === 'SELL_BATCH') return executeV40Sale(stateV40, command);
-  if (command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
-    || command.commandType === 'SPRAY_FIELD') {
-    return executeV40FieldOperation(stateV40, command);
+    return dispatchV40(stateV40, command, fieldCatalogModule?.selectFieldCatalog(stateV40));
   }
   if (command.commandType === 'SOW_CROP') {
-    return executeV40FieldOperation(stateV40, {
+    return dispatchV40(stateV40, {
       commandKey: command.commandKey,
       commandType: 'SOW_CROP',
       payload: {
@@ -496,7 +486,7 @@ function executeAppCommand(command: Command | CommandV41) {
     });
   }
   if (command.commandType === 'HARVEST_FIELD') {
-    return executeV40FieldOperation(stateV40, {
+    return dispatchV40(stateV40, {
       commandKey: command.commandKey,
       commandType: 'HARVEST_FIELD',
       payload: {
@@ -540,7 +530,8 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
         state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
         if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
       }
-      updateV40(mergeV39IntoV40(stateV40, state));
+      stateV41 = mergeV39IntoV41(stateV41, state);
+      stateV40 = projectV41ToV40(stateV41);
       state = projectV41ToV39(stateV41);
     }
     const commandNotice = result.events.at(-1);

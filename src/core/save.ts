@@ -669,7 +669,10 @@ export function validateStateV41(value: unknown): value is WorldStateV41 {
   if (!parsed.success) return false;
   const state: WorldStateV41 = parsed.data;
   if (new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
+    || state.riskEvents.filter((event) => event.resolvedOptionId !== null).length > 60
     || new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
+    || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)
+    || state.weeklySummary.lastWeekIndex > Math.floor(state.gameMinute / (7 * 1440))
     || state.riskEvents.some((event) => event.createdAtMinute > state.gameMinute
       || (event.resolvedAtMinute !== null && event.resolvedAtMinute > state.gameMinute))
     || (state.pendingReturnReport !== null && state.pendingReturnReport.toMinute > state.gameMinute)) return false;
