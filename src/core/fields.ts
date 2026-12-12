@@ -15,6 +15,12 @@ export function homeField(state: Pick<WorldStateV40, 'fields'>): FieldV40 {
   return field;
 }
 
+export function fieldLabel(state: Pick<WorldStateV40, 'fields'>, field: FieldV40): string {
+  const index = state.fields.findIndex((candidate) => candidate.fieldId === field.fieldId);
+  if (index < 0) throw new Error('FIELD_NOT_FOUND');
+  return index === 0 ? 'Поле старту' : `Поле ${index + 1}`;
+}
+
 export function taskForField(
   state: Pick<WorldStateV40, 'activeTasks'>,
   fieldId: string,

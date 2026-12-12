@@ -1,11 +1,11 @@
 import { getAgronomy, getCrop, getInput } from '../data/catalog';
 import { assumptions } from './config';
-import { dateForGameMinute } from './calendar';
+import { dateForGameMinute, shortDateForGameMinute } from './calendar';
 import {
   applyCropDay, expectedYieldT, fertilizerNeedKgAiPerHa, phaseIndex, soilSupply, yieldFactors,
 } from './agronomy';
 import { quoteOperation } from './operations';
-import { getField } from './fields';
+import { fieldLabel, getField } from './fields';
 import { executeCommand, settlePayrollArrears, unlockAfterFirstCycle } from './engine';
 import { fieldRentUah } from './lease';
 import { applyMarketTrade, marketPrice } from './market';
@@ -26,6 +26,11 @@ type FieldOperationCommand = Extract<CommandV40, {
   commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
 }>;
 type ParcelCommand = Extract<CommandV40, { commandType: 'RENT_PARCEL' | 'BUY_PARCEL' }>;
+
+const operationLabels: Record<OperationId, string> = {
+  TILL: 'Оранка', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
+  SPRAY: 'Обприскування', HARVEST: 'Збирання',
+};
 
 export interface CommandResultV40 {
   ok: boolean;
@@ -104,8 +109,8 @@ export function executeV40SetupCommand(
     field.leaseUntilMinute = (renewal ? field.leaseUntilMinute! : state.gameMinute)
       + assumptions.parcelRentTermGameMinutes;
     field.cycle.costs.RENT += cost;
-    const fieldNumber = state.fields.indexOf(field) + 1;
-    event = renewal ? `Оренду поля ${fieldNumber} продовжено на рік.` : `Поле ${fieldNumber} орендовано на рік.`;
+    const label = fieldLabel(state, field);
+    event = renewal ? `Оренду (${label}) продовжено на рік.` : `${label} орендовано на рік.`;
   } else if (command.commandType === 'ANALYZE_SOIL') {
     const field = getField(state, command.payload.fieldId);
     if (field.tenure === 'NONE') return rejectV40(current, 'FIELD_NOT_RENTED');
@@ -138,7 +143,7 @@ export function executeV40SetupCommand(
     field.cycle.costs.SOIL += assumptions.soilAnalysisCostUah;
     field.soilAnalysisSkipped = false;
     field.stage = 'SOIL_ANALYSIS';
-    event = `Аналіз ґрунту на ${field.fieldId} розпочато.`;
+    event = `Аналіз ґрунту: ${fieldLabel(state, field)} · розпочато.`;
   } else if (command.commandType === 'SKIP_SOIL_ANALYSIS') {
     const field = getField(state, command.payload.fieldId);
     if (field.tenure === 'NONE') return rejectV40(current, 'FIELD_NOT_RENTED');
@@ -148,7 +153,7 @@ export function executeV40SetupCommand(
       return rejectV40(current, 'FIELD_BUSY');
     }
     field.soilAnalysisSkipped = true;
-    event = `Аналіз ґрунту на ${field.fieldId} пропущено; для плану використано повну норму добрив.`;
+    event = `Аналіз ґрунту: ${fieldLabel(state, field)} · пропущено; для плану використано повну норму добрив.`;
   } else if (command.commandType === 'SELECT_CROP') {
     const field = getField(state, command.payload.fieldId);
     if (field.cropId !== null) return rejectV40(current, 'FIELD_NOT_AVAILABLE');
@@ -210,8 +215,8 @@ export function executeV40ParcelCommand(
   });
   state.processedCommandKeys.push(command.commandKey);
   const event = kind === 'rent'
-    ? `Ділянку ${field.fieldId} орендовано на рік за ${checked.costUah} UAH.`
-    : `Ділянку ${field.fieldId} придбано за ${checked.costUah} UAH.`;
+    ? `${fieldLabel(state, field)} орендовано на рік за ${checked.costUah.toLocaleString('uk-UA')} ₴.`
+    : `${fieldLabel(state, field)} придбано за ${checked.costUah.toLocaleString('uk-UA')} ₴.`;
   recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: [event] };
 }
@@ -250,7 +255,7 @@ export function executeV40FieldOperation(
     state.balance.UAH -= fee;
     state.ledger.push({
       key: command.commandKey, minute: state.gameMinute, kind: 'EXPENSE', currency: 'UAH',
-      amount: fee, description: `Підрядник: ${operation} · ${field.fieldId}`,
+      amount: fee, description: `Підрядник: ${operationLabels[operation]} · ${fieldLabel(state, field)}`,
     });
     field.cycle.costs.SERVICES += fee;
   } else {
@@ -258,7 +263,7 @@ export function executeV40FieldOperation(
     state.fuelStockLiters = Number((state.fuelStockLiters - quote.fuelLiters).toFixed(3));
     state.fuelMovements.push({
       movementId: command.commandKey, minute: state.gameMinute, direction: 'OUT',
-      liters: quote.fuelLiters, reason: `${operation} · ${field.fieldId}`,
+      liters: quote.fuelLiters, reason: `${operationLabels[operation]} · ${fieldLabel(state, field)}`,
     });
     field.cycle.costs.FUEL += fuelCost;
   }
@@ -292,7 +297,7 @@ export function executeV40FieldOperation(
   } else if (operation === 'HARVEST') {
     field.stage = 'HARVESTING';
   }
-  const event = `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operation} на ${field.fieldId} · до ${dateForGameMinute(state.gameMinute + task.durationMinutes)}.`;
+  const event = `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operationLabels[operation]} · ${fieldLabel(state, field)} · до ${shortDateForGameMinute(state.gameMinute + task.durationMinutes)}.`;
   recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: [event] };
 }
@@ -414,7 +419,7 @@ export function advanceNonHomeFields(
     if (warningMinute >= fromMinute && warningMinute <= toMinute
       && !state.processedCommandKeys.includes(warningKey)) {
       state.processedCommandKeys.push(warningKey);
-      recordWorldEvent(state, `Оренда ${previousField.fieldId} спливає ${dateForGameMinute(previousField.leaseUntilMinute)}.`, warningMinute);
+      recordWorldEvent(state, `Оренда (${fieldLabel(previousState ?? state, previousField)}) спливає ${shortDateForGameMinute(previousField.leaseUntilMinute)}.`, warningMinute);
     }
   }
   const home = state.fields[0];
@@ -430,7 +435,7 @@ export function advanceNonHomeFields(
     if (hasWork) {
       if (!state.processedCommandKeys.includes(expiryKey)) {
         state.processedCommandKeys.push(expiryKey);
-        recordWorldEvent(state, `Оренду поля ${home.fieldId} буде завершено після збирання.`, home.leaseUntilMinute);
+        recordWorldEvent(state, `Оренду (${fieldLabel(state, home)}) буде завершено після збирання.`, home.leaseUntilMinute);
       }
     } else {
       home.tenure = 'NONE';
@@ -450,7 +455,7 @@ export function advanceNonHomeFields(
     const warningKey = `LEASE-DEFER-${field.fieldId}-${field.leaseUntilMinute}`;
     if (state.processedCommandKeys.includes(warningKey)) continue;
     state.processedCommandKeys.push(warningKey);
-    recordWorldEvent(state, `Оренду ділянки ${field.fieldId} буде завершено після збирання.`, field.leaseUntilMinute);
+    recordWorldEvent(state, `Оренду (${fieldLabel(state, field)}) буде завершено після збирання.`, field.leaseUntilMinute);
   }
   for (const field of state.fields) {
     const isHome = field.fieldId === state.fields[0]?.fieldId;
@@ -526,7 +531,7 @@ export function advanceNonHomeFields(
               const weedKey = `WEED-WINDOW-${field.fieldId}-${field.cycle.no}`;
               if (!state.processedCommandKeys.includes(weedKey)) {
                 state.processedCommandKeys.push(weedKey);
-                recordWorldEvent(state, `Відкрито вікно обприскування на ${field.fieldId}.`, minute);
+                recordWorldEvent(state, `Відкрито вікно обприскування: ${fieldLabel(state, field)}.`, minute);
               }
             }
           }
@@ -571,7 +576,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     event = `Аналіз ґрунту: N ${field.npk.n} · P ${field.npk.p} · K ${field.npk.k} кг/га. План добрив оновлено.`;
   } else if (task.kind === 'TILL') {
     field.tilled = true;
-    event = `Поле ${field.fieldId} культивовано.`;
+    event = `${fieldLabel(state, field)} культивовано.`;
   } else if (task.kind === 'FERTILIZE') {
     if (!cropId) throw new Error('FERTILIZER_CROP_MISSING');
     const need = fertilizerNeedKgAiPerHa(field, cropId);
@@ -590,11 +595,11 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
       sownAtMinute: atMinute, sumEtcMm: 0, sumEtaMm: 0, frostLossPct: 0, lateLossPct: 0,
       weedsControlled: false, weedWindowMissed: false, lastPhaseIndex: 0,
     };
-    event = `${getCrop(cropId).name} посіяно на ${field.fieldId}.`;
+    event = `${getCrop(cropId).name} посіяно · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'SPRAY') {
     if (!field.growth) throw new Error('FIELD_GROWTH_MISSING');
     field.growth.weedsControlled = true;
-    event = `Посіви на ${field.fieldId} оброблено від бур'янів.`;
+    event = `Посіви оброблено від бур'янів · ${fieldLabel(state, field)}.`;
   } else if (task.kind === 'HARVEST') {
     if (!cropId || !field.growth) throw new Error('HARVEST_CROP_MISSING');
     const quantity = expectedYieldT(field);
@@ -627,7 +632,7 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
       no: field.cycle.no + 1, openedAtMinute: atMinute,
       costs: { RENT: 0, SOIL: 0, SEED: 0, FERTILIZER: 0, HERBICIDE: 0, SERVICES: 0, FUEL: 0 },
     };
-    event = `Зібрано ${quantity} т ${crop.name.toLowerCase()} на ${field.fieldId}.`;
+    event = `Зібрано ${quantity} т ${crop.name.toLowerCase()} · ${fieldLabel(state, field)}.`;
   } else {
     throw new Error(`UNSUPPORTED_FIELD_TASK:${task.kind}`);
   }

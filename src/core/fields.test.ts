@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assumptions } from './config';
-import { createParcelField, createStartField, getField, homeField, taskForField, zeroCosts } from './fields';
+import { createParcelField, createStartField, fieldLabel, getField, homeField, taskForField, zeroCosts } from './fields';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { createInitialState } from './initialState';
 import { createInitialStateV40 } from './initialStateV40';
@@ -52,6 +52,9 @@ describe('створення полів', () => {
     };
 
     expect(homeField(state)).toBe(home);
+    expect(fieldLabel(state, home)).toBe('Поле старту');
+    expect(fieldLabel(state, parcel)).toBe('Поле 2');
+    expect(() => fieldLabel(state, { ...parcel, fieldId: 'missing' })).toThrow('FIELD_NOT_FOUND');
     expect(getField(state, parcel.fieldId)).toBe(parcel);
     expect(taskForField(state, parcel.fieldId)?.taskId).toBe('task-1');
     expect(taskForField(state, home.fieldId)).toBeNull();

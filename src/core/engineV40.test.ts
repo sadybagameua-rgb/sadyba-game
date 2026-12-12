@@ -211,7 +211,7 @@ describe('команди господарства v40', () => {
     });
     expect(rent.ok).toBe(true);
     expect(rent.state.balance.UAH).toBe(initial.balance.UAH - startFieldRentUah(initial));
-    expect(rent.state.eventLog.at(-1)).toContain('Поле 1 орендовано на рік.');
+    expect(rent.state.eventLog.at(-1)).toContain('Поле старту орендовано на рік.');
 
     const analysis = executeV40SetupCommand(rent.state, {
       commandKey: 'soil-start', commandType: 'ANALYZE_SOIL',
@@ -333,11 +333,14 @@ describe('команди господарства v40', () => {
     expect(quote.ok).toBe(true);
     expect(started.ok).toBe(true);
     expect(started.state.fields[0]?.cycle.costs.SERVICES).toBe(quote.feeUah);
+    expect(started.events[0]).toMatch(/^Підрядник: Оранка · Поле старту · до \d+ \S+\.$/);
+    expect(started.state.ledger.at(-1)?.description).toBe('Підрядник: Оранка · Поле старту');
 
     const finishMinute = quote.durationMinutes;
     const completed = advanceNonHomeFields(started.state, 0, finishMinute);
     expect(completed.fields[0]?.tilled).toBe(true);
     expect(completed.activeTasks).toHaveLength(0);
+    expect(completed.eventLog.at(-1)).toContain('Поле старту культивовано.');
   });
 
   it('відкладає завершення оренди поля з посівом і завершує оренду порожнього поля', () => {
