@@ -1,3 +1,5 @@
+import { parseMapRoute } from './mapRoute';
+
 export const APP_SECTIONS = [
   { id: 'polya', label: 'Поля' },
   { id: 'tvaryny', label: 'Тварини' },
@@ -61,6 +63,10 @@ export function normalizeInitialRoute(): void {
     return;
   }
   const path = window.location.hash.split('?')[0]!;
+  if (path.startsWith('#/mapa/oblast') && parseMapRoute(path).level === 'COUNTRY') {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
+    return;
+  }
   if (!APP_SECTIONS.some((section) => `#/${section.id}` === path
     || path.startsWith(`#/${section.id}/`))) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);

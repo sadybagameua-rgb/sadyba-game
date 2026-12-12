@@ -16,7 +16,7 @@ import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
 import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRisks';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
-import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
+import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute } from './ui/router';
 import { formatEventMessage, selectNewsTicker } from './ui/selectors/newsTicker';
 import { renderJournalSheet } from './ui/panels/journal/JournalSheet';
 import { shouldShowStartScreen } from './ui/selectors/startOblasts';
@@ -111,6 +111,10 @@ let hudDetailsOpen = false;
 let moreOpen = false;
 let closeOpenMapPanel: (() => void) | null = null;
 let changingPanel = false;
+let farmReturnHash = '#/mapa';
+function closeFarm(): void {
+  if (window.location.hash !== farmReturnHash) window.location.hash = farmReturnHash;
+}
 let actionSuccessUntil = 0;
 const actionFeedback = bindActionFeedback(getRoot());
 const panelController = createPanelController((next) => {
@@ -122,7 +126,7 @@ const panelController = createPanelController((next) => {
     settingsOpen = next === 'settings';
     moreOpen = next === 'more';
     if (next !== 'farm' && window.location.hash.startsWith('#/mapa/hospodarstvo')) {
-      navigateToSection('mapa');
+      closeFarm();
     }
   } finally {
     changingPanel = false;
@@ -344,7 +348,7 @@ function updateMap(): void {
         getStateV40: () => stateV40,
         farmOpen: window.location.hash.startsWith('#/mapa/hospodarstvo'),
         onMapSelect: () => {
-          if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateToSection('mapa');
+          if (window.location.hash.startsWith('#/mapa/hospodarstvo')) closeFarm();
         },
         onPanelChange: (panel) => {
           if (changingPanel) return;
@@ -1227,7 +1231,7 @@ function render(): void {
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-sheet-close="hospodarstvo"]')?.addEventListener('click', () => {
-    navigateToSection('mapa');
+    closeFarm();
   });
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
@@ -1387,7 +1391,7 @@ document.addEventListener('keydown', (event) => {
       return;
     }
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      navigateToSection('mapa');
+      closeFarm();
       return;
     }
     if (panelController.current === 'region' || panelController.current === 'field') {
@@ -1457,13 +1461,15 @@ window.addEventListener('orientationchange', scheduleLayoutUpdate);
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 if (isStandalone) void lockLandscape();
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', (event) => {
   hudDetailsOpen = false;
-  const legacyRoute = resolveLegacyRoute(window.location.hash);
-  if (legacyRoute) {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
-  }
+  normalizeInitialRoute();
   if (window.location.hash.startsWith('#/mapa/hospodarstvo')) {
+    const previousHash = new URL(event.oldURL).hash;
+    if ((previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/'))
+      && !previousHash.startsWith('#/mapa/hospodarstvo')) {
+      farmReturnHash = previousHash;
+    }
     farmSheetState = 'half';
     panelController.open('farm');
   } else if (panelController.current === 'farm' || panelController.current === 'more'
