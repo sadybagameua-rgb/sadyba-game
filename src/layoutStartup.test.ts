@@ -246,7 +246,7 @@ describe('ігрова розкладка при старті', () => {
       expect(visibleRatio).toBeGreaterThanOrEqual(0.8);
       expect(await page.locator('.mapa-control').evaluateAll((buttons) =>
         buttons.every((button) => button.textContent?.trim() !== '←'))).toBe(true);
-      await page.locator('[data-region="UA-32"]').click();
+      await page.locator('[data-map-oblast-chip="UA-32"]').click();
       await page.locator('[data-sheet="mapa"]').waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await expect.poll(() => page.locator('[data-sheet="mapa"]').count()).toBe(0);

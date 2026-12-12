@@ -20,4 +20,10 @@ describe('пін господарства', () => {
     state.machines.push({ unitId: 'tractor', modelId: 'M-02', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0 });
     expect(selectYardPin(state)).toMatchObject({ attention: 2, hints: ['Є непроданий урожай', 'Мало пального'] });
   });
+
+  it('показує доступний розвиток після оренди поля', () => {
+    const state = createInitialStateV40();
+    state.fields[0]!.tenure = 'LEASED';
+    expect(selectYardPin(state).hints).toContain('Доступний розвиток господарства');
+  });
 });

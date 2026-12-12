@@ -89,7 +89,6 @@ export function renderAppShell(
   const fullScreenButton = `<button type="button" class="hud-fullscreen" data-action="toggle-fullscreen" aria-label="${isFullscreen ? 'Вийти з повного екрана' : 'На весь екран'}">${icon(isFullscreen ? 'compress' : 'expand', 20)}</button>`;
   const hud = `
     <header class="app-hud" data-ui-chrome aria-label="Ігровий HUD">
-      ${isDesktop ? `<a class="app-brand" href="#/mapa" aria-label="САДИБА">${icon('house', 22)}<span>САДИБА</span></a>` : ''}
       <button type="button" class="hud-summary" data-action="toggle-hud" aria-expanded="${hudExpanded}" aria-controls="hud-details">
         <div class="hud-chip-row">
           ${renderHudChip({ icon: 'clock', value: resources.compact.date, label: 'Дата і час', ariaLabel: `Дата і час: ${dateTime}`, priority: 1, valueDataAttribute: 'data-hud-datetime' })}

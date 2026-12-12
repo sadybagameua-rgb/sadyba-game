@@ -184,7 +184,7 @@ describe('перша повна петля v40', () => {
       expect(report!.balance.UAH).toBeCloseTo(INITIAL_BALANCE_UAH - expenses + income, 2);
 
       await page.locator('[data-sheet-close="cycle-summary"]').click();
-      expect(await page.locator('.sadyba-next-step').textContent()).toContain('Друге поле');
+      expect(await page.locator('.sadyba-next-step').textContent()).toContain('Розширення: друге поле');
       await assertResponsive(page);
     } finally {
       await page.close();

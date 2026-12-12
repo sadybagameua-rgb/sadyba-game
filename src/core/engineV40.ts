@@ -104,7 +104,8 @@ export function executeV40SetupCommand(
     field.leaseUntilMinute = (renewal ? field.leaseUntilMinute! : state.gameMinute)
       + assumptions.parcelRentTermGameMinutes;
     field.cycle.costs.RENT += cost;
-    event = renewal ? `Оренду поля ${field.fieldId} продовжено на рік.` : `Поле ${field.fieldId} орендовано на рік.`;
+    const fieldNumber = state.fields.indexOf(field) + 1;
+    event = renewal ? `Оренду поля ${fieldNumber} продовжено на рік.` : `Поле ${fieldNumber} орендовано на рік.`;
   } else if (command.commandType === 'ANALYZE_SOIL') {
     const field = getField(state, command.payload.fieldId);
     if (field.tenure === 'NONE') return rejectV40(current, 'FIELD_NOT_RENTED');

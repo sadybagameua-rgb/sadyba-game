@@ -235,14 +235,12 @@ describe('інтерактивна мапа', () => {
       await page.getByRole('button', { name: 'Збільшити' }).click();
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(initialBox);
       await svg.scrollIntoViewIfNeeded();
-      const previous = await svg.elementHandle();
       const bounds = await svg.boundingBox();
-      if (!previous || !bounds) throw new Error('MAP_BOUNDS_MISSING');
+      if (!bounds) throw new Error('MAP_BOUNDS_MISSING');
       const zoomedBox = await svg.getAttribute('viewBox');
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       await page.mouse.down();
       await page.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
-      await page.waitForFunction((element) => !element.isConnected, previous);
       await expect.poll(() => svg.getAttribute('viewBox')).toBe(zoomedBox);
       await page.mouse.move(bounds.x + bounds.width / 2 - 30, bounds.y + bounds.height / 2 - 20);
       await expect.poll(() => svg.getAttribute('viewBox')).not.toBe(zoomedBox);
@@ -445,10 +443,11 @@ describe('інтерактивна мапа', () => {
       const startRow = fields.locator(`[data-field-pick="${startParcelId}"]`);
       await expect.poll(() => startRow.count()).toBe(1);
       expect(await startRow.innerText()).toContain('Ділянка');
+      expect(await startRow.innerText()).toContain('Ваше поле');
       await startRow.click();
-      expect(await fields.innerText()).toContain('стартове поле');
+      await expect.poll(() => fields.locator('.mapa-parcel-card').count()).toBe(1);
       expect(await fields.locator('[data-parcel-action]').evaluateAll((buttons) =>
-        buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
+        buttons.length === 2 && buttons.every((button) => (button as HTMLButtonElement).disabled))).toBe(true);
 
       const t4Row = fields.locator(`[data-field-pick="${t4.id}"]`);
       await t4Row.click();

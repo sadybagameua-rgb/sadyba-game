@@ -35,7 +35,8 @@ export function selectYardPin(state: WorldStateV40): {
     if (animals.feedKg < 3 * daily.feed) hints.push('Мало корму');
     if (animals.waterCubicMeters < 3 * daily.water) hints.push('Мало води');
   }
-  if (selectDevelopment(legacy).nextStage?.upgrade.enabled) hints.push('Доступний розвиток господарства');
+  if (state.fields.some((field) => field.tenure !== 'NONE')
+    && selectDevelopment(legacy).nextStage?.upgrade.enabled) hints.push('Доступний розвиток господарства');
   return {
     oblastId, anchor: [...start.anchor], label: 'Господарство',
     attention: hints.length + Math.max(0, workers - 1), hints,

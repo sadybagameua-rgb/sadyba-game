@@ -211,6 +211,7 @@ describe('команди господарства v40', () => {
     });
     expect(rent.ok).toBe(true);
     expect(rent.state.balance.UAH).toBe(initial.balance.UAH - startFieldRentUah(initial));
+    expect(rent.state.eventLog.at(-1)).toContain('Поле 1 орендовано на рік.');
 
     const analysis = executeV40SetupCommand(rent.state, {
       commandKey: 'soil-start', commandType: 'ANALYZE_SOIL',

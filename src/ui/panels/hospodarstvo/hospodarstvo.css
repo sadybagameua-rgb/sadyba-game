@@ -18,6 +18,7 @@
 .sadyba-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
 .sadyba-task { display: grid; gap: var(--space-s); padding: var(--space-s); border-radius: var(--radius); background: var(--color-accent-subtle-bg); }
 .sadyba-latest-events p { margin: 0; padding-block: var(--space-xxs); }
+.sadyba-latest-events button { min-width: 44px; min-height: 44px; }
 .sadyba-actions { display: grid; gap: var(--space-s); }
 .sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
 @media (max-width: 1023px), (max-height: 500px) {

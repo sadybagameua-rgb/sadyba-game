@@ -22,7 +22,7 @@ describe('lazy chunks', () => {
         expect(source, name).not.toMatch(/\bfrom\s+['"]three['"]/);
       }
       expect(source, name).not.toMatch(/#scene-layer|scene-canvas|SceneLayer|FarmScene/);
-      if (name !== 'ui/router.ts' && name !== 'ui/router.test.ts') {
+      if (name !== 'ui/router.ts' && name !== 'ui/router.test.ts' && name !== 'mapFarmE2e.test.ts') {
         expect(source, name).not.toContain('#/dvir');
       }
     }
