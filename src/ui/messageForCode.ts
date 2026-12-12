@@ -18,7 +18,6 @@ export const refusalMessages = {
     FIELD_NOT_FOUND: 'Поле не знайдено.',
     WAITING_FOR_CROP_GROWTH: 'Посіви ростуть; чекаємо наступної фази.',
     INVALID_TIME_STEP: 'Оберіть коректний крок часу.',
-    INVALID_TIME_SCALE: 'Оберіть коректну швидкість гри.',
     NO_CROP: 'На полі немає культури для збирання.',
     INSUFFICIENT_FUEL_STOCK: 'Недостатньо дизельного пального на складі.',
     ACTIVE_TASK_EXISTS: 'Спочатку завершіть поточну роботу.',
