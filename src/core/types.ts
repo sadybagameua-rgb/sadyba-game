@@ -241,6 +241,7 @@ export interface MachineFault {
   repairDays: number;
   repairCostUah: number;
   taskId: string | null;
+  repairStartedAtMinute?: number;
 }
 export interface PriceAlert {
   marketId: string;

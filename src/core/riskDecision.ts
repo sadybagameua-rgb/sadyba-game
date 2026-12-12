@@ -4,6 +4,7 @@ import { fieldLabel } from './fields';
 import { dispatchV40 } from './dispatchV40';
 import { mergeV40IntoV41, projectV41ToV40 } from './saveV41Migration';
 import type { WorldStateV41 } from './types';
+import { continueMachineWorkWithContractor, executeMachineServiceV41 } from './machineRisks';
 
 export function applyRiskDecision(current: WorldStateV41, eventId: string, optionId: string) {
   const reject = (code: string) => ({ ok: false, code, state: current, events: [] as string[] });
@@ -17,11 +18,22 @@ export function applyRiskDecision(current: WorldStateV41, eventId: string, optio
   if (option.commands?.some((command) => command.commandType === 'ADVANCE_TIME')) return reject('RISK_OPTION_UNAVAILABLE');
   const field = current.fields.find((item) => item.fieldId === risk.targetId);
   if ((risk.kind === 'HAIL' || risk.kind === 'PEST') && !field) return reject('FIELD_NOT_FOUND');
-  if (!option.commands?.length && option.id !== risk.defaultOptionId) return reject('RISK_OPTION_UNAVAILABLE');
-  if (!option.commands?.length && option.costUah > 0) return reject('RISK_OPTION_UNAVAILABLE');
+  const machineDecision = risk.kind === 'MACHINE_FAULT' && ['repair', 'contractor', 'wait'].includes(optionId);
+  if (!option.commands?.length && option.id !== risk.defaultOptionId && !machineDecision) return reject('RISK_OPTION_UNAVAILABLE');
+  if (!option.commands?.length && option.costUah > 0 && !machineDecision) return reject('RISK_OPTION_UNAVAILABLE');
 
   let state = structuredClone(current);
   const events: string[] = [];
+  if (machineDecision && optionId !== 'wait') {
+    if (!risk.targetId) return reject('MACHINE_NOT_FOUND');
+    const result = optionId === 'repair' ? executeMachineServiceV41(state, {
+      commandKey: `risk-repair:${eventId}`, commandType: 'SERVICE_MACHINE',
+      payload: { unitId: risk.targetId, serviceType: 'REPAIR' }, issuedAtGameMinute: state.gameMinute,
+    }) : continueMachineWorkWithContractor(state, risk.targetId);
+    if (!result.ok) return reject(result.code);
+    state = result.state;
+    events.push(...result.events);
+  }
   for (const command of option.commands ?? []) {
     const result = dispatchV40(projectV41ToV40(state), command);
     if (!result.ok) return reject(result.code);

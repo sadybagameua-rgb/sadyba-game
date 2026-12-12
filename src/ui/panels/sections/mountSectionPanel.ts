@@ -86,7 +86,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
   host.setAttribute('aria-busy', 'false');
   const state = context.getState();
   const renderers: Record<string, () => string> = {
-    tekhnika: () => renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi),
+    tekhnika: () => renderTekhnikaPanel(selectFleet(state), selectMachineOffers(state), state, tekhnikaUi, window.location.hash, context.getStateV41?.()),
     pratsivnyky: () => renderPratsivnykyPanel(selectStaff(state), selectHireOffers(state, pratsivnykyUi.grades), state, pratsivnykyUi),
     bazar: () => renderBazarPanel(selectMarket(state), selectPriceChart(state, bazarUi.selectedId, bazarUi.range), bazarUi),
   };
@@ -134,6 +134,13 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     });
     host.addEventListener('click', (event) => {
       const target = event.target as HTMLElement;
+      const riskChoice = target.closest<HTMLButtonElement>('[data-machine-risk-event]');
+      if (riskChoice && !riskChoice.disabled && riskChoice.dataset.machineRiskEvent) {
+        context.issue({ commandKey: `machine-choice-${riskChoice.dataset.machineRiskEvent}-${state.gameMinute}`,
+          commandType: 'RESOLVE_RISK', payload: { eventId: riskChoice.dataset.machineRiskEvent, optionId: 'contractor' },
+          issuedAtGameMinute: context.getState().gameMinute });
+        return;
+      }
       const marketItem = target.closest<HTMLElement>('[data-market-item]');
       if (marketItem) {
         const id = MARKET_IDS.find((item) => item === marketItem.dataset.marketItem);

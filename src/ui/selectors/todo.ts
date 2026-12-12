@@ -1,4 +1,4 @@
-import type { CommandV40, WorldStateV41 } from '../../core/types';
+import type { Command, CommandV40, WorldStateV41 } from '../../core/types';
 import { getCrop } from '../../data/catalog';
 import type { ActionAvailability } from './action';
 import { selectFieldTodo, selectGoalTodo, selectMachineTodo, selectMarketTodo, selectMoneyTodo, selectRiskTodo, selectWeeklyTodo, selectWorkerTodo } from './todoSources';
@@ -10,7 +10,7 @@ export interface TodoItem {
   detail: string;
   urgency: 'NOW' | 'SOON' | 'LATER';
   dueText: string | null;
-  primary: { label: string; attr: string; commands?: CommandV40[]; route?: string } & ActionAvailability;
+  primary: { label: string; attr: string; commands?: (CommandV40 | Extract<Command, { commandType: 'SERVICE_MACHINE' }>)[]; route?: string } & ActionAvailability;
   mapTarget: { fieldId?: string; yard?: true } | null;
 }
 
@@ -33,7 +33,7 @@ function priority(item: TodoItem, state: WorldStateV41): number {
     }
     return 3;
   }
-  if (item.kind === 'MACHINE') return item.id.startsWith('fault:') ? 2 : 5;
+  if (item.kind === 'MACHINE') return item.id.startsWith('fault:') && item.mapTarget?.fieldId ? 2 : 5;
   if (item.kind === 'WORKER') return item.id.startsWith('ill:') || item.id.startsWith('notice:') ? 2 : 5;
   if (item.kind === 'MARKET' || item.kind === 'MONEY') return 4;
   if (item.kind === 'WEEKLY') return 6;

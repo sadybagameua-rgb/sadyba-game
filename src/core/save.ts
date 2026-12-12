@@ -600,6 +600,7 @@ const riskCommandSchema = z.discriminatedUnion('commandType', [
 const machineFaultSchema = z.strictObject({
   sinceMinute: z.number().nonnegative(), repairDays: z.number().int().positive(),
   repairCostUah: z.number().nonnegative(), taskId: z.string().min(1).nullable(),
+  repairStartedAtMinute: z.number().nonnegative().optional(),
 });
 const riskEventSchema = z.strictObject({
   eventId: z.string().min(1), kind: z.enum(['HAIL', 'PEST', 'MACHINE_FAULT', 'WORKER_ILL', 'MARKET_NEWS']),
@@ -669,7 +670,10 @@ export function validateStateV41(value: unknown): value is WorldStateV41 {
   const parsed = stateV41Schema.safeParse(value);
   if (!parsed.success) return false;
   const state: WorldStateV41 = parsed.data;
-  if (new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
+  if (state.machines.some((machine) => machine.fault && (machine.fault.sinceMinute > state.gameMinute
+    || (machine.fault.repairStartedAtMinute !== undefined && (machine.fault.taskId === null
+      || machine.fault.repairStartedAtMinute < machine.fault.sinceMinute || machine.fault.repairStartedAtMinute > state.gameMinute))))
+    || new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
     || state.riskEvents.filter((event) => event.resolvedOptionId !== null).length > 60
     || new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
     || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)

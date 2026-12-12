@@ -71,13 +71,15 @@ export function checkServiceMachine(state: WorldState, unitId: string, serviceTy
 
 export function checkServiceMachineFor(machine: OwnedMachine | undefined, busy: boolean, balanceUah: number, serviceType: 'TO250' | 'REPAIR'): string | null {
   if (!machine) return 'MACHINE_NOT_FOUND';
-  if (busy) return 'MACHINE_BUSY';
+  const repairingFault = serviceType === 'REPAIR' && machine.fault !== undefined && machine.fault !== null;
+  if (machine.fault?.repairStartedAtMinute !== undefined) return 'MACHINE_BUSY';
+  if (busy && !repairingFault) return 'MACHINE_BUSY';
   if (serviceType === 'TO250') {
     if (machine.hoursSinceTo250 < 250) return 'TO250_NOT_DUE';
-  } else if (machine.conditionPct >= 100) {
+  } else if (machine.conditionPct >= 100 && !repairingFault) {
     return 'MACHINE_REPAIR_NOT_NEEDED';
   }
-  if (balanceUah < serviceCostUah(serviceType)) return 'INSUFFICIENT_FUNDS';
+  if (balanceUah < (serviceType === 'REPAIR' && machine.fault ? machine.fault.repairCostUah : serviceCostUah(serviceType))) return 'INSUFFICIENT_FUNDS';
   return null;
 }
 

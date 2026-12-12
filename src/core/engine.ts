@@ -4,6 +4,7 @@ import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
 import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
+import { creditMachineHours } from './machineWork';
 import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
@@ -140,9 +141,7 @@ function completeActiveTask(state: WorldState): void {
     state.deliveredTonsTotal = Number((state.deliveredTonsTotal + task.quantityTons).toFixed(3));
     const truck = state.machines.find((machine) => machine.unitId === task.truckUnitId);
     if (!truck) throw new Error('DELIVERY_TRUCK_MISSING');
-    truck.engineHours = Number((truck.engineHours + task.operationHours).toFixed(2));
-    truck.hoursSinceTo250 = Number((truck.hoursSinceTo250 + task.operationHours).toFixed(2));
-    truck.conditionPct = Math.max(10, Number((truck.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+    creditMachineHours(truck, task.operationHours);
     creditOperatorHours(state, 'S-04', task.operationHours);
     const payrollEvent = settlePayrollArrears(state, incomeKey);
     recordWorldEvent(state, `Доставлено ${task.quantityTons} т до ${getRegion(getRoute(task.routeId).destinationRegionId).name}; виручка ${revenue} UAH.`);
@@ -179,9 +178,7 @@ function completeActiveTask(state: WorldState): void {
       const machine = state.machines.find((item) => item.unitId === task.machineUnitId);
       if (machine) {
         creditOperatorHours(state, getMachine(machine.modelId).specialtyId as SpecialtyId, task.operationHours);
-        machine.engineHours = Number((machine.engineHours + task.operationHours).toFixed(2));
-        machine.hoursSinceTo250 = Number((machine.hoursSinceTo250 + task.operationHours).toFixed(2));
-        machine.conditionPct = Math.max(10, Number((machine.conditionPct - task.operationHours * assumptions.machineWearPercentPerEngineHour).toFixed(2)));
+        creditMachineHours(machine, task.operationHours);
       }
     }
     state.field.previousCropId = cropId;
@@ -527,9 +524,15 @@ export function executeCommand(
       machine.conditionPct = Math.min(100, machine.conditionPct + 10);
       events = [`Виконано ТО-250 для ${machine.unitId}.`];
     } else {
-      addLedger(state, command.commandKey, 'EXPENSE', serviceCostUah('REPAIR'), 'Ремонт техніки · ремкомплект SKU-54');
-      machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
-      events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
+      addLedger(state, command.commandKey, 'EXPENSE', machine.fault?.repairCostUah ?? serviceCostUah('REPAIR'), 'Ремонт техніки · ремкомплект SKU-54');
+      if (machine.fault) {
+        machine.fault.taskId = `REPAIR-${command.commandKey}`;
+        machine.fault.repairStartedAtMinute = state.gameMinute;
+        events = [`Ремонт: ${getMachine(machine.modelId).name} · ${machine.fault.repairDays} діб.`];
+      } else {
+        machine.conditionPct = Math.min(100, Number((machine.conditionPct + assumptions.machineRepairConditionGainPct).toFixed(2)));
+        events = [`Відремонтовано ${machine.unitId}; стан ${machine.conditionPct}%.`];
+      }
     }
   } else if (command.commandType === 'UPGRADE_DEVELOPMENT_STAGE') {
     if (command.payload.stage !== state.developmentStage + 1) return reject(current, 'INVALID_DEVELOPMENT_STAGE');

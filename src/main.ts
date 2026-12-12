@@ -1,7 +1,7 @@
 import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { readStoredSave, writeSaveAtomically, deserializeSaveV41, serializeSaveV41 } from './core/save';
-import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ToV40 } from './core/saveV41Migration';
+import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ForExecution } from './core/saveV41Migration';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
@@ -9,7 +9,8 @@ import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from '
 import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
-import { executeV41Command } from './core/engineV41';
+import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
+import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRisks';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
 import { APP_SECTIONS, getSectionFromHash, navigateToSection, normalizeInitialRoute, resolveLegacyRoute } from './ui/router';
@@ -70,8 +71,8 @@ let stateV41 = migrateToV41(stateV40);
 let state: WorldState = projectV41ToV39(stateV41);
 
 function updateV40(updated: WorldStateV40): void {
-  stateV41 = mergeV40IntoV41(stateV41, updated);
-  stateV40 = projectV41ToV40(stateV41);
+  stateV41 = addMachineFaultRisks(mergeV40IntoV41(stateV41, updated));
+  stateV40 = projectV41ForExecution(stateV41);
 }
 let notice = '';
 let offlineSummary = '';
@@ -372,7 +373,7 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
   try {
     if (saved === null) throw new Error('SAVE_MISSING');
     stateV41 = await deserializeSaveV41(saved);
-    stateV40 = projectV41ToV40(stateV41);
+    stateV40 = projectV41ForExecution(stateV41);
     state = projectV41ToV39(stateV41);
   } catch {
     if (backup === null) {
@@ -382,7 +383,7 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
     }
     try {
       stateV41 = await deserializeSaveV41(backup);
-      stateV40 = projectV41ToV40(stateV41);
+      stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
       localStorage.setItem(SAVE_KEY, backup);
       saveError = 'Відновлено резервну копію збереження.';
@@ -427,6 +428,8 @@ function syncClock(now: number): boolean {
 }
 
 function executeAppCommand(command: Command | CommandV41) {
+  if (command.commandType === 'ADVANCE_TIME') return executeV41TimeCommand(stateV41, command);
+  if (command.commandType === 'SERVICE_MACHINE') return executeMachineServiceV41(stateV41, command);
   if (command.commandType === 'RESOLVE_RISK' || command.commandType === 'SET_PRICE_ALERT'
     || command.commandType === 'CLEAR_PRICE_ALERT' || command.commandType === 'WEEKLY_SUMMARY_SEEN'
     || command.commandType === 'RETURN_REPORT_SEEN') {
@@ -489,7 +492,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
     }
     if (result.state.schemaVersion === 41) {
       stateV41 = result.state;
-      stateV40 = projectV41ToV40(stateV41);
+      stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
     } else if (result.state.schemaVersion === 40) {
       updateV40(result.state);
@@ -501,7 +504,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
         if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
       }
       stateV41 = mergeV39IntoV41(stateV41, state);
-      stateV40 = projectV41ToV40(stateV41);
+      stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
     }
     const commandNotice = result.events.at(-1);
@@ -704,7 +707,7 @@ function render(): void {
     }
   }
   updateMap();
-  mountSectionPanels({ root: appRoot, getState: () => state, issue, notice, rerender: render });
+  mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
   if (fieldMachinesOpenId || cropForecastFieldId || cycleSummaryOpen || settingsOpen || journalOpen || moreOpen) {
     appRoot.querySelectorAll<HTMLElement>('.app-hud, .app-stage, .app-nav, .panel-host > .panel-sheet')
       .forEach((element) => { element.inert = true; });

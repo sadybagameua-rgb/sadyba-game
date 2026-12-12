@@ -70,6 +70,7 @@ export const refusalMessages = {
     INVALID_DEVELOPMENT_STAGE: 'Перехід доступний лише на наступний рівень.',
     MACHINE_NOT_FOUND: 'Такої одиниці техніки немає.',
     MACHINE_BUSY: 'Машина зайнята поточною операцією.',
+    MACHINE_BROKEN: 'Машина зламана — спершу ремонт.',
     TO250_NOT_DUE: 'Регламентне ТО-250 ще не настало.',
     MACHINE_REPAIR_NOT_NEEDED: 'Ремонт не потрібен.',
     SPECIALTY_ALREADY_STAFFED: 'Ця спеціальність уже представлена в штаті.',
