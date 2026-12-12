@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialStateV40 } from '../../../core/initialStateV40';
 import { selectMapState } from '../../selectors/mapState';
 import { renderMapStateLayer } from './mapStateLayer';
@@ -27,5 +27,26 @@ describe('шар стану мапи', () => {
     expect(layer.accessibilityHtml).toContain('data-map-object="field:FIELD-01"');
     expect(layer.accessibilityHtml).toContain('data-map-object="oblast:UA-32"');
     expect(layer.accessibilityHtml).toContain('data-map-object="yard"');
+  });
+
+  it('показує штрихи лише для дощу та снігу', () => {
+    vi.stubGlobal('window', { innerWidth: 1200, matchMedia: () => ({ matches: false }) });
+    try {
+      const model = selectMapState(createInitialStateV40());
+      const weather = {
+        kind: 'CLEAR' as const, tMaxC: 20, tMinC: 10, rainMm: 0,
+        path: 'M0 0L10 0L10 10Z', bounds: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+      };
+      const options = {
+        model, fields: [], oblasts: [], accessibleOblasts: [],
+        viewBox: { x: 0, y: 0, width: 1000, height: 640 },
+        lod: 'OBLAST' as const, focusedOblastId: 'UA-32', yard: { x: 0, y: 0 },
+      };
+      expect(renderMapStateLayer({ ...options, selectedWeather: weather }).html).not.toContain('mapa-weather-strokes');
+      expect(renderMapStateLayer({ ...options, selectedWeather: { ...weather, kind: 'RAIN' } }).html).toContain('mapa-weather-strokes');
+      expect(renderMapStateLayer({ ...options, selectedWeather: { ...weather, kind: 'SNOW' } }).html).toContain('mapa-weather-strokes');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

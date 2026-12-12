@@ -89,7 +89,7 @@ export function renderMapStateLayer(options: MapStateLayerOptions): RenderedMapS
   const reducedMotion = typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const weatherStrokes = weather && focusedOblastId && !reducedMotion
+  const weatherStrokes = weather && weather.kind !== 'CLEAR' && focusedOblastId && !reducedMotion
     && typeof window !== 'undefined' && window.innerWidth >= 1024
     ? Array.from({ length: 40 }, (_, index) => {
       const { minX, minY, maxX, maxY } = weather.bounds;
