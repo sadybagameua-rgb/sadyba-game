@@ -6,7 +6,7 @@ import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, wo
 import { startingWorkerMood } from './workerWork';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { creditMachineHours } from './machineWork';
-import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
+import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
   getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct, getRisk,

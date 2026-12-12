@@ -13,7 +13,6 @@ import { renderStatTile } from './components/StatTile';
 import { selectNavigation } from './selectors/navigation';
 import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
-import { escapeHtml } from './html';
 import { renderHospodarstvoPanel } from './panels/hospodarstvo/HospodarstvoPanel';
 import { renderSadybaPeek } from './panels/hospodarstvo/renderSadybaPeek';
 import { selectSadybaOverview } from './selectors/sadyba';

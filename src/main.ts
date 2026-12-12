@@ -8,7 +8,7 @@ import { executeWorkerHireV41 } from './core/workerRisks';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
-import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
+import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
 import { advanceElapsedTimeV41, advanceOfflineTimeV41 } from './ui/gameClock';
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
