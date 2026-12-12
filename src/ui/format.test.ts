@@ -16,7 +16,7 @@ describe('форматери інтерфейсу', () => {
     expect(() => formatDuration(-1)).toThrow('INVALID_DURATION');
   });
   it('форматує гроші, тонни й літри українською', () => {
-    expect(formatMoney(12580)).toContain('12 580');
+    expect(formatMoney(12580)).toBe('12 580 ₴');
     expect(formatTons(1.25)).toBe('1,3 т');
     expect(formatLiters(12.25)).toBe('12,3 л');
   });
