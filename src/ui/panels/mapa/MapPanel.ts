@@ -121,7 +121,8 @@ function movePointer(event: PointerEvent): void {
   if (rect.width <= 0 || rect.height <= 0) return;
   const points = pointPair();
   if (pinch && points) {
-    view = pinchView(pinch, points, rect, pixelsPerMapUnit(active.svg, pinch.view));
+    const previous = view;
+    view = keepHomeVisible(previous, pinchView(pinch, points, rect, pixelsPerMapUnit(active.svg, pinch.view)), active.svg, active.panel);
     active.updateView();
   } else if (down && pointers.size === 1) {
     if (!isTap(down, point)) dragged = true;
@@ -631,6 +632,25 @@ function visibleWorldRect(svg: SVGSVGElement, panel: HTMLElement, mapView: MapVi
     width: Math.max(0, bottomRight.x - topLeft.x),
     height: Math.max(0, bottomRight.y - topLeft.y),
   };
+}
+
+function keepHomeVisible(previous: MapView, next: MapView, svg: SVGSVGElement, panel: HTMLElement): MapView {
+  if (next.zoom <= previous.zoom) return next;
+  const state = getWorldStateV40?.();
+  if (!state) return next;
+  const catalog = selectFieldCatalog({ catalog: state.catalog });
+  const startId = selectStartParcelId(catalog, state.catalog.startOblastId);
+  const parcel = catalog.find((item) => item.id === startId);
+  if (!parcel) throw new Error('MAP_START_PARCEL_MISSING');
+  const [x, y] = map.project(parcel.anchor);
+  const visible = visibleWorldRect(svg, panel, previous);
+  if (x < visible.left || x > visible.left + visible.width
+    || y < visible.top || y > visible.top + visible.height) return next;
+  const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
+  const radius = Math.max(22 / pixelsPerMapUnit(svg, next),
+    ...(shape?.points ?? [[-0.5, -0.5], [0.5, 0.5]]).map(([px, py]) => Math.hypot(px, py) * Math.sqrt(parcel.areaHa)));
+  return ensureVisible(next, { left: x - radius, top: y - radius, width: radius * 2, height: radius * 2 },
+    visibleWorldRect(svg, panel, next));
 }
 
 export function mountMapPanel(panel: HTMLElement, {
@@ -1266,11 +1286,12 @@ export function mountMapPanel(panel: HTMLElement, {
     stopCamera();
     event.preventDefault();
     const anchor = screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY);
-    view = zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor);
+    view = keepHomeVisible(view, zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor), svg, panel);
     updateView();
   }, { passive: false });
   const action = (name: string): void => {
     stopCamera();
+    const previous = view;
     const scale = pxPerUnit();
     const rect = svg.getBoundingClientRect();
     switch (name) {
@@ -1288,6 +1309,7 @@ export function mountMapPanel(panel: HTMLElement, {
       const region = svg.querySelector<SVGGraphicsElement>(`[data-region="${CSS.escape(displayedOblastId)}"]`);
       if (region) view = ensureVisible(view, region.getBBox(), visibleWorldRect(svg, panel));
     }
+    if (name === 'zoom-in') view = keepHomeVisible(previous, view, svg, panel);
     if (name === 'reset') {
       select(null);
       view = fullView(mapInsets(svg, panel));

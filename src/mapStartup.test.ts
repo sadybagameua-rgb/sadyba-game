@@ -248,6 +248,31 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it.each([{ width: 852, height: 393 }, { width: 1280, height: 800 }])(
+    'залишає стартове поле на екрані при максимальному збільшенні $width×$height',
+    async (viewport) => {
+      const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+      try {
+        const save = await serializeSave(createInitialState(42, 'UA-32'));
+        await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+        await page.goto(`${url}#/mapa`);
+        await page.locator('[data-yard-pin]').waitFor();
+        for (let i = 0; i < 10; i += 1) {
+          await page.getByRole('button', { name: 'Збільшити' }).click();
+        }
+        const field = page.locator('[data-map-owned-field="FIELD-01"]');
+        await field.waitFor({ state: 'visible' });
+        const bounds = await field.boundingBox();
+        expect(bounds).not.toBeNull();
+        expect(bounds!.x).toBeGreaterThanOrEqual(0);
+        expect(bounds!.y).toBeGreaterThanOrEqual(0);
+        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
+      } finally { await page.close(); }
+    },
+    30_000,
+  );
+
   it('показує деталі після вибору без прокручування на широкому екрані', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
