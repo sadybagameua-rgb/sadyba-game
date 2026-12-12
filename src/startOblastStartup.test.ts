@@ -4,6 +4,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { createInitialState } from './core/initialState';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { serializeSave } from './core/save';
+import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
 
 const key = 'sadyba.save.v39';
@@ -12,8 +13,8 @@ let browser: Browser;
 let url: string;
 
 async function savedState(page: Page) {
-  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
-  return text === null ? null : JSON.parse(text).state as ReturnType<typeof createInitialStateV40>;
+  const text = await page.evaluate(() => localStorage.getItem('sadyba.save.v41'));
+  return text === null ? null : JSON.parse(text).state as WorldStateV41;
 }
 
 async function legacySave(version: 27 | 36): Promise<string> {
@@ -78,11 +79,11 @@ describe('вибір стартової області', () => {
       await expect.poll(() => savedState(page)).not.toBeNull();
       const state = (await savedState(page))!;
       const initial = createInitialStateV40(undefined, 'UA-05');
-      expect(state.schemaVersion).toBe(40);
+      expect(state.schemaVersion).toBe(41);
       expect(state.catalog.startOblastId).toBe('UA-05');
       expect(state.catalog.worldSeed).toBe(initial.catalog.worldSeed);
       expect(state.balance).toEqual(initial.balance);
-      expect(state.fields[0]).toEqual(initial.fields[0]);
+      expect(state.fields[0]).toEqual({ ...initial.fields[0], riskLossPct: 0, pestScoutedAtMinute: null });
       await page.locator('[data-action="pause"]').first().click();
       await expect.poll(async () => (await savedState(page))?.isPaused).toBe(true);
       await page.reload();
@@ -125,7 +126,7 @@ describe('вибір стартової області', () => {
         await page.locator('[data-action="pause"]').first().waitFor();
         expect(await page.locator('[data-start-screen]').count()).toBe(0);
         await expect.poll(async () => (await savedState(page))?.catalog.startOblastId).toBe('UA-32');
-        expect((await savedState(page))?.schemaVersion).toBe(40);
+        expect((await savedState(page))?.schemaVersion).toBe(41);
       } finally { await page.close(); }
     }
   }, 30_000);

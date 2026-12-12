@@ -1,0 +1,77 @@
+import type { WorldStateV40, WorldStateV41 } from './types';
+import { mergeV39IntoV40, projectV40ToV39 } from './saveV40Migration';
+import type { WorldState } from './types';
+
+export function migrateToV41(state: WorldStateV40): WorldStateV41 {
+  return {
+    ...structuredClone(state),
+    schemaVersion: 41,
+    fields: state.fields.map((field) => ({ ...structuredClone(field), riskLossPct: 0, pestScoutedAtMinute: null })),
+    machines: state.machines.map((machine) => ({ ...machine, fault: null })),
+    workers: state.workers.map((worker) => ({ ...structuredClone(worker), sickUntilMinute: null })),
+    riskEvents: [],
+    priceAlerts: [],
+    marketShocks: [],
+    weeklySummary: { lastWeekIndex: Math.floor(state.gameMinute / (7 * 1440)) },
+    pendingReturnReport: null,
+  };
+}
+
+export function projectV41ToV40(state: WorldStateV41): WorldStateV40 {
+  const { riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport, ...common } = state;
+  void [riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport];
+  return {
+    ...common,
+    schemaVersion: 40,
+    fields: state.fields.map(({ riskLossPct, pestScoutedAtMinute, ...field }) => {
+      void [riskLossPct, pestScoutedAtMinute];
+      return field;
+    }),
+    machines: state.machines.map(({ fault, ...machine }) => {
+      void fault;
+      return machine;
+    }),
+    workers: state.workers.map(({ sickUntilMinute, ...worker }) => {
+      void sickUntilMinute;
+      return worker;
+    }),
+  };
+}
+
+export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40): WorldStateV41 {
+  const fields = new Map(previous.fields.map((field) => [field.fieldId, field]));
+  const machines = new Map(previous.machines.map((machine) => [machine.unitId, machine]));
+  const workers = new Map(previous.workers.map((worker) => [worker.workerId, worker]));
+  return {
+    ...updated,
+    schemaVersion: 41,
+    fields: updated.fields.map((field) => ({
+      ...field,
+      riskLossPct: fields.get(field.fieldId)?.riskLossPct ?? 0,
+      pestScoutedAtMinute: fields.get(field.fieldId)?.pestScoutedAtMinute ?? null,
+    })),
+    machines: updated.machines.map((machine) => ({
+      ...machine, fault: machines.get(machine.unitId)?.fault ?? null,
+    })),
+    workers: updated.workers.map((worker) => ({
+      ...worker, sickUntilMinute: workers.get(worker.workerId)?.sickUntilMinute ?? null,
+    })),
+    riskEvents: previous.riskEvents,
+    priceAlerts: previous.priceAlerts,
+    marketShocks: previous.marketShocks,
+    weeklySummary: previous.weeklySummary,
+    pendingReturnReport: previous.pendingReturnReport,
+  };
+}
+
+export function projectV41ToV39(state: WorldStateV41): WorldState {
+  return {
+    ...projectV40ToV39(projectV41ToV40(state)),
+    machines: structuredClone(state.machines),
+    workers: structuredClone(state.workers),
+  };
+}
+
+export function mergeV39IntoV41(previous: WorldStateV41, updated: WorldState): WorldStateV41 {
+  return mergeV40IntoV41(previous, mergeV39IntoV40(projectV41ToV40(previous), updated));
+}
