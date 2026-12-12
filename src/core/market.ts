@@ -7,6 +7,13 @@ import type { MarketId, MarketState, WorldState } from './types';
 
 export { MARKET_IDS };
 
+export function marketName(id: MarketId): string {
+  return {
+    'C-03': 'Ячмінь', 'C-08': 'Соя', 'SKU-55': 'Дизельне пальне', 'SKU-60': 'Корм',
+    'SKU-64': 'Яйця', 'SKU-74': 'Олія', 'SKU-75': 'Шрот',
+  }[id];
+}
+
 function dayOfYear(date: string): number {
   const monthDay = date.slice(-5) === '02-29' ? '02-28' : date.slice(-5);
   return Math.floor((Date.parse(`2001-${monthDay}T00:00:00Z`) - Date.UTC(2001, 0, 1)) / 86_400_000);
@@ -92,9 +99,13 @@ export function applyMarketTrade(market: MarketState, id: MarketId, signedVolume
   };
 }
 
-export function marketPrice(state: Pick<WorldState, 'market' | 'gameMinute' | 'legacyPriceTransition'>, id: MarketId): number {
+export function marketPrice(state: Pick<WorldState, 'market' | 'gameMinute' | 'legacyPriceTransition' | 'marketShocks'>, id: MarketId): number {
   const price = state.market.prices[id];
-  return id === 'SKU-55' || id === 'SKU-60' || id === 'C-03' || id === 'SKU-64'
+  const base = id === 'SKU-55' || id === 'SKU-60' || id === 'C-03' || id === 'SKU-64'
     ? legacyTransitionPrice(state, id, price)
     : price;
+  const dayStart = Math.floor(state.gameMinute / 1440) * 1440;
+  const shock = (state.marketShocks ?? []).filter((shock) => shock.marketId === id && shock.untilMinute > state.gameMinute)
+    .reduce((sum, shock) => sum + shock.pct * (shock.untilMinute - state.gameMinute) / (shock.untilMinute - dayStart), 0);
+  return Number((base * (1 + shock / 100)).toFixed(2));
 }

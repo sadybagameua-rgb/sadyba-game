@@ -126,6 +126,12 @@ export function selectMarketTodo(state: WorldStateV41): TodoItem[] {
       detail: `Ціна ${marketPriceText(marketId, price)} · ваш поріг ${marketPriceText(marketId, alert.targetUahPerTon)}.`,
       urgency: 'NOW', dueText: null, primary: navigation('До Базару', '#/bazar'), mapTarget: null }];
   });
+  for (const [index, line] of state.eventLog.entries()) {
+    if (!line.startsWith(state.calendarDate) || !line.includes('Ціновий сигнал:')) continue;
+    items.push({ id: `price-signal:${index}`, kind: 'MARKET', title: 'Ціновий сигнал спрацював',
+      detail: line.slice(line.indexOf('Ціновий сигнал:') + 'Ціновий сигнал:'.length).trim(),
+      urgency: 'NOW', dueText: null, primary: navigation('До Базару', '#/bazar'), mapTarget: null });
+  }
   const projected = projectV41ToV39(state);
   for (const batch of state.batches) {
     const available = batch.quantityTons - batch.reservedTons;

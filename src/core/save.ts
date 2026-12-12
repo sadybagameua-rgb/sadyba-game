@@ -59,6 +59,7 @@ const stateSchemaV38 = z.object({
     key: z.string(), minute: z.number(), kind: z.enum(['INCOME', 'EXPENSE']),
     currency: z.enum(['UAH', 'EUR', 'USD']), amount: z.number().nonnegative(), description: z.string(),
     targetFieldId: z.string().min(1).optional(),
+    marketId: z.enum(MARKET_IDS).optional(), quantityTons: z.number().positive().optional(),
   })),
   fuelStockLiters: z.number().nonnegative(),
   fuelMovements: z.array(z.object({

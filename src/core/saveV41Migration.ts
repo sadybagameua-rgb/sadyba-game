@@ -66,7 +66,8 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
 }
 
 export function projectV41ForExecution(state: WorldStateV41): WorldStateV40 {
-  return { ...projectV41ToV40(state), machines: structuredClone(state.machines), workers: structuredClone(state.workers) };
+  return { ...projectV41ToV40(state), machines: structuredClone(state.machines), workers: structuredClone(state.workers),
+    marketShocks: structuredClone(state.marketShocks) };
 }
 
 export function projectV41ToV39(state: WorldStateV41): WorldState {
@@ -74,6 +75,7 @@ export function projectV41ToV39(state: WorldStateV41): WorldState {
     ...projectV40ToV39(projectV41ToV40(state)),
     machines: structuredClone(state.machines),
     workers: structuredClone(state.workers),
+    marketShocks: structuredClone(state.marketShocks),
   };
 }
 
