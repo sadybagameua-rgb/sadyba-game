@@ -68,6 +68,7 @@
 }
 [data-save-transfer] { display: grid; gap: var(--space-s); min-width: 0; }
 [data-transfer-file] { min-height: 44px; max-width: 100%; width: 100%; }
+[data-save-transfer] > label { display: grid; min-width: 0; white-space: normal; }
 .save-quota-banner { position: fixed; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top)); left: calc(var(--nav-rail-width) + var(--safe-left)); right: var(--safe-right); display: flex; align-items: center; gap: var(--space-s); padding: var(--space-s); background: var(--glass-sheet); border: 1px solid var(--glass-border); pointer-events: auto; }
 
 .settings-row {

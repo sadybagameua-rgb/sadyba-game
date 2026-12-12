@@ -590,10 +590,10 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
         focusAfterRenderKey = `hire-${worker.specialtyId}`;
         window.location.hash = '#/pratsivnyky/naimannia';
       }
-      if (command.commandType === 'RESOLVE_RISK' && ['sell', 'alert'].includes(command.payload.optionId)) {
-        const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
-        if (risk?.kind === 'MARKET_NEWS') window.location.hash = `#/bazar?item=${risk.targetId}`;
-      }
+    }
+    if (command.commandType === 'RESOLVE_RISK' && ['sell', 'alert'].includes(command.payload.optionId)) {
+      const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
+      if (risk?.kind === 'MARKET_NEWS') window.location.hash = `#/bazar?item=${risk.targetId}`;
     }
     const commandNotice = result.events.at(-1);
     if (commandNotice && command.commandType !== 'ADVISER_SET') {
@@ -650,6 +650,8 @@ function render(): void {
   const journalScrollTop = appRoot.querySelector<HTMLElement>('.journal-list')?.scrollTop ?? 0;
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
+  const previousAdviserId = appRoot.querySelector<HTMLElement>('[data-adviser-seen]')?.dataset.adviserSeen;
+  const adviserExplanationOpen = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation')?.open ?? false;
   const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
   const onMap = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo');
@@ -760,6 +762,10 @@ function render(): void {
     if (!placeholder) throw new Error('MAP_PANEL_PLACEHOLDER_MISSING');
     placeholder.replaceWith(preservedMapPanel);
   }
+  if (adviserExplanationOpen && adviserTip?.id === previousAdviserId) {
+    const details = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation');
+    if (details) details.open = true;
+  }
   const renderedStep = appRoot.querySelector<HTMLElement>('[data-loop-step]');
   actionFeedback.restore();
   if (Date.now() < actionSuccessUntil) {
@@ -820,10 +826,10 @@ function render(): void {
       render();
     });
   });
-  mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render,
+  mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render, focusKey: previousFocusKey,
     visible: !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
       && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
-  mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey,
+  mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey, onRetry: render,
     onShown: () => {
       const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));
       if (reportOpen === 'weekly' && stateV41.weeklySummary.lastWeekIndex < weekIndex) {
@@ -995,7 +1001,14 @@ function render(): void {
   appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.addEventListener('click', () => {
     todoExpanded = !todoExpanded;
     render();
-    appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.focus({ preventScroll: true });
+    const target = todoExpanded ? appRoot.querySelector<HTMLButtonElement>('#todo-more-list button:not(:disabled)')
+      : appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]');
+    target?.focus({ preventScroll: true });
+  });
+  appRoot.querySelector<HTMLElement>('#todo-more-list')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault(); event.stopPropagation(); todoExpanded = false; render();
+    appRoot.querySelector<HTMLButtonElement>('[data-todo-expand]')?.focus();
   });
   appRoot.querySelector<HTMLSelectElement>('[data-todo-crop]')?.addEventListener('change', (event) => {
     const select = event.currentTarget;

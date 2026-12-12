@@ -1,4 +1,3 @@
-.weekly-report-overlay { position: fixed; inset: 0; z-index: var(--z-modal); }
 .weekly-report-overlay .sheet-scrim { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--color-scrim); border: 0; }
 .weekly-report-overlay .panel-sheet { z-index: var(--z-modal); }
 .weekly-content { display: grid; gap: var(--space-s); min-width: 0; }
