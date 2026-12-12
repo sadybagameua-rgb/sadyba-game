@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialStateV40 } from '../../core/initialStateV40';
 import { weatherForDate, weatherKind } from '../../core/weather';
+import { selectFieldVisualState } from './fieldVisual';
 import { selectMapLod, selectMapLayers, selectMapState, selectMapTint } from './mapState';
 
 describe('модель мапи', () => {
@@ -70,6 +71,47 @@ describe('модель мапи', () => {
     const layers = selectMapLayers(selectMapState(state), 'FARM', null);
     expect(layers.fields).toHaveLength(205);
     expect(layers.contourFields).toHaveLength(200);
+  });
+
+  it('переобчислює змінене поле між копіями стану й реагує на глобальні ресурси', () => {
+    const state = createInitialStateV40();
+    const template = state.fields[0]!;
+    template.tenure = 'LEASED';
+    template.leaseUntilMinute = state.gameMinute + 100_000;
+    state.fields.push({ ...structuredClone(template), fieldId: 'FIELD-02' });
+    const first = selectMapState(state);
+
+    const nextState = structuredClone(state);
+    nextState.fields[1]!.tilled = true;
+    const next = selectMapState(nextState);
+    expect(next.fields[0]).toBe(first.fields[0]);
+    expect(next.fields[1]).not.toBe(first.fields[1]);
+    expect(next.fields[1]?.phase).toBe('TILLED');
+
+    const paused = structuredClone(nextState);
+    paused.isPaused = true;
+    const afterPause = selectMapState(paused);
+    expect(afterPause.fields[0]).not.toBe(next.fields[0]);
+    expect(afterPause.fields[0]?.badge).toBe(selectFieldVisualState(paused, 'FIELD-01').badge);
+  });
+
+  it('переобчислює змінений порядок полів і не переносить дані між різними іграми', () => {
+    const state = createInitialStateV40();
+    state.fields[0]!.tenure = 'LEASED';
+    state.fields[0]!.leaseUntilMinute = 100_000;
+    state.fields.push({ ...structuredClone(state.fields[0]!), fieldId: 'FIELD-02' });
+    const first = selectMapState(state);
+    const reordered = structuredClone(state);
+    reordered.fields.reverse();
+    const next = selectMapState(reordered);
+    expect(next.fields[0]?.title).toContain('Поле 1');
+    expect(next.fields[0]).not.toBe(first.fields[1]);
+
+    const anotherGame = structuredClone(state);
+    anotherGame.seed += 1;
+    const other = selectMapState(anotherGame);
+    expect(other.fields[0]).not.toBe(first.fields[0]);
+    expect(other.fields[0]?.badge).toBe(selectFieldVisualState(anotherGame, 'FIELD-01').badge);
   });
 
   it('переобчислює лише поля, що змінилися, та містить простий бюджетний бенчмарк', () => {

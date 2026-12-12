@@ -31,10 +31,11 @@ export interface MapLayerSelection {
 }
 
 interface CachedFieldVisual {
+  globalVersion: string;
   signature: string;
   rendered: FieldVisualState & { renderKey: string };
 }
-const fieldVisualCache = new WeakMap<WorldStateV40, Map<string, CachedFieldVisual>>();
+let previousFieldVisuals = new Map<string, CachedFieldVisual>();
 
 export function selectMapLod(zoom: number, focusedOblastId: string | null): MapLod {
   if (zoom >= visualAssumptions.mapLodFarmZoom) return 'FARM';
@@ -66,16 +67,13 @@ export function selectMapTint(date: string, minuteOfDay: number): MapTint {
 }
 
 export function selectMapState(state: WorldStateV40): MapStateModel {
-  let cache = fieldVisualCache.get(state);
-  if (!cache) {
-    cache = new Map();
-    fieldVisualCache.set(state, cache);
-  }
+  const cache = new Map<string, CachedFieldVisual>();
   const globalVersion = JSON.stringify([
-    state.gameMinute, state.calendarDate, state.balance.UAH, state.balance.EUR, state.balance.USD,
-    Number(state.isPaused), state.processedCommandKeys.length, state.activeTasks.length,
-    state.batches.length, state.cycleHistory.length, state.fields.length, state.inputs,
-    state.adviser.seenTipIds, state.workers, state.machines,
+    state.seed, state.gameMinute, state.calendarDate, state.balance, state.isPaused,
+    state.fuelStockLiters, state.inputs, state.workers, state.machines, state.market, state.catalog,
+    state.activeTasks.map((task) => task.kind === 'DELIVERY'
+      ? [task.truckUnitId]
+      : [task.machineUnitId, task.machineUnitIds, task.operatorWorkerId]),
   ]);
   const fields: (FieldVisualState & { renderKey: string })[] = [];
   const tasks = new Map<string, ActiveTaskV40>();
@@ -89,16 +87,26 @@ export function selectMapState(state: WorldStateV40): MapStateModel {
       if (!batches.has(fieldId)) batches.set(fieldId, batch);
     }
   }
-  const cycles = new Map<string, { unreviewed: boolean; reviewed: boolean }>();
+  const seenTips = new Set(state.adviser.seenTipIds);
+  const cycles = new Map<string, {
+    unreviewed: boolean; reviewed: boolean; latestNo: number; latestReviewed: boolean;
+  }>();
   for (const report of state.cycleHistory) {
     const tip = `cycle-summary:${report.fieldId}#${report.cycleNo}`;
-    const reviewed = state.adviser.seenTipIds.includes(tip);
-    const status = cycles.get(report.fieldId) ?? { unreviewed: false, reviewed: false };
+    const reviewed = seenTips.has(tip);
+    const status = cycles.get(report.fieldId) ?? {
+      unreviewed: false, reviewed: false, latestNo: -Infinity, latestReviewed: false,
+    };
     status.reviewed ||= reviewed;
     status.unreviewed ||= (report.soldTons >= report.harvestedTons
       || state.gameMinute - report.harvestedAtMinute >= 3 * 1440) && !reviewed;
+    if (report.cycleNo > status.latestNo) {
+      status.latestNo = report.cycleNo;
+      status.latestReviewed = reviewed;
+    }
     cycles.set(report.fieldId, status);
   }
+  const homeSignature = JSON.stringify(state.fields[0]);
   for (let index = 0; index < state.fields.length; index += 1) {
     const field = state.fields[index]!;
     if (index !== 0 && field.tenure === 'NONE') continue;
@@ -108,15 +116,19 @@ export function selectMapState(state: WorldStateV40): MapStateModel {
       field, fieldNumber: index, task, unsoldBatch: batches.get(field.fieldId) ?? null,
       unreviewedCycle: cycle?.unreviewed ?? false, reviewedCycle: cycle?.reviewed ?? false,
     };
-    const signature = `${globalVersion}:${JSON.stringify(field)}:${JSON.stringify(task)}:${JSON.stringify(lookup.unsoldBatch)}:${Number(lookup.unreviewedCycle)}:${Number(lookup.reviewedCycle)}`;
-    let cached = cache.get(field.fieldId);
-    if (!cached || cached.signature !== signature) {
+    const signature = JSON.stringify([
+      index, field, task, lookup.unsoldBatch, cycle,
+      cycle?.latestReviewed ? homeSignature : null,
+    ]);
+    let cached = previousFieldVisuals.get(field.fieldId);
+    if (!cached || cached.globalVersion !== globalVersion || cached.signature !== signature) {
       const visual = selectFieldVisualState(state, field.fieldId, lookup);
-      cached = { signature, rendered: { ...visual, renderKey: JSON.stringify(visual) } };
-      cache.set(field.fieldId, cached);
+      cached = { globalVersion, signature, rendered: { ...visual, renderKey: JSON.stringify(visual) } };
     }
+    cache.set(field.fieldId, cached);
     fields.push(cached.rendered);
   }
+  previousFieldVisuals = cache;
   const ids = new Set([state.catalog.startOblastId, ...fields.map((field) => field.oblastId)]);
   const oblasts = [...ids].map((oblastId): MapOblastState => {
     const region = ukraineOblasts.features.find((feature) => feature.id === oblastId);
