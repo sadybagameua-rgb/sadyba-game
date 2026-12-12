@@ -152,6 +152,7 @@
 .mapa-field-list li { min-width: 0; }
 .mapa-field-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-width: 0;
   min-height: var(--map-target-size);
@@ -163,9 +164,11 @@
   color: var(--text);
   font: inherit;
   text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+.mapa-field-item span { min-width: 0; overflow-wrap: anywhere; }
 
 .mapa-field-item:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: var(--map-focus-offset); }
 .mapa-field-item.is-selected { border-color: var(--color-map-field-selected); }
