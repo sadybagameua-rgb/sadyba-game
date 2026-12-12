@@ -591,7 +591,7 @@ export function renderMapPanel(options: {
   const hintSeen = typeof window === 'undefined' || window.sessionStorage.getItem(MAP_HINT_KEY) === 'true';
   const mapStateLayer = renderOwnedMapLayers(options.stateV40, selectedOblastId, view);
   return `<h1 class="sr-only">Мапа України</h1>
-    <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа, H — мої поля.</p>
+    <p id="mapa-keyboard-help" class="sr-only">Стрілки — рух, + і − — масштаб, 0 — уся мапа, H — господарство.</p>
     <svg class="mapa-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" tabindex="0" role="group" aria-label="Області України" aria-describedby="mapa-keyboard-help">
       ${regions}${renderMarkerLayers(options.state, startOblastId, selectedOblastId)}<path class="mapa-river" d="${map.riverPath}"/>
       ${mapStateLayer?.html ?? ''}
@@ -1420,7 +1420,7 @@ export function mountMapPanel(panel: HTMLElement, {
     const keys: Record<string, string> = {
       '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', ArrowLeft: 'left', ArrowRight: 'right',
       ArrowUp: 'up', ArrowDown: 'down', '0': 'reset', Home: 'reset', Escape: 'clear',
-      h: 'my-fields', H: 'my-fields',
+      h: 'yard', H: 'yard',
     };
     const name = keys[event.key];
     if (name) { event.preventDefault(); action(name); }
