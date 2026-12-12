@@ -9,20 +9,22 @@ import { selectFieldWorks, selectSowingWindow } from '../../selectors/fieldWorks
 import type { FieldViewModel } from '../../selectors/fields';
 import { renderFieldProgress } from './renderFieldProgress';
 import { explainRefusal } from '../../selectors/action';
+import { moodLevel } from '../../../core/mood';
 
 const quantity = (value: number | null, unit: string): string => value === null ? '—'
   : unit === 'год' ? formatDuration(value * 60)
     : unit === 'л' ? formatLiters(value) : `${formatNumber(value, 3)} ${unit}`;
 
 function executorLabel(state: WorldStateV40, option: ReturnType<typeof selectFieldWorks>[number]['executors'][number]): string {
-  if (option.executor === 'CONTRACTOR') return `Підрядник · ${formatMoney(option.feeUah)} · ${formatDuration(option.hours * 60)}`;
+  if (option.executor === 'CONTRACTOR') return `Підрядник · ${formatMoney(option.feeUah)} · ${formatDuration(option.durationMinutes)}`;
   const machines = option.machineUnitIds.map((id) => {
     const machine = state.machines.find((item) => item.unitId === id);
     return machine ? getMachine(machine.modelId).name : 'машина не призначена';
   }).join(', ');
   const operator = state.workers.find((worker) => worker.workerId === option.operatorWorkerId);
   const equipment = machines || 'власна техніка не призначена';
-  return `Власна техніка · ${formatLiters(option.fuelLiters)} · ${formatDuration(option.hours * 60)} · ${equipment}${operator ? ` · ${getSpecialty(operator.specialtyId).name}` : ''}`;
+  const mood = operator ? { good: 'добрий', ok: 'нормальний', low: 'низький', critical: 'критичний' }[moodLevel(operator.moodPct)] : null;
+  return `Власна техніка · ${formatLiters(option.fuelLiters)} · ${formatDuration(option.durationMinutes)} · ${equipment}${operator ? ` · ${getSpecialty(operator.specialtyId).name} · настрій ${mood}` : ''}`;
 }
 
 export function renderFieldWorks(

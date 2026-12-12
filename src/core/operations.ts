@@ -2,6 +2,8 @@ import { contractorLeadMinutes, getCrop, getMachine, getOperation } from '../dat
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { canHitch } from './fleet';
 import { operatorBlockCode } from './staffing';
+import { workerBlockCode } from './staffing';
+import { workerWorkRate } from './workerWork';
 import { isRainBlocked, weatherForDate } from './weather';
 import type {
   CropId, Executor, FieldV40, InputId, OperationId, OwnedMachine, WorldStateV40,
@@ -161,7 +163,10 @@ export function quoteOperation(
       if (equipment.tractor) {
         machineUnitIds = [equipment.tractor.unitId];
         const operatorSpecialty = operation === 'HARVEST' ? 'S-02' : 'S-01';
-        const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty);
+        const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty
+          && !workerBlockCode(item) && !state.activeTasks.some((task) => task.kind !== 'DELIVERY'
+            && task.operatorWorkerId === item.workerId))
+          ?? state.workers.find((item) => item.specialtyId === operatorSpecialty);
         operatorWorkerId = worker?.workerId ?? null;
         if (!code && !worker) code = 'NO_OPERATOR';
         if (!code && worker && state.activeTasks.some((task) =>
@@ -176,6 +181,8 @@ export function quoteOperation(
       if (equipment.implement) machineUnitIds.push(equipment.implement.unitId);
     }
     durationMinutes = operationDurationMinutes(operation, field.areaHa, executor);
+    const operator = state.workers.find((worker) => worker.workerId === operatorWorkerId);
+    if (executor === 'OWN' && operator) durationMinutes = Math.ceil(durationMinutes / workerWorkRate(operator));
   }
   return {
     operation, fieldId, executor, ok: code === null, code, feeUah, fuelLiters, hours, durationMinutes,

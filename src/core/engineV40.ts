@@ -489,7 +489,11 @@ export function advanceNonHomeFields(
       for (const machine of units) {
         if (completeMachineRepair(machine, minute)) recordWorldEvent(state, `Ремонт завершено: ${getMachine(machine.modelId).name}.`, minute);
       }
-      const blocked = units.some((machine) => machine.fault !== undefined && machine.fault !== null);
+      const operatorId = workTask?.executor === 'OWN' ? workTask.operatorWorkerId : undefined;
+      const sickUntil = previousState?.workers.find((worker) => worker.workerId === operatorId)?.sickUntilMinute
+        ?? state.workers.find((worker) => worker.workerId === operatorId)?.sickUntilMinute ?? 0;
+      const blocked = units.some((machine) => machine.fault !== undefined && machine.fault !== null)
+        || sickUntil > minute;
       const nextDay = (Math.floor(minute / 1440) + 1) * 1440;
       const taskDue = task && !blocked ? minute + task.remainingMinutes : Number.POSITIVE_INFINITY;
       const rate = task?.kind !== 'DELIVERY' && task?.operationHours && task.durationMinutes > 0
@@ -497,7 +501,7 @@ export function advanceNonHomeFields(
       const nextHour = rate > 0 && !blocked ? Math.min(...units.map((machine) =>
         minute + Math.max(1, Math.ceil((Math.floor(machine.engineHours + 1e-9) + 1 - machine.engineHours) / rate - 1e-9)))) : Infinity;
       const repairDue = Math.min(...units.map((machine) => machineRepairReadyMinute(machine) ?? Infinity));
-      const nextMinute = Math.min(toMinute, nextDay, taskDue, nextHour, repairDue);
+      const nextMinute = Math.min(toMinute, nextDay, taskDue, nextHour, repairDue, sickUntil > minute ? sickUntil : Infinity);
       const elapsed = nextMinute - minute;
       if (field.stage === 'GROWING') {
         field.growthRemainingMinutes = Math.max(0, field.growthRemainingMinutes - elapsed);

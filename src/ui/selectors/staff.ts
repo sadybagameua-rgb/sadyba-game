@@ -1,7 +1,7 @@
 import { getSpecialty, machineryCatalog, specialtyIds } from '../../data/catalog';
 import type { SpecialtyId, Temperament, WorldState } from '../../core/types';
 import { busyWorkerIds } from '../../core/fleet';
-import { checkFireWorkerFor, checkHireWorker, checkTrainWorkerFor, fatigueState, finalSettlementUah, nextPayrollDate, salaryForGrade, trainingCostUah, type FatigueState } from '../../core/staffing';
+import { checkFireWorkerFor, checkHireWorker, checkTrainWorkerFor, fatigueState, finalSettlementUah, nextPayrollDate, salaryForGrade, trainingCostUah, workerForHire, type FatigueState } from '../../core/staffing';
 import { dateForGameMinute } from '../../core/calendar';
 import type { MachineId } from '../../core/types';
 import { explainRefusal, type ActionAvailability } from './action';
@@ -9,11 +9,13 @@ import { humanizeLogLine } from './labels';
 import { workerIdentity, type PortraitSpec } from './workerIdentity';
 import { checkDeclineRaise, checkGrantRaise, expectedSalaryUah, isUnderpaid, moodLevel, workerTemperament, type MoodLevel } from '../../core/mood';
 import { assumptions } from '../../core/config';
+import { startingWorkerMood } from '../../core/workerWork';
 
 type StaffAction = ActionAvailability & { costUah: number };
 export interface StaffMemberView { workerId: string; specialtyId: SpecialtyId; name: string; grade: number; monthlySalaryUah: number; busy: boolean; assignment: string;
   fullName: string; portrait: PortraitSpec; hiredOn: string; workedHours: number; fatiguePct: number; fatigue: FatigueState; fatigueText: string;
   training: { targetGrade: number; untilDate: string; remainingDays: number } | null;
+  sickUntilDate: string | null;
   moodPct: number; moodText: string; temperamentText: string; expectedSalaryUah: number; underpaid: boolean;
   temperament: Temperament; mood: { pct: number; level: MoodLevel; text: string };
   raise: { requestedSalaryUah: number; responseDate: string; sinceDate: string; daysLeft: number; grant: StaffAction; decline: StaffAction } | null;
@@ -29,7 +31,8 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
   const members = state.workers.map((worker): StaffMemberView => {
     const specialty = getSpecialty(worker.specialtyId);
     let assignment = 'Вільний';
-    if (worker.training) assignment = `На навчанні до ${dateForGameMinute(worker.training.untilMinute)}`;
+    if (worker.sickUntilMinute && worker.sickUntilMinute > state.gameMinute) assignment = `На лікарняному до ${dateForGameMinute(worker.sickUntilMinute)}`;
+    else if (worker.training) assignment = `На навчанні до ${dateForGameMinute(worker.training.untilMinute)}`;
     else if (busy.has(worker.workerId)) {
       if (state.activeTask?.kind === 'DELIVERY') assignment = `Рейс · ${state.activeTask.truckUnitId}`;
       else if (state.activeTask?.kind === 'HARVEST' && state.activeTask.machineUnitId) assignment = `Збирання ${state.activeTask.targetFieldId} · ${state.activeTask.machineUnitId}`;
@@ -53,6 +56,7 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
       ...(actionCode ? explainRefusal(actionCode, state) : { enabled: true, reason: null, nextStep: null }) });
     return { workerId: worker.workerId, specialtyId: worker.specialtyId, name: specialty.name, grade: worker.grade,
       temperament, mood: { pct: worker.moodPct, level, text: moodText },
+      sickUntilDate: worker.sickUntilMinute && worker.sickUntilMinute > state.gameMinute ? dateForGameMinute(worker.sickUntilMinute) : null,
       moodPct: worker.moodPct, moodText, temperamentText, expectedSalaryUah: expectedSalaryUah(worker), underpaid: isUnderpaid(worker),
       raise: worker.raise ? { requestedSalaryUah: worker.raise.requestedSalaryUah, sinceDate: dateForGameMinute(worker.raise.sinceMinute),
         responseDate: dateForGameMinute(worker.raise.sinceMinute + assumptions.raiseResponseDays * 1440),
@@ -74,14 +78,20 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
     payrollArrearsUah: state.payrollArrearsUah, nextPayrollDate: nextPayrollDate(state.calendarDate) };
 }
 
-export interface HireOfferView { specialtyId: SpecialtyId; name: string; salaryByGrade: [number, number, number, number, number]; hired: boolean; machinesOwned: number; hire: StaffAction }
+export interface HireOfferView { specialtyId: SpecialtyId; name: string; salaryByGrade: [number, number, number, number, number]; hired: boolean; machinesOwned: number; hire: StaffAction;
+  startMoodPct: number; startMoodText: string; temperamentText: string }
 export function selectHireOffers(state: WorldState, gradeBySpecialty: Partial<Record<SpecialtyId, 1|2|3|4|5>>): HireOfferView[] {
   return specialtyIds.map((specialtyId) => {
     const specialty = getSpecialty(specialtyId);
     const salaryByGrade = [1, 2, 3, 4, 5].map((grade) => salaryForGrade(specialtyId, grade as 1|2|3|4|5)) as [number, number, number, number, number];
     const selectedGrade = gradeBySpecialty[specialtyId] ?? 3;
     const code = checkHireWorker(state, specialtyId, selectedGrade);
+    const preview = workerForHire(state, specialtyId, selectedGrade);
+    const startMoodPct = startingWorkerMood(state.seed, preview);
+    const temperament = workerTemperament(state.seed, preview);
     return { specialtyId, name: specialty.name, salaryByGrade,
+      startMoodPct, startMoodText: { good: 'Добрий', ok: 'Нормальний', low: 'Знижений', critical: 'Критичний' }[moodLevel(startMoodPct)],
+      temperamentText: { calm: 'Врівноважений', ambitious: 'Амбітний', sensitive: 'Чутливий', diligent: 'Старанний' }[temperament],
       hired: state.workers.some((worker) => worker.specialtyId === specialtyId),
       machinesOwned: state.machines.filter((machine) => specialty.machineIds.includes(machine.modelId)).length,
       hire: { costUah: 0, ...(code ? explainRefusal(code, state) : { enabled: true, reason: null, nextStep: null }) } };

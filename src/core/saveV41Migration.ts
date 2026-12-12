@@ -31,8 +31,8 @@ export function projectV41ToV40(state: WorldStateV41): WorldStateV40 {
       void fault;
       return machine;
     }),
-    workers: state.workers.map(({ sickUntilMinute, ...worker }) => {
-      void sickUntilMinute;
+    workers: state.workers.map(({ sickUntilMinute, sickStartedAtMinute, sickSalaryDeductionUah, sickPayPendingUah, ...worker }) => {
+      void [sickUntilMinute, sickStartedAtMinute, sickSalaryDeductionUah, sickPayPendingUah];
       return worker;
     }),
   };
@@ -54,6 +54,7 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
       ...machine, fault: machine.fault === undefined ? machines.get(machine.unitId)?.fault ?? null : machine.fault,
     })),
     workers: updated.workers.map((worker) => ({
+      ...workers.get(worker.workerId),
       ...worker, sickUntilMinute: worker.sickUntilMinute === undefined ? workers.get(worker.workerId)?.sickUntilMinute ?? null : worker.sickUntilMinute,
     })),
     riskEvents: previous.riskEvents,
@@ -87,7 +88,7 @@ export function mergeV39IntoV41(previous: WorldStateV41, updated: WorldState): W
     }),
     workers: previous.workers.map((worker) => {
       const updatedWorker = workers.get(worker.workerId);
-      return { ...worker, sickUntilMinute: updatedWorker?.sickUntilMinute === undefined ? worker.sickUntilMinute : updatedWorker.sickUntilMinute };
+      return { ...worker, ...updatedWorker, sickUntilMinute: updatedWorker?.sickUntilMinute === undefined ? worker.sickUntilMinute : updatedWorker.sickUntilMinute };
     }),
   };
   return mergeV40IntoV41(preserved, mergeV39IntoV40(projectV41ToV40(previous), updated));

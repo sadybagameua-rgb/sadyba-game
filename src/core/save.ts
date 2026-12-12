@@ -652,6 +652,9 @@ const stateV41Schema = z.strictObject({
     raise: z.strictObject({ requestedSalaryUah: z.number().positive(), sinceMinute: z.number().int().nonnegative() }).nullable(),
     notice: z.strictObject({ untilMinute: z.number().int().positive(), reason: z.enum(['OVERLOAD', 'PAY']) }).nullable(),
     nextRaiseMinute: z.number().int().nonnegative(), sickUntilMinute: z.number().nonnegative().nullable(),
+    sickStartedAtMinute: z.number().nonnegative().nullable().optional(),
+    sickSalaryDeductionUah: z.number().nonnegative().optional(),
+    sickPayPendingUah: z.number().nonnegative().optional(),
   }).strict()),
   riskEvents: z.array(riskEventSchema),
   priceAlerts: z.array(z.strictObject({
