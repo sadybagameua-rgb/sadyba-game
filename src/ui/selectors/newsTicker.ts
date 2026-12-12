@@ -1,4 +1,5 @@
 import type { WorldState } from '../../core/types';
+import { formatGameDate } from '../format';
 
 export interface NewsTickerItem {
   date: string;
@@ -25,6 +26,11 @@ export function formatEventMessage(text: string): string {
     if (label) return `${label} завершено.`;
   }
   return text
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (value) => {
+      const date = new Date(`${value}T00:00:00Z`);
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+        ? formatGameDate(value).replace(/ р\.$/, '') : value;
+    })
     .replace(/Поле FIELD-01\b/g, 'Стартове поле')
     .replace(/\bFIELD-01\b/g, 'стартове поле')
     .replace(/\bFIELD-[A-Za-z0-9-]+\b/g, 'поле')
