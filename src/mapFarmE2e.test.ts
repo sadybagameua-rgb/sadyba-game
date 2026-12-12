@@ -167,6 +167,9 @@ describe('мапа, поле та продаж урожаю', () => {
         batch.quantityTons > batch.reservedTons)).toBe(true);
       expect(await page.locator('[data-yard-pin] .mapa-yard-attention').count()).toBeGreaterThan(0);
       const harvested = (await savedState(page))!;
+      await tap(page, page.locator('[data-map-oblast-chip="UA-32"]'), touch);
+      await expect.poll(() => svg.getAttribute('data-map-lod')).not.toBe('COUNTRY');
+      await page.locator('[data-sheet-close="mapa"]').click();
       await tap(page, page.locator('[data-yard-pin]'), touch);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
       await page.locator('[data-sadyba-tab="sklad"]').click();
