@@ -132,6 +132,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   };
   const points = new Map<number, Point>();
   let down: Point | null = null;
+  let downRegion: string | null = null;
   let startView = view;
   let pinch: { view: typeof view; points: PointPair } | null = null;
   let dragged = false;
@@ -141,7 +142,12 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const point = { x: event.clientX, y: event.clientY };
     points.set(event.pointerId, point);
     svg.setPointerCapture(event.pointerId);
-    if (points.size === 1) { down = point; startView = view; dragged = false; }
+    if (points.size === 1) {
+      down = point;
+      downRegion = event.target instanceof Element ? event.target.closest<SVGElement>('[data-region]')?.dataset.region ?? null : null;
+      startView = view;
+      dragged = false;
+    }
     else if (points.size === 2) {
       const [a, b] = [...points.values()];
       if (a && b) pinch = { view, points: [a, b] };
@@ -165,11 +171,12 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const point = { x: event.clientX, y: event.clientY };
     if (event.type === 'pointerup' && points.size === 1 && down && !dragged && isTap(down, point)) {
       const location = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y, world);
-      const id = pickRegion(map.regions, location.x, location.y, 6, scale());
+      const id = downRegion ?? pickRegion(map.regions, location.x, location.y, 6, scale());
       if (id) open(id);
     }
     points.delete(event.pointerId);
     pinch = null;
+    downRegion = null;
     down = points.values().next().value ?? null;
     startView = view;
     if (down) dragged = true;
