@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { countUnread, nextToasts, type ToastEntry } from './toasts';
+import { countUnread, enqueueUniqueToast, nextToasts, type ToastEntry } from './toasts';
 
 describe('черга сповіщень', () => {
-  it('прибирає прострочені тости та залишає не більше трьох', () => {
+  it('прибирає прострочені тости та залишає не більше двох', () => {
     const queue: ToastEntry[] = [
       { id: 'expired', kind: 'info', text: 'Old', createdAt: 0, autoDismissMs: 100 },
       { id: 'a', kind: 'success', text: 'A', createdAt: 100, autoDismissMs: 5000 },
@@ -10,8 +10,16 @@ describe('черга сповіщень', () => {
       { id: 'c', kind: 'error', text: 'C', createdAt: 100, autoDismissMs: 0 },
       { id: 'd', kind: 'info', text: 'D', createdAt: 100, autoDismissMs: 8000 },
     ];
-    expect(nextToasts(queue, 200).map(({ id }) => id)).toEqual(['b', 'c', 'd']);
+    expect(nextToasts(queue, 200).map(({ id }) => id)).toEqual(['c', 'd']);
     expect(nextToasts(queue, 6000).map(({ id }) => id)).toEqual(['c', 'd']);
+  });
+
+  it('не дублює однаковий текст протягом трьох секунд навіть після закриття', () => {
+    const recent = new Map<string, number>();
+    const toast: ToastEntry = { id: 'a', kind: 'info', text: 'Подія', createdAt: 100, autoDismissMs: 4000 };
+    expect(enqueueUniqueToast([], recent, toast)).toHaveLength(1);
+    expect(enqueueUniqueToast([], recent, { ...toast, id: 'b', createdAt: 3099 })).toHaveLength(0);
+    expect(enqueueUniqueToast([], recent, { ...toast, id: 'c', createdAt: 3100 })).toHaveLength(1);
   });
 
   it('рахує лише події новіші за хвилину останнього перегляду', () => {

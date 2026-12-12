@@ -32,7 +32,7 @@
 .mapa-svg.is-zoomed { cursor: grab; }
 .mapa-controls {
   position: absolute;
-  z-index: calc(var(--z-sheet) + 1);
+  z-index: var(--z-drawer);
   top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s));
   right: calc(var(--safe-right) + var(--space-s));
   display: flex;
@@ -131,7 +131,7 @@
 .mapa-object-card-primary, .mapa-object-card-open { width: 100%; }
 .mapa-object-card-weather { color: var(--text); }
 .mapa-state-field.is-selected .mapa-field-hit { stroke: var(--map-selected); stroke-width: 4; }
-#mapa-sheet .sheet-close { position: relative; z-index: 2; }
+#mapa-sheet .sheet-close { position: relative; z-index: var(--z-chips); }
 .mapa-region-summary p { margin: 0 0 var(--space-s); overflow-wrap: anywhere; }
 .mapa-start-badge { flex: 0 0 auto; }
 .mapa-fields-panel { min-width: 0; }
@@ -294,21 +294,21 @@
   }
   .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .mapa-object-card { bottom: calc(46vh + var(--safe-bottom) + var(--space-m)); }
   .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .mapa-controls {
-    right: auto;
-    left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
-    flex-direction: row;
+    right: calc(var(--drawer-width-phone) + var(--space-s));
+    left: auto;
+    flex-direction: column;
   }
   #mapa-sheet.panel-sheet {
-    top: auto;
+    top: calc(var(--hud-height-phone) + var(--safe-top));
     right: 0;
     bottom: var(--safe-bottom);
-    left: calc(var(--nav-rail-width) + var(--safe-left));
-    width: auto;
-    height: min(46vh, 480px);
+    left: auto;
+    width: var(--drawer-width-phone);
+    height: auto;
     max-height: calc(100% - var(--hud-height-phone) - var(--safe-top) - var(--safe-bottom));
     border-right: 0;
     border-bottom: 0;
-    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    border-radius: var(--sheet-radius) 0 0 var(--sheet-radius);
   }
 
   #mapa-sheet[data-sheet-state="full"] { height: calc(100% - var(--hud-height-phone) - var(--safe-top) - var(--safe-bottom)); }

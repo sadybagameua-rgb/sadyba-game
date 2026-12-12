@@ -1,6 +1,6 @@
 .skip-link {
   position: fixed;
-  z-index: calc(var(--z-modal) + 1);
+  z-index: var(--z-modal);
   top: 8px;
   left: 8px;
   transform: translateY(-160%);
@@ -147,15 +147,12 @@
 .panel-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .panel-host:has([data-more-sheet]:not([hidden])) { z-index: var(--z-modal); }
 .panel-host > * { pointer-events: auto; }
-.map-next-step { position: absolute; left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 43vh; overflow: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
+.map-next-step { position: absolute; z-index: var(--z-step); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--space-s)); width: min(280px, 42vw); max-height: 43vh; overflow: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
 .map-next-step .sadyba-next-step { max-height: calc(43vh - 2 * var(--space-m) - 2px); overflow-y: auto; overscroll-behavior: contain; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { max-height: 44px; padding-block: var(--space-xs); overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step { display: flex; align-items: center; overflow: hidden; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step .sadyba-next-step > :not(.sadyba-step):not(h3) { display: none; }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
-@media (max-width: 1023px), (max-height: 500px) {
-  .app-shell:has(#mapa-sheet) .map-next-step { bottom: calc(46vh + var(--space-s)); }
-}
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);
@@ -178,7 +175,7 @@
   transition: transform 200ms ease;
 }
 .panel-sheet[data-sheet-state="peek"] { top: auto; right: auto; bottom: calc(var(--safe-bottom) + var(--space-m)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); width: var(--sheet-peek-width); max-height: var(--sheet-peek-max-height); }
-.sheet-handle { position: absolute; top: 50%; left: 0; z-index: 1; display: grid; width: var(--sheet-handle-height); height: var(--sheet-handle-height); place-items: center; transform: translateY(-50%); border: 0; background: var(--transparent); color: var(--text-dim); }
+.sheet-handle { position: absolute; top: 50%; left: 0; z-index: var(--z-chips); display: grid; width: var(--sheet-handle-height); height: var(--sheet-handle-height); place-items: center; transform: translateY(-50%); border: 0; background: var(--transparent); color: var(--text-dim); }
 .sheet-handle span { display: block; width: var(--sheet-handle-width); height: 24px; border-radius: var(--radius-round); background: currentColor; }
 .sheet-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 48px; padding: var(--space-s) var(--space-l) var(--space-s) var(--sheet-handle-height); }
 .sheet-header h2 { margin: 0; color: var(--text); font-size: var(--type-panel-title); }
@@ -186,19 +183,18 @@
 .sheet-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-l); container: sheet / inline-size; }
 .panel-sheet[aria-modal="true"] { z-index: var(--z-modal); }
 [data-more-sheet][hidden] { display: none; }
-.sheet-scrim { position: fixed; z-index: 0; inset: 0; border: 0; background: var(--color-scrim); }
+.sheet-scrim { position: fixed; z-index: var(--z-map); inset: 0; border: 0; background: var(--color-scrim); }
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
 .nav-item-tile { flex-direction: column; min-height: 96px; border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); color: var(--text); }
 .nav-item-tile .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
 
-.toast-region { position: absolute; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); right: var(--space-m); display: grid; gap: var(--toast-gap); width: min(var(--toast-width), calc(100vw - var(--nav-rail-width) - var(--space-xl))); pointer-events: none; }
+.toast-region { --toast-map-right: calc(var(--map-target-size) + 2 * var(--space-s)); position: absolute; z-index: var(--z-toast); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); left: calc((100% + var(--nav-rail-width) - var(--toast-map-right)) / 2); transform: translateX(-50%); display: grid; gap: var(--toast-gap); width: min(360px, calc(100vw - var(--nav-rail-width) - var(--toast-map-right))); pointer-events: none; }
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .toast-region { --toast-map-right: calc(var(--drawer-width-phone) + var(--map-target-size) + 2 * var(--space-s)); }
 .toast { pointer-events: auto; padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); color: var(--text); }
 .toast-close, .toast-action { min-width: 44px; min-height: 44px; }
 .toast-close { float: right; border: 0; background: var(--transparent); color: var(--text); }
 .toast-action { margin-inline-start: var(--space-s); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--color-accent-subtle-bg); color: var(--text); }
-.event-pill { position: absolute; z-index: var(--z-chrome); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--space-s)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m)); max-width: min(52vw, 520px); overflow: hidden; padding: var(--space-s) var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius-round); background: var(--glass-hud); color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
-.event-pill[hidden] { display: none; }
-.skip-link { z-index: calc(var(--z-rotate) + 1); }
+.skip-link { z-index: var(--z-rotate); }
 
 .rotate-overlay { position: fixed; z-index: var(--z-rotate); inset: 0; display: none; place-content: center; gap: var(--space-s); padding: var(--space-xl); background: var(--color-rotate-scrim); color: var(--text); text-align: center; pointer-events: auto; }
 .rotate-overlay p:first-child { margin: 0; font-size: var(--type-panel-title); font-weight: 700; }
@@ -238,7 +234,6 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
-  .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { display: none; }
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .map-next-step { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-height: 55vh; }
   .map-next-step .sadyba-next-step { max-height: calc(55vh - 2 * var(--space-m) - 2px); }
@@ -253,8 +248,8 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .panel-sheet { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: max(calc(var(--nav-rail-width-desktop) + var(--safe-left)), calc(100vw - var(--drawer-width))); width: var(--drawer-width); max-width: calc(100% - var(--nav-rail-width-desktop) - var(--safe-left)); }
   .panel-sheet[data-sheet-size="wide"] { left: max(calc(var(--nav-rail-width-desktop) + var(--safe-left)), calc(100vw - var(--drawer-width-wide))); width: var(--drawer-width-wide); }
   .panel-sheet[data-sheet-state="peek"] { top: auto; left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); width: 360px; }
-  .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); right: calc(var(--drawer-width) + var(--space-s)); }
-  .event-pill { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }
+  .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); left: calc((100% + var(--nav-rail-width-desktop) - var(--toast-map-right)) / 2); width: min(360px, calc(100vw - var(--nav-rail-width-desktop) - var(--toast-map-right))); }
+  .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .toast-region { --toast-map-right: calc(var(--drawer-width) + var(--map-target-size) + 2 * var(--space-s)); }
 }
 
 @media (max-width: 900px) {

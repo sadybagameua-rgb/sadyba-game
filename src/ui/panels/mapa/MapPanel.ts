@@ -62,7 +62,7 @@ type FieldsPanelState = { scrollTop: number; focus: { attribute: string; value: 
 let pendingFieldsPanelState: FieldsPanelState | null = null;
 let mounted: {
   panel: HTMLElement;
-  svg: SVGSVGElement; updateView: () => void; select: (id: string | null) => void;
+  svg: SVGSVGElement; updateView: () => void; select: (id: string | null, notify?: boolean) => void;
   openYard: () => void; zoomToOblast: (id: string) => void;
   hit: (world: Point, tolerancePx: number) => ReturnType<typeof pickMapObject>;
   openFieldCard: (fieldId: string) => void; openParcel: (parcelId: string) => void;
@@ -103,6 +103,13 @@ function guardNextClick(point: Point): void {
 function activeMap() {
   const svg = document.querySelector<SVGSVGElement>('#mapa-panel .mapa-svg');
   return mounted && svg === mounted.svg && svg.isConnected ? mounted : null;
+}
+
+export function closeOpenMapPanel(): void {
+  const active = activeMap();
+  if (!active) return;
+  active.closeFieldCard();
+  if (displayedOblastId) active.select(null, false);
 }
 
 function pixelsPerMapUnit(svg: SVGSVGElement, mapView: MapView = view): number {
@@ -660,7 +667,7 @@ function keepHomeVisible(previous: MapView, next: MapView, svg: SVGSVGElement, p
 }
 
 export function mountMapPanel(panel: HTMLElement, {
-  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect, onOpenFarm, onMapPrimaryAction, onMapCue,
+  startOblastId, getState, getStateV40, openField: openFieldCallback, focusParcelId, issue, farmOpen, onMapSelect, onOpenFarm, onMapPrimaryAction, onMapCue, onPanelChange,
 }: {
   startOblastId: string;
   getState: () => WorldState;
@@ -671,6 +678,7 @@ export function mountMapPanel(panel: HTMLElement, {
   farmOpen?: boolean;
   onMapSelect?: () => void;
   onOpenFarm?: () => void;
+  onPanelChange?: (panel: 'region' | 'field' | null) => void;
   onMapPrimaryAction?: (fieldId: string, action: LoopAction, cropId: 'C-03' | 'C-08') => void;
   onMapCue?: (cue: 'select' | 'alert' | 'zoom' | 'tap') => void;
 }): void {
@@ -744,14 +752,17 @@ export function mountMapPanel(panel: HTMLElement, {
     const screen = point.matrixTransform(matrix);
     const bounds = panel.getBoundingClientRect();
     const visible = visibleMapPixels(svg, panel);
+    const step = document.querySelector<HTMLElement>('[data-map-next-step]')?.getBoundingClientRect();
+    const bottom = Math.min(visible.top + visible.height, step ? step.top - 12 : Infinity);
+    const availableHeight = Math.max(0, bottom - visible.top - 24);
     const width = card.getBoundingClientRect().width || Math.min(320, window.innerWidth * 0.44);
-    const height = card.getBoundingClientRect().height || 220;
+    card.style.maxWidth = `${Math.max(0, visible.width - 24)}px`;
+    card.style.maxHeight = `${availableHeight}px`;
+    const height = card.getBoundingClientRect().height;
     const minLeft = visible.left - bounds.left + 12;
     const minTop = visible.top - bounds.top + 12;
     const maxLeft = visible.left - bounds.left + visible.width - width - 12;
-    const maxTop = visible.top - bounds.top + visible.height - height - 12;
-    card.style.maxWidth = `${Math.max(0, visible.width - 24)}px`;
-    card.style.maxHeight = `${Math.max(0, visible.height - 24)}px`;
+    const maxTop = bottom - bounds.top - height - 12;
     const left = Math.max(minLeft, Math.min(maxLeft, screen.x - bounds.left + 18));
     const top = Math.max(minTop, Math.min(maxTop, screen.y - bounds.top + 16));
     card.style.left = `${left}px`;
@@ -769,9 +780,11 @@ export function mountMapPanel(panel: HTMLElement, {
     updateObjectCardPosition();
   };
   const closeFieldCard = (): void => {
+    const wasOpen = mapObjectFieldId !== null;
     if (mapObjectFieldId && selectedFieldId === mapObjectFieldId) selectedFieldId = null;
     mapObjectFieldId = null;
     objectCardHost.innerHTML = '';
+    if (wasOpen) onPanelChange?.(null);
   };
   const openFieldCard = (fieldId: string): void => {
     const state = getWorldStateV40?.();
@@ -791,6 +804,7 @@ export function mountMapPanel(panel: HTMLElement, {
     refreshOwnedLayers();
     updateView();
     renderObjectCard();
+    onPanelChange?.('field');
   };
   const openParcel = (parcelId: string): void => {
     const parcel = selectFieldCatalog(getState()).find((field) => field.id === parcelId);
@@ -997,7 +1011,7 @@ export function mountMapPanel(panel: HTMLElement, {
     if (hintTimer !== null) clearTimeout(hintTimer);
     hintTimer = null;
   };
-  const select = (id: string | null): void => {
+  const select = (id: string | null, notify = true): void => {
     closeFieldCard();
     if (displayedOblastId !== id) selectedFieldId = null;
     selectedId = id;
@@ -1012,7 +1026,10 @@ export function mountMapPanel(panel: HTMLElement, {
     updateLabels();
     keepSelectedVisible();
     updateView();
-    onMapSelect?.();
+    if (notify) {
+      onPanelChange?.(id ? 'region' : null);
+      onMapSelect?.();
+    }
   };
   const closeSheet = (): void => {
     if (!displayedOblastId) return;
@@ -1050,9 +1067,11 @@ export function mountMapPanel(panel: HTMLElement, {
       if (!worldState) throw new Error('MAP_WORLD_STATE_MISSING');
       const field = selectFieldCatalog(worldState).find((item) => item.id === nextFocusParcelId);
       if (field) {
+        closeFieldCard();
         displayedOblastId = field.oblastId;
         selectedFieldId = field.id;
         sessionStorage.removeItem('sadyba.ui.focusParcelId');
+        onPanelChange?.('region');
       }
     }
     selectedId = displayedOblastId;
@@ -1168,6 +1187,8 @@ export function mountMapPanel(panel: HTMLElement, {
     panel, svg, updateView, select, openYard, zoomToOblast, hit, openFieldCard, openParcel,
     closeFieldCard, sync,
   };
+  if (displayedOblastId) onPanelChange?.('region');
+  else if (mapObjectFieldId) onPanelChange?.('field');
   const initialStateV40 = getWorldStateV40?.();
   if (initialStateV40) checkMapBadges(initialStateV40);
   panel.addEventListener('click', (event) => {

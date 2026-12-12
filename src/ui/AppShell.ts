@@ -28,7 +28,6 @@ export function renderAppShell(
   notifications: {
     unreadJournal?: number;
     toasts?: string;
-    eventPill?: string;
     moreOpen?: boolean;
     selectedCropId?: FieldCropId;
     adviserBubble?: string;
@@ -55,11 +54,12 @@ export function renderAppShell(
   };
   let stageContent = '';
   let sheets = '';
+  let step = '';
 
   if (activeSection === 'mapa') {
     stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
-    sheets = `<div class="map-next-step" data-map-next-step>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
+    step = `<div class="map-next-step" data-map-next-step data-ui-chrome>${renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId)}</div>`;
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
       sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId);
     }
@@ -122,13 +122,13 @@ export function renderAppShell(
     <div class="app-shell" data-route-section="${activeSection}">
       ${hud}
       <main class="app-stage" id="main-content" tabindex="-1" data-stage="${activeSection}">${stageContent}</main>
+      ${step}
       <div class="panel-host" data-panel-host>${sheets}${notifications.adviserBubble
         ? `<div class="adviser-anchor">${notifications.adviserBubble}</div>` : ''}${moreSheet}</div>
       <nav class="app-nav" data-ui-chrome aria-label="Розділи гри">
         <div class="app-nav-track" role="list">${primaryItems}<span class="nav-divider" aria-hidden="true"></span><div class="desktop-more">${desktopMoreItems}</div>${mobileMore}</div>
       </nav>
       <div class="toast-region" data-ui-chrome aria-live="polite">${notifications.toasts ?? ''}</div>
-      <button type="button" class="event-pill" data-ui-chrome data-event-pill data-action="open-journal"${notifications.eventPill ? '' : ' hidden'}>${escapeHtml(notifications.eventPill ?? '')}</button>
       ${overlays}
     </div>`;
 }

@@ -25,7 +25,7 @@ import { selectLayoutMode, shouldPromptRotate } from './ui/selectors/layout';
 import { renderToast } from './ui/components/Toast';
 import { renderAdviserBubble } from './ui/components/AdviserBubble';
 import { escapeHtml } from './ui/html';
-import { countUnread, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
+import { countUnread, enqueueUniqueToast, nextToasts, type ToastEntry, type ToastKind } from './ui/toasts';
 import { lockLandscape } from './ui/orientationLock';
 import { initSoundGestures } from './ui/sound/sfx';
 import { getInstallState, initInstallPrompt, promptInstall } from './pwa/installPrompt';
@@ -34,6 +34,7 @@ import { selectLoopStep } from './ui/selectors/loopStep';
 import { selectAdviserTip } from './ui/selectors/adviser';
 import { selectCycleReport } from './ui/selectors/cycleReport';
 import { selectNextExpansion } from './ui/selectors/nextExpansion';
+import { createPanelController } from './ui/selectors/openPanel';
 import './style.css';
 import './ui/theme.css';
 import './ui/layout.css';
@@ -85,12 +86,28 @@ let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
 let moreOpen = false;
+let closeOpenMapPanel: (() => void) | null = null;
+let changingPanel = false;
+const panelController = createPanelController((next) => {
+  if (changingPanel) return;
+  changingPanel = true;
+  try {
+    if (next !== 'region' && next !== 'field') closeOpenMapPanel?.();
+    journalOpen = next === 'journal';
+    settingsOpen = next === 'settings';
+    moreOpen = next === 'more';
+    if (next !== 'farm' && window.location.hash.startsWith('#/mapa/hospodarstvo')) {
+      navigateToSection('mapa');
+    }
+  } finally {
+    changingPanel = false;
+  }
+});
 let toastQueue: ToastEntry[] = [];
 let toastTimer: number | null = null;
 let toastSequence = 0;
-let eventPillTimer: number | null = null;
-let eventPillSignature = '';
-let eventPillText = '';
+let lastEventSignature: string | null = null;
+const recentToastTimes = new Map<string, number>();
 let lastToastSaveError = '';
 let journalReturnFocusKey = 'journal-open';
 let settingsReturnFocusKey = 'settings-open';
@@ -209,11 +226,12 @@ function enqueueToast(input: {
   action?: ToastEntry['action'];
 }): void {
   const now = Date.now();
-  toastQueue = nextToasts([...toastQueue, {
+  toastQueue = enqueueUniqueToast(toastQueue, recentToastTimes, {
     id: `toast-${now}-${toastSequence++}`,
     ...input,
+    autoDismissMs: 4000,
     createdAt: now,
-  }], now);
+  });
   scheduleToastExpiry();
 }
 
@@ -265,18 +283,13 @@ function renderJournalSheet(currentState: WorldState): string {
   </div>`;
 }
 
-function syncEventPill(): void {
+function notifyLatestEvent(): void {
   const latest = selectNewsTicker(state, 1)[0];
   const signature = latest ? JSON.stringify(latest) : '';
-  if (signature === eventPillSignature) return;
-  eventPillSignature = signature;
-  eventPillText = latest
-    ? `${latest.date && latest.time ? `${formatHudDate(latest.date, Number(latest.time.slice(0, 2)) * 60 + Number(latest.time.slice(3, 5)))} · ` : ''}${latest.text}`
-    : '';
-  if (eventPillTimer !== null) window.clearTimeout(eventPillTimer);
-  eventPillTimer = latest
-    ? window.setTimeout(() => { eventPillTimer = null; eventPillText = ''; render(); }, 5000)
-    : null;
+  if (lastEventSignature !== null && signature !== lastEventSignature && latest) {
+    enqueueToast({ kind: 'info', text: latest.text, autoDismissMs: 4000 });
+  }
+  lastEventSignature = signature;
 }
 
 function updateLayout(): void {
@@ -310,7 +323,8 @@ function updateMap(): void {
   const panel = document.querySelector<HTMLElement>('#mapa-panel');
   if (!panel) return;
   mapModule ??= import('./ui/panels/mapa/MapPanel');
-  void mapModule.then(({ mountMapPanel }) => {
+  void mapModule.then(({ mountMapPanel, closeOpenMapPanel: closeMap }) => {
+    closeOpenMapPanel = closeMap;
     if (panel.isConnected && getSectionFromHash(window.location.hash) === 'mapa') {
       const focusedRoute = getRoot().querySelector<HTMLElement>('.app-nav-track [data-route]:focus');
       mountMapPanel(panel, {
@@ -320,6 +334,14 @@ function updateMap(): void {
         farmOpen: window.location.hash.startsWith('#/mapa/hospodarstvo'),
         onMapSelect: () => {
           if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateToSection('mapa');
+        },
+        onPanelChange: (panel) => {
+          if (changingPanel) return;
+          if (panel) panelController.open(panel);
+          else if (panelController.current === 'region' || panelController.current === 'field') {
+            panelController.open(null);
+          }
+          queueMicrotask(render);
         },
         onOpenFarm: () => { window.location.hash = '#/mapa/hospodarstvo'; },
         focusParcelId: sessionStorage.getItem(FOCUS_PARCEL_KEY),
@@ -480,6 +502,7 @@ function issue(command: Command | CommandV40, refresh = true, save = true): bool
   }
   const result = executeAppCommand(command);
   if (result.ok) {
+    notice = '';
     if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
       pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
     }
@@ -520,7 +543,7 @@ function render(): void {
     lastToastSaveError = saveError;
     enqueueToast({ kind: 'error', text: saveError, autoDismissMs: 0 });
   }
-  syncEventPill();
+  notifyLatestEvent();
   maybeOpenCycleSummary();
   scheduleToastExpiry();
   if (startChoicePending) {
@@ -549,9 +572,6 @@ function render(): void {
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
   const unreadJournal = countUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
-  const canShowEventPill = ['polya', 'mapa'].includes(activeSection)
-    && !journalOpen && !settingsOpen && !fieldMachinesOpenId && !cycleSummaryOpen
-    && document.documentElement.dataset.rotate !== 'needed';
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
     kind: toast.kind,
@@ -588,12 +608,15 @@ function render(): void {
   };
   const loopStateV40 = stateV40;
   const adviserTip = activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
+    && (panelController.current === null || panelController.current === 'adviser')
     ? selectAdviserTip(
       loopStateV40,
       selectLoopStep(loopStateV40, selectedCropId, loopFieldId, cropChoiceConfirmed).id,
       selectedCropId,
     )
     : null;
+  if (adviserTip) panelController.open('adviser');
+  else panelController.close('adviser');
   if (adviserTip && adviserTip.id !== lastVisibleAdviserTipId) {
     lastVisibleAdviserTipId = adviserTip.id;
     void import('./ui/sound/sfx').then(({ playCue }) => playCue('tip')).catch(() => undefined);
@@ -633,7 +656,6 @@ function render(): void {
   { selectedCropId, notice, saveError }, hudDetailsOpen, {
     unreadJournal,
     toasts: toastMarkup,
-    eventPill: canShowEventPill ? eventPillText : '',
     moreOpen,
     selectedCropId,
     adviserBubble,
@@ -759,19 +781,19 @@ function render(): void {
 
   appRoot.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
     button.addEventListener('click', () => {
-      moreOpen = false;
+      panelController.open(null);
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
       if (section) navigateToSection(section.id);
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-nav-more]')?.addEventListener('click', () => {
-    moreOpen = true;
+    panelController.open('more');
     render();
     appRoot.querySelector<HTMLElement>('#more-sheet [data-nav-item]')?.focus({ preventScroll: true });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-close="more"]').forEach((button) => {
     button.addEventListener('click', () => {
-      moreOpen = false;
+      panelController.close('more');
       focusAfterRenderKey = 'nav-more';
       render();
     });
@@ -1003,15 +1025,14 @@ function render(): void {
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-settings"]').forEach((settingsButton) => {
       settingsButton.addEventListener('click', () => {
       settingsReturnFocusKey = settingsButton.closest('[data-more-sheet]') ? 'nav-more' : settingsButton.dataset.focusKey ?? 'settings-open';
-      moreOpen = false;
-      settingsOpen = true;
+      panelController.open('settings');
       focusAfterRenderKey = 'settings-close';
       render();
       });
     });
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-settings"]').forEach((closeButton) => {
       closeButton.addEventListener('click', () => {
-      settingsOpen = false;
+      panelController.close('settings');
       focusAfterRenderKey = settingsReturnFocusKey;
       render();
       });
@@ -1031,17 +1052,16 @@ function render(): void {
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="open-journal"]').forEach((button) => {
     button.addEventListener('click', () => {
-      moreOpen = false;
       journalReturnFocusKey = button.closest('[data-more-sheet]') ? 'nav-more' : button.dataset.focusKey ?? 'journal-open';
       markJournalSeen();
-      journalOpen = true;
+      panelController.open('journal');
       focusAfterRenderKey = 'journal-close';
       render();
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-action="close-journal"]').forEach((button) => {
     button.addEventListener('click', () => {
-      journalOpen = false;
+      panelController.close('journal');
       focusAfterRenderKey = journalReturnFocusKey;
       render();
     });
@@ -1099,7 +1119,7 @@ function render(): void {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (moreOpen) {
-      moreOpen = false;
+      panelController.close('more');
       focusAfterRenderKey = 'nav-more';
       render();
       return;
@@ -1110,13 +1130,13 @@ document.addEventListener('keydown', (event) => {
       return;
     }
     if (settingsOpen) {
-      settingsOpen = false;
+      panelController.close('settings');
       focusAfterRenderKey = settingsReturnFocusKey;
       render();
       return;
     }
     if (journalOpen) {
-      journalOpen = false;
+      panelController.close('journal');
       focusAfterRenderKey = journalReturnFocusKey;
       render();
       return;
@@ -1194,17 +1214,21 @@ const isStandalone = window.matchMedia('(display-mode: standalone)').matches
 if (isStandalone) void lockLandscape();
 window.addEventListener('hashchange', () => {
   hudDetailsOpen = false;
-  moreOpen = false;
   const legacyRoute = resolveLegacyRoute(window.location.hash);
   if (legacyRoute) {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
   }
   if (window.location.hash.startsWith('#/mapa/hospodarstvo')) {
     farmSheetState = 'half';
+    panelController.open('farm');
+  } else if (panelController.current === 'farm' || panelController.current === 'more'
+    || getSectionFromHash(window.location.hash) !== 'mapa') {
+    panelController.open(null);
   }
   render();
 });
 window.addEventListener('sadyba-install-change', () => { if (settingsOpen) render(); });
+if (window.location.hash.startsWith('#/mapa/hospodarstvo')) panelController.open('farm');
 if (startChoicePending) render();
 else startGame();
 void (async () => {

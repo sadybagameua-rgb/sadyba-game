@@ -22,9 +22,9 @@
 .sadyba-actions { display: grid; gap: var(--space-s); }
 .sadyba-animals > .sadyba-stats { margin-block: var(--space-s); }
 @media (max-width: 1023px), (max-height: 500px) {
-  .panel-sheet[data-sheet="hospodarstvo"][data-sheet-state="half"] {
+  .panel-sheet[data-sheet="hospodarstvo"] {
     left: auto;
-    width: min(420px, calc(54vw - var(--nav-rail-width) - var(--safe-left)));
+    width: var(--drawer-width-phone);
   }
 }
 .sadyba-next-step .goal-action,
@@ -57,9 +57,9 @@
 .adviser-anchor {
   position: absolute;
   z-index: var(--z-sheet);
-  bottom: calc(var(--safe-bottom) + var(--space-m) + var(--sheet-peek-max-height) + var(--space-s));
+  bottom: calc(var(--safe-bottom) + 43vh + 2 * var(--space-m));
   left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-m));
-  max-height: 36vh;
+  max-height: calc(100vh - var(--hud-height-phone) - 43vh - 3 * var(--space-m));
   overflow: auto;
   pointer-events: none;
 }
@@ -84,5 +84,5 @@
   .sadyba-step-progress { display: block; }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
-  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); }
+  .adviser-anchor { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-m)); bottom: calc(var(--safe-bottom) + 55vh + 2 * var(--space-m)); max-height: calc(100vh - var(--hud-height-desktop) - 55vh - 3 * var(--space-m)); }
 }
