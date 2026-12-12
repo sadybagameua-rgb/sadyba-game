@@ -20,6 +20,26 @@
 .region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); }
 .region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
+.region-empty[hidden], .region-legend[hidden] { display: none; }
+.region-plot-shape { fill: var(--transparent); stroke: var(--color-map-field-free); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; cursor: pointer; }
+[data-plot-status="MINE_OWNED"] .region-plot-shape { fill: var(--color-map-field-owned); stroke: var(--color-map-field-owned); }
+[data-plot-status="MINE_RENTED"] .region-plot-shape { fill: var(--color-map-field-rented); stroke: var(--color-map-field-rented); stroke-dasharray: var(--map-phase-unrented-pattern); }
+[data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-shape { stroke: var(--text-dim); }
+.region-plot-target { fill: var(--transparent); pointer-events: all; cursor: pointer; }
+.region-plot-pin { fill: var(--color-map-field-free); pointer-events: none; }
+[data-plot-status="MINE_OWNED"] .region-plot-pin { fill: var(--color-map-field-owned); }
+[data-plot-status="MINE_RENTED"] .region-plot-pin { fill: var(--color-map-field-rented); }
+[data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-pin { fill: var(--text-dim); }
+.region-plot-label { pointer-events: none; }
+.region-plot-label rect { fill: var(--glass-strong); stroke: var(--glass-border); }
+.region-plot-label text { fill: var(--text); font: var(--type-map-label) var(--font-ui); dominant-baseline: middle; }
+.region-plot-status { fill: var(--green); }
+[data-plot-badge="PROBLEM"] .region-plot-status { fill: var(--red); }
+[data-plot-badge="ACTION"] .region-plot-status, [data-plot-badge="READY"] .region-plot-status { fill: var(--gold); }
+#mapa-panel .region-plot-list:focus-within { inset: var(--space-xl) auto auto var(--space-xl); z-index: var(--z-drawer); width: auto; height: auto; max-height: 60%; overflow: auto; clip: auto; background: var(--glass-strong); }
+.region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
+.region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
+.region-legend p { margin: var(--space-xxs) 0; }
 .region-details-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
 .region-details-host > * { pointer-events: auto; }
 @media (min-width: 1024px) and (min-height: 501px) {

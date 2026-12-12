@@ -1,12 +1,13 @@
 import { selectFieldCatalog } from '../../../../core/data/fieldCatalog/catalogSelection';
 import { ukraineOblasts } from '../../../../data/geo/schema';
 import { renderSheet } from '../../../components/Sheet';
-import { formatFieldCount, formatMoney } from '../../../format';
+import { formatFieldCount, formatHa, formatMoney } from '../../../format';
 import { escapeHtml } from '../../../html';
 import { mapRouteHash } from '../../../mapRoute';
 import { regionViewMemory } from '../../../mapViewMemory';
 import { selectOblastLandRefs } from '../../../selectors/oblastFields';
-import { selectRegionPlots } from '../../../selectors/regionPlots';
+import { orderRegionPlots, selectRegionPlots, type RegionPlot } from '../../../selectors/regionPlots';
+import { layoutPlotLabels } from '../../../selectors/plotLabels';
 import { clampView, fitBounds, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt,
   type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
@@ -15,15 +16,44 @@ import { projectRegion } from './regionProjection';
 import './region.css';
 
 type Options = Parameters<typeof mountMapPanel>[1] & { oblastId: string };
-let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void } | null = null;
+let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void; refresh: () => void } | null = null;
 
 export function closeOpenMapPanel(): void {
   active?.closeDetails();
 }
 
+export function renderRegionPlots(
+  plots: readonly RegionPlot[], project: (anchor: [number, number]) => [number, number],
+  sizes: { labelWidth: number; labelHeight: number; labelGap: number; pinRadius: number },
+): string {
+  const { labelWidth, labelHeight, labelGap, pinRadius } = sizes;
+  return orderRegionPlots(plots).map((plot) => {
+    const [x, y] = project(plot.anchor);
+    const path = plot.shape.map(([px, py], index) =>
+      `${index ? 'L' : 'M'}${(x + px).toFixed(2)} ${(y + py).toFixed(2)}`).join('') + 'Z';
+    const title = `${plot.name}${plot.cropName ? ` · ${plot.cropName}` : ''}`;
+    const subtitle = plot.fieldId ? `${plot.stageText ?? 'Поле'} · ${formatHa(plot.areaHa)}`
+      : plot.rentUahYear === null ? formatHa(plot.areaHa) : `Оренда ${formatMoney(plot.rentUahYear)}/рік`;
+    return `<g data-region-plot="${escapeHtml(plot.parcelId)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}">
+      <path class="region-plot-shape" data-plot-shape d="${path}"/>
+      <g data-plot-overlay>
+        <circle class="region-plot-target" data-plot-pin-target r="${pinRadius}"/>
+        <circle class="region-plot-pin" data-plot-pin r="${labelGap + 1}"/>
+        <g class="region-plot-label" data-plot-label>
+          <rect x="${-labelWidth / 2}" y="${labelGap * 2}" width="${labelWidth}" height="${labelHeight}" rx="${labelGap * 2}"/>
+          <circle class="region-plot-status" cx="${-labelWidth / 2 + labelGap * 3}" cy="${labelGap * 5}" r="${labelGap}"/>
+          <text x="${-labelWidth / 2 + labelGap * 6}" y="${labelGap * 5}">${escapeHtml(title)}</text>
+          <text x="${-labelWidth / 2 + labelGap * 6}" y="${labelGap * 9}">${escapeHtml(subtitle)}</text>
+        </g>
+      </g>
+    </g>`;
+  }).join('');
+}
+
 export function mountRegionMapScreen(panel: HTMLElement, options: Options): void {
   if (active?.panel === panel && active.oblastId === options.oblastId && panel.dataset.mapScreen === 'region') {
     active.options = options;
+    active.refresh();
     return;
   }
   const region = ukraineOblasts.features.find((item) => item.id === options.oblastId);
@@ -31,8 +61,8 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const state = options.getState();
   const stateV40 = options.getStateV40?.();
   if (!stateV40) throw new Error('MAP_STATE_V40_MISSING');
-  const catalog = selectFieldCatalog(state);
-  const regionPlots = selectRegionPlots(state, stateV40, catalog, region.id);
+  let catalog = selectFieldCatalog(state);
+  let regionPlots = selectRegionPlots(state, stateV40, catalog, region.id);
   const projection = projectRegion(region, catalog.filter((item) => item.oblastId === region.id));
   const world: MapWorld = {
     width: projection.bounds.maxX, height: projection.bounds.maxY, minZoom: 1, maxZoom: 8,
@@ -51,20 +81,29 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     <svg class="region-map" role="img" aria-label="Карта ${escapeHtml(region.name)} області: ${mine} ваших ділянок, ${available} доступних" tabindex="0">
       ${projection.neighbors.map((item) => `<path class="region-neighbor" d="${item.path}" fill-rule="evenodd"/>`).join('')}
       <path class="region-boundary" d="${projection.path}" fill-rule="evenodd"/>
+      <g data-region-plots></g>
     </svg>
-    ${regionPlots.plots.length ? '' : '<div class="region-empty" role="status">У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-back>‹ Україна</button></div>'}
+    <div class="sr-only region-plot-list" aria-label="Ділянки області"><ul data-region-plot-list></ul></div>
+    <div class="region-empty" data-region-empty role="status"${regionPlots.plots.length ? ' hidden' : ''}>У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-back>‹ Україна</button></div>
     <div class="region-controls" data-ui-chrome>
       <button type="button" class="mapa-control mapa-map-control" data-region-zoom="in" aria-label="Збільшити">+</button>
       <button type="button" class="mapa-control mapa-map-control" data-region-zoom="out" aria-label="Зменшити">−</button>
       <button type="button" class="mapa-control" data-region-my-fields>Мої поля</button>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
+      <button type="button" class="mapa-control mapa-map-control" data-region-legend aria-expanded="false" aria-label="Легенда ділянок">?</button>
+      <div class="region-legend" data-region-legend-content hidden>
+        <p>Власна — ваша ділянка.</p><p>Орендована — ваша ділянка в оренді.</p>
+        <p>Доступна — можна орендувати або купити.</p><p>Бракує коштів — ділянка доступна після накопичення.</p>
+      </div>
     </div>
     <div class="region-details-host" data-region-details></div>
   </section>`;
   const svg = panel.querySelector<SVGSVGElement>('.region-map');
   const screen = panel.querySelector<HTMLElement>('.region-screen');
   const details = panel.querySelector<HTMLElement>('[data-region-details]');
-  if (!screen || !svg || !details) throw new Error('REGION_MAP_MISSING');
+  const plotsHost = panel.querySelector<SVGGElement>('[data-region-plots]');
+  const plotsList = panel.querySelector<HTMLElement>('[data-region-plot-list]');
+  if (!screen || !svg || !details || !plotsHost || !plotsList) throw new Error('REGION_MAP_MISSING');
   const plotBounds = (plot: (typeof regionPlots.plots)[number]): MapRect => {
     const [x, y] = projection.project(plot.anchor);
     const xs = plot.shape.map(([px]) => x + px);
@@ -90,16 +129,84 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const initialPlots = regionPlots.plots.filter((plot) => plot.fieldId !== null);
   view = stored ? clampView(stored, world)
     : fitBounds((initialPlots.length ? initialPlots : regionPlots.plots).map(plotBounds), undefined, undefined, world);
+  let updatePlotOverlays = (): void => {};
   const updateView = (): void => {
     view = clampView(view, world);
     const box = viewBoxOf(view, world);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
+    updatePlotOverlays();
     regionViewMemory.set(region.id, view);
   };
   const closeDetails = (): void => {
     details.innerHTML = '';
   };
-  active = { panel, oblastId: region.id, options, closeDetails };
+  const orderedPlots = (): RegionPlot[] => orderRegionPlots(regionPlots.plots);
+  const style = getComputedStyle(panel);
+  const token = (name: string): number => {
+    const value = Number.parseFloat(style.getPropertyValue(name));
+    if (!Number.isFinite(value) || value <= 0) throw new Error(`MAP_TOKEN_INVALID:${name}`);
+    return value;
+  };
+  const labelWidth = token('--region-label-width');
+  const labelHeight = token('--region-label-height');
+  const labelGap = token('--region-label-gap');
+  const pinRadius = token('--region-pin-radius');
+  const renderPlots = (): void => {
+    plotsHost.innerHTML = renderRegionPlots(regionPlots.plots, projection.project, { labelWidth, labelHeight, labelGap, pinRadius });
+    plotsList.innerHTML = orderedPlots().map((plot) =>
+      `<li><button type="button" data-open-region-plot="${escapeHtml(plot.parcelId)}">${escapeHtml(plot.name)} · ${formatHa(plot.areaHa)}</button></li>`).join('');
+  };
+  updatePlotOverlays = (): void => {
+    const scale = pixelsPerUnit();
+    if (scale <= 0) return;
+    const box = viewBoxOf(view, world);
+    const rect = svg.getBoundingClientRect();
+    const padX = (rect.width - box.width * scale) / 2;
+    const padY = (rect.height - box.height * scale) / 2;
+    const candidates = orderedPlots().flatMap((plot) => {
+      const bounds = plotBounds(plot);
+      if (Math.max(bounds.width, bounds.height) * scale < 48) return [];
+      const [x, y] = projection.project(plot.anchor);
+      return [{ id: plot.parcelId, left: padX + (x - box.x) * scale - labelWidth / 2,
+        top: padY + (y - box.y) * scale + labelGap * 2, width: labelWidth, height: labelHeight }];
+    });
+    const shown = layoutPlotLabels(candidates, rect, labelGap);
+    for (const plot of regionPlots.plots) {
+      const element = plotsHost.querySelector<SVGGElement>(`[data-region-plot="${CSS.escape(plot.parcelId)}"]`);
+      const overlay = element?.querySelector<SVGGElement>('[data-plot-overlay]');
+      if (!element || !overlay) continue;
+      const [x, y] = projection.project(plot.anchor);
+      const bounds = plotBounds(plot);
+      const small = Math.max(bounds.width, bounds.height) * scale < 24;
+      overlay.setAttribute('transform', `translate(${x} ${y}) scale(${1 / scale})`);
+      for (const item of element.querySelectorAll<SVGElement>('[data-plot-pin], [data-plot-pin-target]')) {
+        item.style.display = small ? '' : 'none';
+      }
+      const label = element.querySelector<SVGElement>('[data-plot-label]');
+      if (label) label.style.display = shown.has(plot.parcelId) ? '' : 'none';
+      const shape = element.querySelector<SVGElement>('[data-plot-shape]');
+      if (shape) shape.style.display = small ? 'none' : '';
+    }
+  };
+  let signature = '';
+  const refresh = (): void => {
+    const currentState = active!.options.getState();
+    const currentV40 = active!.options.getStateV40?.();
+    if (!currentV40) return;
+    const next = JSON.stringify([currentState.catalog, currentState.balance.UAH, currentState.developmentStage,
+      currentState.seasonYear, currentState.field.previousCropId, currentV40.fields, currentV40.activeTasks, currentV40.riskEvents]);
+    if (signature === next) return;
+    signature = next;
+    catalog = selectFieldCatalog(currentState);
+    regionPlots = selectRegionPlots(currentState, currentV40, catalog, region.id);
+    const ownCount = regionPlots.plots.filter((plot) => plot.fieldId !== null).length;
+    svg.setAttribute('aria-label', `Карта ${region.name.replace(/ська$/, 'ської')} області: ${ownCount} ваших ділянок, ${regionPlots.plots.length - ownCount} доступних`);
+    const empty = screen.querySelector<HTMLElement>('[data-region-empty]');
+    if (empty) empty.hidden = regionPlots.plots.length > 0;
+    renderPlots();
+    updateView();
+  };
+  active = { panel, oblastId: region.id, options, closeDetails, refresh };
   const openDetails = (): void => {
     const currentState = active!.options.getState();
     const refs = selectOblastLandRefs(region.id);
@@ -117,6 +224,17 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
     if (event.target.closest('[data-region-back]')) window.location.hash = mapRouteHash({ level: 'COUNTRY' });
     else if (event.target.closest('[data-region-about]')) openDetails();
+    else if (event.target.closest('[data-open-region-plot]')) {
+      const parcelId = event.target.closest<HTMLElement>('[data-open-region-plot]')?.dataset.openRegionPlot;
+      if (parcelId) window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId, tab: 'oglyad' });
+    } else if (event.target.closest('[data-region-legend]')) {
+      const button = panel.querySelector<HTMLButtonElement>('[data-region-legend]');
+      const legend = panel.querySelector<HTMLElement>('[data-region-legend-content]');
+      if (button && legend) {
+        legend.hidden = !legend.hidden;
+        button.setAttribute('aria-expanded', String(!legend.hidden));
+      }
+    }
     else if (event.target.closest('[data-sheet-close="region-details"]')) {
       closeDetails();
       panel.querySelector<HTMLButtonElement>('[data-region-about]')?.focus({ preventScroll: true });
@@ -148,6 +266,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   let pinch: { view: MapView; points: PointPair } | null = null;
   let dragged = false;
   let suppressClick = false;
+  let downPlotId: string | null = null;
   svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
@@ -155,6 +274,8 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     pointers.set(event.pointerId, point);
     svg.setPointerCapture(event.pointerId);
     if (pointers.size === 1) {
+      downPlotId = event.target instanceof Element
+        ? event.target.closest<SVGElement>('[data-region-plot]')?.dataset.regionPlot ?? null : null;
       down = point;
       startView = view;
       startScale = pixelsPerUnit();
@@ -180,6 +301,10 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   });
   const finishPointer = (event: PointerEvent): void => {
     if (!pointers.has(event.pointerId)) return;
+    if (event.type === 'pointerup' && pointers.size === 1 && down && !dragged
+      && isTap(down, { x: event.clientX, y: event.clientY }) && downPlotId) {
+      window.location.hash = mapRouteHash({ level: 'PLOT', oblastId: region.id, parcelId: downPlotId, tab: 'oglyad' });
+    }
     suppressClick ||= dragged;
     pointers.delete(event.pointerId);
     pinch = null;
@@ -224,5 +349,5 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     });
     observer.observe(svg);
   }
-  updateView();
+  refresh();
 }

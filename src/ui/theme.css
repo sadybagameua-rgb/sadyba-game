@@ -59,6 +59,10 @@
   --map-target-size: 44px;
   --region-toolbar-height: 48px;
   --region-search-min-width: 160px;
+  --region-label-width: 168px;
+  --region-label-height: 38px;
+  --region-label-gap: 4px;
+  --region-pin-radius: 22px;
   --map-details-min-height: 184px;
   --map-field-marker-small: 4px;
   --map-field-marker-medium: 6px;

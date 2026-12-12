@@ -1,4 +1,4 @@
-import { checkParcelAction, parcelMode, selectStartParcelId } from '../../core/parcels';
+import { checkParcelAction, parcelMode, quoteParcel, selectStartParcelId } from '../../core/parcels';
 import type { WorldState, WorldStateV40 } from '../../core/types';
 import { fieldTemplates, type FieldInstance } from '../../data/fields/schema';
 import { ukraineOblasts } from '../../data/geo/schema';
@@ -14,6 +14,8 @@ export interface RegionPlot {
   areaHa: number;
   cropName: string | null;
   stageText: string | null;
+  visualBadge: 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
+  rentUahYear: number | null;
   fieldId: string | null;
   shape: [number, number][];
   anchor: [number, number];
@@ -30,6 +32,12 @@ export interface CountryOblastView {
   mineHa: number;
   availableCount: number;
   status: 'MINE' | 'AVAILABLE' | 'NONE';
+}
+
+export function orderRegionPlots(plots: readonly RegionPlot[]): RegionPlot[] {
+  const isMine = (plot: RegionPlot): boolean => plot.status === 'MINE_OWNED' || plot.status === 'MINE_RENTED';
+  return [...plots].sort((a, b) => Number(isMine(b)) - Number(isMine(a))
+    || b.areaHa - a.areaHa || a.number - b.number);
 }
 
 export function parcelIdForField(fieldId: string, catalog: readonly FieldInstance[], startOblastId: string): string {
@@ -84,6 +92,7 @@ export function selectRegionPlots(
     plots.push({
       parcelId: parcel.id, number, name: field ? fieldLabel(field, stateV40) : `Ділянка ${number}`,
       status, areaHa, cropName: visual?.cropName ?? null, stageText: visual?.status ?? null,
+      visualBadge: visual?.badge ?? null, rentUahYear: quoteParcel(parcel, 'rent'),
       fieldId: field?.fieldId ?? null, shape: plotShape(parcel, areaHa), anchor: [...parcel.anchor],
     });
   }
