@@ -212,7 +212,8 @@ export function executeV40ParcelCommand(
     kind: 'EXPENSE',
     currency: 'UAH',
     amount: checked.costUah,
-    description: kind === 'rent' ? `Оренда ділянки ${field.fieldId} на рік` : `Купівля ділянки ${field.fieldId}`,
+    description: kind === 'rent' ? `Оренда: ${fieldLabel(state, field)} на рік` : `Купівля: ${fieldLabel(state, field)}`,
+    targetFieldId: field.fieldId,
   });
   state.processedCommandKeys.push(command.commandKey);
   const event = kind === 'rent'
@@ -326,23 +327,21 @@ export function executeV40Sale(
   batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(3));
   state.market = applyMarketTrade(state.market, cropId, -quantity, state.calendarDate);
   state.balance.UAH += revenue;
+  const cycleReport = state.cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
   state.ledger.push({
     key: command.commandKey,
     minute: state.gameMinute,
     kind: 'INCOME',
     currency: 'UAH',
     amount: revenue,
-    description: `Продаж партії ${batch.batchId}`,
+    description: `Продаж урожаю: ${getCrop(cropId).name}`,
+    targetFieldId: cycleReport?.fieldId ?? state.fields[0]?.fieldId,
   });
   state.processedCommandKeys.push(command.commandKey);
 
-  if (batch.cycleRef) {
-    const report = state.cycleHistory.find((item) =>
-      `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
-    if (report) {
-      report.soldTons = Number((report.soldTons + quantity).toFixed(3));
-      report.revenueUah = Number((report.revenueUah + revenue).toFixed(2));
-    }
+  if (cycleReport) {
+    cycleReport.soldTons = Number((cycleReport.soldTons + quantity).toFixed(3));
+    cycleReport.revenueUah = Number((cycleReport.revenueUah + revenue).toFixed(2));
   }
   const events = [`Продано ${quantity} т, виручка ${revenue} UAH.`];
   const payrollEvent = settlePayrollArrears(state, command.commandKey);

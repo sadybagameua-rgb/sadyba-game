@@ -1,5 +1,4 @@
-export function messageForCode(code: string): string {
-  const messages: Record<string, string> = {
+export const refusalMessages = {
     FIELD_ALREADY_RENTED: 'Це поле вже орендоване.',
     FIELD_NOT_RENTED: 'Спочатку орендуйте поле.',
     SOIL_NOT_ANALYZED: 'Спочатку завершіть аналіз ґрунту.',
@@ -86,6 +85,14 @@ export function messageForCode(code: string): string {
     TIER_LOCKED: 'Цей тир полів відкриється пізніше за прогресом.',
     TIER_BUY_LATER: 'Такі масиви поки лише в оренду.',
     PARCEL_PRICE_MISSING: 'Для цієї ділянки немає довідкової ціни.',
-  };
-  return messages[code] ?? 'Цю дію зараз не вдалося виконати.';
+  } as const;
+
+export type RefusalCode = keyof typeof refusalMessages;
+
+export function isRefusalCode(code: string): code is RefusalCode {
+  return Object.hasOwn(refusalMessages, code);
+}
+
+export function messageForCode(code: string): string {
+  return isRefusalCode(code) ? refusalMessages[code] : 'Цю дію зараз не вдалося виконати.';
 }

@@ -1,5 +1,6 @@
 import { escapeHtml } from '../html';
 import { icon } from '../icons';
+import { formatEventMessage } from '../selectors/newsTicker';
 
 export function renderToast(options: {
   id: string;
@@ -19,5 +20,5 @@ export function renderToast(options: {
   } else if (actionAttr !== undefined) {
     throw new Error('TOAST_ACTION_LABEL_REQUIRED');
   }
-  return `<div class="toast toast-${kind}" data-toast="${escapeHtml(id)}" data-autodismiss-ms="${autoDismissMs}" role="${kind === 'error' ? 'alert' : 'status'}">${escapeHtml(text)}${action}<button type="button" class="ui-button ui-button--secondary toast-close" aria-label="Закрити">${icon('close', 18)}</button></div>`;
+  return `<div class="toast toast-${kind}" data-toast="${escapeHtml(id)}" data-autodismiss-ms="${autoDismissMs}" role="${kind === 'error' ? 'alert' : 'status'}">${escapeHtml(formatEventMessage(text))}${action}<button type="button" class="ui-button ui-button--secondary toast-close" aria-label="Закрити">${icon('close', 18)}</button></div>`;
 }

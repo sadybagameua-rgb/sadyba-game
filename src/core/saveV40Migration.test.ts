@@ -31,7 +31,7 @@ describe('міграція полів до v40', () => {
     expect(migrated.adviser.enabled).toBe(false);
   });
 
-  it('переносить орендовані та придбані ділянки і не ділить змінні запаси', () => {
+  it.each([false, true])('переносить ділянки, зберігає витрати та запаси (метадані: %s)', (metadata) => {
     const old = createInitialState();
     old.seed = 12345;
     const [first, second] = selectFieldCatalog(old);
@@ -39,7 +39,8 @@ describe('міграція полів до v40', () => {
     old.catalog.parcels[second!.id] = { mode: 'owned', since: 30 };
     old.ledger.push({
       key: 'rent-first', minute: 20, kind: 'EXPENSE', currency: 'UAH', amount: 12_345,
-      description: `Оренда ділянки ${first!.id} на рік`,
+      description: metadata ? 'Оренда: Поле 2 на рік' : `Оренда ділянки ${first!.id} на рік`,
+      ...(metadata ? { targetFieldId: first!.id } : {}),
     });
     const migrated = migrateToV40(old);
     expect(migrated.fields).toHaveLength(3);

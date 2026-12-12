@@ -68,7 +68,7 @@ describe('ядро SADYBA', () => {
     expect(executeCommand(state, rent, { catalog }).code).toBe('OK');
     state = run(state, rent, { catalog });
     expect(state.balance.UAH).toBe(assumptions.startBalanceUah - amount);
-    expect(state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount, description: `Оренда ділянки ${t1.id} на рік` });
+    expect(state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount, description: 'Оренда ділянки на рік', targetFieldId: t1.id });
     expect(state.catalog.parcels[t1.id]).toEqual({ mode: 'rented', since: state.gameMinute });
     expect(state.eventLog.filter((entry) => entry.includes(t1.id))).toHaveLength(1);
     expect(executeCommand(state, rent, { catalog }).code).toBe('IDEMPOTENT');

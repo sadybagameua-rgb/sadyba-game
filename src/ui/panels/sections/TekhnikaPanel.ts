@@ -1,7 +1,7 @@
 import type { FleetUnitView, MachineOfferView } from '../../selectors/fleet';
 import type { MachineId, WorldState } from '../../../core/types';
 import { icon } from '../../icons';
-import { formatMoney } from '../../format';
+import { formatMoney, formatNumber, formatPercent } from '../../format';
 import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 
 export interface TekhnikaUiState {
@@ -34,7 +34,7 @@ export function renderTekhnikaPanel(
       <strong>${unit.name}</strong>
       <small>${unit.kindLabel}</small>
       ${renderBadge(unit.statusText, `staff-badge status-${unit.status}`)}
-      <span>Стан ${unit.conditionPct} %</span>
+      <span>Стан ${formatPercent(unit.conditionPct)}</span>
       ${renderProgress({ className: 'staff-progress', label: `Стан ${unit.name}`, value: unit.conditionPct, text: `${unit.engineHours} мотогод.`, fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}
     `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-fleet-unit="${unit.unitId}" data-focus-key="fleet-${unit.unitId}"`)).join('');
     const card = selected ? `
@@ -45,16 +45,14 @@ export function renderTekhnikaPanel(
         ${ui.viewerOpen ? '<div data-viewer-slot aria-busy="true">Завантаження 3D…</div>' : ''}
         ${renderBadge(selected.statusText, `staff-badge status-${selected.status}`)}
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
-        <p>Стан: ${selected.conditionPct} % · мотогодини: ${selected.engineHours}</p>
+        <p>Стан: ${formatPercent(selected.conditionPct)} · мотогодини: ${formatNumber(selected.engineHours)}</p>
         <p>ТО-250: ${selected.hoursSinceTo250} / 250 м.г.</p>
         ${selected.operator ? `<div class="staff-operator">${renderPortrait(selected.operator.portrait, { label: selected.operator.fullName, size: 'sm' })}<p>Оператор: ${selected.operator.label}</p></div>${selected.operator.blockText ? renderBadge(selected.operator.blockText, 'staff-badge fatigue-exhausted') : ''}` : `<p>Немає: найміть спеціальність «${selected.operatorNeeded}» <a href="#/pratsivnyky/naimannia">Наймання</a></p>`}
-        <p><strong>Використання в грі</strong><br>${selected.simulatedUse ?? 'Поки без операцій у грі (DEC-008)'}</p>
-        <p><strong>Агрегатування</strong><br>${selected.hitch.note || (selected.hitch.compatible.length ? `Парк: ${selected.hitch.compatible.join(', ')}` : '—')}</p>
+        <p><strong>Використання в грі</strong><br>${selected.simulatedUse ?? 'Поки без операцій у грі'}</p>
+        <p><strong>Агрегатування</strong><br>${selected.hitch.note || (selected.hitch.compatible.length ? `Парк: ${selected.hitch.compatible.map((id) => fleet.units.find((unit) => unit.unitId === id)?.name ?? 'машина').join(', ')}` : '—')}</p>
         ${ui.confirm?.kind === 'service' && ui.confirm.unitId === selected.unitId ? renderConfirmService(ui.confirm) : ''}
-        ${renderButton({ className: 'staff-action', attributes: ` data-fleet-service="true" data-unit-id="${selected.unitId}" data-service-type="TO250" ${selected.actions.to250.enabled ? '' : 'disabled'} aria-describedby="fleet-reason-to250"`, content: `ТО-250 · ${formatMoney(selected.actions.to250.costUah)}` })}
-        ${renderButton({ className: 'staff-action', attributes: ` data-fleet-service="true" data-unit-id="${selected.unitId}" data-service-type="REPAIR" ${selected.actions.repair.enabled ? '' : 'disabled'} aria-describedby="fleet-reason-repair"`, content: `Ремонт · ${formatMoney(selected.actions.repair.costUah)}` })}
-        ${selected.actions.to250.reason ? `<small id="fleet-reason-to250">${selected.actions.to250.reason}</small>` : ''}
-        ${selected.actions.repair.reason ? `<small id="fleet-reason-repair">${selected.actions.repair.reason}</small>` : ''}
+        ${renderButton({ className: 'staff-action', availability: selected.actions.to250, reasonId: 'fleet-reason-to250', attributes: ` data-fleet-service="true" data-unit-id="${selected.unitId}" data-service-type="TO250"`, content: `ТО-250 · ${formatMoney(selected.actions.to250.costUah)}` })}
+        ${renderButton({ className: 'staff-action', availability: selected.actions.repair, reasonId: 'fleet-reason-repair', attributes: ` data-fleet-service="true" data-unit-id="${selected.unitId}" data-service-type="REPAIR"`, content: `Ремонт · ${formatMoney(selected.actions.repair.costUah)}` })}
       </section>` : `
       <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2>${renderLinkButton({ className: 'staff-action', href: '#/tekhnika/kupivlia', content: 'До купівлі' })}</section>`;
     return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту` })}${renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` })}</div></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div></section>`;
@@ -69,9 +67,8 @@ export function renderTekhnikaPanel(
           <dl class="staff-facts">${offer.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
           <p>Оператор: ${offer.operatorNeeded} · ${offer.operatorHired ? 'у штаті' : 'не найнятий'}</p>
           <p>У парку: ${offer.ownedCount}</p>
-          <p>Використання в грі: ${offer.simulatedUse ?? 'Поки без операцій у грі (DEC-008)'}</p>
-          ${renderButton({ className: 'staff-action', attributes: ` data-fleet-buy="${offer.machineId}" ${offer.buy.enabled ? '' : 'disabled'} aria-describedby="buy-reason-${offer.machineId}"`, content: 'Придбати' })}
-          ${offer.buy.reason ? `<small id="buy-reason-${offer.machineId}">${offer.buy.reason}</small>` : ''}
+          <p>Використання в грі: ${offer.simulatedUse ?? 'Поки без операцій у грі'}</p>
+          ${renderButton({ className: 'staff-action', availability: offer.buy, reasonId: `buy-reason-${offer.machineId}`, attributes: ` data-fleet-buy="${offer.machineId}"`, content: 'Придбати' })}
           ${ui.confirm?.kind === 'buy' && ui.confirm.machineId === offer.machineId ? renderConfirmBuy(ui.confirm) : ''}
         `, 'staff-offer-card', 'section', ` data-fleet-offer="${offer.machineId}"`)}
       `).join('')}</div>

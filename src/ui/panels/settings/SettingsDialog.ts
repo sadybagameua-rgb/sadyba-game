@@ -13,7 +13,7 @@ export function renderSettingsSheet(
 ): string {
   const mode = donateMode(url);
   const donateAction = mode === 'soon'
-    ? `${renderButton({ className: 'settings-action', attributes: ' data-donate data-donate-mode="soon" disabled aria-disabled="true"', content: `${icon('heart', 20)} Підтримати проєкт` })}${renderBadge('Скоро', 'settings-badge')}`
+    ? `${renderButton({ className: 'settings-action', attributes: ' data-donate data-donate-mode="soon"', availability: { enabled: false, reason: 'Підтримка проєкту стане доступною пізніше.', nextStep: null }, reasonId: 'donate-reason', content: `${icon('heart', 20)} Підтримати проєкт` })}${renderBadge('Скоро', 'settings-badge')}`
     : `<a class="settings-action" data-donate data-donate-mode="open" href="${escapeHtml(url.trim())}" target="_blank" rel="noopener noreferrer">${icon('heart', 20)} Підтримати проєкт</a>`;
   const fullscreenRow = layoutMode === 'phone'
     ? `<div class="settings-row"><div><strong>На весь екран</strong></div>${renderButton({ className: 'settings-action', attributes: ' data-action="toggle-fullscreen" data-focus-key="settings-fullscreen"', content: 'Увімкнути' })}</div>`

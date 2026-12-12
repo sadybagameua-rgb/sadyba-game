@@ -5,6 +5,8 @@ import { selectFieldAgronomy, type FieldAgronomyView } from '../selectors/fieldA
 import { selectFieldVisualState, type FieldVisualState } from '../selectors/fieldVisual';
 import { selectLoopStep, type LoopStepView } from '../selectors/loopStep';
 import { renderButton } from './Button';
+import { explainRefusal } from '../selectors/action';
+import { formatHa, formatNumber, formatTons } from '../format';
 
 export interface MapObjectCardModel {
   visual: FieldVisualState;
@@ -40,9 +42,9 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
   const alerts = alertText(visual, agronomy);
   const status = alerts.length ? `${visual.status} · ${alerts[0]}` : visual.status;
   const details = [
-    agronomy ? `Фаза: ${agronomy.phase.name}` : `Площа: ${visual.areaHa.toLocaleString('uk-UA')} га`,
-    agronomy ? `Вода: ${agronomy.water.mm.toLocaleString('uk-UA')} мм · ${agronomy.water.status}` : null,
-    agronomy ? `Очікуваний урожай: ${agronomy.expectedTons.toLocaleString('uk-UA', { maximumFractionDigits: 2 })} т` : null,
+    agronomy ? `Фаза: ${agronomy.phase.name}` : `Площа: ${formatHa(visual.areaHa)}`,
+    agronomy ? `Вода: ${formatNumber(agronomy.water.mm)} мм · ${agronomy.water.status}` : null,
+    agronomy ? `Очікуваний урожай: ${formatTons(agronomy.expectedTons)}` : null,
     ...alerts.slice(1),
   ].filter((line): line is string => Boolean(line)).slice(0, 3);
   const weatherBlocked = loopStep.primary.code === 'WEATHER_BLOCKED';
@@ -63,7 +65,9 @@ export function renderMapObjectCard(model: MapObjectCardModel): string {
     <footer class="mapa-object-card-footer">${renderButton({
       variant: 'primary',
       className: 'mapa-control mapa-object-card-primary',
-      attributes: ` data-map-object-primary${loopStep.primary.enabled && !weatherBlocked ? '' : ' disabled'}`,
+      attributes: ' data-map-object-primary',
+      availability: loopStep.primary.enabled && !weatherBlocked ? undefined : explainRefusal(loopStep.primary.code ?? 'FIELD_BUSY'),
+      reasonId: 'map-object-primary-reason',
       content: escapeHtml(loopStep.primary.label),
     })}</footer>
   </section>`;

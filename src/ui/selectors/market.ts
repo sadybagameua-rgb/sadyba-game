@@ -3,6 +3,7 @@ import { assumptions } from '../../core/config';
 import { legacyTransitionPrice } from '../../core/legacyPrices';
 import { corridor, marketPrice } from '../../core/market';
 import type { MarketId, WorldState } from '../../core/types';
+import { formatNumber, formatPricePerTon } from '../format';
 
 const names: Record<MarketId, string> = {
   'C-03': 'Ячмінь', 'C-08': 'Соя', 'SKU-55': 'Дизельне пальне', 'SKU-60': 'Корм',
@@ -17,7 +18,7 @@ export function marketName(id: MarketId): string { return names[id]; }
 export function marketPriceText(id: MarketId, value: number): string {
   const entry = getMarketEntry(id);
   const digits = id === 'SKU-55' ? 2 : 0;
-  return `${value.toLocaleString('uk-UA', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ₴/${entry.unit}`;
+  return entry.unit === 'т' ? formatPricePerTon(value) : `${formatNumber(value, digits)} ₴/${entry.unit}`;
 }
 export function effectiveHistory(state: WorldState, id: MarketId): number[] {
   const history = state.market.history[id];

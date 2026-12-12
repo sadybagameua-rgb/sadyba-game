@@ -125,6 +125,7 @@ export interface LedgerEntry {
   currency: Currency;
   amount: number;
   description: string;
+  targetFieldId?: string;
 }
 
 export interface FuelMovement {

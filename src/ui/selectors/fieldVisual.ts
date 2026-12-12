@@ -5,6 +5,7 @@ import type { ActiveTaskV40, FieldV40, WorldStateV40 } from '../../core/types';
 import { selectFieldAgronomy } from './fieldAgronomy';
 import { selectLoopStep } from './loopStep';
 import { taskDone } from './taskProgress';
+import { formatHa } from '../format';
 
 export type FieldPhaseClass = 'UNRENTED' | 'FALLOW' | 'TILLED' | 'SOWN' | 'GROWING' | 'READY' | 'HARVESTING' | 'STUBBLE';
 export type MapBadge = 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
@@ -75,6 +76,6 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
     fieldId, oblastId: field.oblastId, areaHa: field.areaHa, phase, cropId: field.cropId,
     cropName, phaseIndex: agronomy?.phase.index ?? -1, workKind: taskKind,
     workedRatio, alerts, badge,
-    title: `Поле ${(index?.fieldNumber ?? state.fields.indexOf(field)) + 1} · ${field.areaHa.toLocaleString('uk-UA')} га`, status,
+    title: `Поле ${(index?.fieldNumber ?? state.fields.indexOf(field)) + 1} · ${formatHa(field.areaHa)}`, status,
   };
 }

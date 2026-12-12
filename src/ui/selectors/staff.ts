@@ -4,22 +4,23 @@ import { busyWorkerIds } from '../../core/fleet';
 import { checkFireWorkerFor, checkHireWorker, checkTrainWorkerFor, fatigueState, finalSettlementUah, nextPayrollDate, salaryForGrade, trainingCostUah, type FatigueState } from '../../core/staffing';
 import { dateForGameMinute } from '../../core/calendar';
 import type { MachineId } from '../../core/types';
-import { messageForCode } from '../messageForCode';
-import type { ActionView } from './fleet';
+import { explainRefusal, type ActionAvailability } from './action';
+import { humanizeLogLine } from './labels';
 import { workerIdentity, type PortraitSpec } from './workerIdentity';
 import { checkDeclineRaise, checkGrantRaise, expectedSalaryUah, isUnderpaid, moodLevel, workerTemperament, type MoodLevel } from '../../core/mood';
 import { assumptions } from '../../core/config';
 
+type StaffAction = ActionAvailability & { costUah: number };
 export interface StaffMemberView { workerId: string; specialtyId: SpecialtyId; name: string; grade: number; monthlySalaryUah: number; busy: boolean; assignment: string;
   fullName: string; portrait: PortraitSpec; hiredOn: string; workedHours: number; fatiguePct: number; fatigue: FatigueState; fatigueText: string;
   training: { targetGrade: number; untilDate: string; remainingDays: number } | null;
   moodPct: number; moodText: string; temperamentText: string; expectedSalaryUah: number; underpaid: boolean;
   temperament: Temperament; mood: { pct: number; level: MoodLevel; text: string };
-  raise: { requestedSalaryUah: number; responseDate: string; sinceDate: string; daysLeft: number; grant: ActionView; decline: ActionView } | null;
-  notice: { untilDate: string; daysLeft: number; reason: 'PAY' | 'OVERLOAD'; reasonText: string; canRetainWithRaise: boolean; retain: ActionView | null } | null;
-  train: ActionView & { targetGrade: number | null };
+  raise: { requestedSalaryUah: number; responseDate: string; sinceDate: string; daysLeft: number; grant: StaffAction; decline: StaffAction } | null;
+  notice: { untilDate: string; daysLeft: number; reason: 'PAY' | 'OVERLOAD'; reasonText: string; canRetainWithRaise: boolean; retain: StaffAction | null } | null;
+  train: StaffAction & { targetGrade: number | null };
   machines: { machineId: MachineId; name: string; ownedCount: number }[];
-  fire: ActionView & { settlementUah: number } }
+  fire: StaffAction & { settlementUah: number } }
 
 export function selectStaff(state: WorldState): { members: StaffMemberView[]; monthlyPayrollUah: number; payrollArrearsUah: number; nextPayrollDate: string } {
   const busy = busyWorkerIds(state);
@@ -48,7 +49,8 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
     const temperament = workerTemperament(state.seed, worker);
     const moodText = { good: 'Добрий', ok: 'Нормальний', low: 'Знижений', critical: 'Критичний' }[level];
     const temperamentText = { calm: 'Врівноважений', ambitious: 'Амбітний', sensitive: 'Чутливий', diligent: 'Старанний' }[temperament];
-    const action = (actionCode: string | null): ActionView => ({ costUah: 0, enabled: actionCode === null, reason: actionCode ? messageForCode(actionCode) : null });
+    const action = (actionCode: string | null): StaffAction => ({ costUah: 0,
+      ...(actionCode ? explainRefusal(actionCode, state) : { enabled: true, reason: null, nextStep: null }) });
     return { workerId: worker.workerId, specialtyId: worker.specialtyId, name: specialty.name, grade: worker.grade,
       temperament, mood: { pct: worker.moodPct, level, text: moodText },
       moodPct: worker.moodPct, moodText, temperamentText, expectedSalaryUah: expectedSalaryUah(worker), underpaid: isUnderpaid(worker),
@@ -64,16 +66,15 @@ export function selectStaff(state: WorldState): { members: StaffMemberView[]; mo
       ...identity, hiredOn: dateForGameMinute(worker.hiredAtMinute), workedHours: worker.workedHours, fatiguePct: worker.fatiguePct, fatigue, fatigueText,
       training: worker.training ? { targetGrade: worker.training.targetGrade, untilDate: dateForGameMinute(worker.training.untilMinute),
         remainingDays: Math.ceil((worker.training.untilMinute - state.gameMinute) / 1440) } : null,
-      train: { costUah: cost ?? 0, targetGrade: cost === null ? null : worker.grade + 1, enabled: trainingCode === null, reason: trainingCode ? messageForCode(trainingCode) : null },
-      monthlySalaryUah: worker.monthlySalaryUah, busy: busy.has(worker.workerId), assignment, machines,
-      fire: { costUah: finalSettlementUah(state, worker), settlementUah: finalSettlementUah(state, worker),
-        enabled: code === null, reason: code ? messageForCode(code) : null } };
+      train: { ...action(trainingCode), costUah: cost ?? 0, targetGrade: cost === null ? null : worker.grade + 1 },
+      monthlySalaryUah: worker.monthlySalaryUah, busy: busy.has(worker.workerId), assignment: humanizeLogLine(assignment), machines,
+      fire: { ...action(code), costUah: finalSettlementUah(state, worker), settlementUah: finalSettlementUah(state, worker) } };
   });
   return { members, monthlyPayrollUah: members.reduce((sum, member) => sum + member.monthlySalaryUah, 0),
     payrollArrearsUah: state.payrollArrearsUah, nextPayrollDate: nextPayrollDate(state.calendarDate) };
 }
 
-export interface HireOfferView { specialtyId: SpecialtyId; name: string; salaryByGrade: [number, number, number, number, number]; hired: boolean; machinesOwned: number; hire: ActionView }
+export interface HireOfferView { specialtyId: SpecialtyId; name: string; salaryByGrade: [number, number, number, number, number]; hired: boolean; machinesOwned: number; hire: StaffAction }
 export function selectHireOffers(state: WorldState, gradeBySpecialty: Partial<Record<SpecialtyId, 1|2|3|4|5>>): HireOfferView[] {
   return specialtyIds.map((specialtyId) => {
     const specialty = getSpecialty(specialtyId);
@@ -83,6 +84,6 @@ export function selectHireOffers(state: WorldState, gradeBySpecialty: Partial<Re
     return { specialtyId, name: specialty.name, salaryByGrade,
       hired: state.workers.some((worker) => worker.specialtyId === specialtyId),
       machinesOwned: state.machines.filter((machine) => specialty.machineIds.includes(machine.modelId)).length,
-      hire: { costUah: 0, enabled: code === null, reason: code ? messageForCode(code) : null } };
+      hire: { costUah: 0, ...(code ? explainRefusal(code, state) : { enabled: true, reason: null, nextStep: null }) } };
   });
 }

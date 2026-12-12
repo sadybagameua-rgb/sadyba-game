@@ -13,6 +13,22 @@ const compactNumberFormatter = new Intl.NumberFormat('uk-UA', { maximumFractionD
 const integerFormatter = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
 const hudMonths = ['січ.', 'лют.', 'берез.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'верес.', 'жовт.', 'листоп.', 'груд.'];
 
+export function formatNumber(value: number, maximumFractionDigits = 2): string {
+  if (!Number.isFinite(value)) throw new RangeError('INVALID_DISPLAY_NUMBER');
+  return new Intl.NumberFormat('uk-UA', { maximumFractionDigits }).format(value);
+}
+
+export function formatPercent(value: number): string { return `${formatNumber(value, 1)} %`; }
+export function formatHa(value: number): string { return `${formatNumber(value, 1)} га`; }
+export function formatPricePerTon(value: number): string { return `${formatMoney(value)}/т`; }
+export function formatDuration(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes < 0) throw new RangeError('INVALID_DURATION');
+  const total = Math.ceil(minutes);
+  const hours = Math.floor(total / 60);
+  const remainder = total % 60;
+  return hours === 0 ? `${remainder} хв` : `${hours} год${remainder ? ` ${remainder} хв` : ''}`;
+}
+
 export function formatMoney(amount: number): string {
   return moneyFormatter.format(amount);
 }

@@ -22,6 +22,8 @@
 .ui-button--ghost { border-color: var(--transparent); background: var(--transparent); }
 .ui-button--danger { border-color: var(--color-warning); color: var(--color-warning); }
 .ui-button:disabled { opacity: .55; cursor: not-allowed; filter: saturate(.4); }
+.ui-disabled-reason { display: grid; gap: var(--space-1); min-width: 0; color: var(--text-dim); }
+.ui-disabled-reason p { margin: 0; overflow-wrap: anywhere; font-size: var(--fs-small); line-height: var(--lh-body); }
 .ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
 .ui-button:active:not(:disabled) { transform: scale(.97); filter: brightness(.85); }
