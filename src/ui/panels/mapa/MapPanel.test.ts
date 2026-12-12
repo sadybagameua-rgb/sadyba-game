@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderMapPanel, renderYardPin } from './MapPanel';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import { createInitialState } from '../../../core/initialState';
+import { createInitialStateV40 } from '../../../core/initialStateV40';
+import { projectV40ToV39 } from '../../../core/saveV40Migration';
 import { selectFieldCatalog } from '../../../core/data/fieldCatalog/selectFieldCatalog';
 
 describe('мапа України', () => {
@@ -59,5 +61,12 @@ describe('мапа України', () => {
     expect(html).toContain('aria-label="Господарство. Є непроданий урожай"');
     expect(html).toContain('class="mapa-yard-attention"');
     expect(html).toContain('>1</text>');
+  });
+
+  it('розміщує стартове поле v40 на відповідній ділянці каталогу', () => {
+    const stateV40 = createInitialStateV40();
+    const html = renderMapPanel({ state: projectV40ToV39(stateV40), stateV40 });
+    expect(html).toContain('data-map-owned-field="FIELD-01"');
+    expect(html).toContain('data-map-object="field:FIELD-01"');
   });
 });

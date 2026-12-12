@@ -17,6 +17,7 @@ import { pickMapObject, type MapHitModel } from '../../selectors/mapHit';
 import { renderMapObjectCard, selectMapObjectCard } from '../../components/MapObjectCard';
 import { weatherForDate, weatherKind } from '../../../core/weather';
 import { fieldTemplates } from '../../../data/fields/schema';
+import type { FieldInstance } from '../../../data/fields/schema';
 import { renderMapStateLayer, updateMapState, type RenderedMapStateLayer } from './mapStateLayer';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../selectors/weather';
 import type { WorldState } from '../../../core/types';
@@ -292,6 +293,13 @@ function restoreFieldsPanel(panel: HTMLElement, state: FieldsPanelState): void {
 
 interface MapFieldMarker { id: string; tier: string; mode: string; x: number; y: number }
 
+function parcelIdForField(fieldId: string, catalog: readonly FieldInstance[], startOblastId: string): string {
+  if (fieldId !== 'FIELD-01') return catalog.find((parcel) => parcel.fieldId === fieldId)?.id ?? fieldId;
+  const startParcelId = selectStartParcelId(catalog, startOblastId);
+  if (!startParcelId) throw new Error('MAP_START_PARCEL_MISSING');
+  return startParcelId;
+}
+
 function mapMarkers(state: WorldState | undefined, startOblastId: string, selectedOblastId: string | null): MapFieldMarker[] {
   if (!state) return [];
   const catalog = selectFieldCatalog(state);
@@ -342,7 +350,8 @@ function renderOwnedMapLayers(
   const layers = selectMapLayers(model, 'FARM', focusedOblastId);
   const contourIds = new Set(layers.contourFields.map((field) => field.fieldId));
   const fieldPlacements = layers.fields.map((field) => {
-    const parcel = catalog.find((item) => item.id === field.fieldId);
+    const parcelId = parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId);
+    const parcel = catalog.find((item) => item.id === parcelId);
     if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
     const [x, y] = map.project(parcel.anchor);
     const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
@@ -386,7 +395,7 @@ function mapHitModel(state: WorldState, stateV40: WorldStateV40, pxPerUnit: numb
   const parcels = new Map(catalog.map((parcel) => [parcel.id, parcel]));
   const radiusUnits = 22 / Math.max(pxPerUnit, Number.EPSILON);
   const fieldTargets = model.fields.map((field) => {
-    const parcel = parcels.get(field.fieldId);
+    const parcel = parcels.get(parcelIdForField(field.fieldId, catalog, state.catalog.startOblastId));
     if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${field.fieldId}`);
     const [x, y] = map.project(parcel.anchor);
     return { fieldId: field.fieldId, x, y, radiusUnits };
@@ -426,7 +435,9 @@ function updateFieldMarkers(svg: SVGSVGElement, pxPerUnit: number): void {
     if (marker) marker.setAttribute('d', markerPath(markers, radiusFor, mode));
   }
   const selectedMarker = svg.querySelector<SVGPathElement>('[data-field-selected]');
-  const selected = markers.find(({ id }) => id === selectedFieldId);
+  const selectedParcelId = selectedFieldId
+    ? parcelIdForField(selectedFieldId, selectFieldCatalog(state), state.catalog.startOblastId) : null;
+  const selected = markers.find(({ id }) => id === selectedParcelId);
   if (selectedMarker) selectedMarker.setAttribute('d', selected
     ? markerPath([selected], (tier) => (sizes.get(tier) ?? 1) * 1.5) : '');
 }
@@ -626,7 +637,9 @@ export function mountMapPanel(panel: HTMLElement, {
     }
     const state = getWorldState?.();
     if (!state) return;
-    const parcel = selectFieldCatalog(state).find((field) => field.id === mapObjectFieldId);
+    const catalog = selectFieldCatalog(state);
+    const parcelId = parcelIdForField(mapObjectFieldId, catalog, state.catalog.startOblastId);
+    const parcel = catalog.find((field) => field.id === parcelId);
     if (!parcel) throw new Error(`MAP_FIELD_PARCEL_MISSING:${mapObjectFieldId}`);
     const [x, y] = map.project(parcel.anchor);
     const point = svg.createSVGPoint();
