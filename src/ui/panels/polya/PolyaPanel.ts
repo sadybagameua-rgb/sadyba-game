@@ -265,7 +265,9 @@ export function renderPolyaPanel(
   if (!selectedField) throw new Error('FIELD_VIEW_MISSING');
   const activeTab = getActiveTab(hash);
   const tabPanelId = 'polya-tabpanel';
+  const tenure = options.stateV40?.fields.find((field) => field.fieldId === selectedField.fieldId)?.tenure;
   const chips = [
+    tenure === 'OWNED' ? 'У власності' : selectedField.leased ? 'Орендовано' : 'Не орендовано',
     STAGE_LABELS[selectedField.stage],
     selectedField.crop?.name ?? '—',
   ].map((value) => renderBadge(escapeHtml(value), 'polya-summary-chip')).join('');

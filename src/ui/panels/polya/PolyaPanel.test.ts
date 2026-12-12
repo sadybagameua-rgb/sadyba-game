@@ -100,6 +100,10 @@ describe('каркас панелі «Поля»', () => {
     expect(panel).toContain('value="FIELD-01"');
     expect(panel).toContain('value="UA-32-F0123" selected');
     expect(panel).toContain('Поле 2 · 37 га · орендовано до');
+    expect(panel).toContain('<span class="polya-summary-chip">Орендовано</span>');
+    stateV40.fields[1] = { ...secondField, tenure: 'OWNED' };
+    const ownedPanel = renderPolyaPanel(state, '#/polya', secondField.fieldId, { stateV40 });
+    expect(ownedPanel).toContain('<span class="polya-summary-chip">У власності</span>');
   });
 
   it('показує вкладки з правильними hash і активною вкладкою згідно з маршрутом', () => {
