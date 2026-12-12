@@ -334,6 +334,7 @@ describe('інтерактивна мапа', () => {
       await page.mouse.click(point.x, point.y);
       await expect.poll(() => page.locator(`[data-region="${point.id}"]`).getAttribute('aria-pressed')).toBe('true');
       expect(await page.locator('.app-stage').evaluate((element) => element.scrollTop)).toBe(0);
+      expect(await page.locator('[data-sheet="mapa"]').isVisible()).toBe(true);
       const details = await page.locator('[data-sheet="mapa"]').evaluate((element) => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, height: innerHeight };
