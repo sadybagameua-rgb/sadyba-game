@@ -4,9 +4,11 @@ import { renderSheet } from '../../../components/Sheet';
 import { formatFieldCount, formatMoney } from '../../../format';
 import { escapeHtml } from '../../../html';
 import { mapRouteHash } from '../../../mapRoute';
+import { regionViewMemory } from '../../../mapViewMemory';
 import { selectOblastLandRefs } from '../../../selectors/oblastFields';
 import { selectRegionPlots } from '../../../selectors/regionPlots';
-import { fitBounds, fullView, viewBoxOf, zoomAt, type MapWorld } from '../../../selectors/mapView';
+import { clampView, fitBounds, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt,
+  type MapRect, type MapView, type MapWorld, type Point, type PointPair } from '../../../selectors/mapView';
 import { formatRain, formatTemperature, selectOblastWeather } from '../../../selectors/weather';
 import type { mountMapPanel } from '../CountryMapScreen';
 import { projectRegion } from './regionProjection';
@@ -63,9 +65,36 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const screen = panel.querySelector<HTMLElement>('.region-screen');
   const details = panel.querySelector<HTMLElement>('[data-region-details]');
   if (!screen || !svg || !details) throw new Error('REGION_MAP_MISSING');
+  const plotBounds = (plot: (typeof regionPlots.plots)[number]): MapRect => {
+    const [x, y] = projection.project(plot.anchor);
+    const xs = plot.shape.map(([px]) => x + px);
+    const ys = plot.shape.map(([, py]) => y + py);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+  };
+  const pixelsPerUnit = (mapView: MapView = view): number => {
+    const rect = svg.getBoundingClientRect();
+    const box = viewBoxOf(mapView, world);
+    return Math.min(rect.width / box.width, rect.height / box.height);
+  };
+  const initialScale = pixelsPerUnit();
+  const smallest = Math.min(...regionPlots.plots.map((plot) => {
+    const bounds = plotBounds(plot);
+    return Math.min(bounds.width, bounds.height);
+  }));
+  if (Number.isFinite(smallest) && smallest > 0 && initialScale > 0) {
+    world.maxZoom = Math.max(world.maxZoom, 120 / (smallest * initialScale));
+  }
+  const stored = regionViewMemory.get(region.id);
+  const initialPlots = regionPlots.plots.filter((plot) => plot.fieldId !== null);
+  view = stored ? clampView(stored, world)
+    : fitBounds((initialPlots.length ? initialPlots : regionPlots.plots).map(plotBounds), undefined, undefined, world);
   const updateView = (): void => {
+    view = clampView(view, world);
     const box = viewBoxOf(view, world);
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
+    regionViewMemory.set(region.id, view);
   };
   const closeDetails = (): void => {
     details.innerHTML = '';
@@ -93,14 +122,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       panel.querySelector<HTMLButtonElement>('[data-region-about]')?.focus({ preventScroll: true });
     } else if (event.target.closest('[data-map-control="yard"]')) active?.options.onOpenFarm?.();
     else if (event.target.closest('[data-region-my-fields]')) {
-      const bounds = regionPlots.plots.filter((plot) => plot.fieldId !== null).map((plot) => {
-        const [x, y] = projection.project(plot.anchor);
-        const xs = plot.shape.map(([px]) => x + px);
-        const ys = plot.shape.map(([, py]) => y + py);
-        const left = Math.min(...xs);
-        const top = Math.min(...ys);
-        return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
-      });
+      const bounds = regionPlots.plots.filter((plot) => plot.fieldId !== null).map(plotBounds);
       view = fitBounds(bounds, undefined, undefined, world);
       updateView();
     }
@@ -119,5 +141,88 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     closeDetails();
     panel.querySelector<HTMLButtonElement>('[data-region-about]')?.focus({ preventScroll: true });
   });
+  const pointers = new Map<number, Point>();
+  let down: Point | null = null;
+  let startView = view;
+  let startScale = pixelsPerUnit();
+  let pinch: { view: MapView; points: PointPair } | null = null;
+  let dragged = false;
+  let suppressClick = false;
+  svg.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    svg.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
+      down = point;
+      startView = view;
+      startScale = pixelsPerUnit();
+      dragged = false;
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      if (a && b) pinch = { view, points: [a, b] };
+      startScale = pixelsPerUnit();
+      dragged = true;
+    }
+  });
+  svg.addEventListener('pointermove', (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    const [a, b] = [...pointers.values()];
+    if (pinch && a && b) view = pinchView(pinch, [a, b], svg.getBoundingClientRect(), startScale, world);
+    else if (down && pointers.size === 1) {
+      if (!isTap(down, point)) dragged = true;
+      if (dragged && startScale > 0) view = panByPixels(startView, point.x - down.x, point.y - down.y, startScale, world);
+    }
+    updateView();
+  });
+  const finishPointer = (event: PointerEvent): void => {
+    if (!pointers.has(event.pointerId)) return;
+    suppressClick ||= dragged;
+    pointers.delete(event.pointerId);
+    pinch = null;
+    down = pointers.values().next().value ?? null;
+    startView = view;
+    startScale = pixelsPerUnit();
+    if (down) dragged = true;
+    else window.setTimeout(() => { suppressClick = false; }, 0);
+    updateView();
+  };
+  svg.addEventListener('pointerup', finishPointer);
+  svg.addEventListener('pointercancel', finishPointer);
+  svg.addEventListener('click', (event) => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = false;
+  }, true);
+  svg.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    const anchor = screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY, world);
+    view = zoomAt(view, Math.exp(-event.deltaY * 0.002), anchor, world);
+    updateView();
+  }, { passive: false });
+  svg.addEventListener('keydown', (event) => {
+    const directions: Record<string, [number, number]> = {
+      ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80],
+    };
+    const direction = directions[event.key];
+    if (direction) view = panByPixels(view, direction[0], direction[1], pixelsPerUnit(), world);
+    else if (event.key === '+' || event.key === '=') view = zoomAt(view, 1.5, { x: view.cx, y: view.cy }, world);
+    else if (event.key === '-') view = zoomAt(view, 1 / 1.5, { x: view.cx, y: view.cy }, world);
+    else if (event.key === '0') view = fullView(undefined, world);
+    else return;
+    event.preventDefault();
+    updateView();
+  });
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => {
+      if (!svg.isConnected) observer.disconnect();
+      else updateView();
+    });
+    observer.observe(svg);
+  }
   updateView();
 }
