@@ -2,7 +2,7 @@ import type { FleetUnitView, MachineOfferView } from '../../selectors/fleet';
 import type { MachineId, WorldState } from '../../../core/types';
 import { icon } from '../../icons';
 import { formatMoney } from '../../format';
-import { renderBadge, renderButton, renderCard, renderPortrait, renderProgress } from '../../components';
+import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 
 export interface TekhnikaUiState {
   selectedUnitId: string | null;
@@ -16,13 +16,17 @@ export function renderTekhnikaPanel(
   offers: { kind: string; label: string; offers: MachineOfferView[] }[],
   state: WorldState,
   ui: TekhnikaUiState,
+  hash: string = typeof window === 'undefined' ? '#/tekhnika' : window.location.hash,
 ): string {
-  const buying = window.location.hash === '#/tekhnika/kupivlia';
-  const tabs = `
-    <nav class="staff-tabs" aria-label="Розділи техніки">
-      <a class="staff-tab" href="#/tekhnika" ${!buying ? 'aria-current="page"' : ''}>Парк (${fleet.summary.total})</a>
-      <a class="staff-tab" href="#/tekhnika/kupivlia" ${buying ? 'aria-current="page"' : ''}>Купівля</a>
-    </nav>`;
+  const buying = hash === '#/tekhnika/kupivlia';
+  const tabs = `<div class="staff-tabs">${renderSegmented({
+    label: 'Розділи техніки',
+    dataAttr: 'data-section-hash',
+    items: [
+      { id: '#/tekhnika', label: `Парк (${fleet.summary.total})`, href: '#/tekhnika', active: !buying },
+      { id: '#/tekhnika/kupivlia', label: 'Купівля', href: '#/tekhnika/kupivlia', active: buying },
+    ],
+  })}</div>`;
   if (!buying) {
     if (ui.selectedUnitId && !fleet.units.some((unit) => unit.unitId === ui.selectedUnitId)) ui.selectedUnitId = fleet.units[0]?.unitId ?? null;
     const selected = fleet.units.find((unit) => unit.unitId === ui.selectedUnitId) ?? fleet.units[0];
@@ -52,8 +56,8 @@ export function renderTekhnikaPanel(
         ${selected.actions.to250.reason ? `<small id="fleet-reason-to250">${selected.actions.to250.reason}</small>` : ''}
         ${selected.actions.repair.reason ? `<small id="fleet-reason-repair">${selected.actions.repair.reason}</small>` : ''}
       </section>` : `
-      <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2><p><a href="#/tekhnika/kupivlia">Перейти до купівлі</a></p></section>`;
-    return `<section class="staff-panel"><header><h1>Техніка</h1><p>${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту</p><p>Спільний бак: ${fleet.tank.liters} / ${fleet.tank.capacityLiters} л</p></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div></section>`;
+      <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2>${renderLinkButton({ className: 'staff-action', href: '#/tekhnika/kupivlia', content: 'До купівлі' })}</section>`;
+    return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту` })}${renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` })}</div></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div></section>`;
   }
   const groups = offers.map((group) => `
     <section class="staff-offer-group" data-fleet-group="${group.kind}">
@@ -72,7 +76,7 @@ export function renderTekhnikaPanel(
         `, 'staff-offer-card', 'section', ` data-fleet-offer="${offer.machineId}"`)}
       `).join('')}</div>
     </section>`).join('');
-  return `<section class="staff-panel"><header><h1>Техніка</h1></header>${tabs}${groups}</section>`;
+  return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} одиниць` })}${renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` })}</div></header>${tabs}${groups}</section>`;
 }
 
 function renderConfirmBuy(confirm: Extract<TekhnikaUiState['confirm'], { kind: 'buy' }>): string {

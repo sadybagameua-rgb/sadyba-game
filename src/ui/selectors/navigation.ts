@@ -1,38 +1,70 @@
-import { APP_SECTIONS, getSectionFromHash, type SectionId } from '../router';
 import type { WorldState } from '../../core/types';
+import { getSectionFromHash } from '../router';
+import type { IconName } from '../icons';
 
-export type SectionStatus = 'ready' | 'soon' | 'transitional';
-export const NAV_ORDER = ['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'tvaryny', 'roslyny', 'komora', 'bazar', 'budivli', 'dovidka'] as const satisfies readonly SectionId[];
-export const SECTION_STATUS: Record<SectionId, SectionStatus> = {
-  mapa: 'ready', polya: 'ready', tekhnika: 'ready', pratsivnyky: 'ready',
-  tvaryny: 'soon', roslyny: 'soon', komora: 'soon', bazar: 'ready', budivli: 'soon', dovidka: 'soon',
-  dvir: 'transitional', rada: 'transitional', meriia: 'transitional',
+export type NavItemId = 'mapa' | 'polya' | 'tekhnika' | 'pratsivnyky' | 'bazar' | 'journal' | 'settings';
+
+export interface NavItemView {
+  id: NavItemId;
+  label: string;
+  shortLabel: string;
+  icon: IconName;
+  kind: 'route' | 'action';
+  active: boolean;
+  attention: number;
+}
+
+export interface NavigationView {
+  primary: NavItemView[];
+  more: NavItemView[];
+  moreAttention: number;
+  moreActive: boolean;
+}
+
+export const PRIMARY_NAV = ['mapa', 'polya', 'tekhnika', 'pratsivnyky'] as const;
+export const MORE_NAV = ['bazar', 'journal', 'settings'] as const;
+
+const itemDetails: Record<NavItemId, Pick<NavItemView, 'label' | 'shortLabel' | 'icon' | 'kind'>> = {
+  mapa: { label: 'Мапа', shortLabel: 'Мапа', icon: 'map', kind: 'route' },
+  polya: { label: 'Поля', shortLabel: 'Поля', icon: 'sprout', kind: 'route' },
+  tekhnika: { label: 'Техніка', shortLabel: 'Техніка', icon: 'tractor', kind: 'route' },
+  pratsivnyky: { label: 'Працівники', shortLabel: 'Люди', icon: 'users', kind: 'route' },
+  bazar: { label: 'Базар', shortLabel: 'Базар', icon: 'store', kind: 'route' },
+  journal: { label: 'Журнал', shortLabel: 'Журнал', icon: 'news', kind: 'action' },
+  settings: { label: 'Налаштування', shortLabel: 'Опції', icon: 'settings', kind: 'action' },
 };
 
-export interface NavItemView { id: SectionId; label: string; status: SectionStatus; active: boolean; hint: string | null }
-export interface SectionStubView { id: SectionId; eyebrow: string; title: string; hint: string; roadmap: string }
-
-const labels = Object.fromEntries(APP_SECTIONS.map(({ id, label }) => [id, label])) as Record<SectionId, string>;
-export function selectNavAttention(state: WorldState): Partial<Record<SectionId, number>> {
-  const count = state.workers.filter((worker) => worker.raise !== null || worker.notice !== null).length;
-  return count ? { pratsivnyky: count } : {};
+export function selectNavAttention(state: WorldState): number {
+  return state.workers.filter((worker) => worker.raise !== null || worker.notice !== null).length;
 }
 
-export function selectNavigation(hash: string): NavItemView[] {
-  const active = getSectionFromHash(hash);
-  return NAV_ORDER.map((id) => ({
-    id, label: labels[id], status: SECTION_STATUS[id], active: id === active,
-    hint: SECTION_STATUS[id] === 'soon' ? "Розділ з'явиться пізніше" : null,
-  }));
-}
-
-export function selectSectionStub(id: SectionId): SectionStubView | null {
-  const status = SECTION_STATUS[id];
-  if (status === 'ready') return null;
-  const roadmap: Partial<Record<SectionId, string>> = { tvaryny: 'Епік (e)', roslyny: 'Епік (f)', budivli: 'Епік (g)' };
+export function selectNavigation(
+  state: WorldState,
+  hash: string,
+  ui: { unreadJournal: number },
+): NavigationView {
+  const activeSection = getSectionFromHash(hash);
+  const attentionById: Record<NavItemId, number> = {
+    mapa: 0,
+    polya: 0,
+    tekhnika: 0,
+    pratsivnyky: selectNavAttention(state),
+    bazar: 0,
+    journal: ui.unreadJournal,
+    settings: 0,
+  };
+  const createItem = (id: NavItemId): NavItemView => ({
+    id,
+    ...itemDetails[id],
+    active: itemDetails[id].kind === 'route' && activeSection === id,
+    attention: attentionById[id],
+  });
+  const primary = PRIMARY_NAV.map(createItem);
+  const more = MORE_NAV.map(createItem);
   return {
-    id, eyebrow: 'РОЗДІЛ', title: labels[id],
-    hint: status === 'soon' ? "Розділ з'явиться пізніше." : 'Цей маршрут залишається доступним для переходу.',
-    roadmap: status === 'transitional' ? 'Перехідний розділ' : roadmap[id] ?? 'Пізніше',
+    primary,
+    more,
+    moreAttention: more.reduce((sum, item) => sum + item.attention, 0),
+    moreActive: more.some((item) => item.kind === 'route' && item.active),
   };
 }

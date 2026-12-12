@@ -1,0 +1,138 @@
+.journal-sheet-overlay,
+.settings-sheet-overlay {
+  position: fixed;
+  z-index: var(--z-modal);
+  inset: 0;
+  pointer-events: none;
+}
+.journal-sheet-overlay .sheet-scrim,
+.settings-sheet-overlay .sheet-scrim { display: none; }
+
+#journal-sheet,
+#settings-sheet {
+  top: calc(var(--hud-height-phone) + var(--safe-top));
+  right: 0;
+  bottom: 0;
+  left: calc(var(--nav-rail-width) + var(--safe-left));
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  pointer-events: auto;
+}
+#journal-sheet .sheet-handle, #settings-sheet .sheet-handle { display: none; }
+
+#journal-sheet .sheet-body {
+  padding: 0;
+}
+
+.journal-list {
+  display: grid;
+  gap: var(--space-l);
+  padding: var(--space-m);
+}
+
+.journal-day h3 {
+  margin: 0 0 var(--space-s);
+  color: var(--gold-strong);
+  font-size: var(--type-body);
+}
+
+.journal-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-m);
+  padding: var(--space-m) 0;
+  border-bottom: 1px solid var(--color-accent-divider);
+}
+
+.journal-entry time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-entry p {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#settings-sheet .sheet-body {
+  padding: var(--space-m);
+}
+
+.settings-content {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  min-height: 44px;
+  padding: var(--space-s);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--glass);
+}
+
+.settings-row > div {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.settings-row small {
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+.settings-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--color-accent-subtle-bg);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+
+.settings-action:focus-visible,
+.settings-action:hover {
+  text-decoration: underline;
+}
+
+.settings-action:disabled {
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.settings-row input[data-adviser-setting] {
+  width: 44px;
+  height: 44px;
+}
+
+.settings-badge {
+  color: var(--text);
+}
+
+@media (min-width: 1024px) and (min-height: 501px) {
+  #journal-sheet,
+  #settings-sheet {
+    top: calc(var(--hud-height-desktop) + var(--safe-top));
+    right: auto;
+    left: calc(var(--nav-rail-width-desktop) + var(--safe-left));
+    width: min(1100px, calc(100vw - var(--nav-rail-width-desktop) - var(--safe-left)));
+  }
+}

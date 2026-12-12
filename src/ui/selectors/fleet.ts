@@ -70,7 +70,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
     let statusText = 'Вільна';
     if (unit.conditionPct <= 10) { status = 'broken'; statusText = 'Потрібен ремонт'; }
     else if (state.activeTask?.kind === 'DELIVERY' && state.activeTask.truckUnitId === unit.unitId) { status = 'delivery'; statusText = 'У рейсі'; }
-    else if (busy.has(unit.unitId)) statusText = state.activeTask?.kind === 'HARVEST' ? `Працює: збирання ${state.activeTask.targetFieldId}` : 'Працює';
+    else if (busy.has(unit.unitId)) statusText = state.activeTask?.kind === 'HARVEST' ? 'Працює: збирання стартового поля' : 'Працює';
 
     let hitch: FleetUnitView['hitch'] = { compatible: [], note: '—' };
     if (kind === 'tractor') {
@@ -82,7 +82,7 @@ export function selectFleet(state: WorldState): { units: FleetUnitView[]; summar
     }
     const to250Code = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'TO250');
     const repairCode = checkServiceMachineFor(unit, busy.has(unit.unitId), state.balance.UAH, 'REPAIR');
-    const simulatedUse = unit.modelId === 'M-06' ? (busy.has(unit.unitId) && state.activeTask?.kind === 'HARVEST' ? `Жнива ${state.activeTask.targetFieldId}` : 'Жнива FIELD-01') :
+    const simulatedUse = unit.modelId === 'M-06' ? 'Жнива стартового поля' :
       unit.modelId === 'M-22' ? 'Рейси до регіонів' : null;
     return {
       unitId: unit.unitId, modelId: unit.modelId, name: def.name, kind, kindLabel: kindLabel(kind),
@@ -121,7 +121,7 @@ export function selectMachineOffers(state: WorldState): { kind: MachineKind; lab
       return {
         machineId: def.id, name: def.name, kind: group.kind, priceUah: def.priceUah, facts: factsFor(def.id),
         operatorNeeded: getSpecialty(def.specialtyId as SpecialtyId).name, operatorHired: state.workers.some((item) => item.specialtyId === def.specialtyId),
-        simulatedUse: def.id === 'M-06' ? 'Жнива FIELD-01' : def.id === 'M-22' ? 'Рейси до регіонів' : null,
+        simulatedUse: def.id === 'M-06' ? 'Жнива стартового поля' : def.id === 'M-22' ? 'Рейси до регіонів' : null,
         ownedCount, buy: actionView(code, def.priceUah), balanceAfter: state.balance.UAH - def.priceUah,
       };
     }),

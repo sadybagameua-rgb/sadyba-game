@@ -20,7 +20,7 @@ describe('погода й працівники у браузері', () => {
       await page.locator(`[data-staff-member="${worker.workerId}"]`).click();
       await page.locator('[data-staff-raise-grant]').click();
       await expect.poll(async () => page.evaluate((id) => {
-        const text = localStorage.getItem('sadyba.save.v39');
+        const text = localStorage.getItem('sadyba.save.v40');
         return text ? JSON.parse(text).state.workers.find((item: { workerId: string }) => item.workerId === id)?.raise : undefined;
       }, worker.workerId)).toBeNull();
     } finally { await page.close(); }

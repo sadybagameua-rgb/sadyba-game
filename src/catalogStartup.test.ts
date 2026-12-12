@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { createInitialState } from './core/initialState';
-import { serializeSave } from './core/save';
+import { createInitialStateV40 } from './core/initialStateV40';
+import { serializeSaveV40 } from './core/save';
 import { getFreePort } from './testUtils/freePort';
 
-const saveKey = 'sadyba.save.v39';
+const saveKey = 'sadyba.save.v40';
 const catalogRoute = /\/(?:src\/core\/data\/fieldCatalog\/selectFieldCatalog\.ts|assets\/selectFieldCatalog-[^/]+\.js)(?:\?.*)?$/;
 let server: ViteDevServer | undefined;
 let browser: Browser;
@@ -47,7 +47,7 @@ describe('запуск із відкладеним каталогом', () => {
     const page = await browser.newPage();
     try {
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: saveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       const warnings: string[] = [];
@@ -75,7 +75,7 @@ describe('запуск із відкладеним каталогом', () => {
     const page = await browser.newPage();
     try {
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: saveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       let retryUrl = '';
@@ -92,7 +92,7 @@ describe('запуск із відкладеним каталогом', () => {
       await expect.poll(() => savedState(page)).not.toBeNull();
       const count = await page.evaluate<number>(`(async () => {
         const module = await import(${JSON.stringify(retryUrl)});
-        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v39')).state).length;
+        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v40')).state).length;
       })()`);
       expect(count).toBe(1749);
       expect(await page.locator('.error').count()).toBe(0);
@@ -104,9 +104,9 @@ describe('запуск із відкладеним каталогом', () => {
   it('вимикає наступні збереження, якщо каталог не пройшов валідацію', async () => {
     const page = await browser.newPage();
     try {
-      const state = createInitialState();
+      const state = createInitialStateV40();
       state.catalog.parcels['UA-30-F9999'] = { mode: 'owned', since: 0 };
-      const initialSave = await serializeSave(state);
+      const initialSave = await serializeSaveV40(state);
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
       const errors: string[] = [];
       page.on('console', (message) => {
@@ -114,7 +114,7 @@ describe('запуск із відкладеним каталогом', () => {
       });
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => errors.some((error) => error.includes('Не вдалося відтворити каталог полів'))).toBe(true);
-      await expect.poll(() => page.locator('.error').textContent()).toContain('збереження вимкнено');
+      await expect.poll(() => page.locator('.toast-error').textContent()).toContain('збереження вимкнено');
       const before = await savedState(page);
       await page.locator('[data-action="pause"]').first().click();
       await page.waitForTimeout(300);
@@ -129,7 +129,7 @@ describe('запуск із відкладеним каталогом', () => {
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
     try {
-      const initialSave = await serializeSave(createInitialState());
+      const initialSave = await serializeSaveV40(createInitialStateV40());
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
       let requested = false;
       await page.addInitScript(() => {
@@ -150,7 +150,9 @@ describe('запуск із відкладеним каталогом', () => {
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => requested).toBe(true);
       await expect.poll(() => savedState(page)).not.toBe(initialSave);
-      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000, 6_000]));
+      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000]));
+      await page.locator('[data-action="pause"]').click();
+      await expect.poll(async () => JSON.parse((await savedState(page))!).state.isPaused).toBe(true);
     } finally {
       release();
       await page.close();

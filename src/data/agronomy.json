@@ -1,0 +1,41 @@
+{
+  "asOf": "2026-12-11",
+  "crops": [
+    {
+      "cropId": "C-03",
+      "referenceYieldTPerHa": 3.99,
+      "yieldSource": "Держстат, підсумки 2025 станом на 22.01.2026: ячмінь 3,99 т/га — https://superagronom.com/news/22053-v-ukrayini-naybilshe-yachmenyu-v-2026-zibrali-na-odeschini-a-lider-z-urojaynosti--hmelnichchina (04.02.2026)",
+      "kc": { "ini": 0.3, "mid": 1.15, "end": 0.25 },
+      "kcSource": "FAO-56, Table 12 (Barley)",
+      "depletionFraction": 0.55,
+      "depletionSource": "FAO-56, Table 22 (Barley p = 0,55)",
+      "ky": 1.15,
+      "kySource": "ASSUMPTION: FAO-33 Ky для ярої пшениці (1,15), застосовано до ячменю",
+      "frostDamageBelowC": -6,
+      "frostSource": "ASSUMPTION: ярий ячмінь переносить заморозки до −6 °C у ранніх фазах",
+      "weedWindowPct": [5, 35],
+      "phases": [
+        { "fromPct": 0, "name": "Сходи" }, { "fromPct": 15, "name": "Кущіння" }, { "fromPct": 35, "name": "Вихід у трубку" },
+        { "fromPct": 55, "name": "Колосіння" }, { "fromPct": 70, "name": "Налив зерна" }, { "fromPct": 90, "name": "Дозрівання" }
+      ]
+    },
+    {
+      "cropId": "C-08",
+      "referenceYieldTPerHa": 2.43,
+      "yieldSource": "Держстат, 2025: соя по Україні 24,3 ц/га — https://agrospravka.com.ua/yak-vyroshchuvaty-soyu-poltavska-2026/ (набір «Площі, валові збори та урожайність…», 24.07.2026)",
+      "kc": { "ini": 0.4, "mid": 1.15, "end": 0.5 },
+      "kcSource": "FAO-56, Table 12 (Soybeans)",
+      "depletionFraction": 0.5,
+      "depletionSource": "FAO-56, Table 22 (Soybeans p = 0,50)",
+      "ky": 0.85,
+      "kySource": "FAO-33, Ky для сої 0,85",
+      "frostDamageBelowC": -2,
+      "frostSource": "ASSUMPTION: сходи сої пошкоджуються при −2 °C і нижче",
+      "weedWindowPct": [5, 35],
+      "phases": [
+        { "fromPct": 0, "name": "Сходи" }, { "fromPct": 15, "name": "Трійчасті листки" }, { "fromPct": 35, "name": "Бутонізація" },
+        { "fromPct": 50, "name": "Цвітіння" }, { "fromPct": 70, "name": "Налив бобів" }, { "fromPct": 90, "name": "Дозрівання" }
+      ]
+    }
+  ]
+}

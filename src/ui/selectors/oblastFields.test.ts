@@ -67,7 +67,7 @@ describe('поля областей', () => {
     const startId = selectStartParcelId(catalog, 'UA-05')!;
     const startActions = selectParcelActions(state, catalog, startId);
     expect(startActions.rent.enabled).toBe(false);
-    expect(startActions.rent.reason).toContain('навчальне поле');
+    expect(startActions.rent.reason).toContain('стартове поле');
     const actions = selectParcelActions(state, catalog, freeT1.id);
     expect(actions.rent).toMatchObject({ enabled: true, reason: '', costUah: freeT1.rentRef?.totalUahYear });
     expect(actions.balanceAfterRent).toBe(state.balance.UAH - freeT1.rentRef!.totalUahYear!);

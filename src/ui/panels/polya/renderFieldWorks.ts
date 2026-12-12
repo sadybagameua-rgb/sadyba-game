@@ -1,20 +1,34 @@
-import type { WorldState } from '../../../core/types';
-import { getCrop, type CropDefinition } from '../../../data/catalog';
+import { migrateToV40 } from '../../../core/saveV40Migration';
+import type { WorldState, WorldStateV40 } from '../../../core/types';
+import { getCrop, getMachine, getSpecialty, type CropDefinition } from '../../../data/catalog';
 import { FIELD_CROP_IDS } from '../../fieldConstants';
 import { renderBadge, renderButton, renderCard } from '../../components';
 import { formatMoney } from '../../format';
 import { messageForCode } from '../../messageForCode';
-import { selectFieldWorks, selectSowingWindow, type FieldWorkType } from '../../selectors/fieldWorks';
+import { selectFieldWorks, selectSowingWindow } from '../../selectors/fieldWorks';
 import type { FieldViewModel } from '../../selectors/fields';
 import { renderFieldProgress } from './renderFieldProgress';
 
-const LABELS: Record<FieldWorkType, string> = {
-  RENT_FIELD: 'Орендувати', ANALYZE_SOIL: 'Аналіз ґрунту', SOW_CROP: 'Посіяти', HARVEST_FIELD: 'Зібрати',
-};
 const number = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 3 });
 const quantity = (value: number | null, unit: string): string => value === null ? '—' : `${number.format(value)} ${unit}`;
 
-export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropId: CropDefinition['id']): string {
+function executorLabel(state: WorldStateV40, option: ReturnType<typeof selectFieldWorks>[number]['executors'][number]): string {
+  if (option.executor === 'CONTRACTOR') return `Підрядник · ${formatMoney(option.feeUah)} · ${number.format(option.hours)} год`;
+  const machines = option.machineUnitIds.map((id) => {
+    const machine = state.machines.find((item) => item.unitId === id);
+    return machine ? getMachine(machine.modelId).name : id;
+  }).join(', ');
+  const operator = state.workers.find((worker) => worker.workerId === option.operatorWorkerId);
+  const equipment = machines || 'власна техніка не призначена';
+  return `Власна техніка · ${number.format(option.fuelLiters)} л · ${number.format(option.hours)} год · ${equipment}${operator ? ` · ${getSpecialty(operator.specialtyId).name}` : ''}`;
+}
+
+export function renderFieldWorks(
+  state: WorldState,
+  field: FieldViewModel,
+  cropId: CropDefinition['id'],
+  stateV40: WorldStateV40 = migrateToV40(state),
+): string {
   const task = field.activeTask?.kind === 'DELIVERY' ? null : field.activeTask;
   const inWindow = selectSowingWindow(state.calendarDate, cropId);
   return `<div class="polya-works">
@@ -27,19 +41,28 @@ export function renderFieldWorks(state: WorldState, field: FieldViewModel, cropI
       </select>
     </label>
     ${renderBadge(inWindow === null ? '—' : inWindow ? 'У вікні сівби' : 'Поза вікном', 'polya-sowing-window', 'p')}
+    <button type="button" class="ui-button ui-button--secondary polya-machines-button" data-open-crop-forecast>Порівняти прогноз культур</button>
     <div class="polya-state-grid">
-      ${selectFieldWorks(state, field.fieldId, cropId).map((work) => renderCard(`
-        <h2>${LABELS[work.type]}</h2>
-        <dl>${([
-    ['Гроші', formatMoney(work.costs.moneyUah)],
-    ['Насіння', quantity(work.costs.seedKg, 'кг')],
-    ['Пальне', quantity(work.costs.fuelLiters, 'л')],
-    ['Тривалість', quantity(work.costs.hours, 'год')],
-    ['Машина / підрядник', work.costs.machine ?? '—'],
-    ['Оператор', work.costs.operator ?? '—'],
-  ]).map(([label, value]) => `<div class="polya-state-row"><dt>${label}</dt><dd${value === '—' ? ' title="Ядро не надає даних для цієї операції"' : ''}>${value}</dd></div>`).join('')}</dl>
-        ${renderButton({ className: 'polya-machines-button', attributes: ` data-field-work="${work.type}" data-focus-key="field-work-${work.type}"${work.enabled ? '' : ` disabled aria-describedby="reason-${work.type}"`}`, content: LABELS[work.type] })}
-        ${work.refusalCode ? `<p class="polya-work-reason" id="reason-${work.type}">${messageForCode(work.refusalCode)}</p>` : ''}
+      ${selectFieldWorks(stateV40, field.fieldId, cropId).map((work) => renderCard(`
+        <h2>${work.label}</h2>
+        ${renderBadge(work.statusText, `polya-work-status is-${work.status}`, 'p')}
+        <dl>${work.executors.map((option) => `
+          <div class="polya-state-row">
+            <dt>${option.executor === 'OWN' ? 'Власна техніка' : 'Підрядник'}</dt>
+            <dd>${option.executor === 'OWN'
+              ? `${quantity(option.fuelLiters, 'л')} · ${quantity(option.hours, 'год')}`
+              : `${formatMoney(option.feeUah)} · ${quantity(option.hours, 'год')}`}</dd>
+          </div>`).join('')}</dl>
+        <div class="polya-work-actions">${work.executors.map((option) => {
+          const label = executorLabel(stateV40, option);
+          const reasonId = `reason-${field.fieldId}-${work.operation}-${option.executor}`;
+          return `${renderButton({
+            className: 'polya-machines-button',
+            attributes: ` data-field-op="${work.operation}" data-executor="${option.executor}" data-field-id="${field.fieldId}" data-focus-key="field-work-${field.fieldId}-${work.operation}-${option.executor}"${option.enabled ? '' : ` disabled aria-describedby="${reasonId}" title="${messageForCode(option.refusalCode ?? 'FIELD_NOT_AVAILABLE')}"`}`,
+            content: label,
+          })}${option.refusalCode ? `<p class="polya-work-reason" id="${reasonId}">${messageForCode(option.refusalCode)}</p>` : ''}`;
+        }).join('')}</div>
+        ${work.reason && work.executors.length === 0 ? `<p class="polya-work-reason">${messageForCode(work.reason)}</p>` : ''}
       `, 'polya-state-card')).join('')}
     </div>
   </div>`;

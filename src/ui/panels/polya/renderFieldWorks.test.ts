@@ -1,24 +1,30 @@
 import { expect, it } from 'vitest';
 import { createInitialState } from '../../../core/initialState';
+import { createInitialStateV40 } from '../../../core/initialStateV40';
 import { formatMoney } from '../../format';
 import { messageForCode } from '../../messageForCode';
-import { selectFieldWorks } from '../../selectors/fieldWorks';
+import { selectFieldWorksV40 } from '../../selectors/fieldWorks';
 import { renderPolyaPanel } from './PolyaPanel';
 
-it('показує перед діями витрати й ті самі причини, що issue()', () => {
+it('показує п’ять робіт і аналіз ґрунту з обома виконавцями та причинами відмови', () => {
   const state = createInitialState();
-  const html = renderPolyaPanel(state, '#/polya/roboty');
-  for (const work of selectFieldWorks(state, 'FIELD-01', 'C-03')) {
-    expect(html).toContain(`data-field-work="${work.type}"`);
-    expect(html).toContain(formatMoney(work.costs.moneyUah));
-    if (work.refusalCode) {
-      expect(html).toContain(`disabled aria-describedby="reason-${work.type}"`);
-      expect(html).toContain(messageForCode(work.refusalCode));
+  const stateV40 = createInitialStateV40();
+  const html = renderPolyaPanel(state, '#/polya/roboty', 'FIELD-01', { stateV40 });
+  for (const work of selectFieldWorksV40(stateV40, 'FIELD-01', 'C-03')) {
+    expect(html).toContain(`<h2>${work.label}</h2>`);
+    for (const executor of work.executors) {
+      expect(html).toContain(`data-field-op="${work.operation}" data-executor="${executor.executor}" data-field-id="FIELD-01"`);
+      if (executor.refusalCode) {
+        expect(html).toContain(`disabled aria-describedby="reason-FIELD-01-${work.operation}-${executor.executor}"`);
+        expect(html).toContain(messageForCode(executor.refusalCode));
+      }
     }
   }
-  expect(html).toContain('>Посіяти</button>');
-  expect(html).toContain('Ядро не надає даних для цієї операції');
+  expect(html).toContain(formatMoney(4_000));
+  expect(html).toContain('data-open-crop-forecast');
+  expect(selectFieldWorksV40(stateV40, 'FIELD-01', 'C-03')).toHaveLength(6);
   expect(html).not.toContain('role="progressbar"');
+  expect(html.replace(/<[^>]*>/g, ' ')).not.toMatch(/NO_IMPLEMENT|ALREADY_TILLED|\bHARVEST\b|\d{4}-\d{2}-\d{2}/);
 });
 
 it('використовує обрану культуру й прогрес задачі, показує повідомлення відмови', () => {

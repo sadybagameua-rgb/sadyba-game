@@ -5,9 +5,12 @@ import {
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
 import { corridor, createMarketAt } from './market';
-import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState, WorldStateV40 } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 import { isRainBlocked, weatherForDate } from './weather';
+import { stateV40FieldsSchema } from './saveV40Fields';
+import { migrateToV40 } from './saveV40Migration';
+import { operationDurationMinutes } from './operations';
 
 const workerSchemaV37 = z.object({
   workerId: z.string(), specialtyId: z.enum(specialtyIds as [typeof specialtyIds[number], ...typeof specialtyIds]),
@@ -410,6 +413,7 @@ export async function deserializeSave(text: string): Promise<WorldState> {
       legacyPriceTransition: { startGameMinute: rest.gameMinute } };
     return migrateToV39(migrated);
   }
+
   const version36 = version36Schema.safeParse(envelope.state);
   if (version36.success) {
     const rest: Omit<typeof version36.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version36.data };
@@ -453,10 +457,10 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     : legacyTask.kind === 'SOIL_ANALYSIS'
       ? assumptions.soilSamplingDurationGameMinutes
       : legacyTask.kind === 'SOWING'
-        ? assumptions.sowingDurationGameMinutes
+        ? operationDurationMinutes('SOW', legacy.data.field.areaHa, 'CONTRACTOR')
         : legacyTask.operationHours === undefined
-          ? assumptions.harvestDurationGameMinutes
-          : Math.ceil(legacyTask.operationHours * 60);
+          ? operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'CONTRACTOR')
+          : operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'OWN');
   const migrated: StateV38 = {
     ...legacyRest,
     schemaVersion: 38,
@@ -493,4 +497,77 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     nextScheduledEventSequence: legacy.data.activeTask ? 2 : 1,
   };
   return migrateToV39(migrated);
+}
+
+export function validateStateV40(value: unknown): value is WorldStateV40 {
+  if (typeof value !== 'object' || value === null) return false;
+  const state = value as Record<string, unknown>;
+  if (state.schemaVersion !== 40) return false;
+  const extra = stateV40FieldsSchema.safeParse({
+    fields: state.fields, activeTasks: state.activeTasks, inputs: state.inputs,
+    cycleHistory: state.cycleHistory, adviser: state.adviser,
+  });
+  if (!extra.success || !Array.isArray(state.batches)
+    || state.batches.some((batch: unknown) => typeof batch !== 'object' || batch === null
+      || !('cycleRef' in batch) || (batch.cycleRef !== null && typeof batch.cycleRef !== 'string'))) return false;
+  const home = extra.data.fields[0]!;
+  const events = z.array(stateSchema.shape.scheduledEvents.element).safeParse(state.scheduledEvents);
+  if (!events.success) return false;
+  const taskEvents = events.data.filter((event) => event.kind === 'TASK_COMPLETION');
+  if (taskEvents.length !== extra.data.activeTasks.length
+    || extra.data.activeTasks.some((task) => !taskEvents.some((event) =>
+      event.taskId === task.taskId && event.dueGameMinute === Number(state.gameMinute) + task.remainingMinutes))
+    || events.data.some((event) => event.dueGameMinute <= Number(state.gameMinute)
+      || event.sequence >= Number(state.nextScheduledEventSequence))
+    || new Set(events.data.map((event) => event.eventId)).size !== events.data.length
+    || new Set(events.data.map((event) => event.sequence)).size !== events.data.length
+    || events.data.some((event, index) => index > 0 && (
+      events.data[index - 1]!.dueGameMinute > event.dueGameMinute
+      || (events.data[index - 1]!.dueGameMinute === event.dueGameMinute
+        && (events.data[index - 1]!.priority > event.priority
+          || (events.data[index - 1]!.priority === event.priority && events.data[index - 1]!.sequence > event.sequence))))))
+    return false;
+  if (extra.data.fields.some((field) =>
+    Math.abs(field.moisturePct - 100 * field.waterMm / assumptions.soilWaterCapacityMm) > 0.1)) return false;
+  const projection = {
+    ...state, schemaVersion: 39, field: { ...home, leased: home.tenure !== 'NONE' },
+    activeTask: null, scheduledEvents: events.data.filter((event) => event.kind !== 'TASK_COMPLETION'),
+  };
+  if (!validateState(projection)) return false;
+  const delivery = extra.data.activeTasks.find((task) => task.kind === 'DELIVERY');
+  if (delivery && !validateState({
+    ...projection, activeTask: delivery,
+    scheduledEvents: events.data.filter((event) => event.kind === 'DAILY_WORLD_UPDATE' || event.taskId === delivery.taskId),
+  })) return false;
+  return true;
+}
+
+export async function serializeSaveV40(state: WorldStateV40): Promise<string> {
+  if (!validateStateV40(state)) throw new Error('SAVE_VALIDATION_FAILED');
+  const envelope = { state, checksumSha256: '' };
+  return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
+}
+
+export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
+  const input: unknown = JSON.parse(text);
+  if (typeof input === 'object' && input !== null && 'schemaVersion' in input
+    && input.schemaVersion === 39 && !('state' in input) && !('checksumSha256' in input)) {
+    const legacy = stateSchema.safeParse(input);
+    if (!legacy.success || !validateState(legacy.data)) throw new Error('SAVE_VALIDATION_FAILED');
+    const migrated = migrateToV40(legacy.data);
+    if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
+  }
+  const parsed = z.object({ state: z.unknown(), checksumSha256: z.string() }).safeParse(input);
+  if (!parsed.success) throw new Error('SAVE_VALIDATION_FAILED');
+  const expected = await sha256(JSON.stringify({ ...parsed.data, checksumSha256: '' }));
+  if (expected !== parsed.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
+  if (typeof parsed.data.state === 'object' && parsed.data.state !== null
+    && 'schemaVersion' in parsed.data.state && parsed.data.state.schemaVersion === 40) {
+    if (!validateStateV40(parsed.data.state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return parsed.data.state;
+  }
+  const migrated = migrateToV40(await deserializeSave(text));
+  if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+  return migrated;
 }

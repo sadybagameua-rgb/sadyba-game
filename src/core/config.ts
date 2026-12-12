@@ -8,13 +8,7 @@ export const assumptions = {
   // ASSUMPTION: starting soil data is illustrative until a soil analysis completes.
   initialHumusPct: 3.2,
   initialMoisturePct: 32,
-  // ASSUMPTION: колишня ставка за сезон; вартість за рік не змінена.
-  leaseCostPerHaPerYearUah: 18_000,
   soilAnalysisCostUah: 4_000,
-  contractorCostPerHaUah: 3_500,
-  // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.
-  barleyYieldPerHaTons: 4.2,
-  soybeanYieldPerHaTons: 2.8,
   // ASSUMPTION: crop growth durations and simple weather evolution are not specified.
   barleyGrowthDurationGameMinutes: 125 * 24 * 60,
   soybeanGrowthDurationGameMinutes: 145 * 24 * 60,
@@ -46,9 +40,7 @@ export const assumptions = {
   salaryGradeMultipliers: [0.82, 0.9, 1, 1.09, 1.18],
   // ASSUMPTION: monthly payroll posts on the first calendar day.
   payrollDayOfMonth: '01',
-  harvestDurationGameMinutes: 2_880,
   soilSamplingDurationGameMinutes: 720,
-  sowingDurationGameMinutes: 1_440,
   // Source: КЗпП України ст. 50 — нормальна тривалість робочого часу до 40 год на тиждень (8 год × 5 діб).
   shiftNormHours: 8,
   // ASSUMPTION: повна зміна додає 60 % втоми; джерела немає.
@@ -106,9 +98,32 @@ export const assumptions = {
     sensitive: { overload: 1.5, pay: 1.2, gain: 1 },
     diligent: { overload: 0.8, pay: 1, gain: 1.3 },
   },
+  // Source: S7 (oblasts.json rent.value); ASSUMPTION: renewal opens 30 days before the one-year lease ends.
+  fieldLeaseRenewWindowDays: 30,
+  // ASSUMPTION: available N/P/K in the 0–30 cm soil layer, kg/ha.
+  soilSupplyKgPerHa: { n: [20, 50], p: [10, 30], k: [20, 60] },
+  // ASSUMPTION: unfertilized nutrient yield floor.
+  nutrientYieldFloor: 0.7,
+  // ASSUMPTION: yield lost to untreated weeds.
+  weedYieldLossPct: 25,
+  // ASSUMPTION: deep soil moisture prevents total drought loss.
+  waterYieldFloor: 0.2,
+  // ASSUMPTION: frost damage per day and its cap.
+  frostLossPctPerDay: 10,
+  frostLossCapPct: 60,
+  // ASSUMPTION: late harvest loss per day and its cap.
+  lateHarvestLossPctPerDay: 0.5,
+  lateHarvestLossCapPct: 30,
+  // ASSUMPTION: generalized FAO-56 Kc stage boundaries.
+  kcStagePct: { iniEnd: 15, devEnd: 40, midEnd: 75 },
 } as const;
 
 export const visualAssumptions = {
+  // ASSUMPTION: visual thresholds for map detail, lease warnings and night shading.
+  leaseWarnDays: 30,
+  mapNightTintMax: 0.35,
+  mapLodOblastZoom: 2,
+  mapLodFarmZoom: 5,
   // ASSUMPTION: normalized art-direction units only; they are not world meters.
   fieldWidth: 13,
   fieldDepth: 8,

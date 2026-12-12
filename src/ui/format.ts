@@ -9,16 +9,70 @@ const oneDecimalFormatter = new Intl.NumberFormat('uk-UA', {
   maximumFractionDigits: 1,
 });
 
+const compactNumberFormatter = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 });
+const integerFormatter = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 });
+const hudMonths = ['січ.', 'лют.', 'берез.', 'квіт.', 'трав.', 'черв.', 'лип.', 'серп.', 'верес.', 'жовт.', 'листоп.', 'груд.'];
+
 export function formatMoney(amount: number): string {
   return moneyFormatter.format(amount);
+}
+
+export function formatCompactMoney(amount: number): string {
+  if (!Number.isFinite(amount)) throw new RangeError('INVALID_MONEY_AMOUNT');
+  if (amount === 0) return '0 ₴';
+  const sign = amount < 0 ? '−' : '';
+  const absolute = Math.abs(amount);
+  if (absolute >= 1_000_000) return `${sign}${compactNumberFormatter.format(absolute / 1_000_000)} млн ₴`;
+  if (absolute >= 10_000) return `${sign}${compactNumberFormatter.format(absolute / 1_000)} тис. ₴`;
+  return `${sign}${integerFormatter.format(absolute)} ₴`;
 }
 
 export function formatTons(tons: number): string {
   return `${oneDecimalFormatter.format(tons)} т`;
 }
 
+export function formatCompactTons(tons: number): string {
+  if (!Number.isFinite(tons)) throw new RangeError('INVALID_TONNAGE');
+  if (tons === 0) return '0 т';
+  const value = Math.abs(tons) >= 1_000 ? integerFormatter.format(tons) : oneDecimalFormatter.format(tons);
+  return `${value} т`;
+}
+
 export function formatLiters(liters: number): string {
   return `${oneDecimalFormatter.format(liters)} л`;
+}
+
+export function formatCompactLiters(liters: number): string {
+  if (!Number.isFinite(liters)) throw new RangeError('INVALID_LITER_AMOUNT');
+  const absolute = Math.abs(liters);
+  if (absolute >= 10_000) return `${compactNumberFormatter.format(liters / 1_000)} тис. л`;
+  return `${integerFormatter.format(liters)} л`;
+}
+
+export function formatHudDate(date: string, minuteOfDay: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const normalized = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1) + minuteOfDay * 60_000);
+  const monthLabel = hudMonths[normalized.getUTCMonth()];
+  if (!monthLabel) throw new RangeError('INVALID_GAME_DATE');
+  const time = new Intl.DateTimeFormat('uk-UA', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  }).format(normalized);
+  return `${normalized.getUTCDate()} ${monthLabel} · ${time}`;
+}
+
+export function formatGameDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const normalized = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
+  if (!Number.isFinite(normalized.getTime())) throw new RangeError('INVALID_GAME_DATE');
+  return new Intl.DateTimeFormat('uk-UA', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(normalized);
 }
 
 export function formatFieldCount(count: number): string {

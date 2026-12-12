@@ -1,0 +1,57 @@
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-m);
+  background: var(--glass-strong);
+  color: var(--text);
+  font: 600 var(--fs-button)/var(--lh-title) var(--font-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: pointer;
+  text-decoration: none;
+}
+.ui-button.ui-button { min-width: 44px; min-height: 44px; font-size: var(--fs-button); }
+.ui-button.ui-button--primary { background: var(--gold-grad); color: var(--bg-0); border-color: var(--gold); }
+.ui-button--ghost { border-color: var(--transparent); background: var(--transparent); }
+.ui-button--danger { border-color: var(--color-warning); color: var(--color-warning); }
+.ui-button:disabled { opacity: .55; cursor: not-allowed; filter: saturate(.4); }
+.ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
+.ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
+.ui-button:active:not(:disabled) { transform: scale(.97); filter: brightness(.85); }
+.ui-spinner { flex: 0 0 16px; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: var(--transparent); border-radius: var(--radius-round); animation: ui-spin var(--motion-slow) linear infinite; }
+.ui-button[aria-busy="true"] { cursor: progress; }
+.panel-sheet { animation: ui-sheet-enter var(--motion-base) ease-out; transition: transform var(--motion-base) ease, opacity var(--motion-base) ease; }
+.mapa-object-card, .adviser-bubble { animation: ui-sheet-enter var(--motion-base) ease-out; }
+.is-action-success { box-shadow: var(--gold-glow); border-color: var(--gold); }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+@keyframes ui-sheet-enter { from { opacity: 0; transform: translateX(var(--space-3)); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-button, .ui-spinner, .panel-sheet, .mapa-object-card, .adviser-bubble { transition: none; animation: none; }
+}
+.ui-button--s { padding: var(--space-1) var(--space-2); }
+.ui-card { padding: var(--space-3); }
+.ui-card h2, .ui-card h3 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.ui-toggle-track { display: flex; align-items: center; width: 40px; height: 24px; padding: var(--space-1); border-radius: var(--radius-round); background: var(--color-progress-track); }
+.ui-toggle-track > span { width: 16px; height: 16px; border-radius: var(--radius-round); background: var(--text); }
+.ui-toggle[aria-checked="true"] .ui-toggle-track { background: var(--gold); }
+.ui-toggle[aria-checked="true"] .ui-toggle-track > span { margin-left: auto; background: var(--bg-0); }
+.ui-chip { min-height: 44px; padding-block: var(--space-2); }
+.ui-chip > span { display: inline-flex; align-items: center; height: 28px; padding-inline: var(--space-2); border-radius: var(--radius-round); background: var(--glass-strong); }
+.ui-empty-state { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); }
+.segmented { overflow-x: auto; flex-wrap: nowrap; }
+.segmented-item { flex-shrink: 0; }
+.sheet-header h2 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.panel-sheet .sheet-handle { display: none; }
+#hospodarstvo-sheet .sheet-handle { display: grid; top: var(--space-s); right: calc(44px + var(--space-s)); left: auto; transform: none; width: 44px; height: 44px; }
+#hospodarstvo-sheet .sheet-header { position: relative; min-height: 60px; padding-right: var(--space-sheet-header-actions); }
+#hospodarstvo-sheet .sheet-header h2 { min-width: 0; overflow-wrap: anywhere; }
+#hospodarstvo-sheet .sheet-close { position: absolute; top: var(--space-s); right: var(--space-s); }
+.panel-sheet .sheet-header { padding-left: var(--space-3); }
+.sheet-footer { position: sticky; bottom: 0; flex: 0 0 auto; padding: var(--space-3); background: var(--glass-sheet); }

@@ -1,5 +1,4 @@
 export const APP_SECTIONS = [
-  { id: 'dvir', label: 'Двір' },
   { id: 'polya', label: 'Поля' },
   { id: 'tvaryny', label: 'Тварини' },
   { id: 'roslyny', label: 'Рослини' },
@@ -15,16 +14,52 @@ export const APP_SECTIONS = [
 ] as const;
 
 export type SectionId = (typeof APP_SECTIONS)[number]['id'];
+export type HospodarstvoTab = 'oglyad' | 'sklad' | 'tvaryny' | 'pererobka' | 'rozvytok';
+
+export const HOSPODARSTVO_TABS: readonly { id: HospodarstvoTab; label: string; hash: string }[] = [
+  { id: 'oglyad', label: 'Огляд', hash: '#/mapa/hospodarstvo' },
+  { id: 'sklad', label: 'Склад', hash: '#/mapa/hospodarstvo/sklad' },
+  { id: 'tvaryny', label: 'Тварини', hash: '#/mapa/hospodarstvo/tvaryny' },
+  { id: 'pererobka', label: 'Переробка', hash: '#/mapa/hospodarstvo/pererobka' },
+  { id: 'rozvytok', label: 'Розвиток', hash: '#/mapa/hospodarstvo/rozvytok' },
+];
+
+export function getHospodarstvoTab(hash: string): HospodarstvoTab {
+  return HOSPODARSTVO_TABS.find((tab) => tab.hash === hash)?.id ?? 'oglyad';
+}
+
+const LEGACY_ROUTES: Record<string, string> = {
+  '#/tvaryny': '#/mapa/hospodarstvo/tvaryny',
+  '#/komora': '#/mapa/hospodarstvo/sklad',
+  '#/budivli': '#/mapa/hospodarstvo/rozvytok',
+  '#/roslyny': '#/polya',
+  '#/dovidka': '#/mapa',
+  '#/rada': '#/mapa',
+  '#/meriia': '#/mapa',
+};
+
+export function resolveLegacyRoute(hash: string): string | null {
+  if (hash === '#/dvir' || hash.startsWith('#/dvir/')) {
+    const target = hash.replace(/^#\/dvir/, '#/mapa/hospodarstvo');
+    return HOSPODARSTVO_TABS.find((tab) => tab.hash === target)?.hash ?? HOSPODARSTVO_TABS[0]!.hash;
+  }
+  return LEGACY_ROUTES[hash] ?? null;
+}
 
 export function getSectionFromHash(hash: string): SectionId {
   const sectionId = hash.replace(/^#\/?/, '').split('/')[0];
-  return APP_SECTIONS.find((section) => section.id === sectionId)?.id ?? 'dvir';
+  return APP_SECTIONS.find((section) => section.id === sectionId)?.id ?? 'mapa';
 }
 
 export function normalizeInitialRoute(): void {
+  const legacyRoute = resolveLegacyRoute(window.location.hash);
+  if (legacyRoute) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${legacyRoute}`);
+    return;
+  }
   if (!APP_SECTIONS.some((section) => `#/${section.id}` === window.location.hash
     || window.location.hash.startsWith(`#/${section.id}/`))) {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dvir`);
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
   }
 }
 

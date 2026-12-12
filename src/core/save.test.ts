@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
-import { deserializeSave, readStoredSave, serializeSave, validateState, writeSaveAtomically } from './save';
+import {
+  deserializeSave, deserializeSaveV40, readStoredSave, serializeSave, validateState, writeSaveAtomically,
+} from './save';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { makeWorker } from '../testUtils/workerFixture';
 import { executeCommand } from './engine';
@@ -13,6 +15,67 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('перевіряє v39 без конверта та не ігнорує неправильну контрольну суму', async () => {
+    const state = createInitialState(42);
+    expect(await deserializeSaveV40(JSON.stringify(state))).toMatchObject({
+      schemaVersion: 40, balance: state.balance,
+      fields: [{ fieldId: 'FIELD-01', stage: 'FALLOW' }],
+    });
+    await expect(deserializeSaveV40(JSON.stringify({ ...state, balance: { ...state.balance, UAH: -1 } })))
+      .rejects.toThrow('SAVE_VALIDATION_FAILED');
+    await expect(deserializeSaveV40(JSON.stringify({ state, checksumSha256: 'invalid' })))
+      .rejects.toThrow('SAVE_CHECKSUM_FAILED');
+    await expect(deserializeSaveV40(JSON.stringify({ ...state, checksumSha256: 'invalid' })))
+      .rejects.toThrow('SAVE_VALIDATION_FAILED');
+  });
+
+  it.each([38, 39])('відкриває v%i без втрати полів, грошей і запасів', async (version) => {
+    const state = createInitialState(42);
+    state.field = {
+      ...state.field, leased: true, soilAnalyzed: true, cropId: 'C-08',
+      stage: 'GROWING', progressPct: 37, growthRemainingMinutes: 12_345,
+    };
+    const parcel = selectFieldCatalog(state)[0]!;
+    state.catalog.parcels[parcel.id] = { mode: 'owned', since: 0 };
+    state.balance.UAH -= 12_500;
+    state.ledger.push({
+      key: 'legacy-expense', minute: 0, kind: 'EXPENSE', currency: 'UAH',
+      amount: 12_500, description: 'Витрата до оновлення',
+    });
+    state.processedCommandKeys.push('legacy-expense');
+    state.batches.push({
+      batchId: 'legacy-batch', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 2,
+      moisturePct: 12, qualityPct: 96, harvestedAtMinute: 0, expiresAtMinute: 90_000,
+      storageId: 'ST-LOCAL',
+    });
+    state.fuelStockLiters = 12.5;
+    state.fuelMovements.push({
+      movementId: 'legacy-fuel', minute: 0, direction: 'IN', liters: 12.5, reason: 'Початковий запас',
+    });
+    state.processedCommandKeys.push('legacy-fuel');
+    state.feedStockKg = 72.5;
+
+    const envelope = JSON.parse(await serializeSave(state)) as {
+      state: Record<string, unknown> & { market?: unknown }; checksumSha256: string;
+    };
+    envelope.state.schemaVersion = version;
+    if (version === 38) delete envelope.state.market;
+    envelope.checksumSha256 = await checksum(envelope);
+
+    const migrated = await deserializeSaveV40(JSON.stringify(envelope));
+
+    expect(migrated.schemaVersion).toBe(40);
+    expect(migrated.balance).toEqual(state.balance);
+    expect(migrated.fields).toHaveLength(2);
+    expect(migrated.fields[0]).toMatchObject({
+      fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-08', stage: 'GROWING',
+      progressPct: 37, growthRemainingMinutes: 12_345,
+    });
+    expect(migrated.fields.find((field) => field.fieldId === parcel.id)?.tenure).toBe('OWNED');
+    expect(migrated.batches).toEqual([{ ...state.batches[0]!, cycleRef: null }]);
+    expect(migrated).toMatchObject({ fuelStockLiters: 12.5, feedStockKg: 72.5 });
+  });
+
   it('доповнює погоду та воду в проміжному збереженні v39', async () => {
     const state = createInitialState(42);
     const envelope = JSON.parse(await serializeSave(state)) as {

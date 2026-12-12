@@ -45,4 +45,15 @@ describe('стартові області', () => {
     expect(keys.indexOf('Крим')).toBe(keys.indexOf('Кіровоградська') + 1);
     expect(keys.indexOf('Севастополь')).toBe(keys.indexOf('Сумська') - 1);
   });
+
+  it('показує оренду, клімат і прогноз першого циклу для стартових областей', () => {
+    const options = selectStartOblasts();
+    const kyiv = options.find(({ id }) => id === 'UA-32')!;
+    const odesa = options.find(({ id }) => id === 'UA-51')!;
+    expect(kyiv.rentUahPerHaYear).toBe(13_000);
+    expect(kyiv.annualPrecipMm).toBeGreaterThan(0);
+    expect(kyiv.bestCrop.cropId).toBe('C-08');
+    expect(odesa.julyMeanC).toBeGreaterThan(0);
+    expect(odesa.rentLabel).toContain('S7');
+  });
 });

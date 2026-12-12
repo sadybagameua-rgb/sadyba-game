@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { serializeSave } from './core/save';
+import { createInitialState } from './core/initialState';
+import { executeCommand } from './core/engine';
+import type { Command } from './core/types';
 import { createStaffedState } from './testUtils/staffingFixture';
 import { getFreePort } from './testUtils/freePort';
 
@@ -34,7 +37,7 @@ async function legacySave(): Promise<string> {
   return JSON.stringify(envelope);
 }
 
-describe('навігація v2 та налаштування', () => {
+describe('навігація v3 та налаштування', () => {
   beforeAll(async () => {
     const port = await getFreePort();
     server = await createServer({ configFile: 'vite.config.ts', logLevel: 'silent', server: { host: '127.0.0.1', port, strictPort: true, hmr: false } });
@@ -46,82 +49,92 @@ describe('навігація v2 та налаштування', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
-  it('показує десять маршрутів, заглушки, клавіатуру й налаштування', async () => {
+  it('показує основні вкладки й «Ще» на десктопній рейці', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
-      await page.goto(`${url}#/mapa`);
-      const nav = page.locator('.bottom-nav-track [data-route]');
-      await expect.poll(() => nav.count()).toBe(10);
-      expect((await nav.allTextContents()).map((text) => text.trim())).toEqual(['Мапа', 'Поля', 'Техніка', 'Працівники', 'Тварини', 'Рослини', 'Комора', 'Базар', 'Будівлі', 'Довідка']);
-      expect(await page.locator('[data-route="dvir"], [data-route="rada"], [data-route="meriia"]').count()).toBe(0);
-      expect(await page.locator('.app-brand').getAttribute('href')).toBe('#/dvir');
-      await page.locator('.app-brand').click();
-      await expect.poll(() => page.locator('.app-brand').getAttribute('aria-current')).toBe('page');
-      for (const route of ['rada', 'meriia']) {
-        await page.evaluate((id) => { location.hash = `#/${id}`; }, route);
-        await page.locator(`[data-section-stub="${route}"]`).waitFor();
-        expect(await page.locator(`[data-section-stub="${route}"]`).textContent()).toContain('Перехідний розділ');
-      }
-      const soon = page.locator('[data-route="roslyny"]');
-      expect(await soon.getAttribute('data-section-status')).toBe('soon');
-      expect(await soon.getAttribute('title')).toBe("Розділ з'явиться пізніше");
-      const ready = page.locator('[data-route="mapa"]');
-      expect(await ready.getAttribute('data-section-status')).toBe('ready');
-      expect(await soon.evaluate((el) => getComputedStyle(el).color)).not.toBe(await ready.evaluate((el) => getComputedStyle(el).color));
-      await soon.focus();
-      expect(await soon.evaluate((el) => document.activeElement === el)).toBe(true);
-      await page.keyboard.press('Tab');
-      await soon.focus();
-      expect(await soon.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-      await ready.focus();
-      await page.keyboard.press('End');
-      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('dovidka');
-      await page.keyboard.press('Home');
-      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('mapa');
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('polya');
-      await page.keyboard.press('ArrowLeft');
-      await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-route'))).toBe('mapa');
-      await soon.click();
-      await page.locator('[data-section-stub="roslyny"]').waitFor();
-      expect(new URL(page.url()).hash).toBe('#/roslyny');
-      expect(await page.locator('[data-section-stub="roslyny"]').textContent()).toContain('пізніше');
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
+      const visibleRoutes = await page.locator('.app-nav [data-route]').evaluateAll((items) =>
+        items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-route')));
+      expect(visibleRoutes).toEqual(['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
+      expect(await page.locator('[data-section-stub], [data-section-status="soon"], [data-section-status="transitional"]').count()).toBe(0);
+      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
+      expect(await page.locator('.app-brand').count()).toBe(0);
+      expect(await page.locator('.desktop-more [data-action="open-journal"]').count()).toBe(1);
+      expect(await page.locator('.desktop-more [data-action="open-settings"]').count()).toBe(1);
 
-      await page.locator('[data-action="open-settings"]').click();
-      const dialog = page.locator('[role="dialog"]').filter({ hasText: 'Налаштування' });
+      const first = page.locator('.app-nav [data-route="mapa"]');
+      await first.focus();
+      await page.keyboard.press('End');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
+      await page.keyboard.press('Home');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('polya');
+
+      const settings = page.locator('.desktop-more [data-action="open-settings"]');
+      await settings.click();
+      const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
       expect(await dialog.locator('[data-donate]').getAttribute('data-donate-mode')).toBe('soon');
       expect(await dialog.locator('a[href]').count()).toBe(0);
       await page.keyboard.press('Escape');
       await expect.poll(() => dialog.count()).toBe(0);
-      expect(await page.locator('[data-action="open-settings"]').evaluate((el) => document.activeElement === el)).toBe(true);
+      expect(await settings.evaluate((element) => document.activeElement === element)).toBe(true);
+
+      const journal = page.locator('.desktop-more [data-action="open-journal"]');
+      await journal.click();
+      const journalDialog = page.locator('#journal-sheet');
+      await journalDialog.waitFor();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => journalDialog.count()).toBe(0);
+      expect(await journal.evaluate((element) => document.activeElement === element)).toBe(true);
     } finally { await page.close(); }
   }, 30_000);
 
-  it('зберігає маршрут і доступність на телефоні', async () => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  it('відкриває Базар і налаштування через «Ще» на телефоні та перенаправляє старі маршрути', async () => {
+    const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
       await page.goto(`${url}#/dovidka`);
-      await page.locator('[data-section-stub="dovidka"]').waitFor();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
+      await page.locator('[data-nav-more]').waitFor();
+      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(96);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      await expect.poll(() => page.locator('[data-route="dovidka"]').evaluate((el) => {
-        const item = el.getBoundingClientRect(); const track = el.closest('.bottom-nav-track')!.getBoundingClientRect();
-        return item.left >= track.left && item.right <= track.right;
-      })).toBe(true);
-      await page.locator('[data-action="open-settings"]').click();
-      const dialog = page.locator('[role="dialog"]').filter({ hasText: 'Налаштування' });
+
+      await page.locator('[data-nav-more]').click();
+      await page.locator('#more-sheet [data-route="bazar"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
+      await page.locator('[data-sheet="bazar"]').waitFor();
+
+      await page.locator('[data-nav-more]').click();
+      await page.locator('#more-sheet [data-action="open-settings"]').click();
+      const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
-      for (const locator of [page.locator('[data-action="open-settings"]'), dialog.locator('[data-donate]'), dialog.locator('[data-action="close-settings"]')]) {
-        const box = await locator.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44);
+      for (const locator of [page.locator('[data-nav-more]'), dialog.locator('[data-donate]'), dialog.locator('[data-action="close-settings"]')]) {
+        const box = await locator.boundingBox();
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+        expect(box!.height).toBeGreaterThanOrEqual(44);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await page.keyboard.press('Escape');
-      await page.evaluate(() => { location.hash = '#/roslyny'; });
-      await page.locator('[data-section-stub="roslyny"]').waitFor();
-      await page.reload();
-      await page.locator('[data-section-stub="roslyny"]').waitFor();
+      await expect.poll(() => dialog.count()).toBe(0);
+      expect(await page.locator('[data-nav-more]').evaluate((element) => document.activeElement === element)).toBe(true);
+
+      for (const [legacy, canonical] of [
+        ['komora', 'mapa/hospodarstvo/sklad'],
+        ['tvaryny', 'mapa/hospodarstvo/tvaryny'],
+        ['budivli', 'mapa/hospodarstvo/rozvytok'],
+        ['dvir', 'mapa/hospodarstvo'],
+        ['dvir/pererobka', 'mapa/hospodarstvo/pererobka'],
+        ['dvir/unknown', 'mapa/hospodarstvo'],
+        ['roslyny', 'polya'],
+        ['rada', 'mapa'],
+      ]) {
+        await page.evaluate((route) => { location.hash = `#/${route}`; }, legacy);
+        await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/${canonical}`);
+      }
     } finally { await page.close(); }
   }, 30_000);
 
@@ -133,14 +146,103 @@ describe('навігація v2 та налаштування', () => {
       await page.goto(`${url}#/tekhnika/kupivlia`);
       await page.locator('[data-fleet-offer="M-11"]').waitFor();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
-      await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull();
-      const state = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key))!).state;
-      expect(state.schemaVersion).toBe(39);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.schemaVersion).toBe(40);
       expect(state).not.toHaveProperty('seasonComplete');
       expect(state.workers.every((worker: { hiredAtMinute: number }) => worker.hiredAtMinute === 0)).toBe(true);
       expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v37'))).toBe(legacy);
       expect(await page.locator('[data-fleet-buy="M-11"]').isEnabled()).toBe(true);
       expect(await page.locator('[data-fleet-offer="M-11"]').textContent()).not.toContain('завершіть сезон');
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('відновлює стан v39 зі сховища та зберігає його після перезапуску', async () => {
+    const page = await browser.newPage();
+    const legacy = createStaffedState();
+    legacy.isPaused = true;
+    legacy.developmentStage = 2;
+    legacy.unlockedRegions.push('R-02');
+    legacy.field = {
+      ...legacy.field, leased: true, soilAnalyzed: true, cropId: 'C-08',
+      stage: 'GROWING', progressPct: 37, growthRemainingMinutes: 12_345,
+    };
+    legacy.batches.push({
+      batchId: 'legacy-batch', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 0,
+      moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,
+      expiresAtMinute: legacy.gameMinute + 90_000, storageId: 'ST-LOCAL',
+    });
+    const serialized = await serializeSave(legacy);
+    try {
+      await seed(page, key, serialized);
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
+      await page.reload();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.balance).toEqual(legacy.balance);
+      expect(state.developmentStage).toBe(legacy.developmentStage);
+      expect(state.fields[0]).toMatchObject({
+        fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-08', stage: 'GROWING',
+        progressPct: 37, growthRemainingMinutes: 12_345,
+      });
+      expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it('завантажує стан v39 без конверта з попереднього ключа', async () => {
+    const page = await browser.newPage();
+    let legacy = createInitialState(42);
+    const run = (command: Command): void => {
+      const result = executeCommand(legacy, command);
+      if (!result.ok) throw new Error(`LEGACY_SETUP_FAILED:${command.commandType}:${result.code}`);
+      legacy = result.state;
+    };
+    const advance = (minutes: number): void => run({
+      commandKey: `legacy-time-${legacy.gameMinute}`, commandType: 'ADVANCE_TIME',
+      payload: { minutes }, issuedAtGameMinute: legacy.gameMinute,
+    });
+    run({ commandKey: 'legacy-rent', commandType: 'RENT_FIELD',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: legacy.gameMinute });
+    run({ commandKey: 'legacy-soil', commandType: 'ANALYZE_SOIL',
+      payload: { fieldId: 'FIELD-01' }, issuedAtGameMinute: legacy.gameMinute });
+    advance(12 * 60);
+    for (let day = 0; day < 30 && (legacy.calendarDate < '2026-03-05' || legacy.weather === 'RAIN'); day++) {
+      advance(24 * 60);
+    }
+    run({ commandKey: 'legacy-sow', commandType: 'SOW_CROP',
+      payload: { fieldId: 'FIELD-01', cropId: 'C-03' }, issuedAtGameMinute: legacy.gameMinute });
+    run({ commandKey: 'legacy-pause', commandType: 'TOGGLE_PAUSE',
+      payload: { isPaused: true }, issuedAtGameMinute: legacy.gameMinute });
+    legacy.batches.push({
+      batchId: 'legacy-stock', skuCode: 'SKU-26', quantityTons: 17.5, reservedTons: 0,
+      moisturePct: 12, qualityPct: 96, harvestedAtMinute: legacy.gameMinute,
+      expiresAtMinute: legacy.gameMinute + 90_000, storageId: 'ST-LOCAL',
+    });
+    const activeTask = legacy.activeTask;
+    if (!activeTask) throw new Error('LEGACY_SOWING_TASK_MISSING');
+    const serialized = JSON.stringify(legacy);
+    try {
+      await seed(page, key, serialized);
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('sadyba.save.v40'))).not.toBeNull();
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
+      expect(await page.evaluate(() => localStorage.getItem('sadyba.save.v39'))).toBe(serialized);
+      await page.reload();
+      const saved = await page.evaluate(() => localStorage.getItem('sadyba.save.v40'));
+      const state = JSON.parse(saved!).state;
+      expect(state.balance).toEqual(legacy.balance);
+      expect(state.developmentStage).toBe(legacy.developmentStage);
+      expect(state.fields[0]).toMatchObject({
+        fieldId: 'FIELD-01', tenure: 'LEASED', cropId: 'C-03', stage: 'SOWN',
+      });
+      expect(state.activeTasks[0]).toMatchObject(activeTask);
+      expect(state.batches).toEqual([{ ...legacy.batches[0], cycleRef: null }]);
+      expect(await page.locator('[data-start-screen]').count()).toBe(0);
     } finally { await page.close(); }
   }, 30_000);
 });

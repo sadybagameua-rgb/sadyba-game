@@ -8,13 +8,22 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
 }
-.start-card h1 { color: var(--text); }
+.start-card h1 { color: var(--text); margin-top: 0; }
 .start-card p { color: var(--text-dim); }
+.start-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, .9fr); gap: var(--space-l); }
 .start-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-s);
 }
+.start-oblast-details {
+  padding: var(--space-l);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: var(--color-control-bg);
+}
+.start-adviser-toggle { display: flex; align-items: center; gap: var(--space-s); min-height: var(--start-target-size); color: var(--text); }
+.start-adviser-toggle input { width: var(--start-target-size); height: var(--start-target-size); }
 .start-option, .start-submit {
   min-height: var(--start-target-size);
   padding: var(--space-s) var(--space-m);
@@ -33,7 +42,7 @@
   outline: var(--start-focus-width) solid var(--gold-strong);
   outline-offset: var(--start-focus-offset);
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) {
   .start-screen {
     min-height: 100dvh;
     height: 100dvh;
@@ -44,6 +53,15 @@
   }
   .start-card { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-l); }
   .start-card h1, .start-card p { flex-shrink: 0; }
-  .start-options { grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; overflow-y: auto; }
+  .start-layout { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; gap: var(--space-s); }
+  .start-options { grid-template-columns: minmax(0, 1fr); flex: 1 1 7rem; align-content: start; min-height: 7rem; overflow-y: auto; padding-block-end: var(--space-xxs); }
+  .start-oblast-details { padding: var(--space-s) var(--space-m); }
+  .start-oblast-details p { margin: var(--space-xs) 0; }
+  .start-adviser-toggle { min-height: var(--start-target-size); }
   .start-submit { position: static; width: 100%; flex-shrink: 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .start-layout { flex-direction: row; }
+  .start-options { flex: 1 1 50%; min-height: 0; }
+  .start-oblast-details { flex: 1 1 50%; min-width: 0; overflow-y: auto; }
 }

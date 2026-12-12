@@ -92,6 +92,9 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
   };
   if (!section || !renderers[section]) throw new Error(`UNKNOWN_SECTION:${section}`);
   host.innerHTML = (context.notice ? `<p class="staff-notice" role="status">${escapeHtml(context.notice)}</p>` : '') + renderers[section]();
+  const tabs = host.querySelector<HTMLElement>('.staff-tabs');
+  const tabsSlot = host.closest<HTMLElement>('[data-sheet]')?.querySelector<HTMLElement>('[data-section-tabs]');
+  if (tabs && tabsSlot) tabsSlot.replaceChildren(tabs);
   syncViewer(host, context);
   const confirmation = tekhnikaUi.confirm ? '[data-fleet-confirm]'
     : pratsivnykyUi.confirmWorkerId ? '[data-staff-confirm]'

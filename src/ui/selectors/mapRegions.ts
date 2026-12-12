@@ -84,6 +84,9 @@ export function layoutLabels(
     const x = (anchor.x - box.x) * pxPerUnit;
     const y = (anchor.y - box.y) * pxPerUnit;
     const width = [...region.name].length * 0.6 * options.fontPx;
+    const regionWidthPx = (region.bounds.maxX - region.bounds.minX) * pxPerUnit;
+    const regionHeightPx = (region.bounds.maxY - region.bounds.minY) * pxPerUnit;
+    if (priority(region) === 0 && (width + options.gapPx * 2 > regionWidthPx || 1.4 * options.fontPx > regionHeightPx)) continue;
     const candidate = { left: x - width / 2, right: x + width / 2, top: y - 1.1 * options.fontPx, bottom: y + 0.3 * options.fontPx };
     if (candidate.left < 0 || candidate.top < 0 || candidate.right > box.width * pxPerUnit || candidate.bottom > box.height * pxPerUnit) continue;
     if (occupied.some((other) => candidate.left < other.right + options.gapPx && candidate.right + options.gapPx > other.left &&
