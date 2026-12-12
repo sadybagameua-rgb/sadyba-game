@@ -48,6 +48,13 @@ export function mountRiskPanel(context: RiskContext): void {
         context.rerender();
         return;
       }
+      const seen = event.target.closest<HTMLElement>('[data-risk-tip-seen]')?.dataset.riskTipSeen;
+      if (seen) {
+        const state = context.getState();
+        context.issue({ commandKey: `risk-tip:${seen}:${state.processedCommandKeys.length}`, commandType: 'ADVISER_TIP_SEEN',
+          payload: { tipId: seen }, issuedAtGameMinute: state.gameMinute });
+        return;
+      }
       const button = event.target.closest<HTMLButtonElement>('[data-risk-option]');
       if (!button || button.disabled || !button.dataset.riskOption) return;
       const state = context.getState();
