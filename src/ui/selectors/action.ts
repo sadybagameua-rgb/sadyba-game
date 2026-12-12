@@ -20,6 +20,7 @@ export const refusalNextSteps = {
   SAVE_FILE_INVALID: null, SAVE_FILE_TOO_NEW: null, SAVE_FILE_CORRUPT: null, SAVE_FILE_TOO_LARGE: null,
   SAVE_QUOTA_EXCEEDED: { label: 'До збережень', route: '#/mapa' },
   SAVE_MISSING: null, SAVE_PRIMARY_CORRUPT: null, SAVE_BOTH_CORRUPT: null,
+  REPLANT_WINDOW_CLOSED: { label: 'Розглянути рішення', route: '#/mapa' }, NO_INSECTICIDE: storage,
   FIELD_ALREADY_RENTED: null, FIELD_NOT_RENTED: fields, SOIL_NOT_ANALYZED: fields,
   SOIL_ALREADY_ANALYZED: null, FIELD_NOT_AVAILABLE: null, FIELD_BUSY: null, FIELD_NOT_FOUND: fields,
   WAITING_FOR_CROP_GROWTH: null, INVALID_TIME_STEP: null, INVALID_TIME_SCALE: null, NO_CROP: fields,

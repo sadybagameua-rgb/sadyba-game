@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { messageForCode } from './messageForCode';
+import { messageForCode, refusalMessages } from './messageForCode';
 
 const engineSources = [
   new URL('../core/engine.ts', import.meta.url),
   new URL('../core/engineV40.ts', import.meta.url),
+  new URL('../core/engineV41.ts', import.meta.url),
 ];
+
+it('нові відмови й усі зареєстровані повідомлення не показують службових кодів', () => {
+  for (const code of Object.keys(refusalMessages)) {
+    expect(messageForCode(code)).not.toMatch(/\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/);
+    expect(messageForCode(code)).not.toContain(code);
+  }
+});
 const operationSource = new URL('../core/operations.ts', import.meta.url);
 
 function sourceCodes(source: string, expression: RegExp): string[] {

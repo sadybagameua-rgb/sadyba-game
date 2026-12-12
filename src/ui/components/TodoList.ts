@@ -5,9 +5,9 @@ import { renderNextStepCard } from './NextStepCard';
 import { getCrop } from '../../data/catalog';
 
 export function renderTodoList(items: readonly TodoItem[]): string {
-  return `<div class="todo-list">${items.map((item) => `<article class="todo-row">
+  return `<div class="todo-list" role="list">${items.map((item) => `<article class="todo-row" role="listitem" aria-labelledby="todo-title-${escapeHtml(item.id)}">
     ${item.mapTarget ? renderButton({ variant: 'ghost', className: 'todo-target',
-      attributes: ` data-todo-target="${escapeHtml(item.id)}"`, content: escapeHtml(item.title) }) : `<h4>${escapeHtml(item.title)}</h4>`}
+      attributes: ` id="todo-title-${escapeHtml(item.id)}" data-todo-target="${escapeHtml(item.id)}"`, content: escapeHtml(item.title) }) : `<h4 id="todo-title-${escapeHtml(item.id)}">${escapeHtml(item.title)}</h4>`}
     <p>${escapeHtml(item.detail)}</p>${item.dueText ? `<p>${escapeHtml(item.dueText)}</p>` : ''}
     ${renderButton({ attributes: ` data-todo-action="${escapeHtml(item.id)}"`,
       availability: item.primary, reasonId: `todo-reason-${item.id}`, content: escapeHtml(item.primary.label) })}

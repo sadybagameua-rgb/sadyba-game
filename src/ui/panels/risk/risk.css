@@ -1,5 +1,5 @@
 .risk-slot { position: fixed; z-index: var(--z-sheet); left: calc(var(--nav-rail-width) + var(--space-s)); bottom: calc(60px + var(--space-m)); width: min(360px, calc(100vw - var(--nav-rail-width) - 2 * var(--space-s))); }
-.risk-card { max-height: 45dvh; overflow-y: auto; display: grid; gap: var(--space-s); padding: var(--space-m); color: var(--text); background: var(--glass-sheet); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.risk-card { max-height: min(45dvh, var(--risk-available-height, 45dvh)); overflow-y: auto; display: grid; gap: var(--space-s); padding: var(--space-m); color: var(--text); background: var(--glass-sheet); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .risk-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); }
 .risk-card h2 { font-size: var(--type-body); margin: 0; }
 .risk-card p { margin: 0; overflow-wrap: anywhere; }

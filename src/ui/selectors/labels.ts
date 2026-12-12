@@ -39,7 +39,7 @@ export function humanizeLogLine(line: string): string {
     .replace(/\bFIELD-[A-Z0-9-]+\b/g, 'поле')
     .replace(/\bBATCH-[A-Za-z0-9-]+\b/g, 'партія')
     .replace(/\bWORKER-[A-Za-z0-9-]+\b/g, 'працівник')
-    .replace(/\b(?:SKU|FERT|SEED|HERB|C)-[A-Z0-9-]+\b/g, (sku) => productLabel(sku))
+    .replace(/\b(?:SKU|FERT|SEED|HERB|INSECT|C)-[A-Z0-9-]+\b/g, (sku) => productLabel(sku))
     .replace(/\bM-\d+\b/g, (id) => machines.get(id) ?? 'машина')
     .replace(/\bS-\d+\b/g, (id) => specialties.get(id) ?? 'працівник')
     .replace(/\b(?:PARCEL|UNIT|WRK|OBL|MKT|INS|ST)-[A-Z0-9-]+\b/g, (id) => ({

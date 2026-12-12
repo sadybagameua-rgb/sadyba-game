@@ -4,12 +4,14 @@ interface ReportContext {
   root: HTMLElement; getState: () => WorldStateV41; kind: 'weekly' | 'return' | null;
   onClose: () => void; onShown: () => void;
   focusKey: string | null;
+  onRetry: () => void;
 }
 let modulePromise: Promise<[typeof import('./renderWeeklySummary'), typeof import('./renderReturnReport')]> | null = null;
 let focusedKind: string | null = null;
+let explanationOpen = false;
 
 export function mountReports(context: ReportContext): void {
-  if (!context.kind) { focusedKind = null; return; }
+  if (!context.kind) { focusedKind = null; explanationOpen = false; return; }
   const slot = document.createElement('div');
   slot.className = 'weekly-report-overlay';
   slot.setAttribute('aria-busy', 'true');
@@ -21,6 +23,12 @@ export function mountReports(context: ReportContext): void {
     slot.innerHTML = `<button type="button" class="ui-button ui-button--secondary sheet-scrim" data-close-report aria-label="Закрити підсумок"></button>`
       + (context.kind === 'return' ? returned.renderReturnReport(context.getState()) : weekly.renderWeeklySummary(context.getState()));
     slot.setAttribute('aria-busy', 'false');
+    slot.querySelector('[data-sheet-toggle]')?.remove();
+    const details = slot.querySelector<HTMLDetailsElement>('details');
+    if (details) {
+      details.open = explanationOpen;
+      details.addEventListener('toggle', () => { explanationOpen = details.open; });
+    }
     slot.addEventListener('click', (event) => {
       if (!(event.target instanceof HTMLElement)) return;
       if (event.target.closest('[data-close-report], [data-action="close-period-report"]')) context.onClose();
@@ -59,6 +67,11 @@ export function mountReports(context: ReportContext): void {
     if (slot.isConnected) {
       slot.setAttribute('aria-busy', 'false');
       slot.textContent = 'Не вдалося завантажити підсумок. Оновіть сторінку; звіт повернення збережено.';
+      slot.setAttribute('role', 'alert');
+      const retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'ui-button ui-button--secondary'; retry.textContent = 'Спробувати знову';
+      retry.addEventListener('click', context.onRetry);
+      slot.append(retry); retry.focus();
     }
   });
 }
