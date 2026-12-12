@@ -3,12 +3,13 @@ import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, w
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
 import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, workerLabel } from './mood';
+import { startingWorkerMood } from './workerWork';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { creditMachineHours } from './machineWork';
-import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute } from './staffing';
+import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
-  getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct,
+  getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct, getRisk,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
@@ -100,11 +101,29 @@ function processPayroll(state: WorldState, previousDate: string): string | null 
   if (date.slice(8, 10) !== assumptions.payrollDayOfMonth || date.slice(0, 7) === previousDate.slice(0, 7)) return null;
   const payrollKey = `PAYROLL-${date.slice(0, 7)}`;
   if (state.ledger.some((entry) => entry.key === payrollKey)) return null;
-  const due = Number((state.payrollArrearsUah + state.workers.reduce((sum, worker) => sum + worker.monthlySalaryUah, 0)).toFixed(2));
-  if (due <= 0) return null;
+  const sickPay = state.workers.reduce((sum, worker) => sum + (worker.sickPayPendingUah ?? 0), 0);
+  const salaries = state.workers.reduce((sum, worker) => sum
+    + Math.max(0, worker.monthlySalaryUah - (worker.sickSalaryDeductionUah ?? 0)), 0);
+  const due = Number((state.payrollArrearsUah + salaries + sickPay).toFixed(2));
+  if (due <= 0) {
+    for (const worker of state.workers) {
+      if (worker.sickPayPendingUah !== undefined) worker.sickPayPendingUah = 0;
+      if (worker.sickSalaryDeductionUah !== undefined) worker.sickSalaryDeductionUah = 0;
+    }
+    return null;
+  }
   const paid = Number(Math.min(state.balance.UAH, due).toFixed(2));
   state.processedCommandKeys.push(payrollKey);
-  addLedger(state, payrollKey, 'EXPENSE', paid, 'Місячний фонд оплати праці');
+  let remaining = paid;
+  for (const worker of state.workers) {
+    const benefit = Number(Math.min(remaining, worker.sickPayPendingUah ?? 0).toFixed(2));
+    if (benefit > 0) addLedger(state, `${payrollKey}:sick:${worker.workerId}`, 'EXPENSE', benefit,
+      `Лікарняні: ${getSpecialty(worker.specialtyId).name} (перші ${getRisk('WORKER_ILL').employerPaidDays.value} днів)`);
+    remaining = Number((remaining - benefit).toFixed(2));
+    if (worker.sickPayPendingUah !== undefined) worker.sickPayPendingUah = 0;
+    if (worker.sickSalaryDeductionUah !== undefined) worker.sickSalaryDeductionUah = 0;
+  }
+  addLedger(state, payrollKey, 'EXPENSE', remaining, 'Місячний фонд оплати праці');
   state.payrollArrearsUah = Number((due - paid).toFixed(2));
   return paid === due
     ? `Нараховано зарплату: ${paid} UAH.`
@@ -620,19 +639,9 @@ export function executeCommand(
     const code = checkHireWorker(state, command.payload.specialtyId, command.payload.grade);
     if (code) return reject(current, code);
     const specialty = getSpecialty(command.payload.specialtyId);
-    const workerId = `WORKER-${specialty.id}-${state.workers.length + 1}`;
-    state.workers.push({
-      workerId,
-      specialtyId: specialty.id,
-      grade: command.payload.grade,
-      monthlySalaryUah: salaryForGrade(specialty.id, command.payload.grade),
-      hiredAtMinute: state.gameMinute,
-      workedHours: 0,
-      fatiguePct: 0,
-      training: null,
-      moodPct: assumptions.moodStartPct, overloadDays: 0, underpaidDays: 0,
-      raise: null, notice: null, nextRaiseMinute: 0,
-    });
+    state.workers.push(workerForHire(state, specialty.id, command.payload.grade));
+    const hiredWorker = state.workers.at(-1)!;
+    hiredWorker.moodPct = startingWorkerMood(state.seed, hiredWorker);
     events = [`Найнято: ${specialty.name}, ${state.workers.at(-1)?.monthlySalaryUah} UAH/місяць.`];
   } else if (command.commandType === 'FIRE_WORKER') {
     const code = checkFireWorker(state, command.payload.workerId);

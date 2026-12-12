@@ -2,11 +2,12 @@ import { executeCommand } from './core/engine';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { readStoredSave, writeSaveAtomically, deserializeSaveV41, serializeSaveV41 } from './core/save';
 import { mergeV39IntoV41, mergeV40IntoV41, migrateToV41, projectV41ToV39, projectV41ForExecution } from './core/saveV41Migration';
+import { executeWorkerHireV41 } from './core/workerRisks';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
 import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
-import { advanceElapsedTimeV40, advanceOfflineTimeV40 } from './ui/gameClock';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41 } from './ui/gameClock';
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
 import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
@@ -416,18 +417,20 @@ function persist(): Promise<void> {
 }
 
 function syncClock(now: number): boolean {
-  const result = advanceElapsedTimeV40(stateV40, now);
+  const result = advanceElapsedTimeV41(stateV41, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
     enqueueToast({ kind: 'error', text: notice, autoDismissMs: 0 });
     return false;
   }
-  updateV40(result.state);
+  stateV41 = result.state;
+  stateV40 = projectV41ForExecution(stateV41);
   state = projectV41ToV39(stateV41);
   return true;
 }
 
 function executeAppCommand(command: Command | CommandV41) {
+  if (command.commandType === 'HIRE_WORKER') return executeWorkerHireV41(stateV41, command);
   if (command.commandType === 'ADVANCE_TIME') return executeV41TimeCommand(stateV41, command);
   if (command.commandType === 'SERVICE_MACHINE') return executeMachineServiceV41(stateV41, command);
   if (command.commandType === 'RESOLVE_RISK' || command.commandType === 'SET_PRICE_ALERT'
@@ -506,6 +509,14 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       stateV41 = mergeV39IntoV41(stateV41, state);
       stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
+    }
+    if (command.commandType === 'RESOLVE_RISK' && command.payload.optionId === 'hire') {
+      const risk = stateV41.riskEvents.find((risk) => risk.eventId === command.payload.eventId);
+      const worker = risk?.kind === 'WORKER_ILL' ? stateV41.workers.find((worker) => worker.workerId === risk.targetId) : null;
+      if (worker) {
+        focusAfterRenderKey = `hire-${worker.specialtyId}`;
+        window.location.hash = '#/pratsivnyky/naimannia';
+      }
     }
     const commandNotice = result.events.at(-1);
     if (commandNotice && command.commandType !== 'ADVISER_SET') {
@@ -1263,11 +1274,12 @@ function startGame(): void {
   normalizeInitialRoute();
   farmSheetState = 'half';
   const now = Date.now();
-  const offline = advanceOfflineTimeV40(stateV40, now);
+  const offline = advanceOfflineTimeV41(stateV41, now);
   if (offline.error) {
     saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
   } else {
-    updateV40(offline.state);
+    stateV41 = offline.state;
+    stateV40 = projectV41ForExecution(stateV41);
     state = projectV41ToV39(stateV41);
     offlineSummary = offline.summary ?? '';
     if (offlineSummary) {

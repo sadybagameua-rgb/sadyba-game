@@ -103,13 +103,14 @@ export function selectWorkerTodo(state: WorldStateV41): TodoItem[] {
       detail: `Просить ${formatMoney(worker.raise.requestedSalaryUah)}/міс.`, urgency: 'SOON' });
     if (worker.sickUntilMinute !== null && worker.sickUntilMinute > state.gameMinute
       && !state.workers.some((other) => other.workerId !== worker.workerId && other.specialtyId === worker.specialtyId
-        && (other.sickUntilMinute === null || other.sickUntilMinute <= state.gameMinute) && !other.training && other.fatiguePct < 100)) {
+        && (other.sickUntilMinute === null || other.sickUntilMinute <= state.gameMinute) && !other.training && other.fatiguePct < assumptions.fatigueBlockPct)) {
       items.push({ ...common, id: `ill:${worker.workerId}`, title: `${name} · хворіє, заміни немає`,
-        detail: `Не працює до ${formatGameDate(dateForGameMinute(worker.sickUntilMinute))}.`, urgency: 'NOW' });
+        detail: `Не працює до ${formatGameDate(dateForGameMinute(worker.sickUntilMinute))}.`, urgency: 'NOW',
+        primary: navigation('Найняти заміну', '#/pratsivnyky/naimannia') });
     }
     const planned = state.fields.some((field) => field.plannedCropId || field.cropId)
       && state.machines.some((machine) => getMachine(machine.modelId).specialtyId === worker.specialtyId);
-    if (worker.fatiguePct >= 80 && planned) items.push({ ...common, id: `fatigue:${worker.workerId}`,
+    if (worker.fatiguePct >= assumptions.fatigueBlockPct && planned) items.push({ ...common, id: `fatigue:${worker.workerId}`,
       title: `${name} · потрібен відпочинок`, detail: 'Дайте втомленому оператору відпочити до наступної доби.', urgency: 'SOON' });
     return items;
   });

@@ -3,6 +3,7 @@ import type { CommandV40, CommandV41, WorldStateV41 } from './types';
 import { applyRiskDecision } from './riskDecision';
 import { advanceV40Time } from './engineV40';
 import { addMachineFaultRisks } from './machineRisks';
+import { addWorkerIllnessRisks } from './workerRisks';
 import { mergeV40IntoV41, projectV41ForExecution } from './saveV41Migration';
 
 type StageOCommand = Exclude<CommandV41, { commandType: CommandV40['commandType'] }>;
@@ -16,11 +17,28 @@ export interface CommandResultV41 {
 
 export function executeV41TimeCommand(current: WorldStateV41, command: Extract<CommandV40, { commandType: 'ADVANCE_TIME' }>): CommandResultV41 {
   if (current.processedCommandKeys.includes(command.commandKey)) return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
-  const result = advanceV40Time(projectV41ForExecution(current), command.payload.minutes);
-  if (!result.ok) return { ...result, state: current };
-  const state = addMachineFaultRisks(mergeV40IntoV41(current, result.state));
+  if (!Number.isFinite(command.payload.minutes) || command.payload.minutes <= 0 || current.isPaused) {
+    const result = advanceV40Time(projectV41ForExecution(current), command.payload.minutes);
+    return { ...result, state: current };
+  }
+  let state = current;
+  const events: string[] = [];
+  const target = current.gameMinute + command.payload.minutes;
+  while (state.gameMinute < target) {
+    const nextDay = (Math.floor(state.gameMinute / 1440) + 1) * 1440;
+    const result = advanceV40Time(projectV41ForExecution(state), Math.min(target, nextDay) - state.gameMinute);
+    if (!result.ok) return { ...result, state: current, events: [] };
+    if (result.state.gameMinute <= state.gameMinute) throw new Error('TIME_ADVANCE_STALLED');
+    state = addMachineFaultRisks(mergeV40IntoV41(state, result.state));
+    events.push(...result.events);
+    if (state.gameMinute === nextDay) {
+      const before = state.eventLog.length;
+      state = addWorkerIllnessRisks(state, Math.floor(state.gameMinute / 1440));
+      events.push(...state.eventLog.slice(before));
+    }
+  }
   state.processedCommandKeys.push(command.commandKey);
-  return { ...result, state };
+  return { ok: true, code: 'OK', state, events };
 }
 
 export function executeV41Command(current: WorldStateV41, command: StageOCommand): CommandResultV41 {

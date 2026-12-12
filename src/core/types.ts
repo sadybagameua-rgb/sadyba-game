@@ -301,6 +301,9 @@ export interface Worker {
   notice: WorkerNotice | null;
   nextRaiseMinute: number;
   sickUntilMinute?: number | null;
+  sickStartedAtMinute?: number | null;
+  sickSalaryDeductionUah?: number;
+  sickPayPendingUah?: number;
 }
 
 export interface HerdBatch {
