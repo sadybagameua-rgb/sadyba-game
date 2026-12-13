@@ -179,7 +179,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   panel.innerHTML = `<section class="plot-screen">
     <header class="plot-header" data-ui-chrome>
       <a class="ui-button ui-button--secondary" href="${regionHash}" data-plot-back>‹ ${escapeHtml(region.name)}</a>
-      <div class="plot-heading"><nav aria-label="Шлях"><a href="#/mapa">Україна</a> › <a href="${regionHash}">${escapeHtml(region.name)}</a> › ${escapeHtml(plot.name)}</nav>
+      <div class="plot-heading"><nav class="plot-breadcrumb" aria-label="Шлях"><a href="#/mapa">Україна</a><span aria-hidden="true">›</span><a href="${regionHash}">${escapeHtml(region.name)}</a><span aria-hidden="true">›</span><span>${escapeHtml(plot.name)}</span></nav>
         <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
         <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(plotStatus)}</span>${stage ? `<span>${escapeHtml(stage)}</span>` : ''}</p></div>
       <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>

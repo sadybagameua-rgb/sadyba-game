@@ -2,6 +2,10 @@
 .plot-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); flex-wrap: wrap; min-width: 0; max-height: 48%; overflow: auto; }
 .plot-heading { flex: 1; min-width: 10rem; }
 .plot-heading h1, .plot-heading p { margin: 0; }
+.plot-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); min-width: 0; color: var(--text-dim); font-size: var(--type-label); }
+.plot-breadcrumb a { color: var(--gold); text-decoration-color: var(--glass-border); }
+.plot-breadcrumb a:hover { color: var(--text); }
+.plot-breadcrumb a:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: 2px; }
 .plot-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .plot-chips span { padding: 0 var(--space-2); border-radius: var(--radius-m); background: var(--color-accent-subtle-bg); }
 .plot-thumbnail { width: 5rem; height: 3rem; fill: var(--color-map-region); }
