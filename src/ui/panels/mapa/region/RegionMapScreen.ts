@@ -364,9 +364,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     svg.setAttribute('aria-label', regionMapLabel(region.name, ownCount, regionPlots.plots.length - ownCount));
     const empty = screen.querySelector<HTMLElement>('[data-region-empty]');
     if (empty) empty.hidden = regionPlots.plots.length > 0;
+    const focusedPlotId = document.activeElement instanceof SVGElement && plotsHost.contains(document.activeElement)
+      ? document.activeElement.closest<SVGGElement>('[data-region-plot]')?.dataset.regionPlot : undefined;
     renderPlots();
     if (!dropdown.hidden) renderResults();
     updateView();
+    if (focusedPlotId) {
+      plotsHost.querySelector<SVGGElement>(`[data-region-plot="${CSS.escape(focusedPlotId)}"]`)?.focus({ preventScroll: true });
+    }
   };
   active = { panel, oblastId: region.id, options, closeDetails, refresh, focusSearch: () => search.focus() };
   const openDetails = (): void => {
