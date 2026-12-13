@@ -693,9 +693,9 @@ function keepHomeVisible(previous: MapView, next: MapView, svg: SVGSVGElement, p
   const parcel = catalog.find((item) => item.id === startId);
   if (!parcel) throw new Error('MAP_START_PARCEL_MISSING');
   const [x, y] = map.project(parcel.anchor);
-  const visible = visibleWorldRect(svg, panel, previous);
-  if (x < visible.left || x > visible.left + visible.width
-    || y < visible.top || y > visible.top + visible.height) return next;
+  const previousBox = viewBoxOf(previous);
+  if (x < previousBox.x || x > previousBox.x + previousBox.width
+    || y < previousBox.y || y > previousBox.y + previousBox.height) return next;
   const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
   const radius = Math.max(22 / pixelsPerMapUnit(svg, next),
     ...(shape?.points ?? [[-0.5, -0.5], [0.5, 0.5]]).map(([px, py]) => Math.hypot(px, py) * Math.sqrt(parcel.areaHa)));
