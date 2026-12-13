@@ -289,6 +289,7 @@ export function renderPolyaPanel(
     ? `<div class="polya-map-sheet-content">
         ${renderMapLegend()}
         ${renderRotationStrip(selectedField)}
+        ${options.stateV40 ? '<button type="button" class="ui-button ui-button--secondary" data-open-crop-forecast>Порівняти прогноз культур</button>' : ''}
         <details class="polya-assumption">
           <summary>Припущення</summary>
           <p>Вплив на врожай не визначено: правило сівозміни буде додано в ядро.</p>
