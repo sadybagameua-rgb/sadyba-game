@@ -295,7 +295,7 @@
     right: auto;
     bottom: calc(43vh + var(--safe-bottom) + var(--space-m));
     left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s));
-    width: min(320px, 44vw);
+    width: min(320px, 40vw);
     max-height: calc(100% - var(--hud-height-phone) - var(--safe-top) - 43vh - var(--safe-bottom) - 3 * var(--space-m));
   }
   .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .mapa-object-card { bottom: calc(46vh + var(--safe-bottom) + var(--space-m)); }
