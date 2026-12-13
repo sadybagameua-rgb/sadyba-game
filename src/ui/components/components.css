@@ -55,6 +55,11 @@
 .ui-toggle-track > span { width: 16px; height: 16px; border-radius: var(--radius-round); background: var(--text); }
 .ui-toggle[aria-checked="true"] .ui-toggle-track { background: var(--gold); }
 .ui-toggle[aria-checked="true"] .ui-toggle-track > span { margin-left: auto; background: var(--bg-0); }
+.ui-checkbox { display: inline-flex; align-items: center; gap: var(--space-s); min-height: 44px; color: var(--text); cursor: pointer; }
+.ui-checkbox input { appearance: none; display: grid; place-content: center; flex: 0 0 44px; width: 44px; height: 44px; margin: 0; border: 1px solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); cursor: pointer; }
+.ui-checkbox input:checked { border-color: var(--gold); background: var(--color-accent-subtle-bg); }
+.ui-checkbox input:checked::before { content: '✓'; color: var(--gold); font-size: var(--fs-title); font-weight: 700; }
+.ui-checkbox input:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-chip { min-height: 44px; padding-block: var(--space-2); }
 .ui-chip > span { display: inline-flex; align-items: center; height: 28px; padding-inline: var(--space-2); border-radius: var(--radius-round); background: var(--glass-strong); }
 .ui-empty-state { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); }
