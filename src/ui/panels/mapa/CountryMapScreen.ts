@@ -90,7 +90,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     svg.style.setProperty('--mapa-label-unit', String(1 / pxPerUnit));
     svg.querySelectorAll<SVGTextElement>('[data-label]').forEach((label) => {
       const position = positions.get(label.dataset.label ?? '');
-      label.toggleAttribute('hidden', !position);
+      label.style.display = position ? '' : 'none';
       if (position) { label.setAttribute('x', String(position.x)); label.setAttribute('y', String(position.y)); }
     });
     badgeLayer.innerHTML = values.filter((item) => item.mineCount > 0).flatMap((item) => {
@@ -100,6 +100,16 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       return [`<g class="country-badge" transform="translate(${point.x} ${point.y + 16 / pxPerUnit}) scale(${1 / pxPerUnit})">
         <text text-anchor="middle" dominant-baseline="middle">${escapeHtml(text)}</text></g>`];
     }).join('');
+    const occupied = [...badgeLayer.querySelectorAll<SVGTextElement>('text')].map((badge) => badge.getBoundingClientRect());
+    const labels = [...svg.querySelectorAll<SVGTextElement>('[data-label]')]
+      .filter((label) => label.style.display !== 'none')
+      .sort((a, b) => Number(b.dataset.label === options.startOblastId) - Number(a.dataset.label === options.startOblastId));
+    for (const label of labels) {
+      const rect = label.getBoundingClientRect();
+      if (occupied.some((other) => rect.left < other.right + 2 && rect.right + 2 > other.left
+        && rect.top < other.bottom + 2 && rect.bottom + 2 > other.top)) label.style.display = 'none';
+      else occupied.push(rect);
+    }
   };
   const refresh = (): void => {
     const state = current!.options.getState();

@@ -86,6 +86,24 @@ describe('інтерактивна мапа', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
+  it('не накладає видимі назви областей та лічильники', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    try {
+      await seed(page, 'UA-32');
+      await page.goto(`${url}#/mapa`);
+      await page.locator('.country-badge').first().waitFor();
+      const overlap = await page.locator('.mapa-svg').evaluate((svg) => {
+        const labels = [...svg.querySelectorAll('[data-label]')]
+          .filter((element) => getComputedStyle(element).display !== 'none')
+          .map((element) => element.getBoundingClientRect());
+        const badges = [...svg.querySelectorAll('.country-badge text')].map((element) => element.getBoundingClientRect());
+        return labels.some((a, index) => [...labels.slice(index + 1), ...badges].some((b) =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+      });
+      expect(overlap).toBe(false);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('відкриває господарство клавішею H і закриває шухляду клавішею Escape', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
