@@ -91,6 +91,26 @@ describe('інтерактивна мапа', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
+  it.each([{ width: 914, height: 290 }, { width: 852, height: 300 }, { width: 667, height: 375 }])(
+    'залишає вибір області й початок гри доступними на $width×$height',
+    async (viewport) => {
+      const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+      try {
+        await page.goto(url);
+        const details = page.locator('[data-oblast-details]');
+        await details.waitFor({ state: 'visible' });
+        expect(await details.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+        for (const selector of ['[data-adviser-toggle]', '[data-action="start-game"]']) {
+          const box = await page.locator(selector).boundingBox();
+          expect(box).not.toBeNull();
+          expect(box!.y).toBeGreaterThanOrEqual(0);
+          expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+        }
+        expect(await page.locator('.start-options').evaluate((el) =>
+          getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBeGreaterThanOrEqual(2);
+      } finally { await page.close(); }
+    }, 30_000);
+
   it('показує помилку завантаження мапи та відновлює її після оновлення', async () => {
     const page = await browser.newPage({ viewport: { width: 914, height: 290 }, isMobile: true, hasTouch: true });
     const failedModule = '**/src/ui/panels/mapa/CountryMapScreen.ts*';

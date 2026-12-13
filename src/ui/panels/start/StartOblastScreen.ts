@@ -21,9 +21,11 @@ export function renderStartOblastScreen(): string {
         <p>Оренда <strong data-oblast-rent>${formatMoney(selected.rentUahPerHaYear)}/га на рік</strong></p>
         <p>Опади <strong data-oblast-precip>${selected.annualPrecipMm} мм/рік</strong> · липень <strong data-oblast-july>${selected.julyMeanC > 0 ? '+' : ''}${selected.julyMeanC} °C</strong></p>
         <p>Найвигідніший старт: <strong data-oblast-crop>${escapeHtml(selected.bestCrop.name)}</strong> ≈ <strong data-oblast-profit>${formatMoney(selected.bestCrop.profitUah)}</strong> за перший урожай (прогноз)</p>
-        ${renderCheckbox({ label: 'Поради агронома', checked: true, dataAttr: 'data-adviser-toggle' })}
       </section>
     </div>
-    ${renderButton({ className: 'start-submit', attributes: ' data-action="start-game" disabled', content: 'Почати' })}
+    <div class="start-footer">
+      ${renderCheckbox({ label: 'Поради агронома', checked: true, dataAttr: 'data-adviser-toggle' })}
+      ${renderButton({ className: 'start-submit', attributes: ' data-action="start-game" disabled', content: 'Почати' })}
+    </div>
   `, 'start-card')}</main>`;
 }
