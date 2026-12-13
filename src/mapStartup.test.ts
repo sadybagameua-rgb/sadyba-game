@@ -251,7 +251,7 @@ describe('інтерактивна мапа', () => {
       await openPlot(page, start);
       await page.locator('[data-plot-back]').click();
       await page.locator('.region-map').waitFor();
-      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('region-map'))).toBe(true);
+      await expect.poll(() => page.evaluate(() => (document.activeElement as SVGElement | null)?.dataset.regionPlot)).toBe(start);
       expect(await page.locator('.region-plot-list').evaluate((element) => getComputedStyle(element).width)).toBe('1px');
       await page.locator('[data-region-back]').click();
       await page.locator('.mapa-svg').waitFor();

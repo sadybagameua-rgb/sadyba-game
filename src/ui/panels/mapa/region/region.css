@@ -39,6 +39,7 @@
 .region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-empty[hidden], .region-legend[hidden] { display: none; }
 .region-plot-shape { fill: var(--transparent); stroke: var(--color-map-field-free); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; cursor: pointer; }
+[data-region-plot]:focus-visible .region-plot-shape { stroke: var(--gold); stroke-width: calc(2 * var(--map-focus-width)); }
 [data-plot-status="MINE_OWNED"] .region-plot-shape { fill: var(--color-map-field-owned); stroke: var(--color-map-field-owned); }
 [data-plot-status="MINE_RENTED"] .region-plot-shape { fill: var(--color-map-field-rented); stroke: var(--color-map-field-rented); stroke-dasharray: var(--map-phase-unrented-pattern); }
 [data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-shape { stroke: var(--text-dim); }

@@ -411,7 +411,9 @@ function updateMap(): void {
         closeOpenMapPanel = closeMap;
         mountRegionMapScreen(panel, { ...options, oblastId: route.oblastId });
         if (mapReturnFocus?.level === 'REGION') {
-          panel.querySelector<SVGElement>('.region-map')?.focus({ preventScroll: true });
+          const plot = [...panel.querySelectorAll<SVGElement>('[data-region-plot]')]
+            .find((item) => item.dataset.regionPlot === mapReturnFocus?.id);
+          (plot ?? panel.querySelector<SVGElement>('.region-map'))?.focus({ preventScroll: true });
           mapReturnFocus = null;
         }
       });

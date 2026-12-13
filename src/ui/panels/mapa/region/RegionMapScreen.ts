@@ -65,7 +65,7 @@ export function renderRegionPlots(
     const title = `${plot.name}${plot.cropName ? ` · ${plot.cropName}` : ''}`;
     const subtitle = plot.fieldId ? `${plot.stageText ?? 'Поле'} · ${formatHa(plot.areaHa)}`
       : plot.rentUahYear === null ? formatHa(plot.areaHa) : `Оренда ${formatMoney(plot.rentUahYear)}/рік`;
-    return `<g data-region-plot="${escapeHtml(plot.parcelId)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}"${plot.workExecutor ? ` aria-label="${escapeHtml(plot.workExecutor)}"` : ''}>
+    return `<g data-region-plot="${escapeHtml(plot.parcelId)}" tabindex="-1" role="img" aria-label="${escapeHtml(`${title} · ${subtitle}${plot.workExecutor ? ` · ${plot.workExecutor}` : ''}`)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}">
       <path class="region-plot-shape" data-plot-shape d="${path}"/>
       ${worked ? `<path class="region-plot-worked" d="${worked}Z"/>` : ''}
       <g data-plot-overlay>
