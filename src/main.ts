@@ -467,7 +467,7 @@ function replaceImportedState(incoming: typeof stateV41): Promise<boolean> {
 }
 
 function syncClock(now: number): boolean {
-  if (offlineProgress) return false;
+  if (offlineProgress || saveDisabled) return false;
   if (stateV41.lastRealTimestamp > 0
     && gameMinutesForRealMilliseconds(now - stateV41.lastRealTimestamp) >= 1440) {
     void catchUpOffline(now);
@@ -1518,6 +1518,7 @@ void (async () => {
 })();
 function startGameTimer(): void {
   window.setInterval(() => {
+    if (saveDisabled || startChoicePending) return;
     const previousDate = state.calendarDate;
     const previousField = stateV40.fields[0];
     const previousStage = previousField?.stage;

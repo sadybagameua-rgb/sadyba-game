@@ -112,6 +112,8 @@ describe('запуск із відкладеним каталогом', () => {
       const initialSave = await serializeSaveV40(state);
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: legacySaveKey, value: initialSave });
       const errors: string[] = [];
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
       });
@@ -120,6 +122,7 @@ describe('запуск із відкладеним каталогом', () => {
       await expect.poll(() => page.locator('.toast-error').textContent()).toContain('збереження вимкнено');
       const before = await savedState(page);
       await page.clock.fastForward(38_000);
+      expect(pageErrors).toEqual([]);
       expect(await savedState(page)).toBe(before);
       expect(await page.evaluate((key) => localStorage.getItem(key), legacySaveKey)).toBe(initialSave);
     } finally {
