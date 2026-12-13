@@ -98,6 +98,30 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('залишає панель області та масштаб доступними з відкритим господарством на телефоні', async () => {
+    const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+    try {
+      await prepareRegion(page, 'UA-32');
+      await page.locator('.region-controls [data-map-control="yard"]').click();
+      await page.locator('[data-sheet="hospodarstvo"]').waitFor();
+      for (const selector of ['[data-region-back]', '[data-region-about]', '[data-region-zoom="out"]']) {
+        const target = page.locator(selector).first();
+        const geometry = await target.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return { width: rect.width, height: rect.height, hit: hit === element || element.contains(hit) };
+        });
+        expect(geometry.width).toBeGreaterThanOrEqual(44);
+        expect(geometry.height).toBeGreaterThanOrEqual(44);
+        expect(geometry.hit).toBe(true);
+      }
+      const map = page.locator('.region-map');
+      const before = await map.getAttribute('viewBox');
+      await page.locator('[data-region-zoom="out"]').click();
+      await expect.poll(() => map.getAttribute('viewBox')).not.toBe(before);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('відкриває область клавіатурою після повторного рендеру', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     try {

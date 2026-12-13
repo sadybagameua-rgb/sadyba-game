@@ -14,6 +14,11 @@
   background: var(--glass-strong);
 }
 .region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
+.region-toolbar .mapa-control { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width-phone) + var(--safe-right)); }
+.app-shell:has(#hospodarstvo-sheet) .region-toolbar h1 { display: none; }
+.app-shell:has(#hospodarstvo-sheet) .region-search-wrap,
+.app-shell:has(#hospodarstvo-sheet) .region-search { min-width: 0; }
 .app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
 .region-search-wrap { position: relative; flex: 1 1 auto; min-width: var(--region-search-min-width); }
 .region-search { box-sizing: border-box; width: 100%; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
@@ -30,6 +35,7 @@
 .region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-plot-worked { fill: var(--map-selected); fill-opacity: .45; pointer-events: none; }
 .region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); }
+.app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width-phone) + var(--safe-right) + var(--space-s)); }
 .region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-empty[hidden], .region-legend[hidden] { display: none; }
 .region-plot-shape { fill: var(--transparent); stroke: var(--color-map-field-free); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; cursor: pointer; }
@@ -69,7 +75,9 @@
 .region-details-host > * { pointer-events: auto; }
 @media (min-width: 1024px) and (min-height: 501px) {
   .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  .app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width) + var(--safe-right)); }
   .app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
   .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+  .app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width) + var(--safe-right) + var(--space-l)); }
   .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
 }
