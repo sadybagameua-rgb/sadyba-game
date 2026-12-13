@@ -181,7 +181,13 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const point = { x: event.clientX, y: event.clientY };
     if (event.type === 'pointerup' && points.size === 1 && down && !dragged && isTap(down, point)) {
       const location = screenToWorld(view, svg.getBoundingClientRect(), point.x, point.y, world);
-      const id = downRegion ?? pickRegion(map.regions, location.x, location.y, 6, scale());
+      const picked = pickRegion(map.regions, location.x, location.y, 22, scale());
+      const isSmall = (regionId: string | null): boolean => {
+        const region = map.regions.find((item) => item.id === regionId);
+        return Boolean(region && (region.bounds.maxX - region.bounds.minX) * scale() < 44
+          && (region.bounds.maxY - region.bounds.minY) * scale() < 44);
+      };
+      const id = picked && (isSmall(picked) || isSmall(downRegion)) ? picked : downRegion ?? picked;
       if (id) open(id);
     }
     points.delete(event.pointerId);

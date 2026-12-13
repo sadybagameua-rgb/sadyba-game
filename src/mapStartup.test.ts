@@ -39,11 +39,16 @@ async function openRegion(page: Page, id: string): Promise<void> {
 async function tapRegion(page: Page, id: string): Promise<void> {
   const point = await page.locator(`[data-region="${id}"]`).evaluate((element) => {
     const bounds = element.getBoundingClientRect();
+    const center = { x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2 };
+    let best: { x: number; y: number; distance: number } | null = null;
     for (let y = Math.max(bounds.top, 0) + 2; y < Math.min(bounds.bottom, innerHeight) - 2; y += 2) {
       for (let x = Math.max(bounds.left, 0) + 2; x < Math.min(bounds.right, innerWidth) - 2; x += 2) {
-        if (document.elementFromPoint(x, y) === element) return { x, y };
+        if (document.elementFromPoint(x, y) !== element) continue;
+        const distance = (x - center.x) ** 2 + (y - center.y) ** 2;
+        if (!best || distance < best.distance) best = { x, y, distance };
       }
     }
+    if (best) return { x: best.x, y: best.y };
     throw new Error('MAP_REGION_TOUCH_POINT_MISSING');
   });
   await page.touchscreen.tap(point.x, point.y);
