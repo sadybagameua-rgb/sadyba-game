@@ -48,7 +48,7 @@ export function closeOpenMapPanel(): void {
 }
 
 export function renderRegionEmpty(plotCount: number): string {
-  return `<div class="region-empty" data-region-empty role="status"${plotCount ? ' hidden' : ''}>У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-back>‹ Україна</button></div>`;
+  return `<div class="region-empty" data-region-empty role="status"${plotCount ? ' hidden' : ''}>У цій області зараз немає ділянок для оренди чи купівлі <button type="button" class="mapa-control" data-region-empty-back>‹ Україна</button></div>`;
 }
 
 export function renderRegionPlots(
@@ -384,7 +384,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   };
   screen.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
-    if (event.target.closest('[data-region-back]')) {
+    if (event.target.closest('[data-region-back], [data-region-empty-back]')) {
       if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateMapRoute({ level: 'COUNTRY' });
       else backMapLevel();
     }

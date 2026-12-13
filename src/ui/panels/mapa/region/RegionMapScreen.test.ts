@@ -11,7 +11,7 @@ describe('карта ділянок області', () => {
   it('показує зрозумілий порожній стан лише для області без ділянок', () => {
     const empty = renderRegionEmpty(0);
     expect(empty).toContain('У цій області зараз немає ділянок');
-    expect(empty).toContain('data-region-back');
+    expect(empty).toContain('data-region-empty-back');
     expect(empty).not.toContain(' hidden');
     expect(renderRegionEmpty(1)).toContain(' hidden');
   });
