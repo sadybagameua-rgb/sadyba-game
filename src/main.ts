@@ -93,6 +93,12 @@ function recoverStaleAssets(manual = false): Promise<void> {
   })();
   return preloadRecovery;
 }
+function loadMapModule<T>(module: Promise<T>): Promise<T> {
+  return module.catch((error: unknown) => {
+    void recoverStaleAssets();
+    throw error;
+  });
+}
 window.addEventListener('vite:preloadError', (event) => {
   try {
     if (!sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) {
@@ -431,7 +437,7 @@ function updateMap(): void {
   };
   const mounted = route.level === 'COUNTRY'
     ? (() => {
-      mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
+      mapModule ??= loadMapModule(import('./ui/panels/mapa/CountryMapScreen'));
       return mapModule.then(({ mountMapPanel, closeOpenMapPanel: closeMap }) => {
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa' || currentRoute().level !== 'COUNTRY') return;
         closeOpenMapPanel = closeMap;
@@ -446,7 +452,7 @@ function updateMap(): void {
       });
     })()
     : route.level === 'PLOT' ? (() => {
-      plotMapModule ??= import('./ui/panels/mapa/plot/PlotScreen');
+      plotMapModule ??= loadMapModule(import('./ui/panels/mapa/plot/PlotScreen'));
       return plotMapModule.then(({ mountPlotScreen, closeOpenMapPanel: closeMap }) => {
         const latest = currentRoute();
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa'
@@ -458,7 +464,7 @@ function updateMap(): void {
         finishPreloadRecovery();
       });
     })() : (() => {
-      regionMapModule ??= import('./ui/panels/mapa/region/RegionMapScreen');
+      regionMapModule ??= loadMapModule(import('./ui/panels/mapa/region/RegionMapScreen'));
       return regionMapModule.then(({ mountRegionMapScreen, closeOpenMapPanel: closeMap }) => {
         const latest = currentRoute();
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa'
@@ -483,7 +489,6 @@ function updateMap(): void {
     if (route.level === 'COUNTRY') mapModule = null;
     else if (route.level === 'REGION') regionMapModule = null;
     else plotMapModule = null;
-    void recoverStaleAssets();
   });
 }
 
