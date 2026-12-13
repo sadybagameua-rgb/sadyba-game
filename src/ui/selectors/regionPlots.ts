@@ -100,7 +100,7 @@ export function selectRegionPlots(
       parcelId: parcel.id, number, name: field ? fieldLabel(field, stateV40) : `Ділянка ${number}`,
       status, areaHa, cropName: visual?.cropName ?? null,
       stageText: visual?.phase === 'UNRENTED' && parcel.id === startId
-        ? 'Ваша ділянка · оренда потрібна' : visual?.status ?? null,
+        ? 'Ваша ділянка' : visual?.status ?? null,
       visualBadge: visual?.badge ?? null, rentUahYear: quoteParcel(parcel, 'rent'),
       workedRatio: visual?.workedRatio ?? 0,
       workExecutor: task && task.kind !== 'DELIVERY' && task.executor === 'OWN' ? 'Працює власна техніка'
