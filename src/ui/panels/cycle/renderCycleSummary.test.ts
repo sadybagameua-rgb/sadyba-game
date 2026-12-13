@@ -29,6 +29,8 @@ it('показує всі категорії витрат і позитивни�
   expect(html).toContain('Урожай 2026 · Соя · 20 га');
   expect(html).toContain('Прибуток');
   expect(html).toContain('class="is-positive"');
+  expect(html.indexOf('data-sheet-close="cycle-summary"'))
+    .toBeLessThan(html.indexOf('class="ui-button ui-button--secondary sheet-scrim"'));
   for (const label of ['Оренда', 'Аналіз ґрунту', 'Насіння', 'Добрива', 'Захист рослин', 'Послуги', 'Пальне']) {
     expect(html).toContain(label);
   }
