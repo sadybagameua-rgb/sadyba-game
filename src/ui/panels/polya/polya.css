@@ -486,7 +486,9 @@
 
 .crop-forecast-overlay .panel-sheet {
   position: relative;
+  inset: auto;
   width: min(100%, 960px);
+  max-width: 100%;
   max-height: min(90dvh, 900px);
 }
 
