@@ -92,6 +92,7 @@ let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
 let allowAutomaticOverlays = false;
+let allowAutomaticRisks = false;
 let offlineProgress: { completed: number; total: number; error: string | null } | null = null;
 let selectedCropId: FieldCropId = 'C-03';
 let cropSelectionFieldId: string | null = null;
@@ -533,6 +534,7 @@ function syncClock(now: number): boolean {
   if (result.state.gameMinute !== stateV41.gameMinute) {
     const ids = new Set(stateV41.riskEvents.map((risk) => risk.eventId));
     const fresh = result.state.riskEvents.filter((risk) => !ids.has(risk.eventId) && risk.resolvedOptionId === null);
+    if (fresh.length) allowAutomaticRisks = true;
     for (const risk of fresh) {
       const label = { HAIL: 'Град: потрібне рішення щодо посівів.', PEST: 'Можливі шкідники: огляньте поле.',
         MACHINE_FAULT: 'Поломка техніки: оберіть спосіб продовжити роботу.', WORKER_ILL: 'Працівник захворів: потрібне рішення.',
@@ -885,7 +887,7 @@ function render(): void {
     });
   });
   mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render, focusKey: previousFocusKey,
-    visible: allowAutomaticOverlays && !reportOpen && !journalOpen && !settingsOpen && !moreOpen && !hudDetailsOpen
+    visible: (allowAutomaticOverlays || allowAutomaticRisks) && !reportOpen && !journalOpen && !settingsOpen && !moreOpen && !hudDetailsOpen
       && !fieldMachinesOpenId && !cropForecastFieldId && !cycleSummaryOpen
       && (activeSection !== 'mapa' || (!window.location.hash.startsWith('#/mapa/hospodarstvo')
         && (panelController.current === null || panelController.current === 'adviser'))) });
@@ -1553,6 +1555,7 @@ document.addEventListener('fullscreenchange', () => {
 
 async function catchUpOffline(now: number): Promise<boolean> {
   const fromMinute = stateV41.gameMinute;
+  const previousRisks = new Set(stateV41.riskEvents.map((risk) => risk.eventId));
   offlineProgress = { completed: 0, total: 0, error: null };
   render();
   try {
@@ -1562,6 +1565,9 @@ async function catchUpOffline(now: number): Promise<boolean> {
     });
     if (offline.error) throw new Error(offline.error);
     stateV41 = offline.state;
+    if (stateV41.riskEvents.some((risk) => risk.resolvedOptionId === null && !previousRisks.has(risk.eventId))) {
+      allowAutomaticRisks = true;
+    }
     if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
       fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
     };
@@ -1581,6 +1587,7 @@ async function catchUpOffline(now: number): Promise<boolean> {
 
 async function startGame(): Promise<void> {
   allowAutomaticOverlays = false;
+  allowAutomaticRisks = false;
   cropSelectionFieldId = null;
   normalizeInitialRoute();
   farmSheetState = 'half';
