@@ -164,6 +164,10 @@ describe('ігрова розкладка при старті', () => {
       await seed(page);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      if (viewport.phone && viewport.height <= 500) {
+        const adviser = page.locator('details.adviser-expand');
+        if (await adviser.count()) expect(await adviser.evaluate((element: HTMLDetailsElement) => element.open)).toBe(false);
+      }
       await expectMapAndNavigation(page, viewport.layout);
       await page.goto(`${url}#/mapa/hospodarstvo`);
       const farm = page.locator('[data-sheet="hospodarstvo"][data-sheet-state="half"]');

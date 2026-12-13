@@ -720,7 +720,8 @@ function render(): void {
     void import('./ui/sound/sfx').then(({ playCue }) => playCue('tip')).catch(() => undefined);
   }
   const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip,
-    adviserTip.id === previousAdviserId && adviserExpanded !== undefined ? adviserExpanded : window.innerWidth > 700) : '';
+    adviserTip.id === previousAdviserId && adviserExpanded !== undefined ? adviserExpanded
+      : window.matchMedia('(min-width: 1024px) and (min-height: 501px)').matches) : '';
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   const preservedMapPanel = activeSection === 'mapa'
