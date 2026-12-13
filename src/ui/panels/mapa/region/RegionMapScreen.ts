@@ -384,7 +384,10 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   };
   screen.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || panel.dataset.mapScreen !== 'region') return;
-    if (event.target.closest('[data-region-back]')) backMapLevel();
+    if (event.target.closest('[data-region-back]')) {
+      if (window.location.hash.startsWith('#/mapa/hospodarstvo')) navigateMapRoute({ level: 'COUNTRY' });
+      else backMapLevel();
+    }
     else if (event.target.closest('[data-region-about]')) openDetails();
     else if (event.target.closest('[data-search-index]')) {
       const index = Number(event.target.closest<HTMLElement>('[data-search-index]')?.dataset.searchIndex);

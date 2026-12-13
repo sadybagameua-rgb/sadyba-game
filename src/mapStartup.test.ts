@@ -137,6 +137,9 @@ describe('інтерактивна мапа', () => {
       const before = await map.getAttribute('viewBox');
       await page.locator('[data-region-zoom="out"]').click();
       await expect.poll(() => map.getAttribute('viewBox')).not.toBe(before);
+      await page.locator('[data-region-back]').first().click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
+      await page.locator('.mapa-svg').waitFor();
     } finally { await page.close(); }
   }, 30_000);
 
