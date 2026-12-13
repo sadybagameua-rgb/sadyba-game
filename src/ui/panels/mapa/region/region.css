@@ -40,6 +40,7 @@
 .region-empty[hidden], .region-legend[hidden] { display: none; }
 .region-plot-shape { fill: var(--transparent); stroke: var(--color-map-field-free); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; cursor: pointer; }
 [data-region-plot]:focus-visible .region-plot-shape { stroke: var(--gold); stroke-width: calc(2 * var(--map-focus-width)); }
+[data-region-plot]:focus-visible .region-plot-pin { stroke: var(--gold); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; }
 [data-plot-status="MINE_OWNED"] .region-plot-shape { fill: var(--color-map-field-owned); stroke: var(--color-map-field-owned); }
 [data-plot-status="MINE_RENTED"] .region-plot-shape { fill: var(--color-map-field-rented); stroke: var(--color-map-field-rented); stroke-dasharray: var(--map-phase-unrented-pattern); }
 [data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-shape { stroke: var(--text-dim); }
@@ -87,6 +88,7 @@
   .region-minimap-bar { flex-direction: column; align-items: flex-start; }
   .app-shell:has(.region-screen) .map-next-step {
     left: calc(var(--nav-rail-width) + var(--safe-left) + var(--region-minimap-width) + 2 * var(--space-s));
-    width: min(var(--map-step-width), calc(100vw - var(--nav-rail-width) - var(--safe-left) - var(--region-minimap-width) - 190px));
+    width: min(var(--map-step-width), max(44px, calc(100vw - var(--nav-rail-width) - var(--safe-left) - var(--region-minimap-width) - 190px)));
   }
+  .app-shell:has(.region-screen) .map-next-step:has(.map-step-toggle[aria-expanded="false"]) { width: auto; }
 }
