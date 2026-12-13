@@ -167,13 +167,16 @@ function finishPointer(event: PointerEvent): void {
       const world = screenToWorld(view, rect, point.x, point.y);
       guardNextClick(point);
       const hit = active.hit(world, 22);
-      if (downOblastChip) {
+      if (downOnYard) {
+        active.closeFieldCard();
+        active.openYard();
+      } else if (downOblastChip) {
         active.closeFieldCard();
         active.zoomToOblast(downOblastChip);
       } else if (downRegion && active.svg.dataset.mapLod === 'COUNTRY') {
         active.closeFieldCard();
         active.zoomToOblast(downRegion);
-      } else if (downOnYard || hit?.kind === 'yard') {
+      } else if (hit?.kind === 'yard') {
         active.closeFieldCard();
         active.openYard();
       } else if (hit?.kind === 'field') active.openFieldCard(hit.fieldId);

@@ -284,6 +284,32 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it.each([{ width: 852, height: 393, touch: true }, { width: 667, height: 375, touch: true },
+    { width: 1280, height: 800, touch: false }])(
+    'відкриває господарство натисканням піна $width×$height',
+    async ({ width, height, touch }) => {
+      const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
+      try {
+        const save = await serializeSave(createInitialState(42, 'UA-32'));
+        await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+        await page.goto(`${url}#/mapa`);
+        const pin = page.locator('[data-yard-pin]');
+        await pin.waitFor({ state: 'visible' });
+        const point = await pin.evaluate((element) => {
+          const target = element.querySelector('.mapa-yard-target')!;
+          const rect = target.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          return { x, y, hit: Boolean(document.elementFromPoint(x, y)?.closest('[data-yard-pin]')) };
+        });
+        expect(point.hit).toBe(true);
+        if (touch) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
+        await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
+      } finally { await page.close(); }
+    }, 30_000,
+  );
+
   it.each([{ width: 852, height: 393 }, { width: 1280, height: 800 }])(
     'залишає стартове поле на екрані при максимальному збільшенні $width×$height',
     async (viewport) => {
