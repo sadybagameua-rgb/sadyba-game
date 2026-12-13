@@ -9,6 +9,8 @@ import { renderCropComparison } from './renderCropComparison';
 
 export function renderCropForecast(state: WorldStateV40, fieldId: string): string {
   const forecasts = selectCropForecasts(state, fieldId);
+  const field = state.fields.find((item) => item.fieldId === fieldId);
+  if (!field) throw new Error(`FORECAST_FIELD_MISSING:${fieldId}`);
   return `<div class="crop-forecast-overlay">
     <button type="button" class="ui-button ui-button--secondary sheet-scrim" data-close-crop-forecast aria-label="Закрити прогноз культур"></button>
     ${renderSheet({
@@ -39,9 +41,8 @@ export function renderCropForecast(state: WorldStateV40, fieldId: string): strin
           ${renderButton({
     className: 'primary-button',
     attributes: ` data-crop-choice="${forecast.cropId}" data-forecast-field="${escapeHtml(fieldId)}"`,
-    availability: { enabled: forecast.canStillSow && state.fields.find((field) => field.fieldId === fieldId)?.cropId === null,
-      reason: !forecast.canStillSow ? 'Вікно сівби цього року минуло; дату наступного вікна наведено в порівнянні.'
-        : state.fields.find((field) => field.fieldId === fieldId)?.cropId !== null ? 'На полі вже росте культура. Дочекайтеся збирання.' : null, nextStep: null },
+    availability: { enabled: field.cropId === null,
+      reason: field.cropId !== null ? 'На полі вже росте культура. Дочекайтеся збирання.' : null, nextStep: null },
     reasonId: `forecast-reason-${fieldId}-${forecast.cropId}`,
     content: 'Обрати',
   })}

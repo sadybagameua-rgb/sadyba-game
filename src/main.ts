@@ -1086,9 +1086,9 @@ function render(): void {
       }
     });
   });
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice], [data-crop-comparison-choice]').forEach((button) => {
     button.addEventListener('click', () => {
-      const cropId = button.dataset.cropChoice;
+      const cropId = button.dataset.cropChoice ?? button.dataset.cropComparisonChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
       cropForecastFieldId = null;
       const fieldId = button.dataset.forecastField;
