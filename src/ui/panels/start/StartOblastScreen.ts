@@ -13,7 +13,7 @@ export function renderStartOblastScreen(): string {
     content: `<span>${escapeHtml(name)}</span><span>${formatFieldCount(fieldCount)}</span>`,
   })).join('');
   return `<main class="start-screen" data-start-screen>${renderCard(`
-    <h1>Нове господарство · весна, 1 березня 2026</h1>
+    <h1>Нове господарство · весна, 1 березня</h1>
     <div class="start-layout">
       <div class="start-options" role="listbox" aria-label="Стартова область">${options}</div>
       <section class="start-oblast-details" data-oblast-details aria-live="polite">
