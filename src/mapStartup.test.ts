@@ -122,6 +122,20 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('показує зміну масштабу області після збільшення на телефоні', async () => {
+    const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+    try {
+      await prepareRegion(page, 'UA-32');
+      const map = page.locator('.region-map');
+      const before = await map.getAttribute('viewBox');
+      const scale = page.locator('[data-scale-label]');
+      const beforeScale = await scale.innerText();
+      await page.locator('[data-region-zoom="in"]').click();
+      await expect.poll(() => map.getAttribute('viewBox')).not.toBe(before);
+      await expect.poll(() => scale.innerText()).not.toBe(beforeScale);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('відкриває область клавіатурою після повторного рендеру', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     try {

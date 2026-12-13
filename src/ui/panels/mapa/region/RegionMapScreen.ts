@@ -185,12 +185,13 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     return Math.min(bounds.width, bounds.height);
   }));
   if (Number.isFinite(smallest) && smallest > 0 && initialScale > 0) {
-    world.maxZoom = Math.max(world.maxZoom, 120 / (smallest * initialScale));
+    world.maxZoom = Math.max(world.maxZoom, 180 / (smallest * initialScale));
   }
   const stored = regionViewMemory.get(region.id);
   const initialPlots = regionPlots.plots.filter((plot) => plot.fieldId !== null);
   view = stored ? clampView(stored, world)
     : fitBounds((initialPlots.length ? initialPlots : regionPlots.plots).map(plotBounds), undefined, undefined, world);
+  if (!stored) view = clampView({ ...view, zoom: Math.min(view.zoom, world.maxZoom / 1.5) }, world);
   let updatePlotOverlays = (): void => {};
   let updateMinimap = (): void => {};
   let updateCallout = (): void => {};
@@ -229,7 +230,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     const scale = pixelsPerUnit();
     if (scale > 0) {
       const bar = scaleBar(projection.metersPerUnit, scale, token('--region-scale-max-width'));
-      scaleLabel.textContent = bar.label;
+      scaleLabel.textContent = `${bar.label} · ×${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(view.zoom)}`;
       scaleLine.style.width = `${bar.px}px`;
     }
   };

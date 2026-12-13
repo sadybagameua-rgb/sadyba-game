@@ -55,7 +55,7 @@ export function renderCountryMap(): string {
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">
       <button type="button" class="mapa-control mapa-map-control" data-country-control="in" aria-label="Збільшити">+</button>
       <button type="button" class="mapa-control mapa-map-control" data-country-control="out" aria-label="Зменшити">−</button>
-      <button type="button" class="mapa-control mapa-map-control" data-country-control="reset" aria-label="Уся Україна">0</button>
+      <button type="button" class="mapa-control" data-country-control="reset">Уся Україна</button>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
     </div></div>`;
 }
