@@ -98,7 +98,7 @@ export function evaluateMoodDay(state: WorldState): { workers: Worker[]; quitWor
         } else if (worker.underpaidDays >= assumptions.raiseRequestAfterUnderpaidDays
           && worker.moodPct < assumptions.raiseRequestMoodBelowPct && state.gameMinute >= worker.nextRaiseMinute) {
           worker.raise = { requestedSalaryUah: raiseTargetUah(worker), sinceMinute: state.gameMinute };
-          events.push(`Просить підвищення: ${label} — ${worker.raise.requestedSalaryUah} грн/міс.`);
+          events.push(`Просить підвищення: ${label} — ${worker.raise.requestedSalaryUah.toLocaleString('uk-UA')} ₴/міс.`);
         }
       }
     }

@@ -529,7 +529,7 @@ export function executeCommand(
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
     state.market = applyMarketTrade(state.market, 'SKU-55', liters, state.calendarDate);
-    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toFixed(2)} грн/л.`];
+    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴/л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
     const code = checkServiceMachine(state, command.payload.unitId, command.payload.serviceType);
     if (code) return reject(current, code);
@@ -673,7 +673,7 @@ export function executeCommand(
       worker.notice = null;
       worker.underpaidDays = 0;
       worker.moodPct = Math.min(100, worker.moodPct + assumptions.raiseGrantedMoodGain);
-      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah} грн/міс.`];
+      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah.toLocaleString('uk-UA')} ₴/міс.`];
     } else {
       worker.raise = null;
       worker.underpaidDays = 0;
