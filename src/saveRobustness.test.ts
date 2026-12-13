@@ -3,7 +3,8 @@ import { createInitialState } from './core/initialState';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { serializeSave, serializeSaveV40, serializeSaveV41, deserializeSaveV41 } from './core/save';
 import { loadSavedGame, loadStateFromText } from './core/loadState';
-import { advanceOfflineTimeV41, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41Batched, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
+import { migrateToV41 } from './core/saveV41Migration';
 import { growingFixture } from './testUtils/stageOFixtures';
 import { messageForCode } from './ui/messageForCode';
 
@@ -20,6 +21,17 @@ async function legacySave(version: number): Promise<string> {
 }
 
 describe('стійкість v41 і довгої відсутності', () => {
+  it('зберігає кожен крок 60 діб з ринковими новинами', async () => {
+    let state = migrateToV41(createInitialStateV40(42, 'UA-32'));
+    state.lastRealTimestamp = 1_000;
+    for (let step = 0; step < 60 * 1440 / 15; step++) {
+      const result = advanceElapsedTimeV41(state, state.lastRealTimestamp + 37_500);
+      expect(result.error).toBeNull();
+      state = result.state;
+      await serializeSaveV41(state);
+    }
+    expect(state.riskEvents.some((risk) => risk.kind === 'MARKET_NEWS')).toBe(true);
+  }, 240_000);
   it.each(Array.from({ length: 14 }, (_, index) => index + 27))('мігрує наявну форму v%i, не втрачаючи коштів', async (version) => {
     const source = await legacySave(version);
     const state = await loadStateFromText(source);
@@ -28,21 +40,23 @@ describe('стійкість v41 і довгої відсутності', () => 
     expect(await deserializeSaveV41(await serializeSaveV41(state))).toEqual(state);
   });
 
-  it.each([14, 40])('відсутність %i діб обмежена 14 добами й вирішує прострочене', async (days) => {
+  it.each([14, 40])('відсутність %i діб враховується повністю й вирішує прострочене', async (days) => {
     const state = growingFixture();
     const now = 1_800_000_000_000;
     state.lastRealTimestamp = now - days * 1440 / GAME_MINUTES_PER_REAL_SECOND * 1000;
     state.riskEvents = [...Array.from({ length: 60 }, (_, index) => ({
       eventId: `old-${index}`, kind: 'MARKET_NEWS' as const, createdAtMinute: 0, deadlineMinute: 1440,
-      targetId: 'C-03', severityPct: 5, options: [{ id: 'ignore', label: 'Не реагувати', costUah: 0 }],
+      targetId: 'C-03', severityPct: 5, options: [{ id: 'ignore', label: 'Не реагувати', costUah: 0 },
+        { id: 'alert', label: 'Стежити за ціною', costUah: 0 }],
       defaultOptionId: 'ignore', resolvedOptionId: 'ignore', resolvedAtMinute: 1440,
     })), { eventId: 'pending-hail', kind: 'HAIL', createdAtMinute: state.gameMinute,
       deadlineMinute: state.gameMinute + 2 * 1440, targetId: state.fields[0]!.fieldId, severityPct: 18,
-      options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 }], defaultOptionId: 'leave',
+      options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 },
+        { id: 'restore', label: 'Відновити посів', costUah: 0 }], defaultOptionId: 'leave',
       resolvedOptionId: null, resolvedAtMinute: null }];
-    const result = advanceOfflineTimeV41(state, now);
+    const result = await advanceOfflineTimeV41Batched(state, now, () => undefined);
     expect(result.error).toBeNull();
-    expect(result.minutes).toBe(14 * 1440);
+    expect(result.minutes).toBe(days * 1440);
     expect(result.state.riskEvents.find((risk) => risk.eventId === 'pending-hail')?.resolvedOptionId).toBe('leave');
     expect(result.state.eventLog.some((line) => line.toLocaleLowerCase('uk-UA').includes('за замовчуванням'))).toBe(true);
     expect(result.state.balance.UAH).toBeGreaterThanOrEqual(0);

@@ -72,7 +72,7 @@
 .hud-fuel-meter.is-low b { background: var(--color-warning); }
 .hud-actions { display: flex; align-items: center; gap: var(--space-xxs); }
 .hud-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xxs); min-width: 44px; min-height: 44px; padding: 0 var(--space-s); border: 0; border-radius: var(--radius); background: var(--transparent); color: var(--text); cursor: pointer; }
-.hud-pause svg, .hud-fullscreen svg { flex: 0 0 auto; }
+.hud-fullscreen svg { flex: 0 0 auto; }
 .hud-journal { white-space: nowrap; }
 .hud-details { position: absolute; z-index: var(--z-chrome); top: calc(var(--hud-height-phone) + var(--safe-top)); left: calc(var(--nav-rail-width) + var(--safe-left)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-s); width: min(760px, calc(100vw - var(--nav-rail-width) - var(--drawer-width-phone))); padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: 0 0 var(--radius) var(--radius); background: var(--glass-sheet); box-shadow: var(--shadow-sheet); }
 .hud-details[hidden] { display: none; }
@@ -181,6 +181,19 @@
 .app-shell:has(#hospodarstvo-sheet, .adviser-bubble) .map-next-step:has(.todo-map) .sadyba-next-step { display: grid; grid-template-columns: minmax(0, 1fr) 44px; height: auto; }
 .app-shell:has(#hospodarstvo-sheet, .adviser-bubble) .map-next-step .sadyba-next-step > .todo-map { display: inline-flex; grid-column: 1 / -1; }
 .app-shell:has(#hospodarstvo-sheet) .adviser-anchor { display: none; }
+.map-next-step .sadyba-next-step { gap: var(--space-1); padding: 0; }
+.map-next-step .sadyba-next-step h3 { max-height: none; overflow: visible; overflow-wrap: anywhere; }
+.map-next-step .sadyba-next-step > p { margin: 0; }
+.map-next-step .todo-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.map-next-step .todo-actions .ui-button { flex: 1 1 0; min-width: 44px; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+.map-next-step .todo-actions .ui-disabled-reason { flex-basis: 100%; }
+.map-next-step .todo-expand { justify-self: start; }
+.todo-crop select { min-height: 44px; width: 100%; }
+@media (max-height: 500px) {
+  .map-next-step .sadyba-next-step > .todo-detail--duplicate { display: none; }
+}
+.app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
+.app-shell:has(.mapa-object-card) .map-next-step { display: none; }
 .panel-sheet {
   position: absolute;
   z-index: var(--z-sheet);
@@ -314,6 +327,16 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 @media (max-width: 900px) {
   .hud-chip[data-hud-priority="4"] { display: none; }
 }
+
+.offline-progress {
+  display: grid;
+  place-content: center;
+  gap: var(--space-m);
+  min-height: 100dvh;
+  padding: var(--space-l);
+  text-align: center;
+}
+.offline-progress progress { width: min(80vw, 360px); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-sheet { transition: none; }

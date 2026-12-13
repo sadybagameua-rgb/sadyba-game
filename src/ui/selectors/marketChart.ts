@@ -3,7 +3,7 @@ import { dateForGameMinute } from '../../core/calendar';
 import { corridor } from '../../core/market';
 import type { MarketId, WorldState } from '../../core/types';
 import { effectiveHistory, marketName, marketPriceText } from './market';
-import { formatTons } from '../format';
+import { formatNumber } from '../format';
 import { marketNewsDescription } from '../../core/riskChoices';
 
 export interface PriceChartPoint { x: number; y: number; price: number; date: string }
@@ -39,7 +39,7 @@ export function selectPriceChart(state: WorldState, id: MarketId, rangeDays: 30 
   return { id, name: marketName(id), unit: entry.unit, rangeDays, points, yMin, yMax,
     sales: sales.map((entry) => ({ x: history.length > 1
       ? Math.min(1, Math.max(0, (entry.minute / 1440 - firstDay) / (history.length - 1))) : 0,
-      y: pos(entry.amount / entry.quantityTons!), label: `Продано ${formatTons(entry.quantityTons!)}`,
+      y: pos(entry.amount / entry.quantityTons!), label: `Продано ${formatNumber(entry.quantityTons!, 3)} т`,
       price: entry.amount / entry.quantityTons! })),
     news: (state.marketShocks ?? []).filter((shock) => shock.marketId === id && shock.untilMinute > state.gameMinute)
       .map(() => {

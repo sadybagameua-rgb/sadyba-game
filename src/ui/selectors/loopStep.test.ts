@@ -112,7 +112,7 @@ describe('картка кроку петлі', () => {
     const fixture = stateAtStep('SELL');
     fixture.state.batches[0]!.quantityTons = 50.414;
     const view = selectLoopStep(fixture.state, fixture.cropId, 'FIELD-01', fixture.cropChoiceConfirmed);
-    expect(view.primary.label).toBe('Продати 50,41 т');
+    expect(view.primary.label).toBe('Продати 50,414 т');
     expect(view.primary.command).toMatchObject({ commandType: 'SELL_BATCH', payload: { quantityTons: 50.414 } });
   });
 

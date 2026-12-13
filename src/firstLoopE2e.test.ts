@@ -5,10 +5,12 @@ import { createInitialState } from './core/initialState';
 import { serializeSave } from './core/save';
 import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
+import { assumptions } from './core/config';
+import { actOnFieldTodo, advanceGameMinutes, closePeriodReport, revealTodo } from './testUtils/stageOE2e';
 
 const SAVE_V41 = 'sadyba.save.v41';
 const GAME_MINUTES_PER_REAL_SECOND = 0.4;
-const INITIAL_BALANCE_UAH = 1_450_000;
+const INITIAL_BALANCE_UAH = assumptions.startBalanceUah;
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -54,21 +56,12 @@ async function assertResponsive(page: Page): Promise<void> {
 
 async function performAvailableAction(page: Page): Promise<boolean> {
   await closeAdvice(page);
-  const card = page.locator('.sadyba-next-step');
-  const step = await card.getAttribute('data-loop-step');
-  if (step === 'CROP') {
-    await card.locator('[data-crop-choice]').selectOption('C-08');
-    await page.locator('.sadyba-next-step[data-loop-step="INPUTS"]').waitFor();
-    return true;
-  }
-  const goal = card.locator('[data-action="goal"]');
-  if (!await goal.count() || !await goal.isEnabled()) return false;
-  await goal.click();
-  return true;
+  return actOnFieldTodo(page, 'FIELD-01', 'C-08');
 }
 
 async function advanceOneGameDay(page: Page): Promise<void> {
-  await page.clock.fastForward(60 * 60 * 1000);
+  await advanceGameMinutes(page, 1440);
+  await closePeriodReport(page);
 }
 
 async function playUntilCycleSummary(page: Page): Promise<void> {
@@ -104,7 +97,8 @@ async function newGamePage(options: ReturnType<typeof viewportCases>[number]): P
   await page.locator('[data-start-screen]').waitFor();
   await page.locator('[data-start-oblast="UA-32"]').click();
   await page.locator('[data-action="start-game"]').click();
-  await page.locator('.sadyba-next-step[data-loop-step="RENT"]').waitFor();
+  await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"]').waitFor();
+  expect(await page.locator('[data-todo-action="field:FIELD-01"]').first().innerText()).toContain('Орендувати');
   await closeAdvice(page);
   return page;
 }
@@ -153,9 +147,11 @@ describe('перша повна петля v40', () => {
     try {
       expect(new URL(page.url()).hash).toBe('#/mapa');
       let firstThirtyMinuteActions = 0;
-      await page.locator('.sadyba-next-step[data-loop-step="RENT"] [data-action="goal"]').click();
+      await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"] [data-todo-action="field:FIELD-01"]').click();
       firstThirtyMinuteActions += 1;
-      await page.locator('.sadyba-next-step[data-loop-step="SOIL"] [data-action="goal"]').click();
+      await expect.poll(async () => (await readV41(page))?.fields[0]?.tenure).toBe('LEASED');
+      expect(await page.locator('[data-todo-action="field:FIELD-01"]').first().innerText()).toContain('аналіз');
+      await page.locator('[data-todo-action="field:FIELD-01"]').first().click();
       firstThirtyMinuteActions += 1;
       await expect.poll(async () => (await readV41(page))?.activeTasks.some((task) =>
         'targetFieldId' in task && task.targetFieldId === 'FIELD-01' && task.kind === 'SOIL_ANALYSIS')).toBe(true);
@@ -186,7 +182,8 @@ describe('перша повна петля v40', () => {
       expect(report!.balance.UAH).toBeCloseTo(INITIAL_BALANCE_UAH - expenses + income, 2);
 
       await page.locator('[data-sheet-close="cycle-summary"]').click();
-      expect(await page.locator('.sadyba-next-step').textContent()).toContain('Розширення: друге поле');
+      await revealTodo(page, 'goal:second-field');
+      expect(await page.locator('[data-todo-action="goal:second-field"]').first().innerText()).toContain('Орендувати');
       await assertResponsive(page);
     } finally {
       await page.close();
@@ -199,8 +196,8 @@ describe('перша повна петля v40', () => {
       const save = await growingV39Save(Date.now() - 3 * 60 * 60 * 1000);
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(url);
-      await page.locator('[data-loop-step="GROW"]').waitFor();
-      expect(await page.locator('.toast').first().textContent()).toContain('Поки вас не було');
+      await page.locator('#weekly-summary-sheet').waitFor();
+      expect(await page.locator('#weekly-summary-sheet').textContent()).toContain('Поки вас не було');
       const state = await readV41(page);
       expect(state?.fields[0]?.progressPct).toBeGreaterThan(8);
       expect(state?.gameMinute).toBeGreaterThanOrEqual(3 * 1440);
@@ -209,13 +206,25 @@ describe('перша повна петля v40', () => {
     }
   }, 30_000);
 
+  it('зберігає результат 72 ігрових діб відсутності', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const state = { ...createInitialState(42, 'UA-32'), lastRealTimestamp: Date.now() - 72 * 3_600_000 };
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), await serializeSave(state));
+      await page.goto(url);
+      await expect.poll(async () => (await readV41(page))?.gameMinute, { timeout: 60_000 }).toBeGreaterThanOrEqual(72 * 1440);
+      expect(await page.evaluate((key) => localStorage.getItem(key) !== null, SAVE_V41)).toBe(true);
+    } finally { await page.close(); }
+  }, 90_000);
+
   it('мігрує сейв v39 із посівом у v40', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       const save = await growingV39Save(Date.now());
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(url);
-      await page.locator('.sadyba-next-step[data-loop-step="GROW"]').waitFor();
+      await page.locator('.sadyba-next-step').waitFor();
+      await expect.poll(async () => (await readV41(page))?.schemaVersion).toBe(41);
       const state = await readV41(page);
       expect(state?.schemaVersion).toBe(41);
       expect(state?.fields[0]?.cropId).toBe('C-08');

@@ -32,7 +32,6 @@ describe.skipIf(process.env.PERF !== '1')('велике господарство
       const field = createParcelField(parcel, 'owned', 0, state.seed);
       return { ...field, riskLossPct: 0, pestScoutedAtMinute: null };
     });
-    state.isPaused = false;
     const execution = projectV41ForExecution(state);
     const prefix = `N=${state.fields.length}`;
     await measure(`${prefix} selectMapState`, () => selectMapState(execution));

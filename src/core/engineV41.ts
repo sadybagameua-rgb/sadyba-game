@@ -19,7 +19,7 @@ export interface CommandResultV41 {
 
 export function executeV41TimeCommand(current: WorldStateV41, command: Extract<CommandV40, { commandType: 'ADVANCE_TIME' }>): CommandResultV41 {
   if (current.processedCommandKeys.includes(command.commandKey)) return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
-  if (!Number.isFinite(command.payload.minutes) || command.payload.minutes <= 0 || current.isPaused) {
+  if (!Number.isFinite(command.payload.minutes) || command.payload.minutes <= 0) {
     const result = advanceV40Time(projectV41ForExecution(current), command.payload.minutes);
     return { ...result, state: current };
   }

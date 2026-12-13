@@ -86,7 +86,9 @@
   border-radius: 50%;
   background: var(--color-accent-subtle-bg);
 }
-.adviser-copy { min-width: 0; }
+.adviser-copy { flex: 1 1 auto; min-width: 0; }
+.adviser-expand > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.adviser-seen { flex: 0 0 auto; align-self: start; }
 .adviser-copy p { margin: var(--space-xs) 0 var(--space-s); color: var(--text-dim); }
 .adviser-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .adviser-actions button { min-width: 44px; min-height: 44px; }

@@ -48,7 +48,10 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
         const rows = new Set([...range.getClientRects()].filter((part) => part.width > 0).map((part) => Math.round(part.top)));
         wraps ||= rows.size > 1;
       }
-      return { label: button.getAttribute('aria-label') ?? button.textContent, width: rect.width, height: rect.height, wraps };
+      return { label: button.getAttribute('aria-label') ?? button.textContent, width: rect.width, height: rect.height,
+        wraps, todoAction: Boolean(button.closest('.todo-actions')),
+        parcel: Boolean(button.matches('[data-field-pick]')),
+        clipped: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1 };
     });
     let mapHits = 0, samples = 0;
     for (let y = 10; y < innerHeight; y += 20) for (let x = 10; x < innerWidth; x += 20) {
@@ -77,7 +80,8 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
   for (const button of metrics.buttons) {
     expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
     expect(button.height, button.label ?? '').toBeGreaterThanOrEqual(44);
-    expect(button.wraps, button.label ?? '').toBe(false);
+    if (button.todoAction || button.parcel) expect(button.clipped, button.label ?? '').toBe(false);
+    else expect(button.wraps, button.label ?? '').toBe(false);
   }
   for (const { rect, name } of metrics.boxes) {
     expect(rect.left, String(name)).toBeGreaterThanOrEqual(0);

@@ -1,8 +1,10 @@
+export const GAME_MINUTES_PER_REAL_SECOND = 0.4;
+
 export const assumptions = {
   // ASSUMPTION: imported save files are limited to 5 MiB before parsing.
   maxSaveFileBytes: 5 * 1024 * 1024,
-  startBalanceUah: 1_450_000,
-  gameMinutesPerRealSecond: 1.2,
+  // Temporary owner-testing balance; previously created games keep their balance.
+  startBalanceUah: 1_000_000_000,
   // ASSUMPTION: the scenario starts with a single leaseable teaching field.
   initialFieldAreaHa: 20,
   // ASSUMPTION: catalog parcel lease term is one game year (rent references are per year).
@@ -14,8 +16,6 @@ export const assumptions = {
   // ASSUMPTION: crop growth durations and simple weather evolution are not specified.
   barleyGrowthDurationGameMinutes: 125 * 24 * 60,
   soybeanGrowthDurationGameMinutes: 145 * 24 * 60,
-  // ASSUMPTION: bounded offline catch-up prevents unbounded background simulation.
-  offlineSafeWindowRealSeconds: 24 * 60 * 60,
   // ASSUMPTION: wear is illustrative because F10 lacks model-specific base wear rates.
   machineWearPercentPerEngineHour: 0.12,
   // Source: SKU-53, регламент ТО-250.

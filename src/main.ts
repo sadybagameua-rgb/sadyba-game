@@ -8,8 +8,8 @@ import { executeWorkerHireV41 } from './core/workerRisks';
 import type { Command, CommandV41, WorldState, WorldStateV40 } from './core/types';
 import { renderAppShell } from './ui/AppShell';
 import type { FieldCropId } from './ui/fieldConstants';
-import { formatCompactMoney, formatGameDate, formatHudDate, formatMoney } from './ui/format';
-import { advanceElapsedTimeV41, advanceOfflineTimeV41 } from './ui/gameClock';
+import { formatCompactMoney, formatHudDate, formatMoney } from './ui/format';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41Batched, gameMinutesForRealMilliseconds } from './ui/gameClock';
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
 import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
@@ -92,6 +92,7 @@ let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
 let allowAutomaticOverlays = false;
+let offlineProgress: { completed: number; total: number; error: string | null } | null = null;
 let selectedCropId: FieldCropId = 'C-03';
 let cropSelectionFieldId: string | null = null;
 let farmSheetState: 'half' | 'full' = 'half';
@@ -149,7 +150,6 @@ let lastRenderedCash = state.balance.UAH;
 let lastAnimatedCycleSummaryKey: string | null = null;
 let lastRenderedLoopStepId: string | null = null;
 let lastDayCueAt = Number.NEGATIVE_INFINITY;
-let pausedRemainderMilliseconds = 0;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
 let todoExpanded = false;
@@ -518,6 +518,12 @@ function replaceImportedState(incoming: typeof stateV41): Promise<boolean> {
 }
 
 function syncClock(now: number): boolean {
+  if (offlineProgress || saveDisabled) return false;
+  if (stateV41.lastRealTimestamp > 0
+    && gameMinutesForRealMilliseconds(now - stateV41.lastRealTimestamp) >= 1440) {
+    void catchUpOffline(now);
+    return false;
+  }
   const result = advanceElapsedTimeV41(stateV41, now);
   if (result.error) {
     notice = `Не вдалося просунути час: ${messageForCode(result.error)}`;
@@ -607,9 +613,6 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
   if (result.ok) {
     notice = '';
     if (result.events.length > 0) actionSuccessUntil = Date.now() + 250;
-    if (command.commandType === 'TOGGLE_PAUSE' && command.payload.isPaused) {
-      pausedRemainderMilliseconds = Math.max(0, now - state.lastRealTimestamp);
-    }
     if (result.state.schemaVersion === 41) {
       stateV41 = result.state;
       stateV40 = projectV41ForExecution(stateV41);
@@ -619,10 +622,6 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       state = projectV41ToV39(stateV41);
     } else {
       state = result.state;
-      if (command.commandType === 'TOGGLE_PAUSE') {
-        state.lastRealTimestamp = command.payload.isPaused ? now : now - pausedRemainderMilliseconds;
-        if (!command.payload.isPaused) pausedRemainderMilliseconds = 0;
-      }
       stateV41 = mergeV39IntoV41(stateV41, state);
       stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
@@ -667,6 +666,16 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
 
 function render(): void {
   const appRoot = getRoot();
+  if (offlineProgress) {
+    const { completed, total, error } = offlineProgress;
+    appRoot.innerHTML = `<main class="offline-progress" role="status">
+      <h1>Поки вас не було</h1>
+      ${error ? `<p role="alert">${escapeHtml(error)}</p><button type="button" data-offline-retry>Спробувати знову</button>`
+    : `<p>Розраховуємо події: ${completed} із ${total} хв.</p><progress max="${Math.max(1, total)}" value="${completed}"></progress>`}
+    </main>`;
+    appRoot.querySelector<HTMLButtonElement>('[data-offline-retry]')?.addEventListener('click', () => location.reload());
+    return;
+  }
   toastQueue = nextToasts(toastQueue, Date.now());
   if (saveError && !saveQuotaExceeded && saveError !== lastToastSaveError) {
     lastToastSaveError = saveError;
@@ -707,7 +716,9 @@ function render(): void {
   const hasOpenSheet = Boolean(journalOpen || settingsOpen || moreOpen || hudDetailsOpen || fieldMachinesOpenId
     || cropForecastFieldId || cycleSummaryOpen || (panelController.current !== null && panelController.current !== 'adviser'));
   if (!onMap) reportOpen = null;
-  if (allowAutomaticOverlays) reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
+  if (allowAutomaticOverlays || stateV41.pendingReturnReport) {
+    reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
+  }
   const toastMarkup = toastQueue.map((toast) => renderToast({
     id: toast.id,
     kind: toast.kind,
@@ -1304,11 +1315,6 @@ function render(): void {
     closeFarm();
   });
 
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-action="pause"]').forEach((button) => {
-    button.addEventListener('click', () => {
-      issue({ commandKey: `pause-${state.gameMinute}-${state.processedCommandKeys.length}`, commandType: 'TOGGLE_PAUSE', payload: { isPaused: !state.isPaused }, issuedAtGameMinute: state.gameMinute });
-    });
-  });
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
       hudDetailsOpen = !hudDetailsOpen;
       render();
@@ -1543,27 +1549,40 @@ document.addEventListener('fullscreenchange', () => {
   render();
 });
 
-function startGame(): void {
+async function catchUpOffline(now: number): Promise<boolean> {
+  const fromMinute = stateV41.gameMinute;
+  offlineProgress = { completed: 0, total: 0, error: null };
+  render();
+  try {
+    const offline = await advanceOfflineTimeV41Batched(stateV41, now, (completed, total) => {
+      offlineProgress = { completed, total, error: null };
+      render();
+    });
+    if (offline.error) throw new Error(offline.error);
+    stateV41 = offline.state;
+    if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
+      fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
+    };
+    stateV40 = projectV41ForExecution(stateV41);
+    state = projectV41ToV39(stateV41);
+    if (!saveDisabled) await persist();
+    offlineProgress = null;
+    render();
+    return true;
+  } catch (error) {
+    console.error('Не вдалося повернутися до гри після офлайн-розрахунку:', error);
+    offlineProgress = { completed: 0, total: 0, error: 'Не вдалося повернутися до гри. Перезавантажте сторінку та спробуйте ще раз.' };
+    render();
+    return false;
+  }
+}
+
+async function startGame(): Promise<void> {
   allowAutomaticOverlays = false;
   cropSelectionFieldId = null;
   normalizeInitialRoute();
   farmSheetState = 'half';
-  const now = Date.now();
-  const fromMinute = stateV41.gameMinute;
-  const offline = advanceOfflineTimeV41(stateV41, now);
-  if (offline.error) {
-    saveError = `Не вдалося виконати офлайн-розрахунок: ${messageForCode(offline.error)}`;
-  } else {
-    stateV41 = offline.state;
-    stateV40 = projectV41ForExecution(stateV41);
-    state = projectV41ToV39(stateV41);
-    if (offline.minutes >= 1440) stateV41.pendingReturnReport = {
-      fromMinute: stateV41.pendingReturnReport?.fromMinute ?? fromMinute, toMinute: stateV41.gameMinute,
-    };
-  }
-  render();
-  if (!saveDisabled) void persist();
-  startGameTimer();
+  if (await catchUpOffline(Date.now())) startGameTimer();
 }
 
 const savePresence = await loadGame();
@@ -1634,7 +1653,7 @@ void (async () => {
 })();
 function startGameTimer(): void {
   window.setInterval(() => {
-    if (state.isPaused) return;
+    if (saveDisabled || startChoicePending) return;
     const previousDate = state.calendarDate;
     const previousField = stateV40.fields[0];
     const previousStage = previousField?.stage;
@@ -1653,7 +1672,7 @@ function startGameTimer(): void {
     const hudDateTime = getRoot().querySelector<HTMLElement>('[data-hud-datetime]');
     const gameClock = `${String(Math.floor((state.gameMinute % 1440) / 60)).padStart(2, '0')}:${String(state.gameMinute % 60).padStart(2, '0')}`;
     if (clock) {
-      clock.textContent = `${gameClock} · ${state.isPaused ? 'час зупинено' : 'час іде природно'}`;
+      clock.textContent = `${gameClock} · час іде природно`;
     }
     if (hudDateTime) hudDateTime.textContent = formatHudDate(state.calendarDate, state.gameMinute % 1440);
     if (state.calendarDate !== previousDate) {

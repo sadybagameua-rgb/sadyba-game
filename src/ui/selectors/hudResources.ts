@@ -11,7 +11,6 @@ export interface HudResources {
   fuel: { liters: number; capacityLiters: number; fillPct: number; low: boolean };
   grainTons: number;
   weather: { kind: 'CLEAR' | 'RAIN' | 'SNOW'; label: string; temperatureC: number };
-  isPaused: boolean;
   profitLast30DaysUah: number;
   compact: { date: string; cash: string; fuel: string; grain: string; weather: string };
 }
@@ -39,7 +38,6 @@ export function selectHudResources(state: WorldState): HudResources {
       label: weatherLabel,
       temperatureC,
     },
-    isPaused: state.isPaused,
     profitLast30DaysUah,
     compact: {
       date: formatHudDate(state.calendarDate, state.gameMinute % 1440),

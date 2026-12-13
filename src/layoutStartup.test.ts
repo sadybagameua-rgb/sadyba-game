@@ -297,7 +297,7 @@ describe('ігрова розкладка при старті', () => {
         await page.mouse.click(point.x, point.y);
         expect(await page.evaluate(() => location.hash)).toBe(routeBefore);
       }
-      expect(await page.locator('[data-action="pause"]').getAttribute('aria-label')).toBe('Поставити час на паузу');
+      expect(await page.locator('[data-action="pause"]').count()).toBe(0);
 
       await page.setViewportSize({ width: 852, height: 393 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
@@ -311,7 +311,7 @@ describe('ігрова розкладка при старті', () => {
 
       await page.setViewportSize({ width: 393, height: 852 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(true);
-      expect(await page.locator('[data-action="pause"]').getAttribute('aria-label')).toBe('Поставити час на паузу');
+      expect(await page.locator('[data-action="pause"]').count()).toBe(0);
       await page.setViewportSize({ width: 852, height: 393 });
       await expect.poll(() => page.locator('[data-rotate-overlay]').isVisible()).toBe(false);
       expect(await page.locator('[data-sheet="hospodarstvo"]').getAttribute('data-sheet-state')).toBe('full');
@@ -334,19 +334,28 @@ describe('ігрова розкладка при старті', () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it('показує офлайн-підсумок і прибирає його через 8 секунд', async () => {
+  it('зберігає офлайн-звіт до перегляду й закриття', async () => {
     const page = await openPage({ width: 852, height: 393 }, true);
     const state = createInitialState(42, 'UA-32');
-    state.lastRealTimestamp = Date.now() - 30 * 60_000;
+    state.lastRealTimestamp = Date.now() - 2 * 60 * 60_000;
     try {
       await seed(page, state);
       await page.goto(`${url}#/mapa`);
-      const toast = page.locator('.toast-region [data-toast]');
-      await toast.waitFor({ state: 'visible' });
-      expect(await toast.textContent()).toContain('Поки вас не було');
-      expect(await toast.getAttribute('data-autodismiss-ms')).toBe('8000');
-      await page.waitForTimeout(8_500);
-      await expect.poll(() => toast.count()).toBe(0);
+      const report = page.locator('#weekly-summary-sheet');
+      await report.waitFor({ state: 'visible' });
+      expect(await report.textContent()).toContain('Поки вас не було');
+      await page.reload();
+      await report.waitFor({ state: 'visible' });
+      expect(await report.textContent()).toContain('Поки вас не було');
+      await report.locator('[data-action="close-period-report"]').click();
+      await expect.poll(() => report.count()).toBe(0);
+      await expect.poll(() => page.evaluate(() => {
+        const save = localStorage.getItem('sadyba.save.v41');
+        return save ? JSON.parse(save).state.pendingReturnReport : undefined;
+      })).toBeNull();
+      await page.reload();
+      await page.locator('.mapa-svg').waitFor();
+      expect(await report.count()).toBe(0);
     } finally { await page.close(); }
   }, 60_000);
 

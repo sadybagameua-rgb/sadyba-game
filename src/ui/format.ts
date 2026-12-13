@@ -1,6 +1,7 @@
 const moneyFormatter = new Intl.NumberFormat('uk-UA', {
   style: 'currency',
   currency: 'UAH',
+  currencyDisplay: 'narrowSymbol',
   maximumFractionDigits: 0,
 });
 

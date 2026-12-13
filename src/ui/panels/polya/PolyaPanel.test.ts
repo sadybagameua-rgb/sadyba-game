@@ -150,7 +150,8 @@ describe('каркас панелі «Поля»', () => {
     expect(stage).toContain('<span class="polya-field-label">Поле старту · 20 га · —</span>');
     expect(stage).toContain('class="polya-rotation-strip"');
     expect(panel).toContain('не орендовано');
-    expect(stage).toContain('disabled title="На полі зараз немає техніки">Техніка на полі (0)');
+    expect(stage).toContain('disabled aria-disabled="true" aria-describedby="field-machines-reason">Техніка на полі (0)');
+    expect(stage).toContain('На цьому полі зараз немає техніки.');
     expect(panel).toContain('<span>—</span><span class="polya-rotation-arrow" aria-hidden="true">→</span><span>—</span>');
     expect(panel).toContain('title="буде після правила сівозміни в ядрі"');
     expect(panel).toContain('aria-label="Не визначено: буде після правила сівозміни в ядрі"');

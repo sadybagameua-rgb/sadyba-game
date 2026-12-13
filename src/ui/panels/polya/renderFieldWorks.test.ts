@@ -15,7 +15,7 @@ it('показує п’ять робіт і аналіз ґрунту з обо
     for (const executor of work.executors) {
       expect(html).toContain(`data-field-op="${work.operation}" data-executor="${executor.executor}" data-field-id="FIELD-01"`);
       if (executor.refusalCode) {
-        expect(html).toContain(`disabled aria-describedby="reason-FIELD-01-${work.operation}-${executor.executor}"`);
+        expect(html).toContain(`disabled aria-disabled="true" aria-describedby="reason-FIELD-01-${work.operation}-${executor.executor}"`);
         expect(html).toContain(messageForCode(executor.refusalCode));
       }
     }
@@ -33,7 +33,7 @@ it('використовує обрану культуру й прогрес з�
   const html = renderPolyaPanel(state, '#/polya/roboty', 'FIELD-01', { selectedCropId: 'C-08', notice: messageForCode('WEATHER_BLOCKED') });
   expect(html).toContain('<option value="C-08" selected>Соя</option>');
   expect(html).toContain('Посів · 58 %');
-  expect(html).toContain('До завершення: 0,7 год');
+  expect(html).toContain('До завершення: 42 хв');
   expect(html).toContain(`role="status">${messageForCode('WEATHER_BLOCKED')}`);
   expect(html).toContain('>Поза вікном</p>');
 });

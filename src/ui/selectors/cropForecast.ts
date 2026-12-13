@@ -6,6 +6,7 @@ import { fertilizerPlan, herbicideNeedL, nutrientFactor, seedNeedKg, expectedYie
 import { quoteOperation } from '../../core/operations';
 import { getField, taskForField } from '../../core/fields';
 import type { CostCategory, CropId, Executor, FieldV40, InputId, WorldStateV40 } from '../../core/types';
+import { formatMoney } from '../format';
 
 export interface ForecastLine {
   category: CostCategory | 'REVENUE';
@@ -130,7 +131,7 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
   const profitUah = Number((revenueUah - costsUah).toFixed(2));
   const warnings = [
     ...(!canStillSow ? ['Вікно сівби минуло'] : []),
-    ...(profitUah < 0 ? [`Прогноз у мінусі: оренда ${rateFor(field)} грн/га з’їдає маржу`] : []),
+    ...(profitUah < 0 ? [`Прогноз у мінусі: оренда ${formatMoney(rateFor(field))}/га з’їдає маржу`] : []),
     'Без гербіциду −25 %',
   ];
   return {

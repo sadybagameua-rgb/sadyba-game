@@ -13,7 +13,6 @@ import { renderStatTile } from './components/StatTile';
 import { selectNavigation } from './selectors/navigation';
 import { formatRain, formatTemperature } from './selectors/weather';
 import { selectHomeWeather } from './selectors/weather';
-import { escapeHtml } from './html';
 import { renderHospodarstvoPanel } from './panels/hospodarstvo/HospodarstvoPanel';
 import { renderSadybaPeek } from './panels/hospodarstvo/renderSadybaPeek';
 import { selectSadybaOverview } from './selectors/sadyba';
@@ -117,7 +116,6 @@ export function renderAppShell(
         ${renderStatTile({ label: 'Прибуток за 30 діб', value: formatMoney(resources.profitLast30DaysUah) })}
       </div>
       <div class="hud-actions">
-        <button type="button" class="ui-button ui-button--secondary hud-pause" data-action="pause" aria-label="${resources.isPaused ? 'Продовжити час' : 'Поставити час на паузу'}">${icon(resources.isPaused ? 'play' : 'pause', 20)}${isDesktop ? `<span>${resources.isPaused ? 'Продовжити' : 'Пауза'}</span>` : ''}</button>
         ${!isDesktop ? fullScreenButton : ''}
       </div>
     </header>`;

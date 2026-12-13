@@ -53,7 +53,6 @@ const scenarios: Array<[string, () => WorldState]> = [
   ['власний комбайн без пального', ownCombine],
   ['власний комбайн', () => { const s = ownCombine(); s.fuelStockLiters = 2000; return s; }],
   ['без оператора — підряд', () => { const s = ownCombine(); s.workers = []; return s; }],
-  ['пауза', () => { const s = analyzed(); s.isPaused = true; return s; }],
 ];
 
 describe('роботи поля', () => {

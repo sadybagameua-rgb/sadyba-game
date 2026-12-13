@@ -84,13 +84,11 @@ describe('вибір стартової області', () => {
       expect(state.catalog.worldSeed).toBe(initial.catalog.worldSeed);
       expect(state.balance).toEqual(initial.balance);
       expect(state.fields[0]).toEqual({ ...initial.fields[0], riskLossPct: 0, pestScoutedAtMinute: null });
-      await page.locator('[data-action="pause"]').first().click();
-      await expect.poll(async () => (await savedState(page))?.isPaused).toBe(true);
       await page.reload();
-      await page.locator('[data-action="pause"]').first().waitFor();
+      await page.locator('.app-hud').waitFor();
       expect(await page.locator('[data-start-screen]').count()).toBe(0);
       expect((await savedState(page))?.catalog.startOblastId).toBe('UA-05');
-      expect((await savedState(page))?.isPaused).toBe(true);
+      expect(await page.locator('[data-action="pause"]').count()).toBe(0);
     } finally { await page.close(); }
   }, 30_000);
 
@@ -123,7 +121,7 @@ describe('вибір стартової області', () => {
       try {
         await page.addInitScript((data) => localStorage.setItem(data.key, data.value), { key: saveKey, value });
         await page.goto(url);
-        await page.locator('[data-action="pause"]').first().waitFor();
+        await page.locator('.app-hud').waitFor();
         expect(await page.locator('[data-start-screen]').count()).toBe(0);
         await expect.poll(async () => (await savedState(page))?.catalog.startOblastId).toBe('UA-32');
         expect((await savedState(page))?.schemaVersion).toBe(41);

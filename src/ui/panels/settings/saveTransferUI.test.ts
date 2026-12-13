@@ -12,6 +12,8 @@ describe('підтвердження перенесення', () => {
     const current = migrateToV41(createInitialStateV40());
     const incoming = structuredClone(current);
     incoming.balance.UAH += 100;
+    incoming.ledger.push({ key: 'transfer-income', minute: 0, kind: 'INCOME', currency: 'UAH', amount: 100, description: 'Дохід' });
+    incoming.processedCommandKeys.push('transfer-income');
     const file = await exportSaveFile(incoming);
     const root = document.createElement('div');
     root.innerHTML = '<section data-save-transfer></section>';

@@ -3,6 +3,7 @@ import { createStaffedState } from '../../testUtils/staffingFixture';
 import { createInitialState } from '../../core/initialState';
 import { executeCommand } from '../../core/engine';
 import { messageForCode } from '../messageForCode';
+import { explainRefusal } from './action';
 import { selectFleet, selectMachineOffers } from './fleet';
 
 describe('селектор парку', () => {
@@ -10,19 +11,20 @@ describe('селектор парку', () => {
     const offers = selectMachineOffers(createInitialState()).flatMap((group) => group.offers);
     expect(offers.find((offer) => offer.machineId === 'M-13')?.facts).toEqual(expect.arrayContaining([
       { label: 'Ширина захвату', value: '6 м' },
-      { label: 'Робоча швидкість (виведена)', value: '9,2 км/год' },
+      { label: 'Робоча швидкість', value: '9,2 км/год' },
     ]));
     expect(offers.find((offer) => offer.machineId === 'M-11')?.facts.some((fact) =>
-      fact.label === 'Ширина захвату' || fact.label === 'Робоча швидкість (виведена)')).toBe(false);
+      fact.label === 'Ширина захвату' || fact.label === 'Робоча швидкість')).toBe(false);
   });
   it('має 6 груп і 30 пропозицій з доступністю за коштами', () => {
     const fresh = createInitialState();
+    fresh.balance.UAH = 1_000_000;
     const groups = selectMachineOffers(fresh);
     expect(groups).toHaveLength(6);
     expect(groups.reduce((sum, group) => sum + group.offers.length, 0)).toBe(30);
     for (const offer of groups.flatMap((group) => group.offers)) {
       expect(offer.buy.enabled).toBe(offer.priceUah <= fresh.balance.UAH);
-      expect(offer.buy.reason).toBe(offer.priceUah <= fresh.balance.UAH ? null : messageForCode('INSUFFICIENT_FUNDS'));
+      expect(offer.buy.reason).toBe(offer.priceUah <= fresh.balance.UAH ? null : explainRefusal('INSUFFICIENT_FUNDS').reason);
     }
   });
 

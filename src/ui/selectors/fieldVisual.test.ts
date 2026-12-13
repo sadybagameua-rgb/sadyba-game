@@ -10,7 +10,7 @@ describe('стан поля на мапі', () => {
     expect(selectFieldVisualState(state, field.fieldId)).toMatchObject({ phase: 'UNRENTED', badge: 'ACTION' });
     field.tenure = 'LEASED';
     field.leaseUntilMinute = 100_000;
-    expect(selectFieldVisualState(state, field.fieldId).phase).toBe('FALLOW');
+    expect(selectFieldVisualState(state, field.fieldId)).toMatchObject({ phase: 'FALLOW', status: 'Орендовано · вільне' });
     state.activeTasks.push({
       taskId: 'till', kind: 'TILL', targetFieldId: field.fieldId,
       executor: 'CONTRACTOR', durationMinutes: 120, remainingMinutes: 60,

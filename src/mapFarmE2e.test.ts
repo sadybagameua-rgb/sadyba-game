@@ -6,6 +6,7 @@ import { getFreePort } from './testUtils/freePort';
 import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
 import { selectStartParcelId } from './core/parcels';
 import { selectTodo } from './ui/selectors/todo';
+import { advanceGameMinutes, closePeriodReport } from './testUtils/stageOE2e';
 
 let server: ViteDevServer;
 let browser: Browser;
@@ -82,7 +83,8 @@ async function playUntilHarvest(page: Page): Promise<void> {
       await expect.poll(async () => (await savedState(page))?.processedCommandKeys.length).toBeGreaterThan(before);
       await checkLayout(page);
     }
-    await page.clock.fastForward(60 * 60 * 1000);
+    await advanceGameMinutes(page, 1440);
+    await closePeriodReport(page);
     await page.locator('.sadyba-next-step').waitFor();
     await checkLayout(page);
   }
@@ -126,6 +128,7 @@ describe('мапа, поле та продаж урожаю', () => {
       await page.locator('.mapa-svg').waitFor();
       await page.locator('[data-map-step-toggle]').click();
       await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"]').waitFor();
+      expect(await page.locator('[data-todo-action="field:FIELD-01"]').first().innerText()).toContain('Орендувати');
       expect(new URL(page.url()).hash).toBe('#/mapa');
       expect(await page.locator('[data-country-badges] .country-badge').count()).toBeGreaterThan(0);
       expect(await page.locator('[data-route="dvir"]').count()).toBe(0);

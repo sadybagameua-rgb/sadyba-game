@@ -6,6 +6,7 @@ import { selectCropForecast } from './cropForecast';
 import type { CropId, RiskEvent, WorldStateV40 } from '../../core/types';
 import { assumptions } from '../../core/config';
 import { moodLevel } from '../../core/mood';
+import { formatMoney } from '../format';
 
 export type AdviserLoopStep = 'RENT' | 'SOIL' | 'CROP' | 'INPUTS' | 'TILL' | 'FERTILIZE'
   | 'SOW' | 'SPRAY' | 'GROW' | 'HARVEST' | 'SELL' | 'REVIEW';
@@ -21,7 +22,7 @@ export interface AdviserTip {
 
 export const TIPS: Record<string, AdviserTip> = {
   welcome: { id: 'welcome', text: 'Я Степан Іванович, сорок років на землі. Почнімо з малого: орендуйте поле — я підкажу далі.', why: 'Оренда дає право обробляти поле.', ifNot: 'Без оренди роботи цього поля недоступні.', actionLabel: 'Орендувати', actionAttr: 'data-adviser-action="RENT"' },
-  soil: { id: 'soil', text: 'Не сійте наосліп. Аналіз ґрунту за 4 000 грн покаже, скільки добрив не треба купувати.', why: 'Аналіз показує запас живлення для розрахунку добрив.', ifNot: 'Без аналізу план закупівлі використовує повну норму.', actionLabel: 'Здати ґрунт на аналіз', actionAttr: 'data-adviser-action="SOIL"' },
+  soil: { id: 'soil', text: `Не сійте наосліп. Аналіз ґрунту за ${formatMoney(assumptions.soilAnalysisCostUah)} покаже, скільки добрив не треба купувати.`, why: 'Аналіз показує запас живлення для розрахунку добрив.', ifNot: 'Без аналізу план закупівлі використовує повну норму.', actionLabel: 'Здати ґрунт на аналіз', actionAttr: 'data-adviser-action="SOIL"' },
   crop: { id: 'crop', text: 'Порівняйте прогноз. Цього року соя вигідніша; ячмінь при такій оренді може піти в мінус.', why: 'Культури мають різні норми, витрати й вікна сівби.', ifNot: 'Без порівняння легко обрати дорожчий цикл.' },
   inputs: { id: 'inputs', text: 'Купіть насіння, добрива й гербіцид наперед — кнопка в картці рахує кількість за нормою.', why: 'Матеріали потрібні до початку відповідної роботи.', ifNot: 'Роботу не можна розпочати без потрібного залишку на складі.' },
   till: { id: 'till', text: "Спершу культивація: розпушить ґрунт і знищить сходи бур'янів.", why: 'Підготовлений ґрунт — умова початку сівби.', ifNot: 'Без культивації посіяти не можна.', actionLabel: 'Культивувати', actionAttr: 'data-adviser-action="TILL"' },

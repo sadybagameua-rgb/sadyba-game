@@ -1,4 +1,4 @@
-import { assumptions } from './config';
+import { assumptions, GAME_MINUTES_PER_REAL_SECOND } from './config';
 import { applyDailyWater, isRainBlocked, moisturePctFromWater, weatherForDate, weatherKind } from './weather';
 import { applyMarketTrade, catchUpMarket, marketPrice } from './market';
 import { legacySeedPrice, legacyWaterPrice } from './legacyPrices';
@@ -6,14 +6,13 @@ import { checkDeclineRaise, checkGrantRaise, evaluateMoodDay, raiseTargetUah, wo
 import { startingWorkerMood } from './workerWork';
 import { checkBuyMachine, checkServiceMachine, serviceCostUah } from './fleet';
 import { creditMachineHours } from './machineWork';
-import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, salaryForGrade, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
+import { checkFireWorker, checkHireWorker, checkTrainWorker, creditOperatorHours, finalSettlementUah, operatorBlockCode, processWorkersDay, trainingCostUah, trainingEndMinute, workerForHire } from './staffing';
 import { dateForGameMinute } from './calendar';
 import {
   getAnimal, getAgronomy, getCrop, getDevelopmentStage, getInfrastructure, getMachine, getOperation, getProcessedProduct, getRisk,
   getProcessingRecipe, getRegion, getResource, getRoute, getSpecialty,
 } from '../data/catalog';
 import { enqueueEvent, takeDueEvents } from './eventQueue';
-import { TIME_SCALES } from './types';
 import { checkParcelAction } from './parcels';
 import { fieldRentUahFor } from './lease';
 import { operationDurationMinutes } from './operations';
@@ -365,11 +364,6 @@ export function executeCommand(
   if (current.processedCommandKeys.includes(command.commandKey)) {
     return { ok: true, code: 'IDEMPOTENT', state: current, stateDiff: {}, events: [] };
   }
-  if (command.commandType !== 'TOGGLE_PAUSE' && command.commandType !== 'SET_TIME_SCALE'
-    && command.commandType !== 'SAVE_STATE' && current.isPaused) {
-    return reject(current, 'GAME_PAUSED');
-  }
-
   const state = cloneState(current);
   state.processedCommandKeys.push(command.commandKey);
   let events: string[] = [];
@@ -379,12 +373,19 @@ export function executeCommand(
     if (command.payload.minutes % 15 !== 0) return reject(current, 'TICK_MUST_BE_15_MINUTES');
     let remaining = command.payload.minutes;
     while (remaining > 0) {
-      if (state.isPaused) break;
       dispatchDueEvents(state, events);
       const nextTickMinute = (Math.floor(state.gameMinute / 15) + 1) * 15;
       const nextEventMinute = state.scheduledEvents[0]?.dueGameMinute ?? Number.POSITIVE_INFINITY;
       const nextTaskEventMinute = state.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute;
-      const step = Math.min(remaining, nextTickMinute - state.gameMinute, nextEventMinute - state.gameMinute);
+      const nextTickAtOrAfter = (minute: number) => Math.max(nextTickMinute, Math.ceil(minute / 15) * 15);
+      const nextGrowthMinute = state.field.stage === 'GROWING'
+        ? nextTickAtOrAfter(state.gameMinute + state.field.growthRemainingMinutes) : Infinity;
+      const nextLeaseMinute = Object.values(state.catalog.parcels).reduce((next, parcel) =>
+        parcel.mode === 'rented' ? Math.min(next, nextTickAtOrAfter(parcel.since + assumptions.parcelRentTermGameMinutes)) : next, Infinity);
+      const nextEggMinute = state.eggBatches.reduce((next, batch) =>
+        Math.min(next, nextTickAtOrAfter(batch.expiresAtMinute)), Infinity);
+      const step = Math.min(remaining, nextEventMinute - state.gameMinute, nextGrowthMinute - state.gameMinute,
+        nextLeaseMinute - state.gameMinute, nextEggMinute - state.gameMinute);
       state.gameMinute += step;
       remaining -= step;
       if (state.activeTask) {
@@ -413,13 +414,6 @@ export function executeCommand(
       }
       dispatchDueEvents(state, events);
     }
-  } else if (command.commandType === 'TOGGLE_PAUSE') {
-    state.isPaused = command.payload.isPaused;
-    events = [state.isPaused ? 'Гру поставлено на чесну паузу.' : 'Гру відновлено.'];
-  } else if (command.commandType === 'SET_TIME_SCALE') {
-    if (!TIME_SCALES.includes(command.payload.timeScale)) return reject(current, 'INVALID_TIME_SCALE');
-    state.timeScale = command.payload.timeScale;
-    events = [`Швидкість симуляції: ${state.timeScale}x.`];
   } else if (command.commandType === 'RENT_FIELD') {
     if (state.field.leased) return reject(current, 'FIELD_ALREADY_RENTED');
     const cost = fieldRentUahFor(state.field.areaHa, state.catalog.startOblastId);
@@ -535,7 +529,7 @@ export function executeCommand(
     addLedger(state, command.commandKey, 'EXPENSE', cost, `Закупівля дизельного пального · ${liters.toFixed(3)} л`);
     recordFuelMovement(state, command.commandKey, 'IN', liters, 'Закупівля дизельного пального SKU-55');
     state.market = applyMarketTrade(state.market, 'SKU-55', liters, state.calendarDate);
-    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toFixed(2)} грн/л.`];
+    events = [`Закуплено дизель: ${liters.toFixed(1)} л. Ціна ${unitPrice.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴/л.`];
   } else if (command.commandType === 'SERVICE_MACHINE') {
     const code = checkServiceMachine(state, command.payload.unitId, command.payload.serviceType);
     if (code) return reject(current, code);
@@ -679,7 +673,7 @@ export function executeCommand(
       worker.notice = null;
       worker.underpaidDays = 0;
       worker.moodPct = Math.min(100, worker.moodPct + assumptions.raiseGrantedMoodGain);
-      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah} грн/міс.`];
+      events = [`Підвищено оклад: ${workerLabel(worker)} → ${worker.monthlySalaryUah.toLocaleString('uk-UA')} ₴/міс.`];
     } else {
       worker.raise = null;
       worker.underpaidDays = 0;
@@ -803,11 +797,8 @@ export function executeCommand(
 }
 
 export function calculateOfflineMinutes(state: WorldState, now: number): number {
-  if (state.isPaused || state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) return 0;
-  const elapsedSeconds = Math.min(
-    (now - state.lastRealTimestamp) / 1000,
-    assumptions.offlineSafeWindowRealSeconds,
-  );
-  const wholeTicks = Math.floor((elapsedSeconds * assumptions.gameMinutesPerRealSecond * state.timeScale) / 15);
+  if (state.lastRealTimestamp <= 0 || now <= state.lastRealTimestamp) return 0;
+  const elapsedSeconds = (now - state.lastRealTimestamp) / 1000;
+  const wholeTicks = Math.floor((elapsedSeconds * GAME_MINUTES_PER_REAL_SECOND) / 15);
   return wholeTicks * 15;
 }

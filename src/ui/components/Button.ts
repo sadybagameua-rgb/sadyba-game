@@ -18,7 +18,7 @@ export function renderButton({ className = '', variant = 'secondary', size = 'm'
   if (availability && !availability.enabled && !reasonId) throw new Error('DISABLED_ACTION_DESCRIPTION_REQUIRED');
   const descriptionId = reasonId ?? '';
   const disabled = availability && !availability.enabled
-    ? `${/\bdisabled\b/.test(attributes) ? '' : ' disabled'} aria-describedby="${escapeHtml(descriptionId)}"` : '';
+    ? `${/\bdisabled\b/.test(attributes) ? '' : ' disabled'} aria-disabled="true" aria-describedby="${escapeHtml(descriptionId)}"` : '';
   return `<button type="button" class="ui-button ui-button--${variant} ui-button--${size} ${escapeHtml(className)}"${loading ? ' disabled aria-busy="true"' : ''}${attributes}${disabled}>${loading ? '<span class="ui-spinner" aria-hidden="true"></span>' : icon}${content}</button>${availability && !availability.enabled ? renderDisabledReason(descriptionId, availability) : ''}`;
 }
 

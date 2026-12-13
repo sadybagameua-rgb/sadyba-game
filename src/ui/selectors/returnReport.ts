@@ -18,6 +18,5 @@ export function selectReturnReport(state: WorldStateV41) {
     });
   return { ...selectPeriodSummary(state, period.fromMinute, period.toMinute, false),
     days: Math.floor((period.toMinute - period.fromMinute) / 1440),
-    capped: period.toMinute - period.fromMinute >= 14 * 1440,
     autoChoices, waiting: selectTodo(state).slice(0, 3) };
 }

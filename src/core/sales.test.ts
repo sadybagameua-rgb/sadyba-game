@@ -12,7 +12,6 @@ import { serializeSaveV41, deserializeSaveV41 } from './save';
 
 function stock() {
   const state = migrateToV41(createInitialStateV40());
-  state.isPaused = false;
   state.batches = [
     { batchId: 'new', skuCode: 'SKU-26', quantityTons: 4, reservedTons: 0, moisturePct: 12, qualityPct: 95,
       harvestedAtMinute: 0, expiresAtMinute: 180 * 1440, storageId: 'ST-LOCAL', cycleRef: null },
@@ -47,11 +46,10 @@ describe('торгівля й цінові сигнали', () => {
     expect(chart.sales.map((sale) => sale.label)).toEqual(['Продано 1,5 т', 'Продано 2 т']);
   });
 
-  it('відмовляє на завищену, нечислову й надто дробову кількість та на паузі', () => {
+  it('відмовляє на завищену, нечислову й надто дробову кількість', () => {
     const state = projectV41ForExecution(stock());
     for (const quantity of [0, NaN, 5.6, 0.0001]) expect(quoteSale(state, 'C-08', quantity).ok).toBe(false);
-    state.isPaused = true;
-    expect(quoteSale(state, 'C-08', 1).code).toBe('GAME_PAUSED');
+    expect(quoteSale(state, 'C-08', 1).ok).toBe(true);
   });
 
   it('перевіряє сигнал щодоби, прибирає після спрацювання й залишає справу та один запис', () => {
@@ -86,10 +84,25 @@ describe('торгівля й цінові сигнали', () => {
     expect(stepMarketSignals(state, 2160).marketShocks).toEqual([]);
   });
 
+  it('зберігає базову історію під час продажу з ринковим шоком', () => {
+    const state = stock();
+    state.batches[1]!.harvestedAtMinute = 0;
+    state.marketShocks = [{ marketId: 'C-08', pct: 10, untilMinute: 2 * 1440 }];
+    const sale = executeV40Sale(projectV41ForExecution(state), {
+      commandKey: 'shock-sale', commandType: 'SELL_BATCH',
+      payload: { batchId: 'new', quantityTons: 1 }, issuedAtGameMinute: 0,
+    });
+    expect(sale.ok).toBe(true);
+    expect(sale.state.market.history['C-08'].at(-1)).toBe(sale.state.market.prices['C-08']);
+    expect(marketPrice(sale.state, 'C-08')).not.toBe(sale.state.market.prices['C-08']);
+  });
+
   it('передає кількість продажу й товар через суворе збереження v41', async () => {
     const state = stock();
     state.ledger.push({ key: 'sale', minute: 0, kind: 'INCOME', currency: 'UAH', amount: 10_000,
       description: 'Продаж урожаю: Соя', marketId: 'C-08', quantityTons: 1 });
+    state.balance.UAH += 10_000;
+    state.processedCommandKeys.push('sale');
     state.batches[1]!.harvestedAtMinute = 0;
     const loaded = await deserializeSaveV41(await serializeSaveV41(state));
     expect(loaded?.ledger[0]).toMatchObject({ marketId: 'C-08', quantityTons: 1 });

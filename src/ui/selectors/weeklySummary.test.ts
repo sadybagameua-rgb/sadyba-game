@@ -43,7 +43,8 @@ describe('тиждень і повернення', () => {
     state.pendingReturnReport = { fromMinute: 0, toMinute: state.gameMinute };
     state.adviser.enabled = false;
     state.riskEvents = [{ eventId: 'hail', kind: 'HAIL', createdAtMinute: 1440, deadlineMinute: 2880,
-      targetId: state.fields[0]!.fieldId, severityPct: 18, options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 }],
+      targetId: state.fields[0]!.fieldId, severityPct: 18, options: [{ id: 'leave', label: 'Залишити як є', costUah: 0 },
+        { id: 'restore', label: 'Відновити посів', costUah: 0 }],
       defaultOptionId: 'leave', resolvedOptionId: 'leave', resolvedAtMinute: 2880 }];
     const restored = await deserializeSaveV41(await serializeSaveV41(state));
     expect(selectAutoReport(restored, true, false)).toBe('return');

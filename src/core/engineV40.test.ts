@@ -73,6 +73,18 @@ describe('симуляція додаткових полів v40', () => {
 });
 
 describe('команди господарства v40', () => {
+  it('змінює налаштування порад без повідомлення про підтвердження', () => {
+    const state = createInitialStateV40();
+    const result = executeV40SetupCommand(state, {
+      commandKey: 'adviser-enable', commandType: 'ADVISER_SET',
+      payload: { enabled: true }, issuedAtGameMinute: state.gameMinute,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.state.adviser.enabled).toBe(true);
+    expect(result.events).toEqual([]);
+    expect(result.state.eventLog).toEqual(state.eventLog);
+  });
+
   it('зберігає вибір культури між кроками, проєкцією і повторним відкриттям', async () => {
     const state = createInitialStateV40();
     const field = state.fields[0]!;

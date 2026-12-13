@@ -10,7 +10,7 @@ it('на телефоні показує до трьох додаткових р
   const html = renderTodoNextStep(selectTodo(state), '', true, true);
   expect(html.match(/class="todo-row"/g)).toHaveLength(3);
   expect(html).toContain('aria-expanded="true"');
-  expect(html).toContain('Усі справи — Господарство · Огляд');
+  expect(html).toContain('Усі справи — Господарство · Справи');
   expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/FIELD-/);
   expect(renderTodoNextStep([], 'Наступна подія', false, true)).toContain('Наступна подія');
   expect(renderTodoNextStep([], 'Наступна подія', false, true)).toContain('href="#/mapa/hospodarstvo/kalendar"');

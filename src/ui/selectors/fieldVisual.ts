@@ -71,7 +71,7 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
     : selectLoopStep(state, crop, fieldId, Boolean(field.plannedCropId), index).primary.enabled ? 'ACTION'
       : task ? 'WORKING' : null;
   const namesByPhase: Record<FieldPhaseClass, string> = {
-    UNRENTED: 'Не орендовано', FALLOW: 'Вільне поле', TILLED: 'Ґрунт оброблено',
+    UNRENTED: 'Не орендовано', FALLOW: field.tenure === 'LEASED' ? 'Орендовано · вільне' : 'Власне · вільне', TILLED: 'Ґрунт оброблено',
     SOWN: 'Посіяно', GROWING: 'Посіви ростуть', READY: 'Готове до збирання',
     HARVESTING: 'Збирання врожаю', STUBBLE: 'Поле після збирання',
   };

@@ -59,7 +59,7 @@ export function selectRiskTodo(state: WorldStateV41): TodoItem[] {
       urgency: risk.deadlineMinute !== null && risk.deadlineMinute - state.gameMinute <= 1440 ? 'NOW' : 'SOON',
       dueText: risk.deadlineMinute === null ? null : `Рішення до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}`,
       primary: navigation('Розглянути рішення', `#/mapa?risk=${encodeURIComponent(risk.eventId)}`),
-      mapTarget: null,
+      mapTarget: field ? { fieldId: field.fieldId } : null,
     };
   });
 }
@@ -70,7 +70,7 @@ export function selectMachineTodo(state: WorldStateV41): TodoItem[] {
     const task = machineFieldTask(state, machine.unitId);
     const action = (serviceType: 'REPAIR' | 'TO250'): TodoItem['primary'] => {
       const code = checkServiceMachineFor(machine, Boolean(task), state.balance.UAH, serviceType);
-      const availability = state.isPaused ? explainRefusal('GAME_PAUSED') : code ? explainRefusal(code)
+      const availability = code ? explainRefusal(code)
         : { enabled: true, reason: null, nextStep: null };
       const ready = machineRepairReadyMinute(machine);
       if (ready !== null && !availability.enabled) availability.reason = `Ремонт завершиться ${formatGameDate(dateForGameMinute(ready))}.`;
@@ -161,8 +161,7 @@ export function selectGoalTodo(state: WorldStateV41): TodoItem[] {
   if (second && !isGoalSnoozed(state, 'goal:second-field')
     && (state.fields[0]?.cropId || state.cycleHistory.some((cycle) => cycle.fieldId === state.fields[0]?.fieldId))) {
     if (!second.parcelId || !second.cropId || !second.sowingDate) throw new Error('SECOND_FIELD_FORECAST_MISSING');
-    const availability = state.isPaused ? explainRefusal('GAME_PAUSED', projected)
-      : !second.enabled ? explainRefusal('INSUFFICIENT_FUNDS', projected)
+    const availability = !second.enabled ? explainRefusal('INSUFFICIENT_FUNDS', projected)
         : { enabled: true, reason: null, nextStep: null };
     items.push({ id: 'goal:second-field', kind: 'GOAL', title: `Друге поле: ${getCrop(second.cropId).name.toLowerCase()}`,
       detail: second.detail, urgency: 'SOON', dueText: null,

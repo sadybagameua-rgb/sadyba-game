@@ -15,7 +15,6 @@ export function applyRiskDecision(current: WorldStateV41, eventId: string, optio
   if (risk.resolvedOptionId !== null) return reject('RISK_ALREADY_RESOLVED');
   let option = risk.options.find((item) => item.id === optionId);
   if (!option) return reject('RISK_OPTION_NOT_FOUND');
-  if (current.isPaused) return reject('GAME_PAUSED');
   if (option.commands?.some((command) => command.commandType === 'ADVANCE_TIME')) return reject('RISK_OPTION_UNAVAILABLE');
   const field = current.fields.find((item) => item.fieldId === risk.targetId);
   if ((risk.kind === 'HAIL' || risk.kind === 'PEST') && !field) return reject('FIELD_NOT_FOUND');

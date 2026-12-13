@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState } from './initialState';
 import {
-  deserializeSave, deserializeSaveV40, readStoredSave, serializeSave, validateState, writeSaveAtomically,
+  deserializeSave, deserializeSaveV40, deserializeSaveV41, readStoredSave, serializeSave, serializeSaveV40, serializeSaveV41,
+  validateState, validateStateV40, writeSaveAtomically,
 } from './save';
+import { createInitialStateV40 } from './initialStateV40';
+import { migrateToV41, projectV41ToV40 } from './saveV41Migration';
+import { executeV41TimeCommand } from './engineV41';
+import { executeWorkerHireV41 } from './workerRisks';
 import { selectFieldCatalog } from './data/fieldCatalog/selectFieldCatalog';
 import { makeWorker } from '../testUtils/workerFixture';
 import { executeCommand } from './engine';
@@ -15,6 +20,65 @@ async function checksum(envelope: { state: unknown; checksumSha256: string }): P
 }
 
 describe('каталог у збереженні', () => {
+  it('читає стару паузу після перевірки контрольної суми й продовжує час', async () => {
+    const initial = createInitialStateV40();
+    const saves = [await serializeSave(createInitialState()), await serializeSaveV40(initial),
+      await serializeSaveV41(migrateToV41(initial))];
+    for (const save of saves) {
+      for (const paused of [true, false]) {
+        const envelope = JSON.parse(save) as { state: Record<string, unknown>; checksumSha256: string };
+        envelope.state.isPaused = paused;
+        envelope.state.timeScale = 24;
+        envelope.checksumSha256 = await checksum(envelope);
+        const restored = await deserializeSaveV41(JSON.stringify(envelope));
+        expect(restored).not.toHaveProperty('isPaused');
+        expect(restored).not.toHaveProperty('timeScale');
+        const advanced = executeV41TimeCommand(restored, { commandKey: 'after-legacy-pause', commandType: 'ADVANCE_TIME',
+          payload: { minutes: 15 }, issuedAtGameMinute: restored.gameMinute });
+        expect(advanced.ok).toBe(true);
+        expect(advanced.state.gameMinute).toBe(restored.gameMinute + 15);
+        envelope.state.isPaused = !paused;
+        await expect(deserializeSaveV41(JSON.stringify(envelope))).rejects.toThrow('SAVE_CHECKSUM_FAILED');
+      }
+    }
+  });
+
+  it('повідомляє шлях до некоректного поля під час серіалізації v41', async () => {
+    const state = migrateToV41(createInitialStateV40());
+    state.riskEvents.push({ eventId: 'invalid', kind: 'HAIL', targetId: 'FIELD-01',
+      createdAtMinute: 0, deadlineMinute: 1440, severityPct: 10,
+      options: [{ id: 'leave', label: 'Залишити', costUah: 0 }],
+      defaultOptionId: 'leave', resolvedOptionId: null, resolvedAtMinute: null });
+    await expect(serializeSaveV41(state)).rejects.toThrow('SAVE_VALIDATION_FAILED:riskEvents.0.options');
+  });
+
+  it('вказує порушений інваріант каси під час серіалізації v41', async () => {
+    const state = migrateToV41(createInitialStateV40());
+    state.balance.UAH += 1;
+    await expect(serializeSaveV41(state)).rejects.toThrow('SAVE_VALIDATION_FAILED:balance:LEDGER_MISMATCH');
+  });
+
+  it('зберігає найняту заміну хворого працівника, не послаблюючи перевірку старих версій', async () => {
+    const state = migrateToV41(createInitialStateV40());
+    state.workers.push({ ...makeWorker({ workerId: 'sick', specialtyId: 'S-01' }), sickUntilMinute: 1440 });
+    const hired = executeWorkerHireV41(state, { commandKey: 'hire-replacement', commandType: 'HIRE_WORKER',
+      payload: { specialtyId: 'S-01', grade: 1 }, issuedAtGameMinute: 0 });
+    expect(hired.ok).toBe(true);
+    expect(hired.state.workers).toHaveLength(2);
+    expect(await deserializeSaveV41(await serializeSaveV41(hired.state))).toEqual(hired.state);
+    expect(validateStateV40(projectV41ToV40(hired.state))).toBe(false);
+    hired.state.workers[1]!.workerId = hired.state.workers[0]!.workerId;
+    await expect(serializeSaveV41(hired.state)).rejects.toThrow('SAVE_VALIDATION_FAILED:workers:INVARIANTS');
+  });
+
+  it('зберігає старий стартовий баланс і відхиляє непояснену зміну каси', async () => {
+    const state = createInitialState(42);
+    state.balance.UAH = 1_450_000;
+    expect((await deserializeSave(await serializeSave(state))).balance.UAH).toBe(1_450_000);
+    state.balance.UAH += 1;
+    expect(validateState(state)).toBe(false);
+  });
+
   it('перевіряє v39 без конверта та не ігнорує неправильну контрольну суму', async () => {
     const state = createInitialState(42);
     expect(await deserializeSaveV40(JSON.stringify(state))).toMatchObject({

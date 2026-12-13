@@ -5,6 +5,7 @@ import { getFreePort } from './freePort';
 import { serializeSaveV41 } from '../core/save';
 import type { WorldStateV41 } from '../core/types';
 import { GAME_MINUTES_PER_REAL_SECOND } from '../ui/gameClock';
+import { selectTodo } from '../ui/selectors/todo';
 
 export const viewportCases = [
   { name: 'phone', width: 852, height: 393, isMobile: true, hasTouch: true },
@@ -50,13 +51,18 @@ export async function loadFixture(page: Page, state: WorldStateV41, offlineDays 
   }, text);
   await page.reload();
   await page.locator('#mapa-panel').waitFor();
-  await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBe(next.gameMinute + Math.min(14, offlineDays) * 1440);
+  await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBe(next.gameMinute + offlineDays * 1440);
 }
 
 export async function advanceGameMinutes(page: Page, minutes: number): Promise<void> {
-  const before = (await readStageSave(page)).gameMinute;
-  await page.clock.fastForward(minutes / GAME_MINUTES_PER_REAL_SECOND * 1000);
-  await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBeGreaterThanOrEqual(before + Math.floor(minutes / 15) * 15);
+  let remaining = Math.floor(minutes / 15) * 15;
+  while (remaining > 0) {
+    const step = Math.min(1410, remaining);
+    const before = (await readStageSave(page)).gameMinute;
+    await page.clock.fastForward(step / GAME_MINUTES_PER_REAL_SECOND * 1000 + 1_000);
+    await expect.poll(() => readStageSave(page).then((state) => state.gameMinute)).toBeGreaterThanOrEqual(before + step);
+    remaining -= step;
+  }
 }
 
 export async function goMap(page: Page): Promise<void> {
@@ -77,6 +83,42 @@ export async function revealTodo(page: Page, id: string): Promise<void> {
     if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
   }
   await button.waitFor({ state: 'visible' });
+}
+
+export async function closePeriodReport(page: Page): Promise<void> {
+  const overlay = page.locator('.weekly-report-overlay');
+  if (!await overlay.count()) return;
+  const close = overlay.locator('[data-action="close-period-report"]');
+  await close.waitFor({ state: 'visible' });
+  await close.click();
+}
+
+export async function actOnFieldTodo(page: Page, fieldId: string, cropId: 'C-03' | 'C-08'): Promise<boolean> {
+  await closePeriodReport(page);
+  const state = await readStageSave(page);
+  const risk = state.riskEvents.filter((item) => item.resolvedOptionId === null)
+    .sort((a, b) => (a.deadlineMinute ?? Infinity) - (b.deadlineMinute ?? Infinity) || a.eventId.localeCompare(b.eventId))[0];
+  if (risk) {
+    const card = page.locator('.risk-card').first();
+    if (await page.locator('[data-risk-open]').isVisible()) await page.locator('[data-risk-open]').click();
+    await card.waitFor({ state: 'visible' });
+    const preferred = card.locator(`[data-risk-option="${risk.defaultOptionId}"]`);
+    const choice = await preferred.count() && await preferred.isEnabled()
+      ? preferred : card.locator('[data-risk-option]:not(:disabled)').first();
+    await choice.click();
+    await expect.poll(() => readStageSave(page).then((next) =>
+      next.riskEvents.find((event) => event.eventId === risk.eventId)?.resolvedOptionId)).not.toBeNull();
+    return true;
+  }
+  const item = selectTodo(state).find((todo) => todo.kind === 'FIELD' && todo.mapTarget?.fieldId === fieldId);
+  if (!item || !item.primary.enabled) return false;
+  await revealTodo(page, item.id);
+  const crop = page.locator(`[data-todo-crop][data-todo-field="${fieldId}"]`);
+  if (await crop.isVisible()) await crop.selectOption(cropId);
+  else await page.locator(`[data-todo-action="${item.id}"]`).first().click();
+  await expect.poll(() => readStageSave(page).then((next) => next.processedCommandKeys.length))
+    .toBeGreaterThan(state.processedCommandKeys.length);
+  return true;
 }
 
 export async function assertStageUI(page: Page): Promise<void> {
