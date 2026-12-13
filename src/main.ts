@@ -94,10 +94,17 @@ function recoverStaleAssets(manual = false): Promise<void> {
   return preloadRecovery;
 }
 window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault();
-  void recoverStaleAssets();
+  try {
+    if (!sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) {
+      event.preventDefault();
+      void recoverStaleAssets();
+    }
+  } catch (error: unknown) {
+    console.error('Не вдалося перевірити стан відновлення:', error);
+  }
 });
 function finishPreloadRecovery(): void {
+  if (preloadRecovery) return;
   try {
     sessionStorage.removeItem(PRELOAD_RECOVERY_KEY);
   } catch (error: unknown) {
