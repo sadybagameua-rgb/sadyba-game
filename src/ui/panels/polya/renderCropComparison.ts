@@ -22,6 +22,7 @@ export function renderCropComparison(state: WorldStateV40, fieldId: string): str
     const price = state.market.prices[forecast.cropId];
     const breakEven = breakEvenPriceUahPerTon(forecast.costsUah, forecast.tons);
     const pest = getRisk(forecast.cropId === 'C-03' ? 'PEST_BARLEY' : 'PEST_SOY');
+    const reason = forecast.canStillSow ? null : `Вікно сівби цього року минуло; наступне відкриється ${start}.`;
     return `<article class="crop-comparison-row">
       <h3>${escapeHtml(crop.name)}</h3><p>Вікно сівби: ${start} — ${end}</p>
       <p>Витрати ${formatMoney(forecast.costsUah / field.areaHa)}/га · урожай ${formatTons(forecast.tons)}</p>
@@ -29,7 +30,7 @@ export function renderCropComparison(state: WorldStateV40, fieldId: string): str
       <p>Беззбиткова ціна: ${breakEven === null ? 'Немає прогнозованого врожаю для розрахунку' : formatPricePerTon(breakEven)}</p>
       <p>Можливі ${escapeHtml(getRisk('HAIL').name.toLowerCase())} і ${escapeHtml(pest.name.toLowerCase())}.</p>
       ${field.cropId === null ? renderButton({ attributes: ` data-crop-comparison-choice="${forecast.cropId}" data-forecast-field="${escapeHtml(fieldId)}"`,
-        availability: { enabled: true, reason: null, nextStep: null },
+        availability: { enabled: forecast.canStillSow, reason, nextStep: null },
         reasonId: `comparison-reason-${fieldId}-${forecast.cropId}`, content: `Обрати: ${escapeHtml(crop.name)}` }) : ''}
     </article>`;
   }).join('')}</section>`;
