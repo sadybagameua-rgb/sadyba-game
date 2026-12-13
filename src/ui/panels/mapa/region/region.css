@@ -82,3 +82,6 @@
   .app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width) + var(--safe-right) + var(--space-l)); }
   .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
 }
+@media (max-width: 700px) {
+  .region-minimap-bar { right: calc(var(--safe-right) + var(--space-s)); left: auto; }
+}

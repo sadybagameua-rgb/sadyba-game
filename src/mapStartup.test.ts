@@ -138,6 +138,25 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('розводить мінікарту та наступний крок на вузькому екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+    try {
+      await prepareRegion(page, 'UA-32');
+      const toggle = page.locator('[data-map-step-toggle]');
+      await toggle.click();
+      await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('true');
+      const overlap = await page.evaluate(() => {
+        const step = document.querySelector<HTMLElement>('.map-next-step');
+        const minimap = document.querySelector<HTMLElement>('.region-minimap-bar');
+        if (!step || !minimap) throw new Error('MAP_OVERLAY_MISSING');
+        const a = step.getBoundingClientRect();
+        const b = minimap.getBoundingClientRect();
+        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      });
+      expect(overlap).toBe(false);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('залишає панель області та масштаб доступними з відкритим господарством на телефоні', async () => {
     const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
     try {
