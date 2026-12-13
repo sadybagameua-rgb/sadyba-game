@@ -6,7 +6,7 @@ import { serializeSave } from './core/save';
 import type { WorldStateV41 } from './core/types';
 import { getFreePort } from './testUtils/freePort';
 import { assumptions } from './core/config';
-import { actOnFieldTodo, advanceGameMinutes, closePeriodReport, revealTodo } from './testUtils/stageOE2e';
+import { actOnFieldTodo, advanceGameMinutes, closePeriodReport, expandMapStep, revealTodo } from './testUtils/stageOE2e';
 
 const SAVE_V41 = 'sadyba.save.v41';
 const GAME_MINUTES_PER_REAL_SECOND = 0.4;
@@ -97,6 +97,7 @@ async function newGamePage(options: ReturnType<typeof viewportCases>[number]): P
   await page.locator('[data-start-screen]').waitFor();
   await page.locator('[data-start-oblast="UA-32"]').click();
   await page.locator('[data-action="start-game"]').click();
+  await expandMapStep(page);
   await page.locator('.sadyba-next-step[data-loop-step="field:FIELD-01"]').waitFor();
   expect(await page.locator('[data-todo-action="field:FIELD-01"]').first().innerText()).toContain('Орендувати');
   await closeAdvice(page);
@@ -223,6 +224,7 @@ describe('перша повна петля v40', () => {
       const save = await growingV39Save(Date.now());
       await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
       await page.goto(url);
+      await expandMapStep(page);
       await page.locator('.sadyba-next-step').waitFor();
       await expect.poll(async () => (await readV41(page))?.schemaVersion).toBe(41);
       const state = await readV41(page);

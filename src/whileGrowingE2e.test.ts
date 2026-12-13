@@ -16,6 +16,7 @@ describe('що робити, поки росте: мапа, ризики, зві
     const page = await stagePage(harness, viewport);
     try {
       await loadFixture(page, workingFixture());
+      await revealTodo(page, 'goal:second-field');
       expect(await page.locator('.sadyba-next-step').innerText()).not.toContain('Чекаємо росту');
       await revealTodo(page, 'goal:second-field');
       expect(await page.locator('[data-todo-action="goal:second-field"]').first()

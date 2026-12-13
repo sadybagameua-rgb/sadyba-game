@@ -77,12 +77,19 @@ export async function openSettings(page: Page): Promise<void> {
 }
 
 export async function revealTodo(page: Page, id: string): Promise<void> {
+  await expandMapStep(page);
   const button = page.locator(`[data-todo-action="${id}"]`).first();
   if (!await button.isVisible()) {
     const more = page.locator('[data-todo-expand]');
     if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
   }
   await button.waitFor({ state: 'visible' });
+}
+
+export async function expandMapStep(page: Page): Promise<void> {
+  const toggle = page.locator('[data-map-step-toggle]');
+  await toggle.waitFor({ state: 'visible' });
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
 }
 
 export async function closePeriodReport(page: Page): Promise<void> {
