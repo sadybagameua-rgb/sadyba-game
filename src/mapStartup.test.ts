@@ -121,6 +121,23 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('зберігає читабельність заголовка й прокручуваних вкладок на вузькому екрані', async () => {
+    const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
+    try {
+      await seed(page); await page.goto(`${url}#/mapa/hospodarstvo`);
+      const sheet = page.locator('#hospodarstvo-sheet');
+      await sheet.waitFor();
+      expect(await sheet.locator('.sheet-header h2')
+        .evaluate((element) => getComputedStyle(element).whiteSpace)).toBe('nowrap');
+      const tabs = sheet.locator('.segmented');
+      expect(await tabs.evaluate((element) => getComputedStyle(element).overflowX)).toBe('auto');
+      expect(await tabs.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+      expect(await tabs.locator('.segmented-item').evaluateAll((items) =>
+        items.every((item) => getComputedStyle(item).whiteSpace === 'nowrap'))).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('залишає панель області та масштаб доступними з відкритим господарством на телефоні', async () => {
     const page = await browser.newPage({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true });
     try {

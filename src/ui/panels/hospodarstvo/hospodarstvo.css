@@ -33,6 +33,32 @@
     width: var(--drawer-width-phone);
   }
 }
+@media (max-width: 700px) {
+  .panel-sheet[data-sheet="hospodarstvo"] .sheet-header { gap: var(--space-1); padding-inline: var(--space-1); }
+  .panel-sheet[data-sheet="hospodarstvo"] .sheet-header h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--type-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .panel-sheet[data-sheet="hospodarstvo"] .segmented {
+    min-width: 0;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+  .panel-sheet[data-sheet="hospodarstvo"] .segmented-item {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: none;
+    padding-inline: var(--space-1);
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
 @media (min-width: 1024px) and (min-height: 501px) {
   .panel-sheet[data-sheet="hospodarstvo"] { right: 0; left: auto; width: var(--drawer-width); }
 }
