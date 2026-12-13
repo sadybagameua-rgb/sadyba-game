@@ -83,5 +83,9 @@
   .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
 }
 @media (max-width: 700px) {
-  .region-minimap-bar { right: calc(var(--safe-right) + var(--space-s)); left: auto; }
+  .region-minimap-bar { flex-direction: column; align-items: flex-start; }
+  .app-shell:has(.region-screen) .map-next-step {
+    left: calc(var(--nav-rail-width) + var(--safe-left) + var(--region-minimap-width) + 2 * var(--space-s));
+    width: min(var(--map-step-width), calc(100vw - var(--nav-rail-width) - var(--safe-left) - var(--region-minimap-width) - 190px));
+  }
 }
