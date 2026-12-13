@@ -821,7 +821,7 @@ describe('ядро SADYBA', () => {
     });
     expect(state.workers[0]?.monthlySalaryUah).toBe(24_000);
     while (state.calendarDate < '2026-04-01') state = advance(state, 24 * 60);
-    expect(state.balance.UAH).toBe(1_006_000);
+    expect(state.balance.UAH).toBe(assumptions.startBalanceUah - 444_000);
     expect(state.ledger.at(-1)?.description).toBe('Місячний фонд оплати праці');
 
     state.balance.UAH = 1_000;
