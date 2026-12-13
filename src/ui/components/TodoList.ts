@@ -36,7 +36,8 @@ export function renderTodoNextStep(items: readonly TodoItem[], fallback: string,
     ${first.mapTarget ? renderButton({ variant: 'ghost', className: 'todo-map',
       attributes: ` data-todo-target="${escapeHtml(first.id)}"`, content: 'Показати на мапі' }) : ''}
     ${first.kind === 'GOAL' ? renderButton({ variant: 'ghost', attributes: ` data-goal-snooze="${escapeHtml(first.id)}"`, content: 'Пізніше' }) : ''}</div>
-    ${count > 0 ? renderButton({ className: 'todo-expand', attributes: ` data-todo-expand aria-expanded="${expanded}" aria-controls="todo-more-list"`, content: `Ще ${count} ${noun} ▾` }) : ''}
+    ${count > 0 ? renderButton({ className: 'todo-expand', attributes: ` data-todo-expand aria-label="Показати ще ${count} ${noun}" aria-expanded="${expanded}" aria-controls="todo-more-list"`,
+      content: `<span class="todo-expand-label">Ще ${count} ${noun} ▾</span><span class="todo-expand-compact" aria-hidden="true">+${count}</span>` }) : ''}
     ${count > 0 ? `<div id="todo-more-list"${expanded ? '' : ' hidden'}>${renderTodoList(remaining)}<a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/spravy">Усі справи — Господарство · Справи</a><a class="ui-button ui-button--secondary" href="#/mapa/hospodarstvo/kalendar">Календар</a></div>` : ''}
   `, first.id);
 }
