@@ -39,6 +39,8 @@ describe('що робити, поки росте: мапа, ризики, зві
       const beforeChoice = await readStageSave(page);
       const event = beforeChoice.riskEvents.find((risk) => risk.kind === 'HAIL' && risk.resolvedOptionId === null);
       if (!event) throw new Error('HAIL_CARD_MISSING');
+      await page.evaluate(() => { location.hash = '#/bazar'; });
+      await page.locator('.risk-card').waitFor({ state: 'visible' });
       await page.evaluate((id) => { location.hash = `#/mapa?risk=${id}`; }, event.eventId);
       await page.locator('[data-risk-option="foliar"]').waitFor();
       expect(await page.locator('.risk-card [data-risk-option]').count()).toBe(3);

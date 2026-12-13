@@ -30,7 +30,7 @@ export function mountReports(context: ReportContext): void {
       details.addEventListener('toggle', () => { explanationOpen = details.open; });
     }
     slot.addEventListener('click', (event) => {
-      if (!(event.target instanceof HTMLElement)) return;
+      if (!(event.target instanceof Element)) return;
       if (event.target.closest('[data-close-report], [data-action="close-period-report"]')) context.onClose();
       const link = event.target.closest<HTMLAnchorElement>('a[href]');
       if (link) {

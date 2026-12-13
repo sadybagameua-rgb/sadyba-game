@@ -885,8 +885,10 @@ function render(): void {
     });
   });
   mountRiskPanel({ root: appRoot, getState: () => stateV41, issue, rerender: render, focusKey: previousFocusKey,
-    visible: allowAutomaticOverlays && !reportOpen && activeSection === 'mapa' && !window.location.hash.startsWith('#/mapa/hospodarstvo')
-      && !journalOpen && !settingsOpen && (panelController.current === null || panelController.current === 'adviser') });
+    visible: allowAutomaticOverlays && !reportOpen && !journalOpen && !settingsOpen && !moreOpen && !hudDetailsOpen
+      && !fieldMachinesOpenId && !cropForecastFieldId && !cycleSummaryOpen
+      && (activeSection !== 'mapa' || (!window.location.hash.startsWith('#/mapa/hospodarstvo')
+        && (panelController.current === null || panelController.current === 'adviser'))) });
   mountReports({ root: appRoot, getState: () => stateV41, kind: reportOpen, focusKey: previousFocusKey, onRetry: render,
     onShown: () => {
       const weekIndex = Math.floor(stateV41.gameMinute / (7 * 1440));

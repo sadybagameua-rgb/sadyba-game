@@ -188,9 +188,11 @@
 .map-next-step .todo-actions .ui-button { flex: 1 1 0; min-width: 44px; padding-inline: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
 .map-next-step .todo-actions .ui-disabled-reason { flex-basis: 100%; }
 .map-next-step .todo-expand { justify-self: start; }
+.todo-target { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .todo-crop select { min-height: 44px; width: 100%; }
 @media (max-height: 500px) {
   .map-next-step .sadyba-next-step > .todo-detail--duplicate { display: none; }
+  .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .map-next-step { max-height: 100px; }
 }
 .app-shell:has(#mapa-sheet, #hospodarstvo-sheet) .adviser-anchor { display: none; }
 .app-shell:has(.mapa-object-card) .map-next-step { display: none; }

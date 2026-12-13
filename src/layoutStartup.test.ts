@@ -164,6 +164,10 @@ describe('ігрова розкладка при старті', () => {
       await seed(page);
       await page.goto(`${url}#/mapa`);
       await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+      if (viewport.phone && viewport.height <= 500) {
+        const adviser = page.locator('details.adviser-expand');
+        if (await adviser.count()) expect(await adviser.evaluate((element: HTMLDetailsElement) => element.open)).toBe(false);
+      }
       await expectMapAndNavigation(page, viewport.layout);
       await page.goto(`${url}#/mapa/hospodarstvo`);
       const farm = page.locator('[data-sheet="hospodarstvo"][data-sheet-state="half"]');
@@ -347,7 +351,7 @@ describe('ігрова розкладка при старті', () => {
       await page.reload();
       await report.waitFor({ state: 'visible' });
       expect(await report.textContent()).toContain('Поки вас не було');
-      await report.locator('[data-action="close-period-report"]').click();
+      await report.locator('[data-action="close-period-report"] svg').click();
       await expect.poll(() => report.count()).toBe(0);
       await expect.poll(() => page.evaluate(() => {
         const save = localStorage.getItem('sadyba.save.v41');
