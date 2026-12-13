@@ -67,7 +67,7 @@ export function renderRegionPlots(
       : plot.rentUahYear === null ? formatHa(plot.areaHa) : `Оренда ${formatMoney(plot.rentUahYear)}/рік`;
     return `<g data-region-plot="${escapeHtml(plot.parcelId)}" tabindex="-1" role="button" aria-label="${escapeHtml(`${title} · ${subtitle}${plot.workExecutor ? ` · ${plot.workExecutor}` : ''}`)}" data-plot-status="${plot.status}" data-plot-badge="${plot.visualBadge ?? ''}">
       <path class="region-plot-shape" data-plot-shape d="${path}"/>
-      ${worked ? `<path class="region-plot-worked" d="${worked}Z"/>` : ''}
+      ${worked ? `<path class="region-plot-worked" d="${worked}Z"${plot.workExecutor ? ` role="img" aria-label="${escapeHtml(plot.workExecutor)}"` : ''}/>` : ''}
       <g data-plot-overlay>
         <circle class="region-plot-target" data-plot-pin-target r="${pinRadius}"/>
         <circle class="region-plot-pin" data-plot-pin r="${labelGap + 1}"/>
