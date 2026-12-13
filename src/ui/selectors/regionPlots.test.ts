@@ -21,6 +21,7 @@ describe('реальні ділянки області', () => {
     const { plots, hiddenLockedCount } = selectRegionPlots(state, stateV40, catalog, 'UA-32');
     const startId = selectStartParcelId(catalog, 'UA-32')!;
     expect(plots.find((plot) => plot.parcelId === startId)?.status).toBe('MINE_RENTED');
+    expect(plots.find((plot) => plot.parcelId === startId)?.stageText).toBe('Ваша ділянка · оренда потрібна');
     expect(parcelIdForField('FIELD-01', catalog, 'UA-32')).toBe(startId);
     expect(fieldIdForParcel(startId, catalog, 'UA-32')).toBe('FIELD-01');
     expect(plots.length + hiddenLockedCount).toBe(catalog.filter((item) => item.oblastId === 'UA-32').length);

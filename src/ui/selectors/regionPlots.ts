@@ -98,7 +98,9 @@ export function selectRegionPlots(
       && item.targetFieldId === field.fieldId) : undefined;
     plots.push({
       parcelId: parcel.id, number, name: field ? fieldLabel(field, stateV40) : `Ділянка ${number}`,
-      status, areaHa, cropName: visual?.cropName ?? null, stageText: visual?.status ?? null,
+      status, areaHa, cropName: visual?.cropName ?? null,
+      stageText: visual?.phase === 'UNRENTED' && parcel.id === startId
+        ? 'Ваша ділянка · оренда потрібна' : visual?.status ?? null,
       visualBadge: visual?.badge ?? null, rentUahYear: quoteParcel(parcel, 'rent'),
       workedRatio: visual?.workedRatio ?? 0,
       workExecutor: task && task.kind !== 'DELIVERY' && task.executor === 'OWN' ? 'Працює власна техніка'
