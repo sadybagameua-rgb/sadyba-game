@@ -22,8 +22,6 @@
   border-radius: var(--radius);
   background: var(--color-control-bg);
 }
-.start-adviser-toggle { display: flex; align-items: center; gap: var(--space-s); min-height: var(--start-target-size); color: var(--text); }
-.start-adviser-toggle input { width: var(--start-target-size); height: var(--start-target-size); }
 .start-option, .start-submit {
   min-height: var(--start-target-size);
   padding: var(--space-s) var(--space-m);
@@ -33,7 +31,7 @@
   background: var(--color-control-bg);
   cursor: pointer;
 }
-.start-option { display: flex; justify-content: space-between; gap: var(--space-s); text-align: left; }
+.start-option.ui-button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-xxs); min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .start-option span:last-child { color: var(--text-dim); white-space: nowrap; }
 .start-option[aria-pressed="true"] { border-color: var(--gold); background: var(--color-accent-subtle-bg); }
 .start-submit { margin-top: var(--space-l); background: var(--gold-grad); color: var(--bg-0); font-weight: 700; }
@@ -57,7 +55,6 @@
   .start-options { grid-template-columns: minmax(0, 1fr); flex: 1 1 7rem; align-content: start; min-height: 7rem; overflow-y: auto; padding-block-end: var(--space-xxs); }
   .start-oblast-details { padding: var(--space-s) var(--space-m); }
   .start-oblast-details p { margin: var(--space-xs) 0; }
-  .start-adviser-toggle { min-height: var(--start-target-size); }
   .start-submit { position: static; width: 100%; flex-shrink: 0; }
 }
 @media (orientation: landscape) and (max-height: 500px) {

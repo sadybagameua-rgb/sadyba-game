@@ -27,13 +27,13 @@
 .todo-list, .todo-row { display: grid; gap: var(--space-1); min-width: 0; }
 .todo-row { padding: var(--space-2); border: 1px solid var(--glass-border); border-radius: var(--radius-m); }
 .todo-row h4, .todo-row p { margin: 0; overflow-wrap: anywhere; }
-.todo-target { justify-content: flex-start; white-space: normal; text-align: left; }
+.todo-target { justify-content: flex-start; white-space: nowrap; overflow-x: auto; text-align: left; }
 .ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
-.ui-button:active:not(:disabled) { transform: scale(.97); filter: brightness(.85); }
+.ui-button:active:not(:disabled) { filter: brightness(.85); }
 .ui-spinner { flex: 0 0 16px; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: var(--transparent); border-radius: var(--radius-round); animation: ui-spin var(--motion-slow) linear infinite; }
 .ui-button[aria-busy="true"] { cursor: progress; }
-.panel-sheet { animation: ui-sheet-enter var(--motion-base) ease-out; transition: transform var(--motion-base) ease, opacity var(--motion-base) ease; }
+.panel-sheet { animation: ui-modal-enter var(--motion-base) ease-out; transition: opacity var(--motion-base) ease; }
 .panel-sheet[aria-modal="true"] { animation-name: ui-modal-enter; }
 .adviser-bubble { animation: ui-sheet-enter var(--motion-base) ease-out; }
 .is-action-success { box-shadow: var(--gold-glow); border-color: var(--gold); }
@@ -55,6 +55,11 @@
 .ui-toggle-track > span { width: 16px; height: 16px; border-radius: var(--radius-round); background: var(--text); }
 .ui-toggle[aria-checked="true"] .ui-toggle-track { background: var(--gold); }
 .ui-toggle[aria-checked="true"] .ui-toggle-track > span { margin-left: auto; background: var(--bg-0); }
+.ui-checkbox { display: inline-flex; align-items: center; gap: var(--space-s); min-height: 44px; color: var(--text); cursor: pointer; }
+.ui-checkbox input { appearance: none; display: grid; place-content: center; flex: 0 0 44px; width: 44px; height: 44px; margin: 0; border: 1px solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); cursor: pointer; }
+.ui-checkbox input:checked { border-color: var(--gold); background: var(--color-accent-subtle-bg); }
+.ui-checkbox input:checked::before { content: '✓'; color: var(--gold); font-size: var(--fs-title); font-weight: 700; }
+.ui-checkbox input:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-chip { min-height: 44px; padding-block: var(--space-2); }
 .ui-chip > span { display: inline-flex; align-items: center; height: 28px; padding-inline: var(--space-2); border-radius: var(--radius-round); background: var(--glass-strong); }
 .ui-empty-state { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-4); }

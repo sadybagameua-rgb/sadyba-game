@@ -91,7 +91,7 @@ export function selectFarmCalendar(state: WorldStateV41, horizonDays = 56): Cale
       const date = dateForGameMinute(day * 1440);
       if (date.slice(8, 10) !== assumptions.payrollDayOfMonth
         || date.slice(0, 7) === dateForGameMinute((day - 1) * 1440).slice(0, 7)) continue;
-      add(day * 1440, { id: `payroll:${date}`, kind: 'PAYROLL', title: 'День виплати зарплати',
+      add(day * 1440, { id: `payroll:${date}`, kind: 'PAYROLL', title: 'Зарплата · день виплати',
         detail: 'За чинними окладами та відомими лікарняними.', openTarget: { route: '#/mapa/hospodarstvo/groshi' } });
     }
   }
