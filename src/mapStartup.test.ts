@@ -91,6 +91,27 @@ describe('інтерактивна мапа', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
+  it('показує помилку завантаження мапи та відновлює її після оновлення', async () => {
+    const page = await browser.newPage({ viewport: { width: 914, height: 290 }, isMobile: true, hasTouch: true });
+    const failedModule = '**/src/ui/panels/mapa/CountryMapScreen.ts*';
+    try {
+      await seed(page);
+      await page.route(failedModule, (route) => route.fulfill({ status: 404, body: 'Not found' }));
+      await page.goto(`${url}#/mapa`);
+      const reload = page.locator('[data-map-reload]');
+      await reload.waitFor({ state: 'visible' });
+      const bounds = await reload.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThan(52);
+      expect(bounds!.y).toBeGreaterThan(44);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(914);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(290);
+      await page.unroute(failedModule);
+      await reload.click();
+      await page.locator('.mapa-svg').waitFor({ state: 'visible' });
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('не накладає видимі назви областей та лічильники', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     try {

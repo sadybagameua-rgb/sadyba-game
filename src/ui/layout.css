@@ -43,6 +43,19 @@
   overflow: hidden;
 }
 
+.mapa-stage { position: absolute; inset: 0; }
+.map-load-status {
+  position: absolute;
+  inset: calc(var(--hud-height-phone) + var(--safe-top)) var(--safe-right) var(--safe-bottom) calc(var(--nav-rail-width) + var(--safe-left));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  text-align: center;
+  pointer-events: auto;
+}
+
 .app-hud {
   position: absolute;
   z-index: var(--z-chrome);
@@ -265,6 +278,7 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (min-width: 1024px) and (min-height: 501px) {
+  .map-load-status { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   :root { --map-step-width: min(380px, 40vw); }
   .app-nav { width: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
   .map-next-step { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); max-width: calc(100vw - var(--nav-rail-width-desktop) - var(--safe-left) - var(--safe-right) - 2 * var(--space-s)); max-height: 55vh; }

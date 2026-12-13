@@ -62,7 +62,7 @@ export function renderAppShell(
   let step = '';
 
   if (activeSection === 'mapa') {
-    stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><p>Завантаження мапи…</p></div>';
+    stageContent = '<div id="mapa-panel" class="mapa-stage"><h1 class="sr-only">Мапа України</h1><div class="map-load-status" role="status">Завантаження мапи…</div></div>';
     const cropId = notifications.selectedCropId ?? 'C-03';
     const fallback = renderSadybaPeek(selectSadybaOverview(state, cropId, loopStateV40, notifications.cropChoiceConfirmed, selectedLoopFieldId).loopStep, cropId);
     step = `<div class="map-next-step" data-map-next-step data-ui-chrome>

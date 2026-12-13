@@ -64,6 +64,39 @@ const LEGACY_SAVE_KEYS = ['sadyba.save.v40', 'sadyba.save.v39', 'sadyba.save.v38
 const LEGACY_BACKUP_KEYS = LEGACY_SAVE_KEYS.map((key) => `${key}.backup`);
 const SELECTED_FIELD_KEY = 'sadyba.ui.selectedFieldId';
 const FOCUS_PARCEL_KEY = 'sadyba.ui.focusParcelId';
+const PRELOAD_RECOVERY_KEY = 'sadyba.ui.preloadRecovery';
+let preloadRecovery: Promise<void> | null = null;
+function recoverStaleAssets(manual = false): Promise<void> {
+  if (preloadRecovery) return preloadRecovery;
+  try {
+    if (!manual && sessionStorage.getItem(PRELOAD_RECOVERY_KEY)) return Promise.resolve();
+    sessionStorage.setItem(PRELOAD_RECOVERY_KEY, '1');
+  } catch (error: unknown) {
+    console.error('Не вдалося зберегти стан відновлення:', error);
+    if (!manual) return Promise.resolve();
+  }
+  preloadRecovery = (async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+        if (registration) await registration.unregister();
+      }
+      if ('caches' in window) {
+        await Promise.all((await caches.keys()).filter((key) => key.startsWith('sadyba-')).map((key) => caches.delete(key)));
+      }
+    } catch (error: unknown) {
+      console.error('Не вдалося очистити кеш застосунку:', error);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('__sadyba_refresh', Date.now().toString());
+    window.location.replace(url.href);
+  })();
+  return preloadRecovery;
+}
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  void recoverStaleAssets();
+});
 initInstallPrompt();
 initSoundGestures();
 normalizeInitialRoute();
@@ -421,10 +454,14 @@ function updateMap(): void {
     })();
   void mounted.catch((error: unknown) => {
     console.error('Не вдалося завантажити мапу:', error);
-    if (panel.isConnected) panel.textContent = 'Не вдалося завантажити мапу. Оновіть сторінку.';
+    if (panel.isConnected) {
+      panel.innerHTML = '<div class="map-load-status" role="alert"><span>Не вдалося завантажити мапу.</span><button type="button" class="ui-button ui-button--secondary" data-map-reload>Оновити</button></div>';
+      panel.querySelector<HTMLButtonElement>('[data-map-reload]')?.addEventListener('click', () => { void recoverStaleAssets(true); });
+    }
     if (route.level === 'COUNTRY') mapModule = null;
     else if (route.level === 'REGION') regionMapModule = null;
     else plotMapModule = null;
+    void recoverStaleAssets();
   });
 }
 
