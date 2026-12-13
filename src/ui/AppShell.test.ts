@@ -29,10 +29,12 @@ describe('renderAppShell', () => {
     const html = renderAppShell(createInitialState());
     const navigation = html.match(/<div class="app-nav-track"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
     const primary = navigation.replace(/<div class="desktop-more">[\s\S]*?<\/div>/, '');
-    const moreGrid = html.match(/<div class="more-grid">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    const expanded = renderAppShell(createInitialState(), '', null, {}, false, { moreOpen: true });
+    const moreGrid = expanded.match(/<div class="more-grid">([\s\S]*?)<\/div>/)?.[1] ?? '';
 
     expect(primary.match(/data-nav-item="[^"]+" data-route="/g)).toHaveLength(4);
     expect(primary.match(/data-nav-more(?:\s|>)/g)).toHaveLength(1);
+    expect(html).not.toContain('class="more-grid"');
     expect(moreGrid.match(/data-nav-item=/g)).toHaveLength(3);
     for (const retired of ['news-ticker', 'estate-drawer', 'premium-message', 'section-placeholder']) {
       expect(html).not.toContain(retired);
