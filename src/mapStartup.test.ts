@@ -198,6 +198,10 @@ describe('інтерактивна мапа', () => {
       await prepareRegion(page); await openPlot(page, start);
       expect(new URL(page.url()).hash).toBe(`#/mapa/oblast/UA-05/dilyanka/${start}/oglyad`);
       expect(await page.locator('[data-plot-primary]').count()).toBe(1);
+      const chips = await page.locator('.plot-chips').innerText();
+      expect(chips).toContain('Ваша ділянка · ще не орендована');
+      expect(chips).not.toContain('Вільна');
+      expect(await page.locator('.plot-content').innerText()).not.toContain('Не орендовано');
     } finally { await page.close(); }
   }, 30_000);
 

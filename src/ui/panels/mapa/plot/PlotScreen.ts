@@ -78,6 +78,7 @@ export function renderPlotFieldOverview(world: WorldStateV40, fieldId: string): 
   const visual = selectFieldVisualState(world, fieldId);
   const agronomy = selectFieldAgronomy(world, fieldId);
   const tip = fieldId === 'FIELD-01' ? selectAdviserTip(world, loopStep.id, cropId) : null;
+  const fieldStatus = field.tenure === 'NONE' ? 'Ваша ділянка · ще не орендована' : visual.status;
   const alerts = visual.alerts;
   const warnings = [
     alerts.drought && 'Посуха: стежте за станом посівів; зрошення поки недоступне.',
@@ -93,7 +94,7 @@ export function renderPlotFieldOverview(world: WorldStateV40, fieldId: string): 
       const deadline = risk.deadlineMinute === null ? '' : ` — вирішіть до ${formatGameDateTime(dateForGameMinute(risk.deadlineMinute), risk.deadlineMinute % 1440)}`;
       return `<p>${escapeHtml(text + deadline)}. <a class="ui-button ui-button--secondary" href="#/mapa?risk=${encodeURIComponent(risk.eventId)}">${risk.kind === 'HAIL' ? 'Вирішити' : 'Оглянути'}</a></p>`;
     }).join('');
-  return `<h2>Стан поля</h2><p>${escapeHtml(visual.status)}</p>
+  return `<h2>Стан поля</h2><p>${escapeHtml(fieldStatus)}</p>
     ${agronomy ? `<p>Фаза: ${escapeHtml(agronomy.phase.name)} · прогноз урожаю ${formatTons(agronomy.expectedTons)}</p><p>${escapeHtml(agronomy.factorsText)}</p>` : ''}
     ${warnings.map((warning) => `<p>${escapeHtml(warning || '')}</p>`).join('')}${risks}
     ${tip ? `<aside><strong>Степан Іванович</strong><p>${escapeHtml(tip.text)}</p></aside>` : ''}
@@ -135,6 +136,8 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
   const tenure = field?.tenure === 'OWNED' ? 'Власна'
     : field?.tenure === 'LEASED' && field.leaseUntilMinute !== null
       ? `Оренда до ${formatGameDate(dateForGameMinute(field.leaseUntilMinute))}` : 'Вільна';
+  const plotStatus = field?.tenure === 'NONE' ? 'Ваша ділянка · ще не орендована' : tenure;
+  const stage = field?.tenure === 'NONE' ? null : plot.stageText;
   const actionButton = (kind: 'rent' | 'buy') => {
     const action = actions[kind];
     return renderButton({
@@ -178,7 +181,7 @@ export function mountPlotScreen(panel: HTMLElement, options: Options): void {
       <a class="ui-button ui-button--secondary" href="${regionHash}" data-plot-back>‹ ${escapeHtml(region.name)}</a>
       <div class="plot-heading"><nav aria-label="Шлях"><a href="#/mapa">Україна</a> › <a href="${regionHash}">${escapeHtml(region.name)}</a> › ${escapeHtml(plot.name)}</nav>
         <h1>${escapeHtml(plot.name)}${plot.cropName ? ` · ${escapeHtml(plot.cropName)}` : ''}</h1>
-        <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(tenure)}</span>${plot.stageText ? `<span>${escapeHtml(plot.stageText)}</span>` : ''}</p></div>
+        <p class="plot-chips"><span>${formatHa(plot.areaHa)}</span><span>${escapeHtml(plotStatus)}</span>${stage ? `<span>${escapeHtml(stage)}</span>` : ''}</p></div>
       <svg class="plot-thumbnail" viewBox="0 0 ${projection.bounds.maxX} ${projection.bounds.maxY}" role="img" aria-label="Розташування ділянки в області"><path d="${projection.path}" fill-rule="evenodd"/><circle cx="${x}" cy="${y}" r="${radius}"/></svg>
       <div class="plot-actions">${field ? renderPlotPrimary(world, field.fieldId) : `${actionButton('rent')}${actionButton('buy')}`}</div>
     </header>
