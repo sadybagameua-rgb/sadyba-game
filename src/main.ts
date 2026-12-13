@@ -1690,6 +1690,7 @@ window.addEventListener('hashchange', (event) => {
     if ((previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/'))
       && !previousHash.startsWith('#/mapa/hospodarstvo')) {
       farmReturnHash = previousHash;
+      mapStepExpanded = false;
     }
     farmSheetState = 'half';
     panelController.open('farm');

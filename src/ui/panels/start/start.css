@@ -71,7 +71,7 @@
   .start-oblast-details h2 { margin: 0 0 var(--space-xs); font-size: var(--type-body); }
   .start-oblast-details p { margin: var(--space-xs) 0; line-height: 1.2; }
   .start-footer { flex-wrap: nowrap; flex-shrink: 0; margin-top: 0; }
-  .start-footer .ui-checkbox input { border: 0; background: transparent; }
+  .start-footer .ui-checkbox input { border: 0; background: var(--transparent); }
   .start-footer .ui-checkbox input::after { grid-area: 1 / 1; width: 24px; height: 24px; border: 1px solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); content: ''; }
   .start-footer .ui-checkbox input:checked::after { border-color: var(--gold); background: var(--color-accent-subtle-bg); }
   .start-footer .ui-checkbox input:checked::before { z-index: 1; grid-area: 1 / 1; place-self: center; }
