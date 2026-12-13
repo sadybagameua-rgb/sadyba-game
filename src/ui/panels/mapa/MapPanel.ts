@@ -867,7 +867,7 @@ export function mountMapPanel(panel: HTMLElement, {
     }
     svg.querySelectorAll<SVGElement>('[data-label]').forEach((label) => {
       const position = visible.get(label.dataset.label ?? '');
-      label.toggleAttribute('hidden', !position);
+      label.style.display = position ? '' : 'none';
       if (position) {
         label.setAttribute('x', String(position.x));
         label.setAttribute('y', String(position.y));
@@ -879,6 +879,17 @@ export function mountMapPanel(panel: HTMLElement, {
     svg.querySelectorAll<SVGGElement>('[data-map-overlay-x]').forEach((overlay) => {
       overlay.setAttribute('transform', `translate(${overlay.dataset.mapOverlayX} ${overlay.dataset.mapOverlayY}) scale(${1 / scale})`);
     });
+    const occupied = [...svg.querySelectorAll<SVGGraphicsElement>('[data-map-oblast-chip]')]
+      .map((chip) => chip.getBoundingClientRect());
+    const labels = [...svg.querySelectorAll<SVGGraphicsElement>('[data-label]')]
+      .filter((label) => label.style.display !== 'none')
+      .sort((a, b) => Number(b.dataset.label === startId) - Number(a.dataset.label === startId));
+    for (const label of labels) {
+      const rect = label.getBoundingClientRect();
+      if (occupied.some((other) => rect.left < other.right + 2 && rect.right + 2 > other.left
+        && rect.top < other.bottom + 2 && rect.bottom + 2 > other.top)) label.style.display = 'none';
+      else occupied.push(rect);
+    }
     const yard = svg.querySelector<SVGGElement>('[data-yard-pin]');
     if (yard) {
       const state = getWorldStateV40?.();

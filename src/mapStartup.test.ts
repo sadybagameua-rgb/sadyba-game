@@ -284,6 +284,24 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('не накладає видимі назви областей одна на одну та на чіпи', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    try {
+      const save = await serializeSave(createInitialState(42, 'UA-32'));
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), save);
+      await page.goto(`${url}#/mapa`);
+      await page.locator('[data-yard-pin]').waitFor();
+      const overlaps = await page.locator('.mapa-svg').evaluate((svg) => {
+        const visible = (el: Element) => getComputedStyle(el).display !== 'none';
+        const labels = [...svg.querySelectorAll('[data-label]')].filter(visible).map((el) => el.getBoundingClientRect());
+        const chips = [...svg.querySelectorAll('[data-map-oblast-chip]')].filter(visible).map((el) => el.getBoundingClientRect());
+        return labels.some((a, index) => [...labels.slice(index + 1), ...chips].some((b) =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+      });
+      expect(overlaps).toBe(false);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it.each([{ width: 852, height: 393, touch: true }, { width: 667, height: 375, touch: true },
     { width: 1280, height: 800, touch: false }])(
     'відкриває господарство натисканням піна $width×$height',
