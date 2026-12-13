@@ -115,7 +115,7 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  width: min(320px, 44vw);
+  width: min(320px, 40vw);
   max-height: min(360px, 55vh);
   gap: var(--space-s);
   overflow: hidden;
