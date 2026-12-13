@@ -32,6 +32,7 @@
   cursor: pointer;
 }
 .start-option.ui-button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-xxs); min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.start-option span:first-child { max-width: 100%; font-size: var(--fs-small); white-space: nowrap; }
 .start-option span:last-child { color: var(--text-dim); white-space: nowrap; }
 .start-option[aria-pressed="true"] { border-color: var(--gold); background: var(--color-accent-subtle-bg); }
 .start-submit { margin-top: var(--space-l); background: var(--gold-grad); color: var(--bg-0); font-weight: 700; }
