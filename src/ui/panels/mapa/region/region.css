@@ -14,6 +14,7 @@
   background: var(--glass-strong);
 }
 .region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
+.app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
 .region-search-wrap { position: relative; flex: 1 1 auto; min-width: var(--region-search-min-width); }
 .region-search { box-sizing: border-box; width: 100%; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
 .region-search-dropdown { position: absolute; top: 100%; left: 0; width: min(100%, var(--region-search-results-width)); max-height: 45vh; overflow-y: auto; padding: var(--space-s); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); box-shadow: var(--shadow); }
@@ -68,6 +69,7 @@
 .region-details-host > * { pointer-events: auto; }
 @media (min-width: 1024px) and (min-height: 501px) {
   .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  .app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
   .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
   .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
 }
