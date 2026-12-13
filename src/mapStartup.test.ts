@@ -196,6 +196,25 @@ describe('інтерактивна мапа', () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it('повертає фокус на карту, не розгортаючи прихований список ділянок', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const state = createInitialState(42, 'UA-05');
+      const start = selectStartParcelId(selectFieldCatalog(state), 'UA-05');
+      if (!start) throw new Error('START_PARCEL_MISSING');
+      await prepareRegion(page);
+      await openPlot(page, start);
+      await page.locator('[data-plot-back]').click();
+      await page.locator('.region-map').waitFor();
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('region-map'))).toBe(true);
+      expect(await page.locator('.region-plot-list').evaluate((element) => getComputedStyle(element).width)).toBe('1px');
+      await page.locator('[data-region-back]').click();
+      await page.locator('.mapa-svg').waitFor();
+      await expect.poll(() => page.locator('[data-region="UA-05"]')
+        .evaluate((element) => document.activeElement === element)).toBe(true);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it('вибирає область, панорамує та масштабує її карту', async () => {
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
     try {

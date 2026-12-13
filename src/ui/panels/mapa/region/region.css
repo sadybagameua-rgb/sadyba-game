@@ -54,7 +54,7 @@
 .region-plot-highlight { fill: none; stroke: var(--gold); stroke-width: var(--map-focus-width); pointer-events: none; }
 [data-plot-badge="PROBLEM"] .region-plot-status { fill: var(--red); }
 [data-plot-badge="ACTION"] .region-plot-status, [data-plot-badge="READY"] .region-plot-status { fill: var(--gold); }
-#mapa-panel .region-plot-list:focus-within { inset: var(--space-xl) auto auto var(--space-xl); z-index: var(--z-drawer); width: auto; height: auto; max-height: 60%; overflow: auto; clip: auto; background: var(--glass-strong); }
+#mapa-panel .region-plot-list:has(:focus-visible) { top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); z-index: var(--z-drawer); width: auto; height: auto; max-height: 60%; overflow: auto; clip: auto; background: var(--glass-strong); }
 .region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-legend p { margin: var(--space-xxs) 0; }
@@ -75,6 +75,7 @@
 .region-details-host > * { pointer-events: auto; }
 @media (min-width: 1024px) and (min-height: 501px) {
   .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  #mapa-panel .region-plot-list:has(:focus-visible) { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
   .app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width) + var(--safe-right)); }
   .app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
   .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
