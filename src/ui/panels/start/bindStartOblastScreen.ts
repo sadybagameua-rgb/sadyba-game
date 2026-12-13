@@ -15,7 +15,6 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
     };
     set('[data-oblast-name]', option.dataset.name ?? '');
     set('[data-oblast-rent]', `${formatMoney(Number(option.dataset.rent))}/га на рік`);
-    set('[data-oblast-rent-label]', `(${option.dataset.rentLabel ?? ''})`);
     set('[data-oblast-precip]', `${option.dataset.precip} мм/рік`);
     const july = Number(option.dataset.july);
     set('[data-oblast-july]', `${july > 0 ? '+' : ''}${july} °C`);
