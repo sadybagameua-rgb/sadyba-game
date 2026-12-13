@@ -693,14 +693,21 @@ function keepHomeVisible(previous: MapView, next: MapView, svg: SVGSVGElement, p
   const parcel = catalog.find((item) => item.id === startId);
   if (!parcel) throw new Error('MAP_START_PARCEL_MISSING');
   const [x, y] = map.project(parcel.anchor);
-  const previousBox = viewBoxOf(previous);
-  if (x < previousBox.x || x > previousBox.x + previousBox.width
-    || y < previousBox.y || y > previousBox.y + previousBox.height) return next;
+  const bounds = svg.getBoundingClientRect();
+  const topLeft = screenToWorld(previous, bounds, bounds.left, bounds.top);
+  const bottomRight = screenToWorld(previous, bounds, bounds.right, bounds.bottom);
+  if (x < topLeft.x || x > bottomRight.x || y < topLeft.y || y > bottomRight.y) return next;
   const shape = fieldTemplates.find((template) => template.id === parcel.shapeTemplateId);
   const radius = Math.max(22 / pixelsPerMapUnit(svg, next),
     ...(shape?.points ?? [[-0.5, -0.5], [0.5, 0.5]]).map(([px, py]) => Math.hypot(px, py) * Math.sqrt(parcel.areaHa)));
+  const visible = visibleWorldRect(svg, panel, next);
+  const box = viewBoxOf(next);
+  const left = Math.max(visible.left, box.x);
+  const top = Math.max(visible.top, box.y);
+  const right = Math.min(visible.left + visible.width, box.x + box.width);
+  const bottom = Math.min(visible.top + visible.height, box.y + box.height);
   return ensureVisible(next, { left: x - radius, top: y - radius, width: radius * 2, height: radius * 2 },
-    visibleWorldRect(svg, panel, next));
+    { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
 }
 
 export function mountMapPanel(panel: HTMLElement, {
