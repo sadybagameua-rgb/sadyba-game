@@ -937,9 +937,16 @@ function render(): void {
     selectedFieldId = fieldId;
     sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
     sessionStorage.setItem(FOCUS_PARCEL_KEY, fieldId);
+    const routeChanged = new Promise<void>((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true });
+    });
     window.location.hash = '#/mapa';
-    mapModule ??= import('./ui/panels/mapa/CountryMapScreen');
-    void mapModule.then(({ focusTodoTarget }) => focusTodoTarget({ fieldId })).catch((error: unknown) => {
+      void routeChanged.then(async () => {
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        const { focusTodoTarget } = await import('./ui/panels/mapa/CountryMapScreen');
+        focusTodoTarget({ fieldId });
+      }).catch((error: unknown) => {
       console.error('Не вдалося показати поле з календаря:', error);
       enqueueToast({ kind: 'error', text: 'Не вдалося показати поле на мапі.', autoDismissMs: 0 });
       render();
@@ -1200,10 +1207,10 @@ function render(): void {
       }
     });
   });
-  appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice]').forEach((button) => {
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-crop-choice], [data-crop-comparison-choice]').forEach((button) => {
     if (button.closest('[data-map-screen="plot"]')) return;
     button.addEventListener('click', () => {
-      const cropId = button.dataset.cropChoice;
+      const cropId = button.dataset.cropChoice ?? button.dataset.cropComparisonChoice;
       if (cropId !== 'C-03' && cropId !== 'C-08') return;
       cropForecastFieldId = null;
       const fieldId = button.dataset.forecastField;

@@ -322,9 +322,18 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 
 @media (max-width: 900px) {
   .hud-chip[data-hud-priority="4"] { display: none; }
-  .map-next-step { width: min(320px, 55vw); }
-  .map-next-step .todo-actions .goal-action { flex-basis: 100%; height: auto; overflow: visible; }
+  :root { --map-step-width: min(320px, 55vw); }
+  .map-next-step { width: var(--map-step-width); }
+  .map-next-step .todo-actions .goal-action { flex: 1 1 0; height: auto; overflow: visible; }
   .map-next-step .todo-actions .goal-action-label { white-space: normal; overflow-wrap: anywhere; }
+  .map-next-step .todo-actions .todo-map {
+    flex: 0 0 44px;
+    width: 44px;
+    padding-inline: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+  .map-next-step .todo-actions .todo-map::before { content: '↗'; font-size: var(--fs-title); }
 }
 
 .offline-progress {

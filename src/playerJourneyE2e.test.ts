@@ -86,7 +86,7 @@ describe('повний шлях гравця: нова гра → два цик�
       await page.locator('[data-plot-tab="roboty"]').click();
       await page.locator('[data-open-crop-forecast]').click();
       await page.locator('#crop-forecast-sheet').waitFor();
-      expect(await page.locator('.crop-forecast-card').count()).toBe(2);
+      await expect.poll(() => page.locator('.crop-forecast-card').count()).toBe(2);
       await assertStageUI(page);
       await page.locator('[data-crop-choice="C-03"]').click();
       await playHomeUntilCycles(page, 2);
