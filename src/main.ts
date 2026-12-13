@@ -150,6 +150,7 @@ let saveGeneration = 0;
 let saveDisabled = false;
 let startChoicePending = false;
 let allowAutomaticOverlays = false;
+let allowAutomaticWeeklyReports = false;
 let allowAutomaticRisks = false;
 let offlineProgress: { completed: number; total: number; error: string | null } | null = null;
 let selectedCropId: FieldCropId = 'C-03';
@@ -596,6 +597,9 @@ function syncClock(now: number): boolean {
     return false;
   }
   if (result.state.gameMinute !== stateV41.gameMinute) {
+    if (Math.floor(result.state.gameMinute / (7 * 1440)) > Math.floor(stateV41.gameMinute / (7 * 1440))) {
+      allowAutomaticWeeklyReports = true;
+    }
     const ids = new Set(stateV41.riskEvents.map((risk) => risk.eventId));
     const fresh = result.state.riskEvents.filter((risk) => !ids.has(risk.eventId) && risk.resolvedOptionId === null);
     if (fresh.length) allowAutomaticRisks = true;
@@ -782,7 +786,7 @@ function render(): void {
   const hasOpenSheet = Boolean(journalOpen || settingsOpen || moreOpen || hudDetailsOpen || fieldMachinesOpenId
     || cropForecastFieldId || cycleSummaryOpen || (panelController.current !== null && panelController.current !== 'adviser'));
   if (!onMap) reportOpen = null;
-  if (allowAutomaticOverlays || stateV41.pendingReturnReport) {
+  if (allowAutomaticOverlays || allowAutomaticWeeklyReports || stateV41.pendingReturnReport) {
     reportOpen ??= selectAutoReport(stateV41, onMap, hasOpenSheet);
   }
   const toastMarkup = toastQueue.map((toast) => renderToast({
@@ -1658,6 +1662,7 @@ async function catchUpOffline(now: number): Promise<boolean> {
 
 async function startGame(): Promise<void> {
   allowAutomaticOverlays = false;
+  allowAutomaticWeeklyReports = false;
   allowAutomaticRisks = false;
   cropSelectionFieldId = null;
   normalizeInitialRoute();
