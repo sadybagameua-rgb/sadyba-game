@@ -230,12 +230,12 @@ function renderCycleSummaryOverlay(): string {
   if (!report) return '';
   if (cycleSummaryModule) return cycleSummaryModule.renderCycleSummary(report, selectNextExpansion(stateV40), stateV40);
   return `<div class="cycle-summary-overlay">
-    <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
     ${renderSheet({
       id: 'cycle-summary', title: 'Підсумок циклу', titleId: 'cycle-summary-title',
       state: 'full', size: 'wide', content: cycleSummaryLoadError ? 'Не вдалося завантажити підсумок.' : 'Завантаження…',
       closable: true, modal: true, closeAction: 'close-cycle-summary',
     })}
+    <button class="ui-button ui-button--secondary sheet-scrim" data-action="close-cycle-summary" aria-label="Закрити підсумок"></button>
   </div>`;
 }
 

@@ -94,6 +94,18 @@ describe('що робити, поки росте: мапа, ризики, зві
       await expect.poll(() => readStageSave(page).then((state) => state.priceAlerts.length)).toBe(1);
       await assertStageUI(page);
 
+      const calendarState = await readStageSave(page);
+      calendarState.fields.push({
+        ...structuredClone(calendarState.fields[0]!),
+        fieldId: 'FIELD-02',
+        cropId: null,
+        plannedCropId: 'C-08',
+        stage: 'FALLOW',
+        progressPct: 0,
+        growthRemainingMinutes: 0,
+        growth: null,
+      });
+      await loadFixture(page, calendarState);
       await page.evaluate(() => { location.hash = '#/mapa/hospodarstvo/kalendar'; });
       await page.locator('[data-calendar-field]').first().waitFor();
       expect(await page.locator('#hospodarstvo-sheet').innerText()).toMatch(/Сівба|сівби/);
