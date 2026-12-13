@@ -660,6 +660,7 @@ function render(): void {
   const previouslyFocused = appRoot.querySelector<HTMLElement>(':focus');
   const previousFocusKey = previouslyFocused?.dataset.focusKey ?? null;
   const previousAdviserId = appRoot.querySelector<HTMLElement>('[data-adviser-seen]')?.dataset.adviserSeen;
+  const adviserExpanded = appRoot.querySelector<HTMLDetailsElement>('details.adviser-expand')?.open;
   const adviserExplanationOpen = appRoot.querySelector<HTMLDetailsElement>('details.adviser-explanation')?.open ?? false;
   const unreadJournal = countImportantUnread(selectNewsTicker(state, 50), journalSeenMinute);
   const activeSection = getSectionFromHash(window.location.hash);
@@ -718,7 +719,8 @@ function render(): void {
     lastVisibleAdviserTipId = adviserTip.id;
     void import('./ui/sound/sfx').then(({ playCue }) => playCue('tip')).catch(() => undefined);
   }
-  const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip) : '';
+  const adviserBubble = adviserTip ? renderAdviserBubble(adviserTip,
+    adviserTip.id === previousAdviserId && adviserExpanded !== undefined ? adviserExpanded : window.innerWidth > 700) : '';
 
   const overlays = journalOpen ? renderJournalSheet(state) : '';
   const preservedMapPanel = activeSection === 'mapa'

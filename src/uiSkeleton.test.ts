@@ -45,6 +45,7 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
       }
       return { label: button.getAttribute('aria-label') ?? button.textContent, width: rect.width, height: rect.height,
         wraps, todoAction: Boolean(button.closest('.todo-actions')),
+        parcel: Boolean(button.matches('[data-field-pick]')),
         clipped: button.scrollWidth > button.clientWidth + 1 || button.scrollHeight > button.clientHeight + 1 };
     });
     let mapHits = 0, samples = 0;
@@ -77,7 +78,7 @@ async function inspectSkeleton(page: Page, mapMinimum: number | null): Promise<v
   for (const button of metrics.buttons) {
     expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
     expect(button.height, button.label ?? '').toBeGreaterThanOrEqual(44);
-    if (button.todoAction) expect(button.clipped, button.label ?? '').toBe(false);
+    if (button.todoAction || button.parcel) expect(button.clipped, button.label ?? '').toBe(false);
     else expect(button.wraps, button.label ?? '').toBe(false);
   }
   for (const { rect, name } of metrics.boxes) {
