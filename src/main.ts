@@ -97,6 +97,18 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   void recoverStaleAssets();
 });
+function finishPreloadRecovery(): void {
+  try {
+    sessionStorage.removeItem(PRELOAD_RECOVERY_KEY);
+  } catch (error: unknown) {
+    console.error('Не вдалося очистити стан відновлення:', error);
+  }
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('__sadyba_refresh')) {
+    url.searchParams.delete('__sadyba_refresh');
+    window.history.replaceState(window.history.state, '', url.href);
+  }
+}
 initInstallPrompt();
 initSoundGestures();
 normalizeInitialRoute();
@@ -417,6 +429,7 @@ function updateMap(): void {
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa' || currentRoute().level !== 'COUNTRY') return;
         closeOpenMapPanel = closeMap;
         mountMapPanel(panel, options);
+        finishPreloadRecovery();
         if (mapReturnFocus?.level === 'COUNTRY') {
           panel.querySelectorAll<SVGElement>('[data-region]').forEach((item) => {
             if (item.dataset.region === mapReturnFocus?.id) item.focus({ preventScroll: true });
@@ -435,6 +448,7 @@ function updateMap(): void {
         closeOpenMapPanel = closeMap;
         mountPlotScreen(panel, { ...options, route, onOpenCropForecast: openCropForecast, onOpenCycleSummary: openCycleSummary,
           onMapPrimaryAction: (fieldId, action, cropId) => applyLoopAction(fieldId, action, cropId, true) });
+        finishPreloadRecovery();
       });
     })() : (() => {
       regionMapModule ??= import('./ui/panels/mapa/region/RegionMapScreen');
@@ -444,6 +458,7 @@ function updateMap(): void {
           || latest.level !== 'REGION' || latest.oblastId !== route.oblastId) return;
         closeOpenMapPanel = closeMap;
         mountRegionMapScreen(panel, { ...options, oblastId: route.oblastId });
+        finishPreloadRecovery();
         if (mapReturnFocus?.level === 'REGION') {
           const plot = [...panel.querySelectorAll<SVGElement>('[data-region-plot]')]
             .find((item) => item.dataset.regionPlot === mapReturnFocus?.id);
