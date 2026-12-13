@@ -327,7 +327,9 @@ describe('інтерактивна мапа', () => {
       await page.locator('[data-parcel-confirm]').dblclick();
       await expect.poll(async () => (await savedState(page))?.catalog.parcels[rent.id]?.mode).toBe('rented');
       await expect.poll(async () => (await savedState(page))?.balance.UAH).toBe(initial.balance.UAH - rent.rentRef!.totalUahYear!);
-      expect((await savedState(page))?.ledger.filter((entry) => entry.description.includes(rent.id))).toHaveLength(1);
+      expect((await savedState(page))?.ledger.filter((entry) => entry.targetFieldId === rent.id)).toMatchObject([
+        { kind: 'EXPENSE', amount: rent.rentRef!.totalUahYear },
+      ]);
       await page.locator('[data-plot-back]').click();
       await expect.poll(() => page.locator(`[data-region-plot="${rent.id}"]`).getAttribute('data-plot-status')).toBe('MINE_RENTED');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
