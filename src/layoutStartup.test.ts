@@ -347,7 +347,7 @@ describe('ігрова розкладка при старті', () => {
       await page.reload();
       await report.waitFor({ state: 'visible' });
       expect(await report.textContent()).toContain('Поки вас не було');
-      await report.locator('[data-action="close-period-report"]').click();
+      await report.locator('[data-action="close-period-report"] svg').click();
       await expect.poll(() => report.count()).toBe(0);
       await expect.poll(() => page.evaluate(() => {
         const save = localStorage.getItem('sadyba.save.v41');
