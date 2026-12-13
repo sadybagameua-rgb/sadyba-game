@@ -34,11 +34,14 @@ export function pickRegion(regions: readonly Region[], x: number, y: number, tol
     if (region.id === hit) return false;
     if (exact && !(region.bounds.minX >= exact.bounds.minX && region.bounds.maxX <= exact.bounds.maxX &&
       region.bounds.minY >= exact.bounds.minY && region.bounds.maxY <= exact.bounds.maxY)) return false;
-    const dx = (exact ? x - (region.bounds.minX + region.bounds.maxX) / 2
-      : Math.max(region.bounds.minX - x, 0, x - region.bounds.maxX)) * pxPerUnit;
-    const dy = (exact ? y - (region.bounds.minY + region.bounds.maxY) / 2
-      : Math.max(region.bounds.minY - y, 0, y - region.bounds.maxY)) * pxPerUnit;
-    return Math.hypot(dx, dy) <= tolerancePx;
+    return region.polygons.some((polygon) => polygon.some((ring) => ring.some(([ax, ay], index) => {
+      const [bx, by] = ring[(index + 1) % ring.length]!;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lengthSquared = dx * dx + dy * dy;
+      const t = lengthSquared ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSquared)) : 0;
+      return Math.hypot(x - ax - t * dx, y - ay - t * dy) * pxPerUnit <= tolerancePx;
+    })));
   });
   nearby.sort((a, b) => a.areaWorld - b.areaWorld);
   return nearby[0]?.id ?? hit;
