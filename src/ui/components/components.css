@@ -27,7 +27,7 @@
 .todo-list, .todo-row { display: grid; gap: var(--space-1); min-width: 0; }
 .todo-row { padding: var(--space-2); border: 1px solid var(--glass-border); border-radius: var(--radius-m); }
 .todo-row h4, .todo-row p { margin: 0; overflow-wrap: anywhere; }
-.todo-target { justify-content: flex-start; white-space: normal; text-align: left; }
+.todo-target { justify-content: flex-start; white-space: nowrap; overflow-x: auto; text-align: left; }
 .ui-button:focus-visible { outline: 2px solid var(--gold-strong); outline-offset: 2px; }
 .ui-button { transition: transform var(--motion-fast) ease, filter var(--motion-fast) ease, background-color var(--motion-base) ease; }
 .ui-button:active:not(:disabled) { filter: brightness(.85); }
