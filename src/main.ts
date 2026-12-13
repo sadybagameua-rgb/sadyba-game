@@ -946,16 +946,17 @@ function render(): void {
     selectedFieldId = fieldId;
     sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
     sessionStorage.setItem(FOCUS_PARCEL_KEY, fieldId);
-    const routeChanged = new Promise<void>((resolve) => {
-      window.addEventListener('hashchange', () => resolve(), { once: true });
-    });
-    window.location.hash = '#/mapa';
-      void routeChanged.then(async () => {
-        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-        const { focusTodoTarget } = await import('./ui/panels/mapa/CountryMapScreen');
-        focusTodoTarget({ fieldId });
-      }).catch((error: unknown) => {
+    void Promise.all([
+      import('./core/data/fieldCatalog/catalogSelection'),
+      import('./ui/selectors/regionPlots'),
+    ]).then(([catalogModule, plotsModule]) => {
+      const field = stateV40.fields.find((item) => item.fieldId === fieldId);
+      if (!field) throw new Error('FIELD_NOT_FOUND');
+      const catalog = catalogModule.selectFieldCatalog(state);
+      const parcelId = plotsModule.parcelIdForField(fieldId, catalog, state.catalog.startOblastId);
+      if (!catalog.some((parcel) => parcel.id === parcelId)) throw new Error('MAP_FIELD_PARCEL_MISSING');
+      navigateMapRoute({ level: 'PLOT', oblastId: field.oblastId, parcelId, tab: 'oglyad' });
+    }).catch((error: unknown) => {
       console.error('Не вдалося показати поле з календаря:', error);
       enqueueToast({ kind: 'error', text: 'Не вдалося показати поле на мапі.', autoDismissMs: 0 });
       render();

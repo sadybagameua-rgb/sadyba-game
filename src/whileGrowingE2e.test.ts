@@ -6,6 +6,8 @@ import { advanceGameMinutes, assertStageUI, goMap, loadFixture, openSettings, re
 import { quoteSale } from './core/sales';
 import { projectV41ForExecution, projectV41ToV40 } from './core/saveV41Migration';
 import { serializeSaveV40 } from './core/save';
+import { selectFieldCatalog } from './core/data/fieldCatalog/selectFieldCatalog';
+import { selectStartParcelId } from './core/parcels';
 
 let harness: StageHarness;
 describe('що робити, поки росте: мапа, ризики, звіти, файл', () => {
@@ -95,9 +97,15 @@ describe('що робити, поки росте: мапа, ризики, зві
       await assertStageUI(page);
 
       const calendarState = await readStageSave(page);
+      const catalog = selectFieldCatalog(calendarState);
+      const startParcelId = selectStartParcelId(catalog, calendarState.catalog.startOblastId);
+      const secondParcel = catalog.find((parcel) => parcel.oblastId === calendarState.fields[0]!.oblastId
+        && parcel.id !== startParcelId && parcel.mode === 'free');
+      if (!secondParcel) throw new Error('CALENDAR_SECOND_PARCEL_MISSING');
+      calendarState.catalog.parcels[secondParcel.id] = { mode: 'owned', since: calendarState.gameMinute };
       calendarState.fields.push({
         ...structuredClone(calendarState.fields[0]!),
-        fieldId: 'FIELD-02',
+        fieldId: secondParcel.id,
         cropId: null,
         plannedCropId: 'C-08',
         stage: 'FALLOW',
