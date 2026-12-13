@@ -206,6 +206,17 @@ describe('перша повна петля v40', () => {
     }
   }, 30_000);
 
+  it('зберігає результат 72 ігрових діб відсутності', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      const state = { ...createInitialState(42, 'UA-32'), lastRealTimestamp: Date.now() - 72 * 3_600_000 };
+      await page.addInitScript((value) => localStorage.setItem('sadyba.save.v39', value), await serializeSave(state));
+      await page.goto(url);
+      await expect.poll(async () => (await readV41(page))?.gameMinute, { timeout: 60_000 }).toBeGreaterThanOrEqual(72 * 1440);
+      expect(await page.evaluate((key) => localStorage.getItem(key) !== null, SAVE_V41)).toBe(true);
+    } finally { await page.close(); }
+  }, 90_000);
+
   it('мігрує сейв v39 із посівом у v40', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {

@@ -328,7 +328,6 @@ export function executeV40Sale(
   const revenue = Number((quantity * price).toFixed(2));
   batch.quantityTons = Number((batch.quantityTons - quantity).toFixed(3));
   state.market = applyMarketTrade(state.market, cropId, -quantity, state.calendarDate);
-  state.market.history[cropId][state.market.history[cropId].length - 1] = marketPrice(state, cropId);
   state.balance.UAH += revenue;
   const cycleReport = state.cycleHistory.find((item) => `${item.fieldId}#${item.cycleNo}` === batch.cycleRef);
   state.ledger.push({

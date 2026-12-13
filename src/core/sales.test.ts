@@ -84,6 +84,19 @@ describe('торгівля й цінові сигнали', () => {
     expect(stepMarketSignals(state, 2160).marketShocks).toEqual([]);
   });
 
+  it('зберігає базову історію під час продажу з ринковим шоком', () => {
+    const state = stock();
+    state.batches[1]!.harvestedAtMinute = 0;
+    state.marketShocks = [{ marketId: 'C-08', pct: 10, untilMinute: 2 * 1440 }];
+    const sale = executeV40Sale(projectV41ForExecution(state), {
+      commandKey: 'shock-sale', commandType: 'SELL_BATCH',
+      payload: { batchId: 'new', quantityTons: 1 }, issuedAtGameMinute: 0,
+    });
+    expect(sale.ok).toBe(true);
+    expect(sale.state.market.history['C-08'].at(-1)).toBe(sale.state.market.prices['C-08']);
+    expect(marketPrice(sale.state, 'C-08')).not.toBe(sale.state.market.prices['C-08']);
+  });
+
   it('передає кількість продажу й товар через суворе збереження v41', async () => {
     const state = stock();
     state.ledger.push({ key: 'sale', minute: 0, kind: 'INCOME', currency: 'UAH', amount: 10_000,

@@ -3,7 +3,8 @@ import { createInitialState } from './core/initialState';
 import { createInitialStateV40 } from './core/initialStateV40';
 import { serializeSave, serializeSaveV40, serializeSaveV41, deserializeSaveV41 } from './core/save';
 import { loadSavedGame, loadStateFromText } from './core/loadState';
-import { advanceOfflineTimeV41Batched, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
+import { advanceElapsedTimeV41, advanceOfflineTimeV41Batched, GAME_MINUTES_PER_REAL_SECOND } from './ui/gameClock';
+import { migrateToV41 } from './core/saveV41Migration';
 import { growingFixture } from './testUtils/stageOFixtures';
 import { messageForCode } from './ui/messageForCode';
 
@@ -20,6 +21,17 @@ async function legacySave(version: number): Promise<string> {
 }
 
 describe('стійкість v41 і довгої відсутності', () => {
+  it('зберігає кожен крок 60 діб з ринковими новинами', async () => {
+    let state = migrateToV41(createInitialStateV40(42, 'UA-32'));
+    state.lastRealTimestamp = 1_000;
+    for (let step = 0; step < 60 * 1440 / 15; step++) {
+      const result = advanceElapsedTimeV41(state, state.lastRealTimestamp + 37_500);
+      expect(result.error).toBeNull();
+      state = result.state;
+      await serializeSaveV41(state);
+    }
+    expect(state.riskEvents.some((risk) => risk.kind === 'MARKET_NEWS')).toBe(true);
+  }, 240_000);
   it.each(Array.from({ length: 14 }, (_, index) => index + 27))('мігрує наявну форму v%i, не втрачаючи коштів', async (version) => {
     const source = await legacySave(version);
     const state = await loadStateFromText(source);

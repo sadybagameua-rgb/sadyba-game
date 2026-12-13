@@ -5,7 +5,6 @@ import { uniform01 } from './random';
 import { weatherForDate } from './weather';
 import { applyRiskDecision } from './riskDecision';
 import { fieldRiskPlan, marketNewsTopic, pestData, riskDescription } from './riskChoices';
-import { marketPrice } from './market';
 import type { RiskEvent, RiskKind, WorldStateV41 } from './types';
 
 const ranged = (seed: number, key: string, range: readonly [number, number]) =>
@@ -92,9 +91,6 @@ export function addDailyRisks(current: WorldStateV41, dayIndex: number): WorldSt
     if (risk.kind === 'MARKET_NEWS') {
       const duration = Math.round(ranged(state.seed, `news-duration:${dayIndex}`, getRisk('MARKET_NEWS').durationDays.value));
       state.marketShocks.push({ marketId: risk.targetId!, pct: risk.severityPct, untilMinute: state.gameMinute + duration * 1440 });
-      const cropId = risk.targetId === 'C-03' ? 'C-03' : 'C-08';
-      const history = state.market.history[cropId];
-      history[history.length - 1] = marketPrice(state, cropId);
     }
     state.eventLog.push(`${dateForGameMinute(state.gameMinute)} — ${riskDescription(state, risk)}`);
   }

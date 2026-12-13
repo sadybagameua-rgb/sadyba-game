@@ -8,10 +8,6 @@ export function stepMarketSignals(current: WorldStateV41, previousMinute: number
   const previousDayStart = Math.floor(previousMinute / 1440) * 1440;
   state.marketShocks = state.marketShocks.filter((shock) => shock.untilMinute > state.gameMinute)
     .map((shock) => ({ ...shock, pct: shock.pct * (shock.untilMinute - state.gameMinute) / (shock.untilMinute - previousDayStart) }));
-  for (const id of MARKET_IDS) {
-    const history = state.market.history[id];
-    history[history.length - 1] = marketPrice(state, id);
-  }
   return checkAlerts ? checkPriceAlerts(state) : state;
 }
 
