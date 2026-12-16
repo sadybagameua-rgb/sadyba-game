@@ -1,0 +1,94 @@
+.region-screen { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; }
+.region-toolbar {
+  position: absolute;
+  z-index: var(--z-chrome);
+  top: calc(var(--hud-height-phone) + var(--safe-top));
+  right: var(--safe-right);
+  left: calc(var(--nav-rail-width) + var(--safe-left));
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  height: var(--region-toolbar-height);
+  padding: 0 var(--space-s);
+  background: var(--glass-strong);
+}
+.region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
+.region-toolbar .mapa-control { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
+.app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width-phone) + var(--safe-right)); }
+.app-shell:has(#hospodarstvo-sheet) .region-toolbar h1 { display: none; }
+.app-shell:has(#hospodarstvo-sheet) .region-search-wrap,
+.app-shell:has(#hospodarstvo-sheet) .region-search { min-width: 0; }
+.app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+.region-search-wrap { position: relative; flex: 1 1 auto; min-width: var(--region-search-min-width); }
+.region-search { box-sizing: border-box; width: 100%; min-width: var(--region-search-min-width); height: var(--map-target-size); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--color-control-bg); color: var(--text); font: inherit; }
+.region-search-dropdown { position: absolute; top: 100%; left: 0; width: min(100%, var(--region-search-results-width)); max-height: 45vh; overflow-y: auto; padding: var(--space-s); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); box-shadow: var(--shadow); }
+.region-search-dropdown[hidden] { display: none; }
+.region-search-dropdown p { margin: 0 0 var(--space-s); }
+.region-search-result { display: block; width: 100%; min-height: var(--map-target-size); border: 0; background: var(--transparent); color: var(--text); font: inherit; text-align: left; }
+.region-search-result[aria-selected="true"], .region-search-result:hover { background: var(--color-accent-subtle-bg); }
+.region-search-callout { position: absolute; z-index: var(--z-drawer); box-sizing: border-box; width: var(--region-search-callout-width); padding: var(--space-s); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); box-shadow: var(--shadow); }
+.region-search-callout[hidden] { display: none; }
+.region-search-callout p { margin: 0 0 var(--space-s); }
+.region-map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.region-boundary { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-plot-worked { fill: var(--map-selected); fill-opacity: .45; pointer-events: none; }
+.region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); }
+.app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width-phone) + var(--safe-right) + var(--space-s)); }
+.region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
+.region-empty[hidden], .region-legend[hidden] { display: none; }
+.region-plot-shape { fill: var(--transparent); stroke: var(--color-map-field-free); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; cursor: pointer; }
+[data-region-plot]:focus-visible .region-plot-shape { stroke: var(--gold); stroke-width: calc(2 * var(--map-focus-width)); }
+[data-region-plot]:focus-visible .region-plot-pin { stroke: var(--gold); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; }
+[data-plot-status="MINE_OWNED"] .region-plot-shape { fill: var(--color-map-field-owned); stroke: var(--color-map-field-owned); }
+[data-plot-status="MINE_RENTED"] .region-plot-shape { fill: var(--color-map-field-rented); stroke: var(--color-map-field-rented); stroke-dasharray: var(--map-phase-unrented-pattern); }
+[data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-shape { stroke: var(--text-dim); }
+.region-plot-target { fill: var(--transparent); pointer-events: all; cursor: pointer; }
+.region-plot-pin { fill: var(--color-map-field-free); pointer-events: none; }
+[data-plot-status="MINE_OWNED"] .region-plot-pin { fill: var(--color-map-field-owned); }
+[data-plot-status="MINE_RENTED"] .region-plot-pin { fill: var(--color-map-field-rented); }
+[data-plot-status="AVAILABLE_NO_FUNDS"] .region-plot-pin { fill: var(--text-dim); }
+.region-plot-label { pointer-events: none; }
+.region-plot-label rect { fill: var(--glass-strong); stroke: var(--glass-border); }
+.region-plot-label text { fill: var(--text); font: var(--type-map-label) var(--font-ui); dominant-baseline: middle; }
+.region-plot-status { fill: var(--green); }
+.region-plot-highlight { fill: none; stroke: var(--gold); stroke-width: var(--map-focus-width); pointer-events: none; }
+[data-plot-badge="PROBLEM"] .region-plot-status { fill: var(--red); }
+[data-plot-badge="ACTION"] .region-plot-status, [data-plot-badge="READY"] .region-plot-status { fill: var(--gold); }
+#mapa-panel .region-plot-list:has(:focus-visible) { top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); z-index: var(--z-drawer); width: auto; height: auto; max-height: 60%; overflow: auto; clip: auto; background: var(--glass-strong); }
+.region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
+.region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
+.region-legend p { margin: var(--space-xxs) 0; }
+.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--map-target-size) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); }
+.region-minimap { display: grid; width: var(--region-minimap-width); gap: var(--space-xxs); }
+.region-minimap button { width: 100%; }
+.region-minimap svg { width: var(--region-minimap-width); height: var(--region-minimap-height); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); touch-action: none; cursor: crosshair; }
+.region-minimap svg[hidden] { display: none; }
+.region-map:focus-visible, .region-minimap svg:focus-visible, .region-search:focus-visible { outline: var(--map-focus-width) solid var(--gold); outline-offset: calc(-1 * var(--map-focus-width)); }
+.region-minimap-outline { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
+.region-minimap circle { fill: var(--color-map-field-free); }
+.region-minimap circle[data-plot-status="MINE_OWNED"], .region-minimap circle[data-plot-status="MINE_RENTED"] { fill: var(--gold); }
+.region-minimap circle[data-plot-status="AVAILABLE_NO_FUNDS"] { fill: var(--text-dim); }
+.region-minimap-viewport { fill: var(--transparent); stroke: var(--gold); stroke-width: var(--map-focus-width); vector-effect: non-scaling-stroke; pointer-events: none; }
+.region-scale { display: grid; gap: var(--space-xxs); color: var(--text); font-size: var(--fs-caption); }
+.region-scale i { display: block; height: var(--space-1); border: solid var(--text); border-width: 0 var(--map-border-width) var(--map-focus-width); }
+.region-details-host { position: absolute; z-index: var(--z-sheet); inset: 0; pointer-events: none; }
+.region-details-host > * { pointer-events: auto; }
+@media (min-width: 1024px) and (min-height: 501px) {
+  .region-toolbar { top: calc(var(--hud-height-desktop) + var(--safe-top)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left)); }
+  #mapa-panel .region-plot-list:has(:focus-visible) { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
+  .app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width) + var(--safe-right)); }
+  .app-shell:has(.region-screen) .toast-region { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+  .region-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); }
+  .app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width) + var(--safe-right) + var(--space-l)); }
+  .region-minimap-bar { left: calc(var(--nav-rail-width-desktop) + var(--safe-left) + var(--space-s)); }
+}
+@media (max-width: 700px) {
+  .region-minimap-bar { flex-direction: column; align-items: flex-start; }
+  .app-shell:has(.region-screen) .map-next-step {
+    left: calc(var(--nav-rail-width) + var(--safe-left) + var(--region-minimap-width) + 2 * var(--space-s));
+    width: min(var(--map-step-width), max(44px, calc(100vw - var(--nav-rail-width) - var(--safe-left) - var(--region-minimap-width) - 190px)));
+  }
+  .app-shell:has(.region-screen) .map-next-step:has(.map-step-toggle[aria-expanded="false"]) { width: auto; }
+}

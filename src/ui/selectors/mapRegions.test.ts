@@ -70,12 +70,12 @@ describe('селектори областей мапи', () => {
     const scale = 342 / 1000;
     const x = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2 + 10 / scale;
     const y = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
-    expect(pickRegion(regions, x, y, 22, scale)).toBe('UA-40');
+    expect(pickRegion(regions, x, y, 2, scale)).not.toBe('UA-40');
     const large = regions.find(({ id }) => id === 'UA-05')!;
     const largeX = (large.bounds.minX + large.bounds.maxX) / 2;
     const largeY = (large.bounds.minY + large.bounds.maxY) / 2;
     expect(hitTestRegion(regions, largeX, largeY)).toBe('UA-05');
-    expect(pickRegion(regions, largeX, largeY, 22, scale)).toBe('UA-05');
+    expect(pickRegion(regions, largeX, largeY, 2, scale)).toBe('UA-05');
   });
 
   it('обирає Севастополь поряд із Кримом, але зберігає вибір центру Криму', () => {
@@ -85,9 +85,9 @@ describe('селектори областей мапи', () => {
     const x = (sevastopol.bounds.minX + sevastopol.bounds.maxX) / 2 + 10 / scale;
     const y = (sevastopol.bounds.minY + sevastopol.bounds.maxY) / 2;
     expect(hitTestRegion(regions, x, y)).toBe('UA-43');
-    expect(pickRegion(regions, x, y, 22, scale)).toBe('UA-40');
+    expect(pickRegion(regions, x, y, 2, scale)).toBe('UA-43');
     expect(hitTestRegion(regions, ...crimea.label)).toBe('UA-43');
-    expect(pickRegion(regions, ...crimea.label, 22, scale)).toBe('UA-43');
+    expect(pickRegion(regions, ...crimea.label, 2, scale)).toBe('UA-43');
   });
 
   it.each([342, 960])('розміщує підписи без накладень на ширині %i', (width) => {

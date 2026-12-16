@@ -5,10 +5,9 @@ import { selectActiveQuests } from './activeQuests';
 import { formatGameDateTime } from '../format';
 
 describe('селектор активних завдань', () => {
-  it('показує наступний крок і порожній стан без активних робіт', () => {
+  it('показує порожній стан без активних робіт', () => {
     const quests = selectActiveQuests(createInitialState());
-    expect(quests[0]).toMatchObject({ kind: 'goal', title: 'Орендуйте перше поле', action: 'Орендувати поле' });
-    expect(quests[1]).toEqual({ kind: 'empty', title: 'Немає активних робіт' });
+    expect(quests).toEqual([{ kind: 'empty', title: 'Немає активних робіт' }]);
   });
 
   it.each<ActiveTask>([

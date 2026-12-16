@@ -11,7 +11,7 @@ it('замикає Tab/Shift+Tab у вікні техніки та закрив�
   const last = { focus: () => { document.activeElement = last; } };
   const dialog = Object.assign(new EventTarget(), { querySelectorAll: () => [first, last] });
   const root = {
-    querySelector: (selector: string) => selector === '.field-machines-dialog' ? dialog : null,
+    querySelector: (selector: string) => selector === '#field-machines-sheet' ? dialog : null,
     querySelectorAll: () => [],
   };
   const close = vi.fn();
@@ -48,7 +48,7 @@ it('знімає document keydown listener після закриття мода�
   vi.stubGlobal('document', document);
   const dialog = Object.assign(new EventTarget(), { querySelectorAll: () => [] });
   const rootWithDialog = {
-    querySelector: (selector: string) => selector === '.field-machines-dialog' ? dialog : null,
+    querySelector: (selector: string) => selector === '#field-machines-sheet' ? dialog : null,
     querySelectorAll: () => [],
   };
   const rootWithoutDialog = { querySelector: () => null, querySelectorAll: () => [] };

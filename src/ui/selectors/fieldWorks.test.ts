@@ -3,7 +3,8 @@ import { makeWorker } from '../../testUtils/workerFixture';
 import { executeCommand } from '../../core/engine';
 import { createInitialState } from '../../core/initialState';
 import type { Command, WorldState } from '../../core/types';
-import { getCrop, getMachine } from '../../data/catalog';
+import { getCrop } from '../../data/catalog';
+import { operationDurationMinutes } from '../../core/operations';
 import { selectFieldWorks, selectSowingWindow } from './fieldWorks';
 
 function analyzed(): WorldState {
@@ -52,7 +53,6 @@ const scenarios: Array<[string, () => WorldState]> = [
   ['власний комбайн без пального', ownCombine],
   ['власний комбайн', () => { const s = ownCombine(); s.fuelStockLiters = 2000; return s; }],
   ['без оператора — підряд', () => { const s = ownCombine(); s.workers = []; return s; }],
-  ['пауза', () => { const s = analyzed(); s.isPaused = true; return s; }],
 ];
 
 describe('роботи поля', () => {
@@ -84,8 +84,7 @@ describe('роботи поля', () => {
         expect(state.balance.UAH - result.state.balance.UAH).toBeCloseTo(work.costs.moneyUah);
         if (work.costs.fuelLiters !== null) {
           expect(state.fuelStockLiters - result.state.fuelStockLiters).toBeCloseTo(work.costs.fuelLiters);
-          const definition = getMachine('M-06');
-          expect(work.costs.hours).toBe(state.field.areaHa / definition.workRateHaPerHour!);
+          expect(work.costs.hours).toBe(operationDurationMinutes('HARVEST', state.field.areaHa, 'OWN') / 60);
         }
       }
     }

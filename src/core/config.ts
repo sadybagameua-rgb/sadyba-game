@@ -1,6 +1,10 @@
+export const GAME_MINUTES_PER_REAL_SECOND = 0.4;
+
 export const assumptions = {
-  startBalanceUah: 1_450_000,
-  gameMinutesPerRealSecond: 1.2,
+  // ASSUMPTION: imported save files are limited to 5 MiB before parsing.
+  maxSaveFileBytes: 5 * 1024 * 1024,
+  // Temporary owner-testing balance; previously created games keep their balance.
+  startBalanceUah: 1_000_000_000,
   // ASSUMPTION: the scenario starts with a single leaseable teaching field.
   initialFieldAreaHa: 20,
   // ASSUMPTION: catalog parcel lease term is one game year (rent references are per year).
@@ -8,20 +12,28 @@ export const assumptions = {
   // ASSUMPTION: starting soil data is illustrative until a soil analysis completes.
   initialHumusPct: 3.2,
   initialMoisturePct: 32,
-  // ASSUMPTION: колишня ставка за сезон; вартість за рік не змінена.
-  leaseCostPerHaPerYearUah: 18_000,
   soilAnalysisCostUah: 4_000,
-  contractorCostPerHaUah: 3_500,
-  // ASSUMPTION: base yields fill a missing agronomic parameter in the source docs.
-  barleyYieldPerHaTons: 4.2,
-  soybeanYieldPerHaTons: 2.8,
   // ASSUMPTION: crop growth durations and simple weather evolution are not specified.
   barleyGrowthDurationGameMinutes: 125 * 24 * 60,
   soybeanGrowthDurationGameMinutes: 145 * 24 * 60,
-  // ASSUMPTION: bounded offline catch-up prevents unbounded background simulation.
-  offlineSafeWindowRealSeconds: 24 * 60 * 60,
   // ASSUMPTION: wear is illustrative because F10 lacks model-specific base wear rates.
   machineWearPercentPerEngineHour: 0.12,
+  // Source: SKU-53, регламент ТО-250.
+  to250IntervalEngineHours: 250,
+  // ASSUMPTION: прострочене ТО подвоює знос.
+  overdueTo250WearMultiplier: 2,
+  // ASSUMPTION: вплив настрою на продуктивність і поломки.
+  moodWorkRate: { good: 1.05, ok: 1, low: 0.9, critical: 0.75 },
+  // ASSUMPTION: лінійне зниження продуктивності до порогу блокування втомою.
+  fatigueWorkRateAtBlock: 0.85,
+  // ASSUMPTION: вплив настрою на ймовірність поломки.
+  moodFaultMultiplier: { good: 0.9, ok: 1, low: 1.2, critical: 1.5 },
+  // ASSUMPTION: обмеження кількості подій, щоб не перевантажувати гравця.
+  maxNewRiskEventsPerDay: 1,
+  // ASSUMPTION: одночасно очікують рішення не більше трьох подій.
+  maxPendingRiskEvents: 3,
+  // ASSUMPTION: стандартний строк для ризикового рішення.
+  riskDecisionDeadlineDays: 3,
   // ASSUMPTION: restorative repair adds condition, capped at 100%.
   machineRepairConditionGainPct: 30,
   // Source SKU prices: SKU-53 and SKU-54.
@@ -46,9 +58,7 @@ export const assumptions = {
   salaryGradeMultipliers: [0.82, 0.9, 1, 1.09, 1.18],
   // ASSUMPTION: monthly payroll posts on the first calendar day.
   payrollDayOfMonth: '01',
-  harvestDurationGameMinutes: 2_880,
   soilSamplingDurationGameMinutes: 720,
-  sowingDurationGameMinutes: 1_440,
   // Source: КЗпП України ст. 50 — нормальна тривалість робочого часу до 40 год на тиждень (8 год × 5 діб).
   shiftNormHours: 8,
   // ASSUMPTION: повна зміна додає 60 % втоми; джерела немає.
@@ -106,9 +116,32 @@ export const assumptions = {
     sensitive: { overload: 1.5, pay: 1.2, gain: 1 },
     diligent: { overload: 0.8, pay: 1, gain: 1.3 },
   },
+  // Source: S7 (oblasts.json rent.value); ASSUMPTION: renewal opens 30 days before the one-year lease ends.
+  fieldLeaseRenewWindowDays: 30,
+  // ASSUMPTION: available N/P/K in the 0–30 cm soil layer, kg/ha.
+  soilSupplyKgPerHa: { n: [20, 50], p: [10, 30], k: [20, 60] },
+  // ASSUMPTION: unfertilized nutrient yield floor.
+  nutrientYieldFloor: 0.7,
+  // ASSUMPTION: yield lost to untreated weeds.
+  weedYieldLossPct: 25,
+  // ASSUMPTION: deep soil moisture prevents total drought loss.
+  waterYieldFloor: 0.2,
+  // ASSUMPTION: frost damage per day and its cap.
+  frostLossPctPerDay: 10,
+  frostLossCapPct: 60,
+  // ASSUMPTION: late harvest loss per day and its cap.
+  lateHarvestLossPctPerDay: 0.5,
+  lateHarvestLossCapPct: 30,
+  // ASSUMPTION: generalized FAO-56 Kc stage boundaries.
+  kcStagePct: { iniEnd: 15, devEnd: 40, midEnd: 75 },
 } as const;
 
 export const visualAssumptions = {
+  // ASSUMPTION: visual thresholds for map detail, lease warnings and night shading.
+  leaseWarnDays: 30,
+  mapNightTintMax: 0.35,
+  mapLodOblastZoom: 2,
+  mapLodFarmZoom: 5,
   // ASSUMPTION: normalized art-direction units only; they are not world meters.
   fieldWidth: 13,
   fieldDepth: 8,

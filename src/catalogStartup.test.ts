@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { createInitialState } from './core/initialState';
-import { serializeSave } from './core/save';
+import { createInitialStateV40 } from './core/initialStateV40';
+import { serializeSaveV40 } from './core/save';
 import { getFreePort } from './testUtils/freePort';
 
-const saveKey = 'sadyba.save.v39';
+const saveKey = 'sadyba.save.v41';
+const legacySaveKey = 'sadyba.save.v40';
 const catalogRoute = /\/(?:src\/core\/data\/fieldCatalog\/selectFieldCatalog\.ts|assets\/selectFieldCatalog-[^/]+\.js)(?:\?.*)?$/;
 let server: ViteDevServer | undefined;
 let browser: Browser;
@@ -46,8 +47,9 @@ describe('запуск із відкладеним каталогом', () => {
   it('після двох помилок імпорту зберігає гру без банера', async () => {
     const page = await browser.newPage();
     try {
+      await page.clock.install();
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: legacySaveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       const warnings: string[] = [];
@@ -62,9 +64,9 @@ describe('запуск із відкладеним каталогом', () => {
       await expect.poll(() => attempts).toBe(2);
       await expect.poll(() => warnings.some((warning) => warning.includes('після повторної спроби'))).toBe(true);
       await expect.poll(() => savedState(page)).not.toBeNull();
-      const before = JSON.parse((await savedState(page))!).state.isPaused as boolean;
-      await page.locator('[data-action="pause"]').first().click();
-      await expect.poll(async () => JSON.parse((await savedState(page))!).state.isPaused).toBe(!before);
+      const before = JSON.parse((await savedState(page))!).state.gameMinute as number;
+      await page.clock.fastForward(38_000);
+      await expect.poll(async () => JSON.parse((await savedState(page))!).state.gameMinute).toBeGreaterThan(before);
       expect(await page.locator('.error').count()).toBe(0);
     } finally {
       await page.close();
@@ -75,7 +77,7 @@ describe('запуск із відкладеним каталогом', () => {
     const page = await browser.newPage();
     try {
       await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
-        key: saveKey, value: await serializeSave(createInitialState()),
+        key: legacySaveKey, value: await serializeSaveV40(createInitialStateV40()),
       });
       let attempts = 0;
       let retryUrl = '';
@@ -92,7 +94,7 @@ describe('запуск із відкладеним каталогом', () => {
       await expect.poll(() => savedState(page)).not.toBeNull();
       const count = await page.evaluate<number>(`(async () => {
         const module = await import(${JSON.stringify(retryUrl)});
-        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v39')).state).length;
+        return module.selectFieldCatalog(JSON.parse(localStorage.getItem('sadyba.save.v41')).state).length;
       })()`);
       expect(count).toBe(1749);
       expect(await page.locator('.error').count()).toBe(0);
@@ -104,21 +106,25 @@ describe('запуск із відкладеним каталогом', () => {
   it('вимикає наступні збереження, якщо каталог не пройшов валідацію', async () => {
     const page = await browser.newPage();
     try {
-      const state = createInitialState();
+      await page.clock.install();
+      const state = createInitialStateV40();
       state.catalog.parcels['UA-30-F9999'] = { mode: 'owned', since: 0 };
-      const initialSave = await serializeSave(state);
-      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
+      const initialSave = await serializeSaveV40(state);
+      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: legacySaveKey, value: initialSave });
       const errors: string[] = [];
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
       page.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text());
       });
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => errors.some((error) => error.includes('Не вдалося відтворити каталог полів'))).toBe(true);
-      await expect.poll(() => page.locator('.error').textContent()).toContain('збереження вимкнено');
+      await expect.poll(() => page.locator('.toast-error').textContent()).toContain('збереження вимкнено');
       const before = await savedState(page);
-      await page.locator('[data-action="pause"]').first().click();
-      await page.waitForTimeout(300);
+      await page.clock.fastForward(38_000);
+      expect(pageErrors).toEqual([]);
       expect(await savedState(page)).toBe(before);
+      expect(await page.evaluate((key) => localStorage.getItem(key), legacySaveKey)).toBe(initialSave);
     } finally {
       await page.close();
     }
@@ -129,8 +135,9 @@ describe('запуск із відкладеним каталогом', () => {
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
     try {
-      const initialSave = await serializeSave(createInitialState());
-      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: saveKey, value: initialSave });
+      await page.clock.install();
+      const initialSave = await serializeSaveV40(createInitialStateV40());
+      await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: legacySaveKey, value: initialSave });
       let requested = false;
       await page.addInitScript(() => {
         const intervals: number[] = [];
@@ -149,8 +156,12 @@ describe('запуск із відкладеним каталогом', () => {
       });
       await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
       await expect.poll(() => requested).toBe(true);
-      await expect.poll(() => savedState(page)).not.toBe(initialSave);
-      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000, 6_000]));
+      await expect.poll(() => savedState(page)).not.toBeNull();
+      expect(await savedState(page)).not.toBe(initialSave);
+      expect(await page.evaluate(() => Reflect.get(window, '__testIntervals'))).toEqual(expect.arrayContaining([1_000]));
+      const before = JSON.parse((await savedState(page))!).state.gameMinute as number;
+      await page.clock.fastForward(38_000);
+      await expect.poll(async () => JSON.parse((await savedState(page))!).state.gameMinute).toBeGreaterThan(before);
     } finally {
       release();
       await page.close();

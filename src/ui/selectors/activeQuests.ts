@@ -1,11 +1,8 @@
-import type { Command, WorldState } from '../../core/types';
+import type { WorldState } from '../../core/types';
 import { getCrop } from '../../data/catalog';
-import type { FieldCropId } from '../fieldConstants';
 import { formatGameDateTime } from '../format';
-import { selectNextGoal } from './nextGoal';
 
 export type ActiveQuest =
-  | { kind: 'goal'; title: string; description: string; action: string; disabled: boolean; command?: Command }
   | { kind: 'task'; title: string; progressPct: number; unitId: string | null; etaDateTime: string }
   | { kind: 'growth'; title: string; cropName: string; progressPct: number }
   | { kind: 'empty'; title: string };
@@ -17,16 +14,8 @@ const TASK_LABELS: Record<NonNullable<WorldState['activeTask']>['kind'], string>
   DELIVERY: 'Рейс',
 };
 
-export function selectActiveQuests(state: WorldState, selectedCropId: FieldCropId = 'C-03'): ActiveQuest[] {
-  const goal = selectNextGoal(state, selectedCropId);
-  const quests: ActiveQuest[] = [{
-    kind: 'goal',
-    title: goal.title,
-    description: goal.description,
-    action: goal.action,
-    disabled: goal.disabled,
-    ...(goal.command ? { command: goal.command } : {}),
-  }];
+export function selectActiveQuests(state: WorldState): ActiveQuest[] {
+  const quests: ActiveQuest[] = [];
 
   if (state.activeTask) {
     const task = state.activeTask;

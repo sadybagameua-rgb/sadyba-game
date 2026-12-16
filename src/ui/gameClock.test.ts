@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../core/initialState';
 import { executeCommand } from '../core/engine';
 import { deserializeSave, serializeSave } from '../core/save';
-import { advanceElapsedTime, advanceOfflineTime, gameMinutesForRealMilliseconds } from './gameClock';
+import { createInitialStateV40 } from '../core/initialStateV40';
+import { migrateToV41 } from '../core/saveV41Migration';
+import { advanceElapsedTime, advanceOfflineTime, advanceOfflineTimeV41, advanceOfflineTimeV41Batched, gameMinutesForRealMilliseconds } from './gameClock';
 
 describe('фіксований ігровий час', () => {
   it('перетворює 60 реальних секунд на 24 ігрові хвилини та зберігає залишок до наступного кроку', () => {
     expect(gameMinutesForRealMilliseconds(60_000)).toBe(24);
-    const state = { ...createInitialState(), lastRealTimestamp: 1_000, timeScale: 24 as const };
+    const state = { ...createInitialState(), lastRealTimestamp: 1_000 };
     const first = advanceElapsedTime(state, 61_000);
     expect(first.minutes).toBe(15);
     expect(first.state.lastRealTimestamp).toBe(38_500);
@@ -32,10 +34,9 @@ describe('фіксований ігровий час', () => {
     });
 
     it.each([
-      { isPaused: true, lastRealTimestamp: 1_000, now: 7_201_000 },
-      { isPaused: false, lastRealTimestamp: 0, now: 7_201_000 },
-      { isPaused: false, lastRealTimestamp: 2_000, now: 1_000 },
-      { isPaused: false, lastRealTimestamp: 1_000, now: 1_000 },
+      { lastRealTimestamp: 0, now: 7_201_000 },
+      { lastRealTimestamp: 2_000, now: 1_000 },
+      { lastRealTimestamp: 1_000, now: 1_000 },
     ])('не просуває час і не показує підсумок для %j', ({ now, ...clock }) => {
       const state = { ...createInitialState(), ...clock };
       const result = advanceOfflineTime(state, now);
@@ -43,28 +44,27 @@ describe('фіксований ігровий час', () => {
       expect(result.summary).toBeNull();
       expect(result.state.gameMinute).toBe(state.gameMinute);
       expect(result.state.eventLog).toEqual(state.eventLog);
-      expect(result.state.isPaused).toBe(state.isPaused);
       expect(result.state.lastRealTimestamp).toBe(now);
     });
 
-    it('обмежує 15 реальних годин 14 ігровими добами й відкидає зайвий час', () => {
+    it('враховує всі 15 ігрових діб', () => {
       const state = { ...createInitialState(), lastRealTimestamp: 1_000 };
       const now = 1_000 + 15 * 3_600_000;
       const result = advanceOfflineTime(state, now);
-      expect(result.minutes).toBe(20_160);
+      expect(result.minutes).toBe(15 * 1440);
       expect(result.state.lastRealTimestamp).toBe(now);
-      expect(result.state.eventLog.filter((event) => event.includes('— Добове оновлення:'))).toHaveLength(14);
-      expect(result.summary).toContain('Поки вас не було: 14 діб.');
+      expect(result.state.eventLog.filter((event) => event.includes('— Добове оновлення:'))).toHaveLength(15);
+      expect(result.summary).toContain('Поки вас не було: 15 діб.');
       expect(advanceOfflineTime(result.state, now).minutes).toBe(0);
       expect(advanceElapsedTime(result.state, now + 37_500).minutes).toBe(15);
     });
 
-    it('після збереження й reload ігнорує timeScale = 24 та зберігає залишок', async () => {
-      const saved = { ...createInitialState(), lastRealTimestamp: 1_000, timeScale: 24 as const };
+    it('після збереження й reload зберігає залишок', async () => {
+      const saved = { ...createInitialState(), lastRealTimestamp: 1_000 };
       const loaded = await deserializeSave(await serializeSave(saved));
       const first = advanceOfflineTime(loaded, 61_000);
       expect(first.minutes).toBe(15);
-      expect(first.state.timeScale).toBe(24);
+      expect(first.state).not.toHaveProperty('timeScale');
       expect(first.state.lastRealTimestamp).toBe(38_500);
       expect(first.summary).toBe('Поки вас не було: 15 хв.');
 
@@ -73,6 +73,25 @@ describe('фіксований ігровий час', () => {
       expect(second.minutes).toBe(15);
       expect(second.state.gameMinute - saved.gameMinute).toBe(30);
       expect(second.state.lastRealTimestamp).toBe(76_000);
+    });
+
+    it('асинхронно рахує весь період, звітує про прогрес і не змінює початковий стан', async () => {
+      const state = { ...migrateToV41(createInitialStateV40()), lastRealTimestamp: 1_000 };
+      const now = 1_000 + 21 * 3_600_000 + 20_000;
+      const progress: Array<[number, number]> = [];
+      const result = await advanceOfflineTimeV41Batched(state, now, (completed, total) => progress.push([completed, total]));
+      expect(result.error).toBeNull();
+      expect(result.minutes).toBe(21 * 1440);
+      expect(result.state.gameMinute).toBe(state.gameMinute + 21 * 1440);
+      expect(state.gameMinute).toBe(0);
+      expect(progress[0]).toEqual([0, 21 * 1440]);
+      expect(progress.at(-1)).toEqual([21 * 1440, 21 * 1440]);
+      expect(result.state.lastRealTimestamp).toBe(now - 20_000);
+      const single = advanceOfflineTimeV41(state, now);
+      expect(result.state.fields).toEqual(single.state.fields);
+      expect(result.state.riskEvents).toEqual(single.state.riskEvents);
+      expect(result.state.ledger).toEqual(single.state.ledger);
+      expect((await advanceOfflineTimeV41Batched(result.state, now, () => undefined)).minutes).toBe(0);
     });
 
     it('не губить залишок при reload, навіть якщо ще не минуло 15 ігрових хвилин', () => {
@@ -93,11 +112,11 @@ describe('фіксований ігровий час', () => {
     });
   });
 
-  it('не просуває час, поки гра на паузі', () => {
-    const state = { ...createInitialState(), lastRealTimestamp: 1_000, isPaused: true };
-    expect(advanceElapsedTime(state, 1_000_000)).toEqual({
-      state, minutes: 0, error: null,
-    });
+  it('просуває час без паузи', () => {
+    const state = { ...createInitialState(), lastRealTimestamp: 1_000 };
+    const result = advanceElapsedTime(state, 1_000_000);
+    expect(result.minutes).toBeGreaterThan(0);
+    expect(result.state.gameMinute).toBe(state.gameMinute + result.minutes);
   });
 
   it('за реальну годину просуває одну ігрову добу і виконує добову подію один раз', () => {

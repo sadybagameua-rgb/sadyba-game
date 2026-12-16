@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`план поля > відображає стадію FALLOW 1`] = `
-"<svg class="polya-field-plan stage-fallow" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-fallow" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -18,7 +18,7 @@ exports[`план поля > відображає стадію FALLOW 1`] = `
 `;
 
 exports[`план поля > відображає стадію GROWING 1`] = `
-"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -35,7 +35,7 @@ exports[`план поля > відображає стадію GROWING 1`] = `
 `;
 
 exports[`план поля > відображає стадію HARVESTING 1`] = `
-"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -52,7 +52,7 @@ exports[`план поля > відображає стадію HARVESTING 1`] = 
 `;
 
 exports[`план поля > відображає стадію READY 1`] = `
-"<svg class="polya-field-plan stage-ready" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-ready" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -69,7 +69,7 @@ exports[`план поля > відображає стадію READY 1`] = `
 `;
 
 exports[`план поля > відображає стадію SOIL_ANALYSIS 1`] = `
-"<svg class="polya-field-plan stage-soil_analysis" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-soil_analysis" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -86,7 +86,7 @@ exports[`план поля > відображає стадію SOIL_ANALYSIS 1`]
 `;
 
 exports[`план поля > відображає стадію SOWN 1`] = `
-"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     
@@ -103,7 +103,7 @@ exports[`план поля > відображає стадію SOWN 1`] = `
 `;
 
 exports[`план поля > залишає стиглу культуру на незбираній частці із залишком 0 хв 1`] = `
-"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="6.324555320336759" height="3.1622776601683795" /></clipPath>
@@ -126,7 +126,7 @@ exports[`план поля > залишає стиглу культуру на �
 `;
 
 exports[`план поля > залишає стиглу культуру на незбираній частці із залишком 42 хв 1`] = `
-"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="3.668242085795321" height="3.1622776601683795" /></clipPath>
@@ -149,7 +149,7 @@ exports[`план поля > залишає стиглу культуру на �
 `;
 
 exports[`план поля > залишає стиглу культуру на незбираній частці із залишком 100 хв 1`] = `
-"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-harvesting" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="0" height="3.1622776601683795" /></clipPath>
@@ -172,7 +172,7 @@ exports[`план поля > залишає стиглу культуру на �
 `;
 
 exports[`план поля > показує виконану частку із залишком 0 хв 1`] = `
-"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="6.324555320336759" height="3.1622776601683795" /></clipPath>
@@ -195,7 +195,7 @@ exports[`план поля > показує виконану частку із �
 `;
 
 exports[`план поля > показує виконану частку із залишком 42 хв 1`] = `
-"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="3.668242085795321" height="3.1622776601683795" /></clipPath>
@@ -218,7 +218,7 @@ exports[`план поля > показує виконану частку із �
 `;
 
 exports[`план поля > показує виконану частку із залишком 100 хв 1`] = `
-"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-sown" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     <clipPath id="field-plan-FIELD-01-done"><rect x="0" y="0" width="0" height="3.1622776601683795" /></clipPath>
@@ -241,7 +241,7 @@ exports[`план поля > показує виконану частку із �
 `;
 
 exports[`план поля > розрізняє візерунок сої та ячменю на стадії росту 1`] = `
-"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" aria-hidden="true" focusable="false">
+"<svg class="polya-field-plan stage-growing" viewBox="0 0 6.324555320336759 3.1622776601683795" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
   <defs>
     <clipPath id="field-plan-FIELD-01-outline"><path d="M0 0h6.324555320336759v3.1622776601683795H0Z" /></clipPath>
     

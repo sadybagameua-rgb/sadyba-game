@@ -68,9 +68,9 @@ describe('ядро SADYBA', () => {
     expect(executeCommand(state, rent, { catalog }).code).toBe('OK');
     state = run(state, rent, { catalog });
     expect(state.balance.UAH).toBe(assumptions.startBalanceUah - amount);
-    expect(state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount, description: `Оренда ділянки ${t1.id} на рік` });
+    expect(state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount, description: 'Оренда ділянки на рік', targetFieldId: t1.id });
     expect(state.catalog.parcels[t1.id]).toEqual({ mode: 'rented', since: state.gameMinute });
-    expect(state.eventLog.filter((entry) => entry.includes(t1.id))).toHaveLength(1);
+    expect(state.eventLog.filter((entry) => entry.includes('Ділянку орендовано на рік'))).toHaveLength(1);
     expect(executeCommand(state, rent, { catalog }).code).toBe('IDEMPOTENT');
 
     const t4Rent = { ...rent, commandKey: 'PARCEL-RENT-T4', payload: { parcelId: t4.id } };
@@ -94,10 +94,6 @@ describe('ядро SADYBA', () => {
       ...rent, commandKey: 'PARCEL-POOR', payload: { parcelId: poorField.id },
     }, { catalog: selectFieldCatalog(poor) }).code)
       .toBe('INSUFFICIENT_FUNDS');
-    const paused = structuredClone(state);
-    paused.isPaused = true;
-    expect(executeCommand(paused, { ...rent, commandKey: 'PARCEL-PAUSED' }, { catalog: selectFieldCatalog(paused) }).code)
-      .toBe('GAME_PAUSED');
   });
 
   it('завершує лише оренду після ігрового року', () => {
@@ -218,63 +214,34 @@ describe('ядро SADYBA', () => {
     expect(processedProductCatalog).toHaveLength(2);
   });
 
-  it('обмежує офлайн-дорахунок, округлює до 15 хвилин і поважає паузу', () => {
+  it('дораховує весь офлайн-час із фіксованим темпом і округленням до 15 хвилин', () => {
     const state = createInitialState();
     state.lastRealTimestamp = 1_000;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(15);
-    expect(calculateOfflineMinutes(state, 13_600)).toBe(15);
-    state.timeScale = 2;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(30);
-    state.timeScale = 24;
-    expect(calculateOfflineMinutes(state, 13_500)).toBe(360);
-    state.isPaused = true;
-    expect(calculateOfflineMinutes(state, 100_000)).toBe(0);
+    expect(calculateOfflineMinutes(state, 38_499)).toBe(0);
+    expect(calculateOfflineMinutes(state, 38_500)).toBe(15);
+    expect(calculateOfflineMinutes(state, 1_000 + 40 * 3_600_000)).toBe(40 * 1440);
   });
 
-  it('змінює швидкість симуляції навіть на паузі та зберігає масштаб часу', async () => {
-    let state = createInitialState();
-    state = run(state, {
-      commandKey: 'PAUSE-SCALE',
-      commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true },
-      issuedAtGameMinute: state.gameMinute,
-    });
-    state = run(state, {
-      commandKey: 'SET-SCALE-5',
-      commandType: 'SET_TIME_SCALE',
-      payload: { timeScale: 5 },
-      issuedAtGameMinute: state.gameMinute,
-    });
-    expect(state.timeScale).toBe(5);
-    expect(state.eventLog.at(-1)).toBe('2026-03-01 00:00 — Швидкість симуляції: 5x.');
-    expect(executeCommand(state, {
-      commandKey: 'PAUSED-ADVANCE',
-      commandType: 'ADVANCE_TIME',
-      payload: { minutes: 75 },
-      issuedAtGameMinute: state.gameMinute,
-    }).code).toBe('GAME_PAUSED');
-
-    state = run(state, {
-      commandKey: 'RESUME-SCALE',
-      commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: false },
-      issuedAtGameMinute: state.gameMinute,
-    });
-    const restored = await deserializeSave(await serializeSave(state));
-    expect(advance(restored, 75).gameMinute).toBe(state.gameMinute + 75);
-    expect(restored.timeScale).toBe(5);
+  it('великі кроки зберігають строки дозрівання і псування порівняно з 15-хвилинними', () => {
+    const state = createInitialState();
+    state.field = { ...state.field, leased: true, stage: 'GROWING', cropId: 'C-03', growthRemainingMinutes: 80 };
+    state.eggBatches = [{ batchId: 'EGGS-TEST', quantityThousands: 1, harvestedAtMinute: 0, expiresAtMinute: 77 }];
+    const batch = advance(state, 180);
+    let ticks = state;
+    for (let minute = 0; minute < 180; minute += 15) ticks = advance(ticks, 15);
+    expect(batch.field).toEqual(ticks.field);
+    expect(batch.eggBatches).toEqual(ticks.eggBatches);
+    expect(batch.eventLog).toEqual(ticks.eventLog);
   });
 
-  it('ставить на чесну паузу і не змінює час', () => {
+  it('просуває час без команди відновлення', () => {
     const initial = createInitialState();
-    const paused = executeCommand(initial, {
-      commandKey: 'TEST-pause', commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true }, issuedAtGameMinute: initial.gameMinute,
-    }).state;
-    expect(executeCommand(paused, {
+    const result = executeCommand(initial, {
       commandKey: 'TIME', commandType: 'ADVANCE_TIME',
-      payload: { minutes: 15 }, issuedAtGameMinute: paused.gameMinute,
-    }).code).toBe('GAME_PAUSED');
+      payload: { minutes: 15 }, issuedAtGameMinute: initial.gameMinute,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.state.gameMinute).toBe(initial.gameMinute + 15);
   });
 
   it('відтворює однакову послідовність команд без системного годинника в рушії', () => {
@@ -286,15 +253,8 @@ describe('ядро SADYBA', () => {
       payload: { minutes: 24 * 60 },
       issuedAtGameMinute: initial.gameMinute,
     };
-    const pauseCommand = {
-      commandKey: 'REPLAY-PAUSE',
-      commandType: 'TOGGLE_PAUSE' as const,
-      payload: { isPaused: true },
-      issuedAtGameMinute: initial.gameMinute + 24 * 60,
-    };
-
-    const first = run(run(initial, advanceCommand), pauseCommand);
-    const second = run(run(initial, advanceCommand), pauseCommand);
+    const first = run(initial, advanceCommand);
+    const second = run(initial, advanceCommand);
 
     expect(first).toEqual(second);
     expect(first.lastRealTimestamp).toBe(1_000);
@@ -363,18 +323,14 @@ describe('ядро SADYBA', () => {
     }]);
   });
 
-  it('дозволяє зберігати світ на паузі', () => {
+  it('дозволяє зберігати світ під час перебігу часу', () => {
     const initial = createInitialState();
-    const paused = run(initial, {
-      commandKey: 'PAUSE', commandType: 'TOGGLE_PAUSE',
-      payload: { isPaused: true }, issuedAtGameMinute: initial.gameMinute,
-    });
-    const result = executeCommand(paused, {
+    const result = executeCommand(initial, {
       commandKey: 'SAVE', commandType: 'SAVE_STATE',
-      payload: { slotId: 'main' }, issuedAtGameMinute: paused.gameMinute,
+      payload: { slotId: 'main' }, issuedAtGameMinute: initial.gameMinute,
     });
     expect(result.ok).toBe(true);
-    expect(result.state.isPaused).toBe(true);
+    expect(result.state.gameMinute).toBe(initial.gameMinute);
     expect(result.stateDiff.processedCommandKeys).toContain('SAVE');
   });
 
@@ -572,7 +528,7 @@ describe('ядро SADYBA', () => {
 
     const restored = await deserializeSave(JSON.stringify(envelope));
     expect(restored.schemaVersion).toBe(39);
-    expect(restored.timeScale).toBe(1);
+    expect(restored).not.toHaveProperty('timeScale');
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
     expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)
@@ -605,7 +561,7 @@ describe('ядро SADYBA', () => {
 
     const restored = await deserializeSave(JSON.stringify(envelope));
     expect(restored.schemaVersion).toBe(39);
-    expect(restored.timeScale).toBe(5);
+    expect(restored).not.toHaveProperty('timeScale');
     expect(restored.scheduledEvents).toHaveLength(2);
     expect(restored.scheduledEvents.find((event) => event.kind === 'DAILY_WORLD_UPDATE')?.dueGameMinute).toBe(1440);
     expect(restored.scheduledEvents.find((event) => event.kind === 'TASK_COMPLETION')?.dueGameMinute)
@@ -838,7 +794,7 @@ describe('ядро SADYBA', () => {
     expect(state.field.soilAnalyzed).toBe(true);
     expect(state.batches[0]?.quantityTons).toBe(0);
     expect(state.batches.every((item) => item.quantityTons >= 0)).toBe(true);
-    const ledgerNet = state.ledger.reduce((sum, item) => sum + (item.kind === 'INCOME' ? item.amount : -item.amount), 1_450_000);
+    const ledgerNet = state.ledger.reduce<number>((sum, item) => sum + (item.kind === 'INCOME' ? item.amount : -item.amount), assumptions.startBalanceUah);
     expect(state.balance.UAH).toBe(ledgerNet);
     while (state.calendarDate < '2027-03-05' || state.weather === 'RAIN') state = advance(state, 24 * 60);
     state = run(state, {
@@ -865,7 +821,7 @@ describe('ядро SADYBA', () => {
     });
     expect(state.workers[0]?.monthlySalaryUah).toBe(24_000);
     while (state.calendarDate < '2026-04-01') state = advance(state, 24 * 60);
-    expect(state.balance.UAH).toBe(1_006_000);
+    expect(state.balance.UAH).toBe(assumptions.startBalanceUah - 444_000);
     expect(state.ledger.at(-1)?.description).toBe('Місячний фонд оплати праці');
 
     state.balance.UAH = 1_000;

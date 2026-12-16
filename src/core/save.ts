@@ -5,9 +5,13 @@ import {
 } from '../data/catalog';
 import { enqueueEvent } from './eventQueue';
 import { corridor, createMarketAt } from './market';
-import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState } from './types';
+import type { ScheduledDailyWorldUpdateEvent, ScheduledTaskCompletionEvent, WorldState, WorldStateV40, WorldStateV41 } from './types';
 import { catalogStateSchema } from './data/fieldCatalog/catalogState';
 import { isRainBlocked, weatherForDate } from './weather';
+import { fieldV40Schema, stateV40FieldsSchema } from './saveV40Fields';
+import { migrateToV40 } from './saveV40Migration';
+import { migrateToV41, projectV41ToV40 } from './saveV41Migration';
+import { operationDurationMinutes } from './operations';
 
 const workerSchemaV37 = z.object({
   workerId: z.string(), specialtyId: z.enum(specialtyIds as [typeof specialtyIds[number], ...typeof specialtyIds]),
@@ -47,13 +51,13 @@ const stateSchemaV38 = z.object({
   gameMinute: z.number().nonnegative(),
   legacyPriceTransition: z.object({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
   calendarDate: z.string(),
-  isPaused: z.boolean(),
-  timeScale: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(10), z.literal(24)]),
   lastRealTimestamp: z.number(),
   balance: z.object({ UAH: z.number(), EUR: z.number(), USD: z.number() }),
   ledger: z.array(z.object({
     key: z.string(), minute: z.number(), kind: z.enum(['INCOME', 'EXPENSE']),
     currency: z.enum(['UAH', 'EUR', 'USD']), amount: z.number().nonnegative(), description: z.string(),
+    targetFieldId: z.string().min(1).optional(),
+    marketId: z.enum(MARKET_IDS).optional(), quantityTons: z.number().positive().optional(),
   })),
   fuelStockLiters: z.number().nonnegative(),
   fuelMovements: z.array(z.object({
@@ -160,7 +164,6 @@ const legacyStateSchema = stateSchemaV37.extend({
   fuelStockLiters: stateSchemaV38.shape.fuelStockLiters.optional(),
   fuelMovements: stateSchemaV38.shape.fuelMovements.optional(),
   activeTask: legacyActiveTaskSchema,
-  timeScale: stateSchemaV38.shape.timeScale.optional(),
   scheduledEvents: z.unknown().optional(),
   nextScheduledEventSequence: stateSchemaV38.shape.nextScheduledEventSequence.optional(),
   unlockedRegions: z.array(z.enum(['R-01', 'R-02'])).optional(),
@@ -249,42 +252,45 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function validateState(value: unknown): value is WorldState {
+function stateValidationError(value: unknown, allowDuplicateSpecialties = false): string | null {
   const parsed = stateSchema.safeParse(value);
-  if (!parsed.success) return false;
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return issue ? `${issue.path.join('.') || 'state'}:${issue.code}` : 'STATE_SCHEMA';
+  }
   if (parsed.data.weatherDay.tMaxC < parsed.data.weatherDay.tMinC
     || (parsed.data.weather === 'RAIN') !== isRainBlocked(parsed.data.weatherDay)
-    || Math.abs(parsed.data.field.moisturePct - 100 * parsed.data.field.waterMm / assumptions.soilWaterCapacityMm) > 0.1) return false;
+    || Math.abs(parsed.data.field.moisturePct - 100 * parsed.data.field.waterMm / assumptions.soilWaterCapacityMm) > 0.1) return 'weatherOrField:INVARIANTS';
   if (parsed.data.market.dayIndex !== Math.floor(parsed.data.gameMinute / 1440)
     || MARKET_IDS.some((id) => {
       const { min, max } = corridor(id);
       return parsed.data.market.prices[id] < min || parsed.data.market.prices[id] > max
         || parsed.data.market.history[id].at(-1) !== parsed.data.market.prices[id];
-    })) return false;
+    })) return 'market:INVARIANTS';
   const workers = parsed.data.workers;
-  if (workers.some((worker) => worker.raise !== null && worker.notice !== null)) return false;
+  if (workers.some((worker) => worker.raise !== null && worker.notice !== null)) return 'workers:RAISE_AND_NOTICE';
   if (new Set(workers.map((worker) => worker.workerId)).size !== workers.length
-    || new Set(workers.map((worker) => worker.specialtyId)).size !== workers.length
+    || (!allowDuplicateSpecialties && new Set(workers.map((worker) => worker.specialtyId)).size !== workers.length)
     || workers.some((worker) => worker.hiredAtMinute > parsed.data.gameMinute
       || (worker.training !== null && (worker.training.targetGrade !== worker.grade + 1
-        || worker.training.untilMinute <= parsed.data.gameMinute || worker.training.untilMinute % 1440 !== 0)))) return false;
-  if (Object.values(parsed.data.balance).some((amount) => amount < 0)) return false;
-  if (new Set(parsed.data.processedCommandKeys).size !== parsed.data.processedCommandKeys.length) return false;
+        || worker.training.untilMinute <= parsed.data.gameMinute || worker.training.untilMinute % 1440 !== 0)))) return 'workers:INVARIANTS';
+  if (Object.values(parsed.data.balance).some((amount) => amount < 0)) return 'balance:NEGATIVE';
+  if (new Set(parsed.data.processedCommandKeys).size !== parsed.data.processedCommandKeys.length) return 'processedCommandKeys:DUPLICATE';
   if (parsed.data.fuelStockLiters > assumptions.fuelStoreCapacityLiters
     || new Set(parsed.data.fuelMovements.map((movement) => movement.movementId)).size !== parsed.data.fuelMovements.length
     || parsed.data.fuelMovements.some((movement) =>
       movement.minute > parsed.data.gameMinute
       || movement.liters <= 0
-      || !parsed.data.processedCommandKeys.includes(movement.movementId))) return false;
+      || !parsed.data.processedCommandKeys.includes(movement.movementId))) return 'fuelMovements:INVARIANTS';
   let expectedFuelStock = 0;
   let previousFuelMovementMinute = 0;
   for (const movement of parsed.data.fuelMovements) {
-    if (movement.minute < previousFuelMovementMinute) return false;
+    if (movement.minute < previousFuelMovementMinute) return 'fuelMovements:OUT_OF_ORDER';
     previousFuelMovementMinute = movement.minute;
     expectedFuelStock += movement.direction === 'IN' ? movement.liters : -movement.liters;
-    if (expectedFuelStock < -0.001) return false;
+    if (expectedFuelStock < -0.001) return 'fuelMovements:NEGATIVE_STOCK';
   }
-  if (Math.abs(parsed.data.fuelStockLiters - expectedFuelStock) > 0.001) return false;
+  if (Math.abs(parsed.data.fuelStockLiters - expectedFuelStock) > 0.001) return 'fuelStockLiters:MOVEMENTS_MISMATCH';
   if (new Set(parsed.data.scheduledEvents.map((event) => event.eventId)).size !== parsed.data.scheduledEvents.length
     || new Set(parsed.data.scheduledEvents.map((event) => event.sequence)).size !== parsed.data.scheduledEvents.length
     || parsed.data.scheduledEvents.some((event) =>
@@ -294,24 +300,24 @@ export function validateState(value: unknown): value is WorldState {
         || (queue[index - 1]!.dueGameMinute === event.dueGameMinute
           && (queue[index - 1]!.priority > event.priority
             || (queue[index - 1]!.priority === event.priority
-              && queue[index - 1]!.sequence > event.sequence)))))) return false;
-  if (new Set(parsed.data.batches.map((batch) => batch.batchId)).size !== parsed.data.batches.length) return false;
-  if (parsed.data.batches.some((b) => b.reservedTons > b.quantityTons)) return false;
-  if (new Set(parsed.data.animals.map((herd) => herd.batchId)).size !== parsed.data.animals.length) return false;
-  if (new Set(parsed.data.eggBatches.map((batch) => batch.batchId)).size !== parsed.data.eggBatches.length) return false;
-  if (new Set(parsed.data.processedBatches.map((batch) => batch.batchId)).size !== parsed.data.processedBatches.length) return false;
-  if (parsed.data.animals.length && !parsed.data.poultryHouseOwned) return false;
-  if (parsed.data.animals.reduce((sum, herd) => sum + herd.heads, 0) > getInfrastructure('INF-11').capacityHeads) return false;
+              && queue[index - 1]!.sequence > event.sequence)))))) return 'scheduledEvents:INVARIANTS';
+  if (new Set(parsed.data.batches.map((batch) => batch.batchId)).size !== parsed.data.batches.length) return 'batches:DUPLICATE';
+  if (parsed.data.batches.some((b) => b.reservedTons > b.quantityTons)) return 'batches:RESERVED_EXCEEDS_QUANTITY';
+  if (new Set(parsed.data.animals.map((herd) => herd.batchId)).size !== parsed.data.animals.length) return 'animals:DUPLICATE';
+  if (new Set(parsed.data.eggBatches.map((batch) => batch.batchId)).size !== parsed.data.eggBatches.length) return 'eggBatches:DUPLICATE';
+  if (new Set(parsed.data.processedBatches.map((batch) => batch.batchId)).size !== parsed.data.processedBatches.length) return 'processedBatches:DUPLICATE';
+  if (parsed.data.animals.length && !parsed.data.poultryHouseOwned) return 'animals:HOUSING_MISSING';
+  if (parsed.data.animals.reduce((sum, herd) => sum + herd.heads, 0) > getInfrastructure('INF-11').capacityHeads) return 'animals:CAPACITY_EXCEEDED';
   if (parsed.data.feedStockKg > assumptions.feedStoreCapacityKg
-    || parsed.data.waterStockCubicMeters > assumptions.waterStoreCapacityCubicMeters) return false;
-  if (parsed.data.eggBatches.some((batch) => batch.quantityThousands <= 0 || batch.expiresAtMinute <= batch.harvestedAtMinute)) return false;
-  if (parsed.data.processedBatches.some((batch) => batch.quantityTons <= 0)) return false;
-  if (parsed.data.processedTonsToday > getProcessingRecipe('PR-01').capacityTonsPerGameDay) return false;
-  if (parsed.data.processedTonsToday > 0 && parsed.data.processingDay === null) return false;
-  if ((parsed.data.processedTonsToday > 0 || parsed.data.processedBatches.length > 0) && !parsed.data.processingPlantOwned) return false;
+    || parsed.data.waterStockCubicMeters > assumptions.waterStoreCapacityCubicMeters) return 'supplies:CAPACITY_EXCEEDED';
+  if (parsed.data.eggBatches.some((batch) => batch.quantityThousands <= 0 || batch.expiresAtMinute <= batch.harvestedAtMinute)) return 'eggBatches:INVARIANTS';
+  if (parsed.data.processedBatches.some((batch) => batch.quantityTons <= 0)) return 'processedBatches:INVALID_QUANTITY';
+  if (parsed.data.processedTonsToday > getProcessingRecipe('PR-01').capacityTonsPerGameDay) return 'processedTonsToday:CAPACITY_EXCEEDED';
+  if (parsed.data.processedTonsToday > 0 && parsed.data.processingDay === null) return 'processingDay:MISSING';
+  if ((parsed.data.processedTonsToday > 0 || parsed.data.processedBatches.length > 0) && !parsed.data.processingPlantOwned) return 'processingPlant:MISSING';
   if (new Set(parsed.data.unlockedRegions).size !== parsed.data.unlockedRegions.length
     || !parsed.data.unlockedRegions.includes('R-01')
-    || (parsed.data.developmentStage >= 2 && !parsed.data.unlockedRegions.includes('R-02'))) return false;
+    || (parsed.data.developmentStage >= 2 && !parsed.data.unlockedRegions.includes('R-02'))) return 'unlockedRegions:INVARIANTS';
   const activeTask = parsed.data.activeTask;
   const dailyEvents = parsed.data.scheduledEvents.filter((event) => event.kind === 'DAILY_WORLD_UPDATE');
   const taskEvents = parsed.data.scheduledEvents.filter((event) => event.kind === 'TASK_COMPLETION');
@@ -321,7 +327,7 @@ export function validateState(value: unknown): value is WorldState {
     || (activeTask !== null && (taskEvents.length !== 1
       || taskEvents[0]?.taskId !== activeTask.taskId
       || taskEvents[0]?.dueGameMinute !== parsed.data.gameMinute + activeTask.remainingMinutes
-      || activeTask.remainingMinutes > activeTask.durationMinutes))) return false;
+      || activeTask.remainingMinutes > activeTask.durationMinutes))) return 'scheduledEvents:TASK_OR_DAILY_MISMATCH';
   if (activeTask?.kind === 'DELIVERY') {
     const cargo = parsed.data.batches.find((batch) => batch.batchId === activeTask.batchId);
     const route = getRoute(activeTask.routeId);
@@ -333,21 +339,27 @@ export function validateState(value: unknown): value is WorldState {
       || !parsed.data.machines.some((machine) =>
         machine.unitId === activeTask.truckUnitId && machine.modelId === 'M-22' && machine.conditionPct > 10)
       || !parsed.data.workers.some((worker) => worker.specialtyId === 'S-04')
-      || !parsed.data.unlockedRegions.includes(route.destinationRegionId)) return false;
+      || !parsed.data.unlockedRegions.includes(route.destinationRegionId)) return 'activeTask:DELIVERY_INVARIANTS';
   }
-  if (parsed.data.machines.some((machine) => !/^M-(0[1-9]|[12]\d|30)$/.test(machine.modelId))) return false;
-  if (parsed.data.workers.some((worker) => !/^S-(0[1-9]|[12]\d|3[0-2])$/.test(worker.specialtyId))) return false;
-  const expectedBalance = assumptions.startBalanceUah + parsed.data.ledger.reduce(
+  if (parsed.data.machines.some((machine) => !/^M-(0[1-9]|[12]\d|30)$/.test(machine.modelId))) return 'machines:INVALID_MODEL';
+  if (parsed.data.workers.some((worker) => !/^S-(0[1-9]|[12]\d|3[0-2])$/.test(worker.specialtyId))) return 'workers:INVALID_SPECIALTY';
+  const ledgerNet = parsed.data.ledger.reduce(
     (total, entry) => total + (entry.kind === 'INCOME' ? entry.amount : -entry.amount),
     0,
   );
-  if (Math.abs(parsed.data.balance.UAH - expectedBalance) > 0.01) return false;
-  if (parsed.data.ledger.some((entry) => !parsed.data.processedCommandKeys.includes(entry.key))) return false;
-  return true;
+  const startingBalances = [assumptions.startBalanceUah, 1_450_000];
+  if (!startingBalances.some((balance) => Math.abs(parsed.data.balance.UAH - balance - ledgerNet) <= 0.01)) return 'balance:LEDGER_MISMATCH';
+  if (parsed.data.ledger.some((entry) => !parsed.data.processedCommandKeys.includes(entry.key))) return 'ledger:COMMAND_KEY_MISSING';
+  return null;
+}
+
+export function validateState(value: unknown): value is WorldState {
+  return stateValidationError(value) === null;
 }
 
 export async function serializeSave(state: WorldState): Promise<string> {
-  if (!validateState(state)) throw new Error('SAVE_VALIDATION_FAILED');
+  const error = stateValidationError(state);
+  if (error) throw new Error(`SAVE_VALIDATION_FAILED:${error}`);
   const envelope: SaveEnvelope = { state, checksumSha256: '' };
   const payload = JSON.stringify(envelope);
   envelope.checksumSha256 = await sha256(payload);
@@ -365,9 +377,15 @@ export function writeSaveAtomically(
   backupKey: string,
   serialized: string,
   previousSave = storage.getItem(saveKey),
-): void {
-  if (previousSave !== null) storage.setItem(backupKey, previousSave);
-  storage.setItem(saveKey, serialized);
+): { ok: true } | { ok: false; code: 'SAVE_QUOTA_EXCEEDED' } {
+  try {
+    if (previousSave !== null) storage.setItem(backupKey, previousSave);
+    storage.setItem(saveKey, serialized);
+    return { ok: true };
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'QuotaExceededError') return { ok: false, code: 'SAVE_QUOTA_EXCEEDED' };
+    throw error;
+  }
 }
 
 export async function deserializeSave(text: string): Promise<WorldState> {
@@ -410,6 +428,7 @@ export async function deserializeSave(text: string): Promise<WorldState> {
       legacyPriceTransition: { startGameMinute: rest.gameMinute } };
     return migrateToV39(migrated);
   }
+
   const version36 = version36Schema.safeParse(envelope.state);
   if (version36.success) {
     const rest: Omit<typeof version36.data, 'seasonComplete'> & { seasonComplete?: boolean } = { ...version36.data };
@@ -453,16 +472,15 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     : legacyTask.kind === 'SOIL_ANALYSIS'
       ? assumptions.soilSamplingDurationGameMinutes
       : legacyTask.kind === 'SOWING'
-        ? assumptions.sowingDurationGameMinutes
+        ? operationDurationMinutes('SOW', legacy.data.field.areaHa, 'CONTRACTOR')
         : legacyTask.operationHours === undefined
-          ? assumptions.harvestDurationGameMinutes
-          : Math.ceil(legacyTask.operationHours * 60);
+          ? operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'CONTRACTOR')
+          : operationDurationMinutes('HARVEST', legacy.data.field.areaHa, 'OWN');
   const migrated: StateV38 = {
     ...legacyRest,
     schemaVersion: 38,
     legacyPriceTransition: { startGameMinute: legacy.data.gameMinute },
     catalog: migratedCatalog(legacy.data.seed),
-    timeScale: legacy.data.timeScale ?? 1,
     fuelStockLiters: legacy.data.fuelStockLiters ?? 0,
     fuelMovements: legacy.data.fuelMovements ?? [],
     unlockedRegions: legacy.data.unlockedRegions ?? ['R-01'],
@@ -493,4 +511,250 @@ export async function deserializeSave(text: string): Promise<WorldState> {
     nextScheduledEventSequence: legacy.data.activeTask ? 2 : 1,
   };
   return migrateToV39(migrated);
+}
+
+function stateValidationErrorV40(value: unknown, allowDuplicateSpecialties = false): string | null {
+  if (typeof value !== 'object' || value === null) return 'state:INVALID_OBJECT';
+  const state = value as Record<string, unknown>;
+  if (state.schemaVersion !== 40) return 'schemaVersion:INVALID';
+  const extra = stateV40FieldsSchema.safeParse({
+    fields: state.fields, activeTasks: state.activeTasks, inputs: state.inputs,
+    cycleHistory: state.cycleHistory, adviser: state.adviser,
+  });
+  if (!extra.success) {
+    const issue = extra.error.issues[0];
+    return issue ? `${issue.path.join('.') || 'state'}:${issue.code}` : 'V40_SCHEMA';
+  }
+  if (!Array.isArray(state.batches)
+    || state.batches.some((batch: unknown) => typeof batch !== 'object' || batch === null
+      || !('cycleRef' in batch) || (batch.cycleRef !== null && typeof batch.cycleRef !== 'string'))) return 'batches:INVALID_CYCLE_REF';
+  const home = extra.data.fields[0]!;
+  const events = z.array(stateSchema.shape.scheduledEvents.element).safeParse(state.scheduledEvents);
+  if (!events.success) {
+    const issue = events.error.issues[0];
+    return issue ? `scheduledEvents.${issue.path.join('.')}:${issue.code}` : 'scheduledEvents:SCHEMA';
+  }
+  const taskEvents = events.data.filter((event) => event.kind === 'TASK_COMPLETION');
+  if (taskEvents.length !== extra.data.activeTasks.length
+    || extra.data.activeTasks.some((task) => !taskEvents.some((event) =>
+      event.taskId === task.taskId && event.dueGameMinute === Number(state.gameMinute) + task.remainingMinutes))
+    || events.data.some((event) => event.dueGameMinute <= Number(state.gameMinute)
+      || event.sequence >= Number(state.nextScheduledEventSequence))
+    || new Set(events.data.map((event) => event.eventId)).size !== events.data.length
+    || new Set(events.data.map((event) => event.sequence)).size !== events.data.length
+    || events.data.some((event, index) => index > 0 && (
+      events.data[index - 1]!.dueGameMinute > event.dueGameMinute
+      || (events.data[index - 1]!.dueGameMinute === event.dueGameMinute
+        && (events.data[index - 1]!.priority > event.priority
+          || (events.data[index - 1]!.priority === event.priority && events.data[index - 1]!.sequence > event.sequence))))))
+    return 'scheduledEvents:V40_INVARIANTS';
+  if (extra.data.fields.some((field) =>
+    Math.abs(field.moisturePct - 100 * field.waterMm / assumptions.soilWaterCapacityMm) > 0.1)) return 'fields:MOISTURE_MISMATCH';
+  const projection = {
+    ...state, schemaVersion: 39, field: { ...home, leased: home.tenure !== 'NONE' },
+    activeTask: null, scheduledEvents: events.data.filter((event) => event.kind !== 'TASK_COMPLETION'),
+  };
+  const projectionError = stateValidationError(projection, allowDuplicateSpecialties);
+  if (projectionError) return projectionError;
+  const delivery = extra.data.activeTasks.find((task) => task.kind === 'DELIVERY');
+  if (delivery) {
+    const deliveryError = stateValidationError({
+      ...projection, activeTask: delivery,
+      scheduledEvents: events.data.filter((event) => event.kind === 'DAILY_WORLD_UPDATE' || event.taskId === delivery.taskId),
+    }, allowDuplicateSpecialties);
+    if (deliveryError) return deliveryError;
+  }
+  return null;
+}
+
+export function validateStateV40(value: unknown): value is WorldStateV40 {
+  return stateValidationErrorV40(value) === null;
+}
+
+export async function serializeSaveV40(state: WorldStateV40): Promise<string> {
+  const error = stateValidationErrorV40(state);
+  if (error) throw new Error(`SAVE_VALIDATION_FAILED:${error}`);
+  const envelope = { state, checksumSha256: '' };
+  return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
+}
+
+function withoutLegacyClockFields(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if ('isPaused' in value && typeof value.isPaused !== 'boolean') throw new Error('SAVE_VALIDATION_FAILED');
+  if ('timeScale' in value && ![1, 2, 5, 10, 24].some((scale) => scale === value.timeScale)) {
+    throw new Error('SAVE_VALIDATION_FAILED');
+  }
+  const { isPaused, timeScale, ...state } = value as { isPaused?: unknown; timeScale?: unknown };
+  void [isPaused, timeScale];
+  return state;
+}
+
+export async function deserializeSaveV40(text: string): Promise<WorldStateV40> {
+  const input: unknown = JSON.parse(text);
+  if (typeof input === 'object' && input !== null && 'schemaVersion' in input
+    && input.schemaVersion === 39 && !('state' in input) && !('checksumSha256' in input)) {
+    const legacy = stateSchema.safeParse(input);
+    if (!legacy.success || !validateState(legacy.data)) throw new Error('SAVE_VALIDATION_FAILED');
+    const migrated = migrateToV40(legacy.data);
+    if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+    return migrated;
+  }
+  const parsed = z.object({ state: z.unknown(), checksumSha256: z.string() }).safeParse(input);
+  if (!parsed.success) throw new Error('SAVE_VALIDATION_FAILED');
+  const expected = await sha256(JSON.stringify({ ...parsed.data, checksumSha256: '' }));
+  if (expected !== parsed.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
+  if (typeof parsed.data.state === 'object' && parsed.data.state !== null
+    && 'schemaVersion' in parsed.data.state && parsed.data.state.schemaVersion === 40) {
+    const state = withoutLegacyClockFields(parsed.data.state);
+    if (!validateStateV40(state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return state;
+  }
+  const migrated = migrateToV40(await deserializeSave(text));
+  if (!validateStateV40(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+  return migrated;
+}
+
+const commandHeader = {
+  commandKey: z.string().min(1),
+  issuedAtGameMinute: z.number().nonnegative(),
+};
+const fieldPayload = { fieldId: z.string().min(1) };
+const executorSchema = z.enum(['CONTRACTOR', 'OWN']);
+const cropIdSchema = z.enum(['C-03', 'C-08']);
+const riskCommandSchema = z.discriminatedUnion('commandType', [
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVANCE_TIME'), payload: z.strictObject({ minutes: z.number().positive() }) }),
+  ...(['RENT_FIELD', 'ANALYZE_SOIL', 'SKIP_SOIL_ANALYSIS'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject(fieldPayload) })),
+  ...(['RENT_PARCEL', 'BUY_PARCEL'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ parcelId: z.string().min(1) }) })),
+  z.strictObject({ ...commandHeader, commandType: z.literal('SELECT_CROP'), payload: z.strictObject({ ...fieldPayload, cropId: cropIdSchema }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('BUY_INPUT'), payload: z.strictObject({ inputId: z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01', 'INSECT-01']), quantity: z.number().positive() }) }),
+  ...(['TILL_FIELD', 'SPRAY_FIELD', 'HARVEST_FIELD'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional() }) })),
+  ...(['FERTILIZE_FIELD', 'SOW_CROP'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema, riskTreatment: z.literal('FOLIAR').optional() }) })),
+  z.strictObject({ ...commandHeader, commandType: z.literal('SELL_BATCH'), payload: z.strictObject({ batchId: z.string().min(1), quantityTons: z.number().positive() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_SET'), payload: z.strictObject({ enabled: z.boolean(), resetSeen: z.boolean().optional() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_TIP_SEEN'), payload: z.strictObject({ tipId: z.string().min(1) }) }),
+]);
+const machineFaultSchema = z.strictObject({
+  sinceMinute: z.number().nonnegative(), repairDays: z.number().int().positive(),
+  repairCostUah: z.number().nonnegative(), taskId: z.string().min(1).nullable(),
+  repairStartedAtMinute: z.number().nonnegative().optional(),
+});
+const riskEventSchema = z.strictObject({
+  eventId: z.string().min(1), kind: z.enum(['HAIL', 'PEST', 'MACHINE_FAULT', 'WORKER_ILL', 'MARKET_NEWS']),
+  createdAtMinute: z.number().nonnegative(), deadlineMinute: z.number().nonnegative().nullable(),
+  targetId: z.string().min(1).nullable(), severityPct: z.number().min(-100).max(100),
+  options: z.array(z.strictObject({
+    id: z.string().min(1), label: z.string().min(1), costUah: z.number().nonnegative(),
+    commands: z.array(riskCommandSchema).optional(),
+  })).min(2).max(3),
+  defaultOptionId: z.string().min(1), resolvedOptionId: z.string().min(1).nullable(),
+  resolvedAtMinute: z.number().nonnegative().nullable(),
+}).superRefine((event, ctx) => {
+  const ids = event.options.map((option) => option.id);
+  if (new Set(ids).size !== ids.length || !ids.includes(event.defaultOptionId)
+    || (event.resolvedOptionId !== null && !ids.includes(event.resolvedOptionId))
+    || (event.resolvedOptionId === null) !== (event.resolvedAtMinute === null)
+    || (event.deadlineMinute !== null && event.deadlineMinute < event.createdAtMinute)
+    || (event.resolvedAtMinute !== null && event.resolvedAtMinute < event.createdAtMinute)) {
+    ctx.addIssue({ code: 'custom', message: 'Invalid risk decision' });
+  }
+});
+const stateV41Schema = z.strictObject({
+  ...stateSchema.omit({ schemaVersion: true, field: true, activeTask: true, batches: true, machines: true, workers: true }).shape,
+  ...stateV40FieldsSchema.shape,
+  schemaVersion: z.literal(41),
+  legacyPriceTransition: z.strictObject({ startGameMinute: z.number().nonnegative() }).nullable().optional(),
+  balance: stateSchema.shape.balance.strict(),
+  ledger: z.array(stateSchema.shape.ledger.element.strict()),
+  fuelMovements: z.array(stateSchema.shape.fuelMovements.element.strict()),
+  animals: z.array(stateSchema.shape.animals.element.strict()),
+  eggBatches: z.array(stateSchema.shape.eggBatches.element.strict()),
+  processedBatches: z.array(stateSchema.shape.processedBatches.element.strict()),
+  scheduledEvents: z.array(z.discriminatedUnion('kind', [
+    stateSchema.shape.scheduledEvents.element.options[0].strict(),
+    stateSchema.shape.scheduledEvents.element.options[1].strict(),
+  ])),
+  weatherDay: stateSchema.shape.weatherDay.strict(),
+  fields: z.array(z.strictObject({
+    ...fieldV40Schema.shape,
+    riskLossPct: z.number().min(0).max(90),
+    pestScoutedAtMinute: z.number().nonnegative().nullable(),
+  })).min(1),
+  batches: z.array(stateSchema.shape.batches.element.extend({ cycleRef: z.string().nullable() }).strict()),
+  machines: z.array(stateSchema.shape.machines.element.extend({ fault: machineFaultSchema.nullable() }).strict()),
+  workers: z.array(workerSchemaV38.extend({
+    training: workerSchemaV38.shape.training.unwrap().strict().nullable(),
+    moodPct: z.number().min(0).max(100),
+    overloadDays: z.number().int().nonnegative(), underpaidDays: z.number().int().nonnegative(),
+    raise: z.strictObject({ requestedSalaryUah: z.number().positive(), sinceMinute: z.number().int().nonnegative() }).nullable(),
+    notice: z.strictObject({ untilMinute: z.number().int().positive(), reason: z.enum(['OVERLOAD', 'PAY']) }).nullable(),
+    nextRaiseMinute: z.number().int().nonnegative(), sickUntilMinute: z.number().nonnegative().nullable(),
+    sickStartedAtMinute: z.number().nonnegative().nullable().optional(),
+    sickSalaryDeductionUah: z.number().nonnegative().optional(),
+    sickPayPendingUah: z.number().nonnegative().optional(),
+  }).strict()),
+  riskEvents: z.array(riskEventSchema),
+  priceAlerts: z.array(z.strictObject({
+    marketId: z.enum(MARKET_IDS), targetUahPerTon: z.number().positive(),
+    direction: z.enum(['ABOVE', 'BELOW']), createdAtMinute: z.number().nonnegative(),
+  })).max(10),
+  marketShocks: z.array(z.strictObject({
+    marketId: z.enum(MARKET_IDS), pct: z.number(), untilMinute: z.number().nonnegative(),
+  })),
+  weeklySummary: z.strictObject({ lastWeekIndex: z.number().int().nonnegative() }),
+  pendingReturnReport: z.strictObject({ fromMinute: z.number().nonnegative(), toMinute: z.number().nonnegative() })
+    .refine((report) => report.fromMinute <= report.toMinute).nullable(),
+});
+
+function validationErrorV41(value: unknown): string | null {
+  const parsed = stateV41Schema.safeParse(value);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return issue ? `${issue.path.join('.') || 'state'}:${issue.code}` : 'SCHEMA';
+  }
+  const state: WorldStateV41 = parsed.data;
+  if (state.machines.some((machine) => machine.fault && (machine.fault.sinceMinute > state.gameMinute
+    || (machine.fault.repairStartedAtMinute !== undefined && (machine.fault.taskId === null
+      || machine.fault.repairStartedAtMinute < machine.fault.sinceMinute || machine.fault.repairStartedAtMinute > state.gameMinute)))))
+    return 'machines:INVALID_FAULT_TIME';
+  if (new Set(state.riskEvents.map((event) => event.eventId)).size !== state.riskEvents.length
+    || state.riskEvents.filter((event) => event.resolvedOptionId !== null).length > 60
+    || state.riskEvents.some((event) => event.createdAtMinute > state.gameMinute
+      || (event.resolvedAtMinute !== null && event.resolvedAtMinute > state.gameMinute))) return 'riskEvents:INVARIANTS';
+  if (new Set(state.priceAlerts.map((alert) => alert.marketId)).size !== state.priceAlerts.length
+    || state.priceAlerts.some((alert) => alert.createdAtMinute > state.gameMinute)) return 'priceAlerts:INVARIANTS';
+  if (state.weeklySummary.lastWeekIndex > Math.floor(state.gameMinute / (7 * 1440))) return 'weeklySummary.lastWeekIndex:IN_FUTURE';
+  if (state.pendingReturnReport !== null && state.pendingReturnReport.toMinute > state.gameMinute)
+    return 'pendingReturnReport.toMinute:IN_FUTURE';
+  return stateValidationErrorV40(projectV41ToV40(state), true);
+}
+
+export function validateStateV41(value: unknown): value is WorldStateV41 {
+  return validationErrorV41(value) === null;
+}
+
+export async function serializeSaveV41(state: WorldStateV41): Promise<string> {
+  const error = validationErrorV41(state);
+  if (error) throw new Error(`SAVE_VALIDATION_FAILED:${error}`);
+  const envelope = { state, checksumSha256: '' };
+  return JSON.stringify({ ...envelope, checksumSha256: await sha256(JSON.stringify(envelope)) });
+}
+
+export async function deserializeSaveV41(text: string): Promise<WorldStateV41> {
+  const input: unknown = JSON.parse(text);
+  const envelope = z.strictObject({ state: z.unknown(), checksumSha256: z.string() }).safeParse(input);
+  if (envelope.success && typeof envelope.data.state === 'object' && envelope.data.state !== null
+    && 'schemaVersion' in envelope.data.state && envelope.data.state.schemaVersion === 41) {
+    const expected = await sha256(JSON.stringify({ ...envelope.data, checksumSha256: '' }));
+    if (expected !== envelope.data.checksumSha256) throw new Error('SAVE_CHECKSUM_FAILED');
+    const state = withoutLegacyClockFields(envelope.data.state);
+    if (!validateStateV41(state)) throw new Error('SAVE_VALIDATION_FAILED');
+    return state;
+  }
+  const migrated = migrateToV41(await deserializeSaveV40(text));
+  if (!validateStateV41(migrated)) throw new Error('SAVE_VALIDATION_FAILED');
+  return migrated;
 }

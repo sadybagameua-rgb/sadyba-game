@@ -12,6 +12,10 @@ import routeData from './routes.json';
 import developmentStageData from './development-stages.json';
 import marketData from './market.json';
 import climateData from './climate.json';
+import inputData from './inputs.json';
+import operationData from './operations.json';
+import agronomyData from './agronomy.json';
+import riskData from './risks.json';
 import type { AnimalId, MachineId, MarketId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
 
 export const MARKET_IDS = ['C-03', 'C-08', 'SKU-55', 'SKU-60', 'SKU-64', 'SKU-74', 'SKU-75'] as const satisfies readonly MarketId[];
@@ -87,6 +91,131 @@ export function getCrop(id: 'C-03' | 'C-08') {
   return crop;
 }
 export type CropDefinition = (typeof cropCatalog)[number];
+
+const inputSchema = z.strictObject({
+  id: z.string().min(1),
+  kind: z.enum(['seed', 'fertilizer', 'herbicide', 'insecticide']),
+  cropId: z.enum(['C-03', 'C-08']).optional(),
+  name: z.string().min(1),
+  unit: z.string().min(1),
+  priceUahPerUnit: z.number().positive(),
+  packUnits: z.number().positive(),
+  nutrient: z.enum(['n', 'p', 'k']).optional(),
+  activeShare: z.number().positive().max(1).optional(),
+  ratePerHa: z.number().positive().optional(),
+  source: z.string().min(1),
+  assumption: z.boolean(),
+});
+const operationSchema = z.strictObject({
+  id: z.enum(['TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
+  name: z.string().min(1),
+  implementModelId: z.string().regex(/^M-\d{2}$/),
+  contractorFeeUahPerHa: z.number().positive(),
+  source: z.string().min(1),
+  assumption: z.boolean(),
+});
+const agronomySchema = z.strictObject({
+  foliarNkgPerHa: z.number().positive(),
+  foliarSource: z.string().min(1),
+  cropId: z.enum(['C-03', 'C-08']),
+  referenceYieldTPerHa: z.number().positive(),
+  yieldSource: z.string().min(1),
+  kc: z.strictObject({ ini: z.number().positive(), mid: z.number().positive(), end: z.number().positive() }),
+  kcSource: z.string().min(1),
+  depletionFraction: z.number().positive().max(1),
+  depletionSource: z.string().min(1),
+  ky: z.number().positive(),
+  kySource: z.string().min(1),
+  frostDamageBelowC: z.number(),
+  frostSource: z.string().min(1),
+  weedWindowPct: z.tuple([z.number().min(0).max(100), z.number().min(0).max(100)]),
+  phases: z.array(z.strictObject({ fromPct: z.number().min(0).max(100), name: z.string().min(1) })).min(1),
+});
+const riskSource = z.string().trim().min(1);
+const sourcedNumber = (value: z.ZodNumber) => z.strictObject({ value, source: riskSource });
+const orderedRange = (value: z.ZodNumber) => z.tuple([value, value])
+  .refine(([min, max]) => min <= max, 'Range must be ordered');
+const sourcedRange = (value: z.ZodNumber) => z.strictObject({ value: orderedRange(value), source: riskSource });
+const probability = () => sourcedNumber(z.number().min(0).max(1));
+const percentage = () => sourcedRange(z.number().min(0).max(100));
+const days = () => sourcedRange(z.number().int().positive());
+export const riskSchema = z.discriminatedUnion('id', [
+  z.strictObject({
+    id: z.literal('HAIL'), name: z.string().min(1), dailyChance: probability(),
+    activeMonths: z.strictObject({ value: z.array(z.number().int().min(1).max(12)).min(1), source: riskSource }),
+    outsideSeasonDailyChance: probability(), lossPct: percentage(),
+    replantWindowSource: riskSource, foliarLossMultiplier: probability(),
+  }),
+  z.strictObject({
+    id: z.literal('PEST_BARLEY'), name: z.string().min(1), cropId: z.literal('C-03'), phaseStart: z.string().min(1),
+    scoutingMinutes: sourcedNumber(z.number().int().positive()), densityThresholdMultiplier: sourcedRange(z.number().nonnegative()),
+    phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
+    dailyChance: probability(), untreatedLossPct: percentage(),
+  }),
+  z.strictObject({
+    id: z.literal('PEST_SOY'), name: z.string().min(1), cropId: z.literal('C-08'), phaseStart: z.string().min(1),
+    scoutingMinutes: sourcedNumber(z.number().int().positive()), densityThresholdMultiplier: sourcedRange(z.number().nonnegative()),
+    phaseEnd: z.string().min(1), phaseSource: riskSource, threshold: sourcedRange(z.number().nonnegative()),
+    heatMinC: sourcedNumber(z.number()), heatConsecutiveDays: sourcedNumber(z.number().int().positive()),
+    dailyChance: probability(), untreatedLossPct: percentage(),
+  }),
+  z.strictObject({
+    id: z.literal('MACHINE_FAULT'), baseChancePerEngineHour: probability(),
+    conditionDivisor: sourcedNumber(z.number().positive()), overdueToMultiplier: sourcedNumber(z.number().positive()),
+    repairDays: days(), repairCostSource: riskSource,
+  }),
+  z.strictObject({
+    id: z.literal('WORKER_ILL'), dailyChance: probability(), sickDays: days(),
+    employerPaidDays: sourcedNumber(z.number().int().nonnegative()),
+    statutorySalaryFraction: sourcedRange(z.number().min(0).max(1)),
+    monthlySalaryDivisor: sourcedNumber(z.number().positive()), sickPayFraction: probability(),
+  }),
+  z.strictObject({
+    id: z.literal('MARKET_NEWS'), intervalDays: days(), priceShockPct: percentage(), durationDays: days(),
+    topicSigns: z.strictObject({ value: z.array(z.union([z.literal(-1), z.literal(1)])).length(4), source: riskSource }),
+    topics: z.array(z.string().min(1)).min(1),
+  }),
+]);
+export const riskCatalog = z.array(riskSchema).length(6).superRefine((risks, context) => {
+  if (new Set(risks.map((risk) => risk.id)).size !== risks.length) {
+    context.addIssue({ code: 'custom', message: 'Risk ids must be unique' });
+  }
+}).parse(riskData);
+export type RiskDefinition = z.infer<typeof riskSchema>;
+export type RiskId = RiskDefinition['id'];
+export function getRisk<T extends RiskId>(id: T): Extract<RiskDefinition, { id: T }> {
+  const risk = riskCatalog.find((item): item is Extract<RiskDefinition, { id: T }> => item.id === id);
+  if (!risk) throw new Error(`UNKNOWN_RISK:${id}`);
+  return risk;
+}
+const asOfSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const inputCatalog = z.strictObject({ asOf: asOfSchema, inputs: z.array(inputSchema) }).parse(inputData).inputs;
+const operationCatalogData = z.strictObject({
+  asOf: asOfSchema,
+  contractorLeadMinutes: z.strictObject({ value: z.number().positive(), source: z.string().min(1), assumption: z.boolean() }),
+  operations: z.array(operationSchema),
+}).parse(operationData);
+export const operationCatalog = operationCatalogData.operations;
+export const contractorLeadMinutes = operationCatalogData.contractorLeadMinutes.value;
+export const agronomyCatalog = z.strictObject({ asOf: asOfSchema, crops: z.array(agronomySchema) }).parse(agronomyData).crops;
+
+export function getInput(id: string) {
+  const input = inputCatalog.find((item) => item.id === id);
+  if (!input) throw new Error(`UNKNOWN_INPUT:${id}`);
+  return input;
+}
+
+export function getOperation(id: string) {
+  const operation = operationCatalog.find((item) => item.id === id);
+  if (!operation) throw new Error(`UNKNOWN_OPERATION:${id}`);
+  return operation;
+}
+
+export function getAgronomy(cropId: string) {
+  const agronomy = agronomyCatalog.find((item) => item.cropId === cropId);
+  if (!agronomy) throw new Error(`UNKNOWN_AGRONOMY:${cropId}`);
+  return agronomy;
+}
 
 export const machineIds: MachineId[] = Array.from({ length: 30 }, (_, index) => `M-${String(index + 1).padStart(2, '0')}` as MachineId);
 export const specialtyIds: SpecialtyId[] = Array.from({ length: 32 }, (_, index) => `S-${String(index + 1).padStart(2, '0')}` as SpecialtyId);

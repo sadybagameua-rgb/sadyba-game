@@ -1,0 +1,11 @@
+{
+  "asOf": "2026-12-11",
+  "contractorLeadMinutes": { "value": 240, "source": "ASSUMPTION: підрядник приїжджає й готується ~4 год", "assumption": true },
+  "operations": [
+    { "id": "TILL", "name": "Передпосівна культивація", "implementModelId": "M-14", "contractorFeeUahPerHa": 700, "source": "Прайс ADAM/FERM «Послуги з захисту та догляду»: міжрядна культивація від 700 грн/га, https://adam.ua/en/products/p/posluhy-po-zakhystu-ta-dohliadom-za-posivamy (переглянуто 11.12.2026); ASSUMPTION: суцільна культивація за тією ж ставкою", "assumption": true },
+    { "id": "FERTILIZE", "name": "Внесення добрив", "implementModelId": "M-18", "contractorFeeUahPerHa": 400, "source": "Там само: підживлення та внесення добрив від 400 грн/га", "assumption": false },
+    { "id": "SOW", "name": "Сівба", "implementModelId": "M-15", "contractorFeeUahPerHa": 1000, "source": "ADAM/FERM: сівба технічних і зернових культур від 1 000 грн/га, https://adam.ua/en/products/p/posluhy-posivu-tekhnichnykh-ta-zernovykh-kultur (переглянуто 11.12.2026)", "assumption": false },
+    { "id": "SPRAY", "name": "Обприскування гербіцидом", "implementModelId": "M-17", "contractorFeeUahPerHa": 400, "source": "ADAM/FERM: обприскування від 400 грн/га (переглянуто 11.12.2026)", "assumption": false },
+    { "id": "HARVEST", "name": "Збирання", "implementModelId": "M-06", "contractorFeeUahPerHa": 3500, "source": "Житомирщина, липень 2026: обмолот зернових 2 500–4 000 грн/га, https://zemliak.com/news/biznes-u-seli/11059-do-4000-grn-za-gektar-kombayneri-nazvali-aktualni-cini-na-obmolot-zernovih (09.07.2026); наявне значення 3 500 у межах діапазону", "assumption": false }
+  ]
+}

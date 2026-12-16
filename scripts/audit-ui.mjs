@@ -37,6 +37,26 @@ async function enterGame(page) {
   }
 }
 
+async function clickVisibleAction(page, action) {
+  const buttons = page.locator(`[data-action="${action}"]`);
+  for (let index = 0; index < await buttons.count(); index += 1) {
+    const button = buttons.nth(index);
+    if (await button.isVisible()) {
+      await button.click();
+      return;
+    }
+  }
+  const more = page.locator('[data-nav-more]');
+  if (await more.isVisible()) {
+    await more.click();
+    const item = page.locator(`[data-more-sheet] [data-action="${action}"]`);
+    await item.waitFor({ state: 'visible' });
+    await item.click();
+    return;
+  }
+  throw new Error(`Visible action not found: ${action}`);
+}
+
 let browser;
 try {
   await waitForPreview();
@@ -46,9 +66,12 @@ try {
     args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
   });
   let failed = false;
-  for (const width of [1280, 390]) {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 852, height: 393 }]) {
+    const { width, height } = viewport;
     const page = await browser.newPage({
-      viewport: { width, height: width === 390 ? 844 : 800 },
+      viewport,
+      isMobile: width < 1024,
+      hasTouch: width < 1024,
       reducedMotion: 'reduce',
     });
     const errors = [];
@@ -87,7 +110,7 @@ try {
     });
     await enterGame(page);
     const savedChoice = await page.waitForFunction(() => {
-      const save = localStorage.getItem('sadyba.save.v38');
+      const save = localStorage.getItem('sadyba.save.v39');
       return Boolean(save && JSON.parse(save).state.catalog.startOblastId === 'UA-32');
     });
     const startSave = await savedChoice.jsonValue();
@@ -102,26 +125,24 @@ try {
     const initialContexts = await page.evaluate(() => window.__sceneContexts);
     await page.locator('[data-action="pause"]').first().click();
     await page.locator('[data-action="pause"]').first().click();
-    await page.locator('[data-route="dovidka"]').click();
-    const navigationVisible = await page.locator('[data-route="dovidka"][aria-current="page"]').evaluate((button) => {
-      const track = button.closest('.bottom-nav-track').getBoundingClientRect();
+    await page.locator('[data-route="tekhnika"]').click();
+    const navigationVisible = await page.locator('[data-route="tekhnika"][aria-current="page"]').evaluate((button) => {
+      const track = button.closest('.app-nav-track').getBoundingClientRect();
       const bounds = button.getBoundingClientRect();
       return bounds.left >= track.left - 1 && bounds.right <= track.right + 1;
     });
-    await page.locator('.app-brand').click();
-    await page.locator('#yard-dashboard').waitFor();
+    await page.locator('[data-route="dvir"]').click();
+    await page.locator('.app-shell[data-route-section="dvir"]').waitFor();
     const sameCanvas = await page.locator('#scene-canvas').evaluate((node, canvas) => node === canvas, firstCanvas);
-    await page.locator('[data-action="open-estate"]').click();
-    const drawerOpened = await page.locator('.estate-dialog').isVisible();
-    const drawerFocused = await page.evaluate(() => document.activeElement?.dataset.focusKey === 'estate-close');
+    await clickVisibleAction(page, 'open-settings');
+    const settingsOpened = await page.locator('#settings-sheet').isVisible();
+    const settingsFocused = await page.evaluate(() => document.activeElement?.dataset.focusKey === 'settings-close');
     await page.keyboard.press('Escape');
-    const drawerClosed = await page.locator('.estate-drawer').isHidden();
-    const drawerFocusRestored = await page.evaluate(() => document.activeElement?.dataset.focusKey === 'estate-open');
-    await page.locator('.ticker-journal').click();
-    const journalOpened = await page.locator('.journal-dialog').isVisible();
+    const settingsClosed = await page.locator('#settings-sheet').count() === 0;
+    await clickVisibleAction(page, 'open-journal');
+    const journalOpened = await page.locator('#journal-sheet').isVisible();
     await page.keyboard.press('Escape');
-    const journalClosed = await page.locator('.journal-overlay').isHidden();
-    const journalFocusRestored = await page.evaluate(() => document.activeElement?.classList.contains('ticker-journal'));
+    const journalClosed = await page.locator('#journal-sheet').count() === 0;
     await page.evaluate(() => {
       for (let index = 0; index < 100; index += 1) {
         document.querySelector('[data-action="pause"]').click();
@@ -203,21 +224,20 @@ try {
     await page.waitForTimeout(300);
     await page.evaluate(() => sessionStorage.setItem('audit-time-offset', String(2 * 60 * 60 * 1000)));
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('#yard-dashboard').waitFor();
+    await page.locator('.app-shell[data-route-section="dvir"]').waitFor();
     await page.waitForSelector('#scene-layer.scene-ready, #scene-unavailable:not([hidden])');
     const offlineSummary = await page.evaluate(() => {
-      const holders = [...document.querySelectorAll('#app *')].filter((element) =>
-        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.includes('Поки вас не було')));
-      const message = document.querySelector('.premium-message');
+      const messages = [...document.querySelectorAll('.toast-region .toast')]
+        .filter((element) => element.textContent.includes('Поки вас не було'));
+      const message = messages[0];
       const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const rect = message?.getBoundingClientRect();
-      const blockers = document.querySelectorAll('.app-hud, [data-action="open-journal"], [data-action="open-estate"], .premium-events, .event-heading, .news-ticker, .bottom-nav');
-      const content = document.querySelector('.app-content').getBoundingClientRect();
-      return holders.length === 1 && holders[0].classList.contains('premium-message')
-        && !document.querySelector('.notice')?.textContent.includes('Поки вас не було')
+      const blockers = document.querySelectorAll('.app-hud, .app-nav, .panel-sheet, [data-event-pill]:not([hidden])');
+      const stage = document.querySelector('.app-stage').getBoundingClientRect();
+      return messages.length === 1
         && Boolean(rect) && rect.width > 0 && rect.height > 0
         && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
-        && rect.top >= content.top && rect.bottom <= content.bottom
+        && rect.top >= stage.top && rect.bottom <= stage.bottom
         && [...blockers].every((element) => !overlaps(rect, element.getBoundingClientRect()));
     });
     const offlineHudFits = await page.evaluate(() => {
@@ -246,16 +266,16 @@ try {
         [document.documentElement, document.body, ...document.querySelectorAll('.polya-panel, .polya-tab-panel')]
           .every((element) => element.scrollWidth <= element.clientWidth + 1)));
       if (route === 'roboty') {
-        const before = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v38')).state);
+        const before = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v39')).state);
         const analysisButton = page.locator('[data-field-work="ANALYZE_SOIL"]');
         const analysisDisabled = await analysisButton.isDisabled();
         await analysisButton.evaluate((button) => button.click());
         const disabledUnchanged = await page.evaluate((ledger) =>
-          JSON.stringify(JSON.parse(localStorage.getItem('sadyba.save.v38')).state.ledger) === ledger,
+          JSON.stringify(JSON.parse(localStorage.getItem('sadyba.save.v39')).state.ledger) === ledger,
         JSON.stringify(before.ledger));
         await page.locator('[data-field-work="RENT_FIELD"]').click();
-        await page.waitForFunction(() => JSON.parse(localStorage.getItem('sadyba.save.v38')).state.field.leased);
-        const after = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v38')).state);
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('sadyba.save.v39')).state.field.leased);
+        const after = await page.evaluate(() => JSON.parse(localStorage.getItem('sadyba.save.v39')).state);
         const rentalEntries = after.ledger.filter((entry) => entry.description === 'Оренда поля на сезон');
         fieldCommands = analysisDisabled && disabledUnchanged && rentalEntries.length === 1
           && before.balance.UAH - after.balance.UAH === rentalEntries[0].amount;
@@ -271,7 +291,6 @@ try {
     await page.getByRole('button', { name: 'Збільшити' }).click();
     const mapZoom = await page.locator('.mapa-svg').getAttribute('viewBox') !== mapView;
     await page.getByRole('button', { name: 'Уся мапа' }).click();
-    await page.locator('.app-content').evaluate((element) => { element.scrollTop = 0; });
     const mapFits = await page.evaluate(() =>
       [document.documentElement, document.body, ...document.querySelectorAll('#mapa-panel, .mapa-card')]
         .every((element) => element.scrollWidth <= element.clientWidth + 1));
@@ -288,8 +307,7 @@ try {
       contrast: metrics.lowContrast.length === 0,
       navigation: navigationVisible,
       canvas: sameCanvas && initialContexts > 0 && finalContexts === initialContexts,
-      dialogs: drawerOpened && drawerFocused && drawerClosed && drawerFocusRestored
-        && journalOpened && journalClosed && journalFocusRestored,
+      dialogs: settingsOpened && settingsFocused && settingsClosed && journalOpened && journalClosed,
       fieldsNoTask,
       fieldsMachineryDisabled,
       fieldsOverflow: fieldsFit,
@@ -300,7 +318,7 @@ try {
       mapZoom,
       mapFits,
     };
-    console.log(`\n${width}px`);
+    console.log(`\n${width}×${height}`);
     console.table(checks);
     if (errors.length) console.error('Console errors:', errors);
     if (metrics.smallText.length) console.error('Small text:', metrics.smallText);
@@ -309,6 +327,21 @@ try {
     if (Object.values(checks).some((passed) => !passed)) failed = true;
     await page.close();
   }
+  const portraitPage = await browser.newPage({
+    viewport: { width: 393, height: 852 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  });
+  await portraitPage.goto(url, { waitUntil: 'networkidle' });
+  await portraitPage.waitForFunction(() => document.documentElement.dataset.rotate === 'needed');
+  const rotateOverlay = await portraitPage.locator('[data-rotate-overlay]').evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return !element.hidden && rect.width === innerWidth && rect.height === innerHeight;
+  });
+  console.table({ '393×852': { rotateOverlay } });
+  if (!rotateOverlay) failed = true;
+  await portraitPage.close();
   if (failed) process.exitCode = 1;
 } finally {
   await browser?.close();

@@ -1,9 +1,10 @@
-import type { Command, WorldState } from '../../core/types';
+import type { Command, CommandV41, WorldState, WorldStateV41 } from '../../core/types';
 
 export interface SectionPanelContext {
   root: HTMLElement;
   getState: () => WorldState;
-  issue: (command: Command) => boolean;
+  getStateV41?: () => WorldStateV41;
+  issue: (command: Command | CommandV41) => boolean;
   notice: string;
   rerender: () => void;
 }

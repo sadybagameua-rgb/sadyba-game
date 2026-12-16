@@ -48,7 +48,6 @@ const states: Array<[string, (cropId: CropId) => WorldState]> = [
   ['мало грошей на аналіз', () => broke(leased())],
   ['мало грошей на посів', () => broke(analyzed('2026-04-16'))],
   ['мало грошей на підряд жнив', (cropId) => broke(ready(cropId))],
-  ['пауза', () => { const s = analyzed('2026-04-16'); s.isPaused = true; return s; }],
   ['після оренди', () => leased()],
   ['після аналізу поза вікном сівби', () => analyzed('2026-01-15')],
   ['у вікні сівби обох культур', () => analyzed('2026-04-16')],
@@ -122,7 +121,7 @@ describe('паритет робіт поля з executeCommand ядра', () => 
     expect([...enabled].sort()).toEqual(['ANALYZE_SOIL', 'HARVEST_FIELD', 'RENT_FIELD', 'SOW_CROP']);
     expect([...codes].sort()).toEqual([
       'ACTIVE_TASK_EXISTS', 'CROP_NOT_READY', 'FIELD_ALREADY_RENTED', 'FIELD_NOT_AVAILABLE', 'FIELD_NOT_RENTED',
-      'GAME_PAUSED', 'INSUFFICIENT_FUEL_STOCK', 'INSUFFICIENT_FUNDS', 'NO_CROP', 'OUTSIDE_HARVEST_WINDOW',
+      'INSUFFICIENT_FUEL_STOCK', 'INSUFFICIENT_FUNDS', 'NO_CROP', 'OUTSIDE_HARVEST_WINDOW',
       'OUTSIDE_SOWING_WINDOW', 'SOIL_ALREADY_ANALYZED', 'SOIL_NOT_ANALYZED', 'WEATHER_BLOCKED', 'WORKER_EXHAUSTED', 'WORKER_TRAINING',
     ]);
   });

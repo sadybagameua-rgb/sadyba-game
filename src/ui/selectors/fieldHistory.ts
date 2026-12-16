@@ -28,6 +28,7 @@ export function selectFieldHistory(state: WorldState, fieldId: string): FieldHis
   const batchIds = new Set(state.batches.map((batch) => batch.batchId));
   const ledger: FieldHistoryEntry[] = state.ledger.filter((entry) => {
     if (entry.currency !== 'UAH') return false;
+    if (entry.targetFieldId !== undefined) return entry.targetFieldId === fieldId;
     const sale = /^Продаж партії (.+)$/.exec(entry.description);
     return /^Оренда поля на (?:сезон|рік)(?: \d+)?$/.test(entry.description)
       || entry.description === 'Аналіз ґрунту'

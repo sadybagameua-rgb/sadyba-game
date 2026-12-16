@@ -1,0 +1,8 @@
+.finance-panel { display: grid; gap: var(--space-s); min-width: 0; }
+.finance-panel h2, .finance-panel h3, .finance-panel h4, .finance-panel p { margin: 0; overflow-wrap: anywhere; }
+.finance-chart { display: block; width: 100%; height: auto; }
+.finance-chart polyline { fill: none; stroke: var(--gold); stroke-width: 2; }
+.finance-shortage { color: var(--color-warning); }
+.finance-note { color: var(--muted); font-size: var(--type-label); }
+.calendar-row { display: flex; gap: var(--space-s); justify-content: flex-start; text-align: left; white-space: normal; min-height: 44px; }
+.calendar-row small { display: block; color: var(--muted); }

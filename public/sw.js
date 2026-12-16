@@ -1,4 +1,4 @@
-const VERSION = 'v1';
+const VERSION = '__SW_VERSION__';
 const SHELL = `sadyba-shell-${VERSION}`;
 const ASSETS = `sadyba-assets-${VERSION}`;
 const LIMIT = 120;
@@ -24,7 +24,7 @@ async function putAsset(request, response) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     await self.skipWaiting();
-    try { await (await caches.open(SHELL)).add(self.registration.scope); }
+    try { await (await caches.open(SHELL)).add(new Request(self.registration.scope, { cache: 'no-store' })); }
     catch (error) { console.warn('Не вдалося кешувати оболонку:', error); }
   })());
 });
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   if (strategy === 'network-first') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-store' });
         if (response.ok) await (await caches.open(SHELL)).put(self.registration.scope, response.clone());
         return response;
       } catch (error) {

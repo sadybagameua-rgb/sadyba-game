@@ -1,0 +1,7 @@
+.weekly-report-overlay .sheet-scrim { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--color-scrim); border: 0; }
+.weekly-report-overlay .panel-sheet { z-index: var(--z-modal); }
+.weekly-content { display: grid; gap: var(--space-s); min-width: 0; }
+.weekly-content p, .weekly-content h3 { margin: 0; overflow-wrap: anywhere; }
+.weekly-advice { display: grid; gap: var(--space-s); }
+.weekly-content summary { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .weekly-report-overlay .panel-sheet { animation: none; transition: none; } }
