@@ -8,6 +8,7 @@ export default tseslint.config(
     files: ['public/sw.js'],
     languageOptions: {
       globals: {
+        Request: 'readonly',
         URL: 'readonly',
         caches: 'readonly',
         console: 'readonly',
