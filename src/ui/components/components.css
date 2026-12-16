@@ -18,7 +18,7 @@
   text-decoration: none;
 }
 .ui-button.ui-button { min-width: 44px; min-height: 44px; font-size: var(--fs-button); }
-.ui-button.ui-button--primary { background: var(--gold-grad); color: var(--bg-0); border-color: var(--gold); }
+.ui-button.ui-button--primary, a.ui-button.ui-button--primary { background: var(--button-primary-bg); color: var(--button-primary-text); border-color: var(--button-primary-border); }
 .ui-button--ghost { border-color: var(--transparent); background: var(--transparent); }
 .ui-button--danger { border-color: var(--color-warning); color: var(--color-warning); }
 .ui-button:disabled { opacity: .55; cursor: not-allowed; filter: saturate(.4); }

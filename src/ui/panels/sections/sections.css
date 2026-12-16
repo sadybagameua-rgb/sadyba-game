@@ -31,7 +31,7 @@
 .staff-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-s); margin: 0; }
 .staff-facts div { padding: var(--space-s); border-radius: var(--radius); background: var(--bg-0); }
 .staff-facts dt { color: var(--text-dim); } .staff-facts dd { margin: 0; font-weight: 700; }
-.staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--gold); border-radius: var(--radius); background: var(--gold-grad); color: var(--bg-0); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
+.staff-action, a.staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--button-primary-border); border-radius: var(--radius); background: var(--button-primary-bg); color: var(--button-primary-text); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
 .market-panel { width: 100%; max-width: none; margin: 0; padding: 0; color: var(--text); }
 .market-corridor { display: grid; gap: var(--space-s); min-width: 0; font-size: var(--fs-small); }
 .market-corridor .staff-progress { height: 6px; }

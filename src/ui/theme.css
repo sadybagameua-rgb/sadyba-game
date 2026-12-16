@@ -99,6 +99,10 @@
   --gold: #E8B54A;
   --gold-strong: #f3cf7a;
   --gold-grad: linear-gradient(180deg, #F3CF7A, #E2B85C);
+  /* #46: основні кнопки — оливкові, не золоті (власник 16.12: «не все в золоті»). Контраст тексту ≥ 7:1. */
+  --button-primary-bg: linear-gradient(180deg, #5f7040, #4c5c33);
+  --button-primary-border: #7f9156;
+  --button-primary-text: #F3EBD3;
   --gold-glow: 0 0 18px rgba(232, 181, 74, 0.35);
   --green: #4fbf6b;
   --red: #e0594f;
