@@ -116,6 +116,15 @@ describe('картка кроку петлі', () => {
     expect(view.primary.command).toMatchObject({ commandType: 'SELL_BATCH', payload: { quantityTons: 50.414 } });
   });
 
+  it('після вибору культури переходить від підсумку до робіт наступного циклу', () => {
+    const fixture = stateAtStep('REVIEW');
+    fixture.state.adviser.seenTipIds.push('cycle-summary:FIELD-01#1');
+    fixture.state.fields[0]!.plannedCropId = 'C-08';
+    const view = selectLoopStep(fixture.state, 'C-08', 'FIELD-01', true);
+    expect(view.id).not.toBe('REVIEW');
+    expect(view.id).not.toBe('CROP');
+  });
+
   it.each<LoopStepId>([
     'RENT', 'SOIL', 'CROP', 'INPUTS', 'TILL', 'FERTILIZE',
     'SOW', 'SPRAY', 'GROW', 'HARVEST', 'SELL', 'REVIEW',

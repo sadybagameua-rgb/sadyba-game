@@ -178,7 +178,7 @@ export function selectLoopStep(
     const weedWindowOpen = field.progressPct >= agronomy.weedWindowPct[0];
     id = field.growth && !field.growth.weedsControlled && !field.growth.weedWindowMissed && weedWindowOpen
       ? 'SPRAY' : 'GROW';
-  } else if ((unreviewedCycle || reviewedCycle) && !field.cropId) id = 'REVIEW';
+  } else if (!field.cropId && (unreviewedCycle || (reviewedCycle && !field.plannedCropId))) id = 'REVIEW';
   else if (!field.cropId && !field.plannedCropId && !cropChoiceConfirmed) id = 'CROP';
   else if (!hasAllInputs(state, fieldId, selectedCropId, field)) id = 'INPUTS';
   else if (!field.tilled) id = 'TILL';
