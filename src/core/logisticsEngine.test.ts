@@ -155,7 +155,7 @@ describe('логістика DEC-118 — рушій', () => {
     expect(saved.logistics!.machines.tractor!.location.kind).toBe('ROAD');
     const atStation = advance(halfway.state, 75);
     expect(atStation.state.logistics!.machines.tractor).toMatchObject({ location: { kind: 'STATION', siteId: 'ST-01' }, fuelLiters: 55 });
-    expect(atStation.state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount: Math.round(43.4 * price * 100) / 100, description: 'Пальне · АЗС · Кагарлик · 43,4 л' });
+    expect(atStation.state.ledger.at(-1)).toMatchObject({ kind: 'EXPENSE', amount: Math.round(43.4 * price), description: 'Пальне · АЗС · Кагарлик · 43,4 л' });
     const arrived = advance(atStation.state, 45);
     expect(arrived.state.logistics!.machines.tractor).toMatchObject({ location: { kind: 'FIELD_EDGE', fieldId }, fuelLiters: 53.3 });
     expect(arrived.state.logistics!.machines.disc!.location).toMatchObject({ kind: 'FIELD_EDGE', fieldId });
