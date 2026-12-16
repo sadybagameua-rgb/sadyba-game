@@ -38,6 +38,16 @@ describe('ділянки каталогу', () => {
     expect(isTierUnlocked(state, 'T7')).toBe(false);
   });
 
+  it('оновлює вибір, якщо елементи замороженого списку можна змінювати', () => {
+    const source = selectFieldCatalog(createInitialState(42, 'UA-05'));
+    const start = source.find((field) => field.id === selectStartParcelId(source, 'UA-05'))!;
+    const alternate = source.find((field) => field.oblastId === 'UA-05' && field.id !== start.id)!;
+    const fields = Object.freeze([{ ...start }, { ...alternate, tier: 'T1' as const }]);
+    expect(selectStartParcelId(fields, 'UA-05')).toBe(start.id);
+    fields[0]!.oblastId = 'UA-32';
+    expect(selectStartParcelId(fields, 'UA-05')).toBe(alternate.id);
+  });
+
   it('перевіряє всі блоки оренди й купівлі та дозволяє купити орендоване', () => {
     const state = createInitialState(42, 'UA-05');
     const catalog = selectFieldCatalog(state);

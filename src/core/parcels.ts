@@ -31,13 +31,23 @@ export function isTierUnlocked(state: WorldState | WorldStateV40, tier: TierId):
   }
 }
 
+const startParcelCache = new WeakMap<readonly FieldInstance[], Map<string, string | null>>();
+
 export function selectStartParcelId(catalog: readonly FieldInstance[], startOblastId: string): string | null {
+  const cached = Object.isFrozen(catalog) ? startParcelCache.get(catalog) : undefined;
+  if (cached?.has(startOblastId)) return cached.get(startOblastId)!;
   const oblastFields = catalog.filter((field) => field.oblastId === startOblastId);
   const startFields = oblastFields.filter((field) => field.tier === 'T3');
   const candidates = startFields.length ? startFields : oblastFields;
-  return [...candidates].sort((a, b) =>
+  const result = [...candidates].sort((a, b) =>
     Math.abs(a.areaHa - assumptions.initialFieldAreaHa) - Math.abs(b.areaHa - assumptions.initialFieldAreaHa)
     || a.id.localeCompare(b.id, 'en'))[0]?.id ?? null;
+  if (cached || (Object.isFrozen(catalog) && catalog.every(Object.isFrozen))) {
+    const entries = cached ?? new Map<string, string | null>();
+    entries.set(startOblastId, result);
+    if (!cached) startParcelCache.set(catalog, entries);
+  }
+  return result;
 }
 
 export type ParcelMode = 'free' | 'rented' | 'owned' | 'busy';
