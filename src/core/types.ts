@@ -264,8 +264,74 @@ export interface WorldStateV41 extends Omit<WorldStateV40, 'schemaVersion' | 'fi
   marketShocks: { marketId: string; pct: number; untilMinute: number }[];
   weeklySummary: { lastWeekIndex: number };
   pendingReturnReport: { fromMinute: number; toMinute: number } | null;
+  /** DEC-118: де стоїть техніка, бак, зчіпка, власні об'єкти й поїздки. Додається міграцією `migrateLogistics`. */
+  logistics?: LogisticsState;
+}
+
+export type LogisticsRef = { kind: 'SITE'; siteId: string } | { kind: 'FIELD'; fieldId: string };
+export type MachineLocation =
+  | { kind: 'DEALER'; siteId: string; sinceMinute: number }
+  | { kind: 'HANGAR'; siteId: string; sinceMinute: number }
+  | { kind: 'FIELD_EDGE'; fieldId: string; sinceMinute: number }
+  | { kind: 'STATION'; siteId: string; sinceMinute: number }
+  | { kind: 'ROAD'; journeyId: string };
+export interface MachinePlacement {
+  location: MachineLocation;
+  fuelLiters: number;
+  hitchedToUnitId: string | null;
+}
+export interface JourneyLeg {
+  from: LogisticsRef;
+  to: LogisticsRef;
+  departMinute: number;
+  arriveMinute: number;
+  distanceKm: number;
+  fuelLiters: number;
+  refuel: number | 'FULL' | null;
+  started: boolean;
+  done: boolean;
+}
+export interface Journey {
+  journeyId: string;
+  unitId: string;
+  driverWorkerId: string;
+  legs: JourneyLeg[];
+}
+export interface OwnedSite {
+  siteId: string;
+  kind: 'HANGAR' | 'WAREHOUSE';
+  name: string;
+  lonLat: [number, number];
+  capacity: number;
+  areaM2: number;
+  origin: 'BOUGHT' | 'BUILT';
+  sinceMinute: number;
+  readyAtMinute: number;
+  fieldId: string | null;
+  buildingTypeId: string | null;
+  completionAnnounced: boolean;
+}
+export interface PendingReturn {
+  taskId: string;
+  unitId: string;
+  driverWorkerId: string;
+  to: LogisticsRef;
+}
+export interface TankLogEntry { minute: number; unitId: string; liters: number; reason: 'MIGRATION' | 'DEALER' | 'STATION' | 'ROAD' | 'WORK' }
+export interface LogisticsState {
+  version: 1;
+  sites: OwnedSite[];
+  machines: Record<string, MachinePlacement>;
+  journeys: Journey[];
+  pendingReturns: PendingReturn[];
+  /** Координати полів (anchor ділянки каталогу) на момент, коли поле стало моїм. */
+  fieldPoints: Record<string, [number, number]>;
+  lastDailyStepDay: number;
+  sequence: number;
+  tankLog: TankLogEntry[];
 }
 export type CommandV41 = CommandV40
+  | import('./logistics').LogisticsCommand
   | { commandKey: string; commandType: 'RESOLVE_RISK'; payload: { eventId: string; optionId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SET_PRICE_ALERT'; payload: { marketId: MarketId; targetUahPerTon: number; direction: 'ABOVE' | 'BELOW' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'CLEAR_PRICE_ALERT'; payload: { marketId: MarketId }; issuedAtGameMinute: number }

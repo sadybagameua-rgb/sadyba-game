@@ -1,0 +1,52 @@
+{
+  "buildingTypes": [
+    {
+      "id": "BLD-HG-S",
+      "kind": "HANGAR",
+      "name": "Ангар 12×24 м",
+      "areaM2": 288,
+      "capacity": 4,
+      "priceUah": 835200,
+      "buildHours": 504,
+      "source": "Каркасний прямостінний ангар під ключ 2 900 ₴/м² (alexspetsbud.com.ua/priamostini-anhary/, переглянуто 16.12.2026); строк 21 доба — ASSUMPTION"
+    },
+    {
+      "id": "BLD-HG-M",
+      "kind": "HANGAR",
+      "name": "Ангар 18×36 м",
+      "areaM2": 648,
+      "capacity": 8,
+      "priceUah": 1620000,
+      "buildHours": 720,
+      "source": "Каркасний прямостінний ангар 18×36 м — 2 500 ₴/м² (alexspetsbud.com.ua/priamostini-anhary/, переглянуто 16.12.2026); строк 30 діб — ASSUMPTION"
+    },
+    {
+      "id": "BLD-WH-M",
+      "kind": "WAREHOUSE",
+      "name": "Склад 18×35 м",
+      "areaM2": 630,
+      "capacity": 1500,
+      "priceUah": 3187800,
+      "buildHours": 1080,
+      "source": "Склад 18×35 (630 м²) ↑7 м — 5 060 ₴/м² (alexspetsbud.com.ua/priamostini-anhary/, переглянуто 16.12.2026); строк 45 діб — ASSUMPTION"
+    }
+  ],
+  "fuelTanks": [
+    {
+      "id": "TK-2000",
+      "name": "Паливний модуль 2 000 л з насосом",
+      "capacityLiters": 2000,
+      "priceUah": 56300,
+      "sellerSiteId": "DL-01",
+      "source": "ioil.com.ua/shop/plastikovaya-mini-azs-2000-litrov-ioil (переглянуто 16.12.2026)"
+    },
+    {
+      "id": "TK-5000",
+      "name": "Міні-АЗС 5 м³",
+      "capacityLiters": 5000,
+      "priceUah": 114400,
+      "sellerSiteId": "DL-01",
+      "source": "prom.ua/p932223022-mini-zapravka-dlya.html (переглянуто 16.12.2026)"
+    }
+  ]
+}
