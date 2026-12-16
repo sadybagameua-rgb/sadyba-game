@@ -71,19 +71,21 @@ describe('дискування', () => {
       issuedAtGameMinute: 0,
     });
 
-    it('читає стан v41 без нової операції', async () => {
-      const state = migrateToV41(createInitialStateV40());
-      const restored = await deserializeSaveV41(await serializeSaveV41(state));
-      expect(restored).toEqual(state);
-      expect(restored.schemaVersion).toBe(41);
-    });
     expect(result.ok).toBe(true);
     expect(result.state.fuelStockLiters).toBeCloseTo(state.fuelStockLiters - quote.fuelLiters, 3);
     const restored = await deserializeSaveV41(await serializeSaveV41(migrateToV41(result.state)));
     expect(restored.activeTasks[0]).toMatchObject({ kind: 'DISC', machineUnitIds: ['small-tractor', 'small-disc'] });
-    const completed = advanceV40Time(result.state, quote.durationMinutes);
+    const completed = advanceV40Time(result.state, Math.ceil(quote.durationMinutes / 15) * 15);
+    expect(completed.ok).toBe(true);
     expect(completed.state.fields[0]?.tilled).toBe(true);
     expect(completed.state.activeTasks).toHaveLength(0);
+  });
+
+  it('читає стан v41 без нової операції', async () => {
+    const state = migrateToV41(createInitialStateV40());
+    const restored = await deserializeSaveV41(await serializeSaveV41(state));
+    expect(restored).toEqual(state);
+    expect(restored.schemaVersion).toBe(41);
   });
 
   it('не призначає хворого оператора, коли інший зайнятий', () => {

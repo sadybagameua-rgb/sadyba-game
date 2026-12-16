@@ -341,7 +341,10 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         let started: boolean;
         if (operation === 'SOW' || operation === 'FERTILIZE') {
           if (!cropId) throw new Error('OPERATION_CROP_MISSING');
-          started = context.issue({ ...common, commandType: operation === 'SOW' ? 'SOW_CROP' : 'FERTILIZE_FIELD', payload: { ...equipment, cropId } });
+          const payload = { ...equipment, cropId };
+          started = operation === 'SOW'
+            ? context.issue({ ...common, commandType: 'SOW_CROP', payload })
+            : context.issue({ ...common, commandType: 'FERTILIZE_FIELD', payload });
         } else {
           started = context.issue({ ...common, commandType: operation === 'DISC' ? 'DISC_FIELD' : operation === 'TILL' ? 'TILL_FIELD' : 'SPRAY_FIELD', payload: equipment });
         }

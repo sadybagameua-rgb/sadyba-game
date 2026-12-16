@@ -1,0 +1,11 @@
+[
+  { "id": "ST-01", "kind": "FUEL_STATION", "name": "АЗС · Кагарлик", "oblastId": "UA-32", "lonLat": [30.823, 49.857], "priceFactor": 1.00 },
+  { "id": "ST-02", "kind": "FUEL_STATION", "name": "АЗС · Обухів", "oblastId": "UA-32", "lonLat": [30.621, 50.107], "priceFactor": 1.01 },
+  { "id": "ST-03", "kind": "FUEL_STATION", "name": "АЗС · Біла Церква", "oblastId": "UA-32", "lonLat": [30.131, 49.796], "priceFactor": 0.99 },
+  { "id": "ST-04", "kind": "FUEL_STATION", "name": "АЗС · Миронівка", "oblastId": "UA-32", "lonLat": [31.011, 49.661], "priceFactor": 1.00 },
+  { "id": "ST-05", "kind": "FUEL_STATION", "name": "АЗС · Тараща", "oblastId": "UA-32", "lonLat": [30.505, 49.555], "priceFactor": 1.02 },
+  { "id": "DL-01", "kind": "DEALER", "name": "Дилер техніки «Жнивар» · Біла Церква", "oblastId": "UA-32", "lonLat": [30.108, 49.803] },
+  { "id": "HG-01", "kind": "HANGAR_FOR_SALE", "name": "Ангар 18×36 м · біля Кагарлика", "oblastId": "UA-32", "lonLat": [30.905, 49.835], "areaM2": 648, "capacity": 8, "priceUah": 1950000 },
+  { "id": "HG-02", "kind": "HANGAR_FOR_SALE", "name": "Ангар 12×24 м · біля Миронівки", "oblastId": "UA-32", "lonLat": [30.985, 49.700], "areaM2": 288, "capacity": 4, "priceUah": 980000 },
+  { "id": "WH-01", "kind": "WAREHOUSE_FOR_SALE", "name": "Склад 18×35 м · біля Обухова", "oblastId": "UA-32", "lonLat": [30.660, 50.060], "areaM2": 630, "capacity": 1500, "priceUah": 3400000 }
+]
