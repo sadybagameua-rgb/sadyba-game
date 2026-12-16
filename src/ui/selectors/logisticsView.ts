@@ -7,6 +7,9 @@ import {
 } from '../../core/logistics';
 import type { LogisticsRef, WorldStateV41 } from '../../core/types';
 import { explainRefusal, type ActionAvailability } from './action';
+import { operationCatalog } from '../../data/catalog';
+import { quoteOperation } from '../../core/operations';
+import { projectV41ForExecution } from '../../core/saveV41Migration';
 import { formatDuration, formatLiters, formatMoney, formatNumber } from '../format';
 
 const ok: ActionAvailability = { enabled: true, reason: null, nextStep: null };
@@ -96,6 +99,33 @@ export interface RouteDialogView {
   totalText: string | null;
   action: ActionAvailability;
   quote: RouteQuote | null;
+  /** Попередження: після дороги пального не вистачить на роботу з причепленим знаряддям. */
+  warning: string | null;
+  /** АЗС з найменшим об'їздом до місця призначення — для кнопки «Маршрут через АЗС». */
+  viaStationId: string | null;
+}
+
+/** АЗС, після якої в баку на місці призначення лишиться найбільше пального: досяжна з поточним баком, найближча до цілі. */
+function bestStationFor(state: WorldStateV41, unitId: string, from: [number, number] | null, target: [number, number] | null, oblastId: string | undefined): string | null {
+  const machine = state.machines.find((item) => item.unitId === unitId);
+  const fuel = state.logistics?.machines[unitId]?.fuelLiters ?? 0;
+  const rate = machine ? getMachine(machine.modelId).roadFuelLitersPerKm ?? 0 : 0;
+  if (!from || !target) return null;
+  return siteCatalog.filter((site) => site.kind === 'FUEL_STATION' && site.oblastId === oblastId && roadKm(from, site.lonLat) * rate <= fuel)
+    .sort((a, b) => roadKm(a.lonLat, target) - roadKm(b.lonLat, target))[0]?.id ?? null;
+}
+
+/** Скільки пального піде на роботу причепленим знаряддям на полі (за тими самими правилами, що й «Відправити на роботу»). */
+export function hitchedWorkFuel(state: WorldStateV41, tractorUnitId: string, fieldId: string): { liters: number; operationName: string } | null {
+  const implementUnitId = hitchedImplements(state, tractorUnitId)[0];
+  const implement = state.machines.find((item) => item.unitId === implementUnitId);
+  if (!implement || !implementUnitId) return null;
+  const operation = operationCatalog.find((item) => item.id !== 'HARVEST'
+    && (item.implementModelIds ?? [item.implementModelId]).includes(implement.modelId));
+  if (!operation || operation.id === 'HARVEST' || operation.id === 'SOW' || operation.id === 'FERTILIZE') return null;
+  const execution = { ...projectV41ForExecution(state), fuelStockLiters: 1_000_000 };
+  const quote = quoteOperation(execution, fieldId, operation.id, 'OWN', undefined, undefined, undefined, { tractorUnitId, implementUnitId });
+  return quote.ok ? { liters: quote.fuelLiters, operationName: operation.name.toLowerCase() } : null;
 }
 
 export function routePayload(ui: RouteUiState) {
@@ -112,9 +142,12 @@ export function selectRouteDialog(state: WorldStateV41, ui: RouteUiState): Route
   if (!machine || !place || !state.logistics) return null;
   const names = fieldName(state);
   const from = place.here ? refLonLat(state, place.here) : null;
+  const destinationRef = ui.destination ? parseRefKey(ui.destination) : null;
+  const target = destinationRef ? refLonLat(state, destinationRef) : null;
   const oblastId = state.fields.find((field) => field.tenure !== 'NONE')?.oblastId ?? state.fields[0]?.oblastId;
   const stations = siteCatalog.filter((site) => site.kind === 'FUEL_STATION' && site.oblastId === oblastId)
-    .map((site) => ({ site, km: from ? roadKm(from, site.lonLat) : 0 })).sort((a, b) => a.km - b.km)
+    .map((site) => ({ site, km: from ? roadKm(from, site.lonLat) : 0, detour: from && target ? roadKm(from, site.lonLat) + roadKm(site.lonLat, target) : 0 }))
+    .sort((a, b) => a.detour - b.detour || a.km - b.km)
     .map(({ site, km }) => ({ value: site.id, label: site.name + ' · ' + formatNumber(km, 1) + ' км · ' + formatNumber(stationFuelPrice(state, site.id), 2) + ' ₴/л' }));
   const destinations: RouteOptionView[] = [
     ...state.logistics.sites.filter((site) => site.kind === 'HANGAR').map((site) => ({
@@ -131,6 +164,10 @@ export function selectRouteDialog(state: WorldStateV41, ui: RouteUiState): Route
       + (leg.refuelLiters > 0 ? ' · заправка ' + formatLiters(leg.refuelLiters) + ' = ' + formatMoney(leg.refuelCostUah) : '')
       + ' · у баку ' + formatLiters(leg.fuelAfterLiters),
   }));
+  const work = quote?.ok && !ui.stationId && destinationRef?.kind === 'FIELD' ? hitchedWorkFuel(state, ui.unitId, destinationRef.fieldId) : null;
+  const warning = work && quote && quote.fuelAtEnd < work.liters
+    ? 'Після дороги в баку лишиться ' + formatLiters(quote.fuelAtEnd) + ', а на ' + work.operationName + ' треба ' + formatLiters(work.liters) + '. Маршрут через АЗС.'
+    : null;
   const action = !ui.destination ? { enabled: false, reason: 'Оберіть, куди їхати.', nextStep: null }
     : !quote ? { enabled: false, reason: 'Оберіть маршрут.', nextStep: null }
       : quote.ok ? ok : quote.code === 'NOT_ENOUGH_FUEL_FOR_TRIP'
@@ -142,6 +179,7 @@ export function selectRouteDialog(state: WorldStateV41, ui: RouteUiState): Route
     stations, destinations, legs,
     totalText: quote?.ok ? 'Разом ' + formatNumber(quote.totalKm, 1) + ' км · ' + formatDuration(quote.totalMinutes) + ' · у баку на кінці ' + formatLiters(quote.fuelAtEnd) + (quote.refuelCostUah > 0 ? ' · пальне ' + formatMoney(quote.refuelCostUah) : '') : null,
     action, quote,
+    warning, viaStationId: bestStationFor(state, ui.unitId, from, target, oblastId) ?? stations[0]?.value ?? null,
   };
 }
 

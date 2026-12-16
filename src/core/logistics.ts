@@ -263,7 +263,8 @@ export function quoteRoute(state: WorldStateV41, payload: MoveMachinePayload, de
       const wanted = refuel.liters === 'FULL' ? free : refuel.liters;
       if (!Number.isFinite(wanted) || wanted <= 0 || wanted > free + 1e-9) return fail('REFUEL_OVER_CAPACITY', { freeLiters: round1(free) }, legs);
       refuelLiters = round1(wanted);
-      refuelCostUah = round2(refuelLiters * stationFuelPrice(state, to.siteId));
+      // АЗС бере оплату в цілих гривнях (чек округлюється до 1 ₴).
+      refuelCostUah = Math.round(refuelLiters * stationFuelPrice(state, to.siteId));
       if (balance + 1e-9 < refuelCostUah) return fail('INSUFFICIENT_FUNDS', { costUah: refuelCostUah }, legs);
       balance -= refuelCostUah;
       fuel = round3(Math.min(capacity, fuel + refuelLiters));
@@ -354,7 +355,7 @@ function advanceJourney(state: WorldStateV41, journey: Journey, until: number, e
         const liters = Math.max(0, Math.min(round1(Math.min(free, leg.refuel === 'FULL' ? free : leg.refuel)), affordable));
         const site = getSite(leg.to.siteId);
         if (liters > 0) {
-          charge(state, journey.journeyId + ':refuel:' + index, liters * price, 'Пальне · ' + site.name + ' · ' + liters.toLocaleString('uk-UA') + ' л', leg.arriveMinute);
+          charge(state, journey.journeyId + ':refuel:' + index, Math.round(liters * price), 'Пальне · ' + site.name + ' · ' + liters.toLocaleString('uk-UA') + ' л', leg.arriveMinute);
           placement.fuelLiters = round3(Math.min(capacity, placement.fuelLiters + liters));
           logTank(logistics, { minute: leg.arriveMinute, unitId: journey.unitId, liters, reason: 'STATION' });
           pushEvent(state, events, machineName(state, journey.unitId) + ' заправився · ' + site.name + ' · ' + liters.toLocaleString('uk-UA') + ' л', leg.arriveMinute);

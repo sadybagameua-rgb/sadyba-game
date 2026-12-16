@@ -513,6 +513,14 @@ function handleLogisticsClick(target: HTMLElement, context: SectionPanelContext)
     context.root.querySelector<HTMLElement>('[data-route-destination]')?.focus();
     return true;
   }
+  const via = target.closest<HTMLElement>('[data-route-via-station]');
+  if (via && tekhnikaUi.route) {
+    tekhnikaUi.route.stationId = via.dataset.routeViaStation ?? null;
+    tekhnikaUi.route.refuel = true;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-route-go]')?.focus();
+    return true;
+  }
   if (target.closest('[data-route-close]')) {
     tekhnikaUi.route = null;
     context.rerender();

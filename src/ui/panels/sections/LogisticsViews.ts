@@ -33,6 +33,8 @@ export function renderRouteDialog(view: RouteDialogView, ui: RouteUiState): stri
     + (ui.stationId ? '<label class="route-refuel"><input type="checkbox" data-route-refuel' + (ui.refuel ? ' checked' : '') + '> Заправити до повного</label>' : '')
     + '<label>Куди<select data-route-destination>' + option('', 'Оберіть, куди їхати', ui.destination === null) + view.destinations.map((item) => option(item.value, item.label, item.value === ui.destination)).join('') + '</select></label>'
     + (view.legs.length ? '<ol class="route-legs" data-route-legs>' + view.legs.map((leg) => '<li>' + escapeHtml(leg.text) + '</li>').join('') + '</ol>' : '')
+    + (view.warning ? '<p class="route-warning" role="status" data-route-warning>' + escapeHtml(view.warning) + '</p>'
+      + (view.viaStationId ? renderButton({ className: 'staff-action secondary', attributes: ' data-route-via-station="' + escapeHtml(view.viaStationId) + '"', content: 'Маршрут через АЗС' }) : '') : '')
     + (view.totalText ? '<p data-route-total><strong>' + escapeHtml(view.totalText) + '</strong></p>' : '')
     + '<p>Їде тракторист своїм ходом; знаряддя їде причепленим.</p>'
     + renderButton({ className: 'staff-action', attributes: ' data-route-go', availability: view.action, reasonId: 'route-go-reason', content: 'Поїхати' })
@@ -52,7 +54,7 @@ export function renderSites(view: SitesView, tab: SitesTab): string {
   });
   const body = tab === 'mine'
     ? (view.owned.map((site) => '<article class="batch-row" data-site-owned="' + escapeHtml(site.siteId) + '"><div><strong>' + escapeHtml(site.name) + '</strong><small>' + escapeHtml(site.kindText) + '</small><small>' + escapeHtml(site.statusText) + '</small><small>' + escapeHtml(site.machinesText) + '</small></div></article>').join('')
-      || '<p>Своїх ангарів і складів ще немає. Техніка стоїть просто неба й зношується швидше.</p>')
+      || '<p>Ще немає ангара — техніка стоятиме просто неба й зношуватиметься швидше.</p>')
     : tab === 'buy'
       ? (view.forSale.map((site, index) => '<article class="batch-row" data-site-sale="' + escapeHtml(site.siteId) + '"><div><strong>' + escapeHtml(site.name) + '</strong><small>' + escapeHtml(site.detailText) + '</small></div><div>'
         + renderButton({ className: 'sell-button', attributes: ' data-site-buy="' + escapeHtml(site.siteId) + '"', availability: site.availability, reasonId: 'site-buy-reason-' + index, content: 'Купити · ' + escapeHtml(site.priceText) }) + '</div></article>').join('')
