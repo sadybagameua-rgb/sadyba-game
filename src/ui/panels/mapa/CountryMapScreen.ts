@@ -2,7 +2,6 @@ import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelec
 import type { WorldState, WorldStateV40 } from '../../../core/types';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import dnipro from '../../../data/geo/dnipro.json';
-import { formatHa } from '../../format';
 import { escapeHtml } from '../../html';
 import { navigateMapRoute } from '../../mapHistory';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapWorld, type Point, type PointPair } from '../../selectors/mapView';
@@ -11,6 +10,7 @@ import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPl
 import { selectMapState, selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
 import { updateFarmAttention } from './farmAttention';
+import { renderWeatherOverlay } from './weatherOverlay';
 import type { MapScreenOptions } from './MapScreenOptions';
 import './mapa.css';
 import './country.css';
@@ -49,13 +49,18 @@ export function renderCountryMap(): string {
   return `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/><rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
-      <g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
+      <g data-country-weather aria-hidden="true"></g><g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
     </svg>
     <div class="sr-only country-list" aria-label="Області України"><ul>${list}</ul></div>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">
-      <button type="button" class="mapa-control mapa-map-control" data-country-control="in" aria-label="Збільшити">+</button>
-      <button type="button" class="mapa-control mapa-map-control" data-country-control="out" aria-label="Зменшити">−</button>
-      <button type="button" class="mapa-control" data-country-control="reset">Уся Україна</button>
+      <div class="country-layers" data-layers-panel hidden>
+        <strong>Шари</strong><p>Області · увімкнено</p>
+        <label><input type="checkbox" data-map-weather> Погода на мапі</label>
+        <strong>Вигляд мапи</strong>
+        <button type="button" class="mapa-control" data-country-control="in">Наблизити</button>
+        <button type="button" class="mapa-control" data-country-control="out">Віддалити</button>
+        <button type="button" class="mapa-control" data-country-control="reset">Уся Україна</button>
+      </div>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
     </div></div>`;
 }
@@ -93,13 +98,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       label.style.display = position ? '' : 'none';
       if (position) { label.setAttribute('x', String(position.x)); label.setAttribute('y', String(position.y)); }
     });
-    badgeLayer.innerHTML = values.filter((item) => item.mineCount > 0).flatMap((item) => {
-      const point = positions.get(item.oblastId);
-      if (!point) return [];
-      const text = window.innerWidth <= 667 ? String(item.mineCount) : `${item.mineCount} · ${formatHa(item.mineHa)}`;
-      return [`<g class="country-badge" transform="translate(${point.x} ${point.y + 16 / pxPerUnit}) scale(${1 / pxPerUnit})">
-        <text text-anchor="middle" dominant-baseline="middle">${escapeHtml(text)}</text></g>`];
-    }).join('');
+    badgeLayer.innerHTML = '';
     const occupied = [...badgeLayer.querySelectorAll<SVGTextElement>('text')].map((badge) => badge.getBoundingClientRect());
     const labels = [...svg.querySelectorAll<SVGTextElement>('[data-label]')]
       .filter((label) => label.style.display !== 'none')
@@ -133,7 +132,18 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
             : `${status.name}: ${status.availableCount} доступних ділянок`);
         }
       });
+      const weatherHost = panel.querySelector<SVGGElement>('[data-country-weather]');
+      if (weatherHost) weatherHost.innerHTML = sessionStorage.getItem('sadyba.ui.mapWeather') === 'on'
+        ? map.regions.map((region) => {
+          const weather = stateByRegion.find((item) => item.oblastId === region.id)?.weather;
+          if (!weather) return '';
+          return renderWeatherOverlay({ kind: weather.kind, path: region.path, bounds: region.bounds },
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches, true)
+            .replaceAll('map-weather-clip', `map-weather-clip-${region.id}`);
+        }).join('') : '';
     }
+    const weatherToggle = panel.querySelector<HTMLInputElement>('[data-map-weather]');
+    if (weatherToggle) weatherToggle.checked = sessionStorage.getItem('sadyba.ui.mapWeather') === 'on';
     updateView();
   };
   current = { panel, options, refresh };
@@ -209,6 +219,12 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     else if (control === 'in' || control === 'out') view = zoomAt(view, control === 'in' ? 1.5 : 1 / 1.5, { x: view.cx, y: view.cy }, world);
     else if (event.target.closest('[data-map-control="yard"]')) current?.options.onOpenFarm?.();
     updateView();
+  });
+  screen.addEventListener('change', (event) => {
+    if (!(event.target instanceof HTMLInputElement) || !event.target.matches('[data-map-weather]')) return;
+    sessionStorage.setItem('sadyba.ui.mapWeather', event.target.checked ? 'on' : 'off');
+    signature = '';
+    refresh();
   });
   svg.addEventListener('keydown', (event) => {
     const target = event.target instanceof Element ? event.target.closest<SVGElement>('[data-region]') : null;

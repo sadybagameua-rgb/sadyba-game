@@ -1,4 +1,9 @@
 :root {
+  --icon-slot-bg: #303431;
+  --icon-slot-edge: #827d73;
+  --icon-slot-dock: 26px;
+  --icon-slot-hud: 24px;
+  --icon-slot-more: 34px;
   --fs-caption: 12px;
   --fs-small: 13px;
   --fs-body: 14px;
@@ -412,8 +417,12 @@
   --hud-chip-pad: var(--space-s);
   --type-hud-compact: var(--fs-small);
   --type-hud-compact-strong: var(--fs-num);
-  --nav-rail-width: 52px;
-  --nav-rail-width-desktop: 72px;
+  --nav-rail-width: 0px;
+  --nav-rail-width-desktop: 0px;
+  --dock-height: 60px;
+  --hud-control-height: 40px;
+  --dock-active-edge: #b7c1b6;
+  --dock-active-bg: #3d4c40;
   --nav-icon-size: 22px;
   --type-nav-label: var(--fs-caption);
   --sheet-peek-width: min(340px, 44vw);
@@ -446,6 +455,9 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --app-height: 100vh;
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  :root { --dock-height: 64px; --icon-slot-dock: 30px; --icon-slot-more: 42px; }
 }
 
 @supports (height: 100dvh) {

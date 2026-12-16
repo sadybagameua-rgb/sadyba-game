@@ -24,12 +24,12 @@ type SetupCommand = Extract<CommandV40, {
     | 'SELECT_CROP' | 'ADVISER_SET' | 'ADVISER_TIP_SEEN'
 }>;
 type FieldOperationCommand = Extract<CommandV40, {
-  commandType: 'TILL_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
+  commandType: 'TILL_FIELD' | 'DISC_FIELD' | 'FERTILIZE_FIELD' | 'SPRAY_FIELD' | 'SOW_CROP' | 'HARVEST_FIELD'
 }>;
 type ParcelCommand = Extract<CommandV40, { commandType: 'RENT_PARCEL' | 'BUY_PARCEL' }>;
 
 const operationLabels: Record<OperationId, string> = {
-  TILL: 'Оранка', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
+  TILL: 'Оранка', DISC: 'Дискування', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
   SPRAY: 'Обприскування', HARVEST: 'Збирання',
 };
 
@@ -231,6 +231,7 @@ export function executeV40FieldOperation(
     return { ok: true, code: 'IDEMPOTENT', state: current, events: [] };
   }
   const operation: OperationId = command.commandType === 'TILL_FIELD' ? 'TILL'
+    : command.commandType === 'DISC_FIELD' ? 'DISC'
     : command.commandType === 'FERTILIZE_FIELD' ? 'FERTILIZE'
       : command.commandType === 'SPRAY_FIELD' ? 'SPRAY'
         : command.commandType === 'SOW_CROP' ? 'SOW' : 'HARVEST';
@@ -240,7 +241,9 @@ export function executeV40FieldOperation(
     ? command.payload.cropId : undefined;
   const treatment = command.commandType === 'SPRAY_FIELD' ? command.payload.inputId
     : command.commandType === 'FERTILIZE_FIELD' ? command.payload.riskTreatment : undefined;
-  const quote = quoteOperation(current, fieldId, operation, executor, cropId, undefined, treatment);
+  const selected = command.commandType === 'TILL_FIELD' || command.commandType === 'DISC_FIELD'
+    ? { tractorUnitId: command.payload.tractorUnitId, implementUnitId: command.payload.implementUnitId } : undefined;
+  const quote = quoteOperation(current, fieldId, operation, executor, cropId, undefined, treatment, selected);
   if (!quote.ok) return rejectV40(current, quote.code ?? 'OPERATION_BLOCKED');
 
   const state = structuredClone(current);
@@ -302,7 +305,13 @@ export function executeV40FieldOperation(
   } else if (operation === 'HARVEST') {
     field.stage = 'HARVESTING';
   }
-  const event = `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operationLabels[operation]} · ${fieldLabel(state, field)} · до ${shortDateForGameMinute(state.gameMinute + task.durationMinutes)}.`;
+  const endMinute = state.gameMinute + task.durationMinutes;
+  const tractor = operation === 'DISC' && executor === 'OWN'
+    ? state.machines.find((machine) => machine.unitId === quote.machineUnitIds[0]) : undefined;
+  const endTime = `${String(Math.floor(endMinute % 1440 / 60)).padStart(2, '0')}:${String(endMinute % 60).padStart(2, '0')}`;
+  const event = tractor
+    ? `${getMachine(tractor.modelId).name} почав дискування · ${fieldLabel(state, field)} · до ${shortDateForGameMinute(endMinute)}, ${endTime}.`
+    : `${executor === 'CONTRACTOR' ? 'Підрядник' : 'Власна техніка'}: ${operationLabels[operation]} · ${fieldLabel(state, field)} · до ${shortDateForGameMinute(endMinute)}.`;
   recordWorldEvent(state, event);
   return { ok: true, code: 'OK', state, events: [event] };
 }
@@ -629,9 +638,10 @@ function completeV40FieldTask(state: WorldStateV40, task: FieldTaskV40, atMinute
     field.soilAnalyzed = true;
     field.stage = 'FALLOW';
     event = `Аналіз ґрунту: N ${field.npk.n} · P ${field.npk.p} · K ${field.npk.k} кг/га. План добрив оновлено.`;
-  } else if (task.kind === 'TILL') {
+  } else if (task.kind === 'TILL' || task.kind === 'DISC') {
     field.tilled = true;
-    event = `${fieldLabel(state, field)} культивовано.`;
+    event = task.kind === 'DISC' ? `Дискування завершено · ${fieldLabel(state, field)}.`
+      : `${fieldLabel(state, field)} культивовано.`;
   } else if (task.kind === 'FERTILIZE') {
     if (!cropId) throw new Error('FERTILIZER_CROP_MISSING');
     const need = fertilizerNeedKgAiPerHa(field, cropId);

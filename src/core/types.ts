@@ -18,7 +18,7 @@ export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
 export type CropId = 'C-03' | 'C-08';
 export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01' | 'INSECT-01';
-export type OperationId = 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
+export type OperationId = 'TILL' | 'DISC' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
 export type Executor = 'CONTRACTOR' | 'OWN';
 export type CostCategory = 'RENT' | 'SOIL' | 'SEED' | 'FERTILIZER' | 'HERBICIDE' | 'SERVICES' | 'FUEL';
 
@@ -183,7 +183,7 @@ export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
 export interface FieldTaskV40 extends Omit<FieldTask, 'kind' | 'targetFieldId'> {
   inputId?: 'INSECT-01';
   riskTreatment?: 'FOLIAR';
-  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
+  kind: FieldTask['kind'] | 'TILL' | 'DISC' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
   targetFieldId: string;
   executor: Executor;
   cropId?: CropId;
@@ -212,7 +212,8 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'SKIP_SOIL_ANALYSIS'; payload: { fieldId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELECT_CROP'; payload: { fieldId: string; cropId: CropId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'DISC_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }

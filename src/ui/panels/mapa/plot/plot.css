@@ -1,4 +1,4 @@
-.plot-screen { position: absolute; top: calc(var(--hud-height-phone) + var(--safe-top)); right: var(--safe-right); bottom: var(--safe-bottom); left: calc(var(--nav-rail-width) + var(--safe-left)); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: var(--glass-strong); }
+.plot-screen { position: absolute; top: calc(var(--hud-height-phone) + var(--safe-top)); right: var(--safe-right); bottom: calc(var(--dock-height) + var(--safe-bottom)); left: calc(var(--nav-rail-width) + var(--safe-left)); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: var(--glass-strong); }
 .plot-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); flex-wrap: wrap; min-width: 0; max-height: 48%; overflow: auto; }
 .plot-heading { flex: 1; min-width: 10rem; }
 .plot-heading h1, .plot-heading p { margin: 0; }

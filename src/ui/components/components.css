@@ -76,3 +76,8 @@
 #hospodarstvo-sheet .sheet-close { position: absolute; top: var(--space-s); right: var(--space-s); }
 .panel-sheet .sheet-header { padding-left: var(--space-3); }
 .sheet-footer { position: sticky; bottom: 0; flex: 0 0 auto; padding: var(--space-3); background: var(--glass-sheet); }
+.icon-slot { display: inline-block; flex: none; overflow: hidden; border: 1px solid var(--icon-slot-edge); border-radius: 50%; background: var(--icon-slot-bg); }
+.icon-slot--dock { width: var(--icon-slot-dock); height: var(--icon-slot-dock); }
+.icon-slot--hud { width: var(--icon-slot-hud); height: var(--icon-slot-hud); }
+.icon-slot--more { width: var(--icon-slot-more); height: var(--icon-slot-more); }
+.icon-slot img { display: block; width: 100%; height: 100%; object-fit: cover; }

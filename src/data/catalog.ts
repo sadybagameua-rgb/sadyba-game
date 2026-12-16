@@ -107,9 +107,10 @@ const inputSchema = z.strictObject({
   assumption: z.boolean(),
 });
 const operationSchema = z.strictObject({
-  id: z.enum(['TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
+  id: z.enum(['TILL', 'DISC', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
   name: z.string().min(1),
   implementModelId: z.string().regex(/^M-\d{2}$/),
+  implementModelIds: z.array(z.string().regex(/^M-\d{2}$/)).min(1).optional(),
   contractorFeeUahPerHa: z.number().positive(),
   source: z.string().min(1),
   assumption: z.boolean(),
@@ -235,6 +236,7 @@ const machineSchema = z.object({
   payloadTons: z.number().positive().optional(),
   tractorPowerHpMin: z.number().positive().optional(),
   specialtyId: z.string().regex(/^S-\d{2}$/),
+  source: z.string().min(1).optional(),
 });
 
 const staffSchema = z.object({

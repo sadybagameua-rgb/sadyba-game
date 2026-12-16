@@ -1,13 +1,18 @@
 import { contractorLeadMinutes, getCrop, getMachine, getOperation, getAgronomy, getInput } from '../data/catalog';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
-import { canHitch } from './fleet';
+import { canHitch, machineKind } from './fleet';
 import { operatorBlockCode } from './staffing';
 import { workerBlockCode } from './staffing';
 import { workerWorkRate } from './workerWork';
 import { isRainBlocked, weatherForDate } from './weather';
 import type {
-  CropId, Executor, FieldV40, InputId, OperationId, OwnedMachine, WorldStateV40,
+  CropId, Executor, FieldV40, InputId, MachineId, OperationId, OwnedMachine, WorldStateV40,
 } from './types';
+
+export interface SelectedEquipment {
+  tractorUnitId?: string;
+  implementUnitId?: string;
+}
 
 export interface OperationQuote {
   operation: OperationId;
@@ -50,27 +55,30 @@ function sowingWindowOpen(cropId: CropId, date: string): boolean {
 export function ownExecutorFor(
   state: Pick<WorldStateV40, 'machines' | 'activeTasks'>,
   operation: OperationId,
+  selected: SelectedEquipment = {},
 ): { tractor: OwnedMachine | null; implement: OwnedMachine | null; reason: string | null } {
   const busyMachineIds = new Set(state.activeTasks.flatMap((task) => task.kind === 'DELIVERY'
     ? [task.truckUnitId]
     : [...(task.machineUnitIds ?? []), ...(task.machineUnitId ? [task.machineUnitId] : [])]));
-  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId) && !machine.fault;
-  const unavailable = (machines: OwnedMachine[], absent: string) => machines.some((machine) => !machine.fault)
-    ? 'MACHINE_BUSY' : machines.some((machine) => machine.fault) ? 'MACHINE_BROKEN' : absent;
+  const available = (machine: OwnedMachine) => !busyMachineIds.has(machine.unitId) && !machine.fault && machine.conditionPct > 10;
+  const unavailable = (machines: OwnedMachine[], absent: string) => machines.some((machine) => !machine.fault && machine.conditionPct > 10)
+    ? 'MACHINE_BUSY' : machines.length ? 'MACHINE_BROKEN' : absent;
   const definition = getOperation(operation);
   if (operation === 'HARVEST') {
     const combines = state.machines.filter((machine) => machine.modelId === 'M-06' && (machine.conditionPct > 10 || machine.fault));
     const combine = combines.find(available) ?? null;
     return { tractor: combine, implement: null, reason: combine ? null : unavailable(combines, 'NO_IMPLEMENT') };
   }
-  const implementDefinition = getMachine(definition.implementModelId as OwnedMachine['modelId']);
-  const implementMachines = state.machines.filter((machine) =>
-    machine.modelId === definition.implementModelId && (machine.conditionPct > 10 || machine.fault));
+  const modelIds = definition.implementModelIds ?? [definition.implementModelId];
+  const implementMachines = state.machines.filter((machine) => modelIds.includes(machine.modelId)
+    && (!selected.implementUnitId || machine.unitId === selected.implementUnitId))
+    .sort((a, b) => modelIds.indexOf(a.modelId) - modelIds.indexOf(b.modelId));
   const implement = implementMachines.find(available) ?? null;
   if (!implement) return { tractor: null, implement: null, reason: unavailable(implementMachines, 'NO_IMPLEMENT') };
+  const implementDefinition = getMachine(implement.modelId);
   const tractors = state.machines
-    .filter((machine) => /^M-0[1-5]$/.test(machine.modelId)
-      && getMachine(machine.modelId).powerHp !== undefined && (machine.conditionPct > 10 || machine.fault))
+    .filter((machine) => machineKind(getMachine(machine.modelId)) === 'tractor'
+      && (!selected.tractorUnitId || machine.unitId === selected.tractorUnitId))
     .sort((a, b) => (getMachine(a.modelId).powerHp ?? 0) - (getMachine(b.modelId).powerHp ?? 0));
   const capable = tractors.filter((machine) => canHitch(getMachine(machine.modelId), implementDefinition));
   const tractor = capable.find(available) ?? null;
@@ -86,9 +94,10 @@ export function operationDurationMinutes(
   operation: OperationId,
   areaHa: number,
   executor: Executor,
+  implementModelId?: MachineId,
 ): number {
   const definition = getOperation(operation);
-  const machine = getMachine(definition.implementModelId as OwnedMachine['modelId']);
+  const machine = getMachine(implementModelId ?? definition.implementModelId as MachineId);
   const rate = machine.workRateHaPerHour;
   if (!rate || rate <= 0) throw new Error(`OPERATION_WORK_RATE_MISSING:${definition.implementModelId}`);
   const workMinutes = Math.ceil(areaHa / rate * 60);
@@ -103,6 +112,7 @@ export function quoteOperation(
   cropId?: CropId,
   continuationTaskId?: string,
   treatment?: 'FOLIAR' | 'INSECT-01',
+  selected?: SelectedEquipment,
 ): OperationQuote {
   let code: string | null = null;
   const originalField = state.fields.find((item) => item.fieldId === fieldId);
@@ -128,7 +138,7 @@ export function quoteOperation(
   else if (state.activeTasks.some((task) => task.kind !== 'DELIVERY' && task.targetFieldId === fieldId && task.taskId !== continuationTaskId)) code = 'FIELD_BUSY';
 
   if (!code && field && !continuation) {
-    if (operation === 'TILL' && (field.stage !== 'FALLOW' || field.cropId || field.tilled)) {
+    if ((operation === 'TILL' || operation === 'DISC') && (field.stage !== 'FALLOW' || field.cropId || field.tilled)) {
       code = field.tilled ? 'ALREADY_TILLED' : 'FIELD_NOT_AVAILABLE';
     } else if (operation === 'FERTILIZE'
       && (!selectedCropId || (treatment !== 'FOLIAR' && fertilizerPlan(field, selectedCropId).length === 0))) {
@@ -147,7 +157,7 @@ export function quoteOperation(
 
   if (!code && field) {
     const day = weatherForDate(state.seed, field.oblastId, state.calendarDate);
-    if (isRainBlocked(day) || ((operation === 'TILL' || operation === 'SOW') && field.moisturePct > 85)) {
+    if (isRainBlocked(day) || ((operation === 'TILL' || operation === 'DISC' || operation === 'SOW') && field.moisturePct > 85)) {
       code = 'WEATHER_BLOCKED';
     }
   }
@@ -157,13 +167,14 @@ export function quoteOperation(
   if (!code && executor === 'CONTRACTOR' && state.balance.UAH < feeUah) code = 'INSUFFICIENT_FUNDS';
 
   if (field) {
-    const machineModel = getMachine(definition.implementModelId as OwnedMachine['modelId']);
+    const equipment = executor === 'OWN' ? ownExecutorFor(state, operation, selected) : null;
+    const machineModel = getMachine(equipment?.implement?.modelId ?? definition.implementModelId as MachineId);
     const rate = machineModel.workRateHaPerHour;
     if (!rate || rate <= 0) throw new Error(`OPERATION_WORK_RATE_MISSING:${definition.implementModelId}`);
     const exactHours = field.areaHa / rate;
     hours = Number(exactHours.toFixed(2));
     if (executor === 'OWN') {
-      const equipment = ownExecutorFor(state, operation);
+      if (!equipment) throw new Error('OPERATION_EQUIPMENT_MISSING');
       if (!code && equipment.reason) code = equipment.reason;
       if (equipment.tractor) {
         machineUnitIds = [equipment.tractor.unitId];
@@ -185,7 +196,7 @@ export function quoteOperation(
       }
       if (equipment.implement) machineUnitIds.push(equipment.implement.unitId);
     }
-    durationMinutes = operationDurationMinutes(operation, field.areaHa, executor);
+    durationMinutes = operationDurationMinutes(operation, field.areaHa, executor, equipment?.implement?.modelId);
     const operator = state.workers.find((worker) => worker.workerId === operatorWorkerId);
     if (executor === 'OWN' && operator) durationMinutes = Math.ceil(durationMinutes / workerWorkRate(operator));
   }

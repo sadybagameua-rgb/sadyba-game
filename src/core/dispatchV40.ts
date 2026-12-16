@@ -16,6 +16,7 @@ export function dispatchV40(state: WorldStateV40, command: CommandV40, catalog?:
     case 'ADVISER_TIP_SEEN': return executeV40SetupCommand(state, command);
     case 'SELL_BATCH': return executeV40Sale(state, command);
     case 'TILL_FIELD':
+    case 'DISC_FIELD':
     case 'FERTILIZE_FIELD':
     case 'SOW_CROP':
     case 'SPRAY_FIELD':
