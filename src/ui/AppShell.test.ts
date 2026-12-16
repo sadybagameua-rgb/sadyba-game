@@ -57,4 +57,11 @@ describe('renderAppShell', () => {
     expect(html).toContain('href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-fuel-storage"');
     expect(html).toContain('href="#/mapa/hospodarstvo/sklad" data-focus-key="hud-grain-storage"');
   });
+
+  it('пояснює недоступність шарів поза мапою', () => {
+    vi.stubGlobal('window', { location: { hash: '#/polya' } });
+    const html = renderAppShell(createInitialState());
+    expect(html).toContain('disabled aria-describedby="layers-unavailable"');
+    expect(html).toContain('id="layers-unavailable" class="sr-only">Шари є лише на мапі');
+  });
 });

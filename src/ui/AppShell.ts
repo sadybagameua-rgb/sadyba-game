@@ -128,7 +128,7 @@ export function renderAppShell(
       </div>
       <div class="hud-actions">
         <button type="button" data-hud-attention aria-label="Увага" aria-expanded="${notifications.attentionOpen === true}">${renderIconSlot({ id: 'attention', size: 'hud' })}${yard?.attention ? `<span class="hud-badge">${yard.attention}</span>` : ''}</button>
-        <button type="button" data-hud-layers aria-label="Шари" aria-expanded="${notifications.layersOpen === true}"${country ? '' : ' disabled title="Шари є лише на мапі"'}>${renderIconSlot({ id: 'layers', size: 'hud' })}</button>
+        <button type="button" data-hud-layers aria-label="Шари" aria-expanded="${notifications.layersOpen === true}"${country ? '' : ' disabled aria-describedby="layers-unavailable"'}>${renderIconSlot({ id: 'layers', size: 'hud' })}</button>${country ? '' : '<span id="layers-unavailable" class="sr-only">Шари є лише на мапі</span>'}
         <button type="button" data-action="open-journal" data-focus-key="journal-open" aria-label="Журнал">${renderIconSlot({ id: 'journal', size: 'hud' })}${notifications.unreadJournal ? `<span class="hud-badge">${notifications.unreadJournal}</span>` : ''}</button>
         <button type="button" data-action="open-settings" data-focus-key="settings-open" aria-label="Налаштування">${renderIconSlot({ id: 'settings', size: 'hud' })}</button>
       </div>
