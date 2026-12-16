@@ -1,7 +1,8 @@
 import { escapeHtml } from '../html';
 import type { PortraitSpec } from '../selectors/workerIdentity';
 
-export function renderPortrait(spec: PortraitSpec, options: { label: string; size: 'sm' | 'md' | 'lg' }): string {
+export function renderPortrait(spec: PortraitSpec, options: { label: string; size: 'sm' | 'md' | 'lg'; src?: string | null }): string {
+  if (options.src) return `<svg class="portrait portrait-${options.size}" viewBox="0 0 64 64" role="img" aria-label="Портрет: ${escapeHtml(options.label)}"><rect width="64" height="64" rx="8" fill="var(--portrait-bg)"/><image href="${escapeHtml(options.src)}" width="64" height="64" preserveAspectRatio="xMidYMin meet"/></svg>`;
   const hairShapes = [
     'M19 27Q17 10 32 10Q47 10 45 27L42 20Q32 24 22 20Z',
     'M18 29Q15 9 32 9Q49 9 46 29L42 19Q29 23 22 18Z',

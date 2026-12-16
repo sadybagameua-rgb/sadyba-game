@@ -97,7 +97,7 @@ function makeForecast(state: WorldStateV40, field: FieldV40, cropId: CropId, exe
     addInputCost('HERB-01', herbicideNeedL(field), 'HERBICIDE');
   }
   const futureOperations = [
-    { id: 'TILL' as const, needed: !field.tilled && !field.cropId && !activeKinds.has('TILL') },
+    { id: 'TILL' as const, needed: !field.tilled && !field.cropId && !activeKinds.has('TILL') && !activeKinds.has('DISC') },
     { id: 'FERTILIZE' as const, needed: fertilizer.length > 0 && !activeKinds.has('FERTILIZE') },
     { id: 'SOW' as const, needed: !field.cropId && !activeKinds.has('SOWING') },
     { id: 'SPRAY' as const, needed: needsSpray && !activeKinds.has('SPRAY') },

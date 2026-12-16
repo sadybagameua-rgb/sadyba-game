@@ -8,6 +8,7 @@ export const TASK_LABELS: Record<FieldTask['kind'] | FieldTaskV40['kind'], strin
   SOWING: 'Посів',
   HARVEST: 'Збір',
   TILL: 'Культивація',
+  DISC: 'Дискування',
   FERTILIZE: 'Внесення добрив',
   SPRAY: 'Обприскування',
 };

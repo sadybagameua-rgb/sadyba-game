@@ -66,7 +66,7 @@ export const fieldV40Schema = z.strictObject({
 
 const activeTaskV40Schema = z.discriminatedUnion('kind', [
   z.strictObject({
-    taskId: z.string().min(1), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST', 'TILL', 'FERTILIZE', 'SPRAY', 'PEST_SCOUT']),
+    taskId: z.string().min(1), kind: z.enum(['SOIL_ANALYSIS', 'SOWING', 'HARVEST', 'TILL', 'DISC', 'FERTILIZE', 'SPRAY', 'PEST_SCOUT']),
     inputId: z.literal('INSECT-01').optional(), riskTreatment: z.literal('FOLIAR').optional(),
     targetFieldId: z.string().min(1),
     durationMinutes: z.number().int().positive(), remainingMinutes: z.number().int().positive(),

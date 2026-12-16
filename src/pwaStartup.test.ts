@@ -18,8 +18,7 @@ describe('PWA у браузері', () => {
       expect((await page.request.get(`${environment.url}icons/icon-192.png`)).ok()).toBe(true);
       expect((await page.request.get(`${environment.url}sw.js`)).ok()).toBe(true);
       expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
-      await page.locator('[data-nav-more]').click();
-      await page.locator('#more-sheet [data-action="open-settings"]').click();
+      await page.locator('.app-hud [data-action="open-settings"]').click();
       expect(await page.locator('[data-install-row]').getAttribute('data-install-state')).toBe('unavailable');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     } finally { await page.close(); }

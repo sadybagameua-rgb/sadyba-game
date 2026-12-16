@@ -49,7 +49,7 @@ describe('навігація v3 та налаштування', () => {
   }, 60_000);
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
-  it('показує основні вкладки й «Ще» на десктопній рейці', async () => {
+  it('показує вкладки й «Ще» у десктопному доці', async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
@@ -57,23 +57,28 @@ describe('навігація v3 та налаштування', () => {
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       const visibleRoutes = await page.locator('.app-nav [data-route]').evaluateAll((items) =>
         items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-route')));
-      expect(visibleRoutes).toEqual(['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
+      expect(visibleRoutes).toEqual(['mapa', 'zemlia', 'polya', 'tekhnika', 'pratsivnyky', 'bazar']);
+      const visibleItems = await page.locator('.app-nav [data-nav-item]').evaluateAll((items) =>
+        items.filter((item) => item.getClientRects().length > 0).map((item) => item.getAttribute('data-nav-item')));
+      expect(visibleItems).toEqual(['mapa', 'zemlia', 'polya', 'tekhnika', 'pratsivnyky', 'tvaryny', 'sklady', 'bazar', 'finansy']);
       expect(await page.locator('[data-section-stub], [data-section-status="soon"], [data-section-status="transitional"]').count()).toBe(0);
-      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
+      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(80);
       expect(await page.locator('.app-brand').count()).toBe(0);
-      expect(await page.locator('.desktop-more [data-action="open-journal"]').count()).toBe(1);
-      expect(await page.locator('.desktop-more [data-action="open-settings"]').count()).toBe(1);
+      expect(await page.locator('.app-hud [data-action="open-journal"]').count()).toBe(1);
+      expect(await page.locator('.app-hud [data-action="open-settings"]').count()).toBe(1);
 
       const first = page.locator('.app-nav [data-route="mapa"]');
       await first.focus();
       await page.keyboard.press('End');
-      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.hasAttribute('data-nav-more'))).toBe(true);
       await page.keyboard.press('Home');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.hasAttribute('data-map-step-toggle'))).toBe(true);
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.hasAttribute('data-decisions'))).toBe(true);
+      await page.keyboard.press('ArrowRight');
       await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
-      await page.keyboard.press('ArrowDown');
-      await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('polya');
 
-      const settings = page.locator('.desktop-more [data-action="open-settings"]');
+      const settings = page.locator('.app-hud [data-action="open-settings"]');
       await settings.click();
       const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
@@ -83,7 +88,7 @@ describe('навігація v3 та налаштування', () => {
       await expect.poll(() => dialog.count()).toBe(0);
       expect(await settings.evaluate((element) => document.activeElement === element)).toBe(true);
 
-      const journal = page.locator('.desktop-more [data-action="open-journal"]');
+      const journal = page.locator('.app-hud [data-action="open-journal"]');
       await journal.click();
       const journalDialog = page.locator('#journal-sheet');
       await journalDialog.waitFor();
@@ -93,23 +98,28 @@ describe('навігація v3 та налаштування', () => {
     } finally { await page.close(); }
   }, 30_000);
 
-  it('відкриває Базар і налаштування через «Ще» на телефоні та перенаправляє старі маршрути', async () => {
+  it('відкриває Торгівлю й налаштування на телефоні та перенаправляє старі маршрути', async () => {
     const page = await browser.newPage({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     try {
       await seed(page, key, await serializeSave(createStaffedState()));
       await page.goto(`${url}#/dovidka`);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       await page.locator('[data-nav-more]').waitFor();
-      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(96);
+      expect(await page.locator('.app-nav').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(72);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
+      await page.locator('.app-nav [data-route="bazar"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
+      await page.locator('[data-sheet="bazar"]').waitFor();
+      await page.locator('.app-nav [data-route="mapa"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa');
       await page.locator('[data-nav-more]').click();
       await page.locator('#more-sheet [data-route="bazar"]').click();
       await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
       await page.locator('[data-sheet="bazar"]').waitFor();
 
-      await page.locator('[data-nav-more]').click();
-      await page.locator('#more-sheet [data-action="open-settings"]').click();
+      const settings = page.locator('.app-hud [data-action="open-settings"]');
+      await settings.click();
       const dialog = page.locator('#settings-sheet');
       await dialog.waitFor();
       for (const locator of [page.locator('[data-nav-more]'), dialog.locator('[data-donate]'), dialog.locator('[data-action="close-settings"]')]) {
@@ -120,7 +130,7 @@ describe('навігація v3 та налаштування', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await page.keyboard.press('Escape');
       await expect.poll(() => dialog.count()).toBe(0);
-      expect(await page.locator('[data-nav-more]').evaluate((element) => document.activeElement === element)).toBe(true);
+      expect(await settings.evaluate((element) => document.activeElement === element)).toBe(true);
 
       for (const [legacy, canonical] of [
         ['komora', 'mapa/hospodarstvo/sklad'],

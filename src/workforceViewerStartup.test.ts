@@ -32,7 +32,7 @@ async function expectClearOfSheetEdges(target: Locator): Promise<void> {
     const bounds = element.getBoundingClientRect();
     const navigation = document.querySelector('.app-nav')!.getBoundingClientRect();
     const hit = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
-    return bounds.left >= navigation.right && bounds.right <= innerWidth && bounds.bottom <= innerHeight
+    return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= navigation.top
       && !!hit && (hit === element || element.contains(hit));
   })).toBe(true);
 }

@@ -16,9 +16,30 @@ import inputData from './inputs.json';
 import operationData from './operations.json';
 import agronomyData from './agronomy.json';
 import riskData from './risks.json';
+import siteData from './sites.json';
 import type { AnimalId, MachineId, MarketId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
 
 export const MARKET_IDS = ['C-03', 'C-08', 'SKU-55', 'SKU-60', 'SKU-64', 'SKU-74', 'SKU-75'] as const satisfies readonly MarketId[];
+const siteBase = {
+  id: z.string().min(1),
+  name: z.string().min(1),
+  oblastId: z.string().regex(/^UA-\d{2}$/),
+  lonLat: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+};
+const siteSale = { areaM2: z.number().positive(), capacity: z.number().positive(), priceUah: z.number().positive() };
+export const siteSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ ...siteBase, kind: z.literal('FUEL_STATION'), priceFactor: z.number().positive() }),
+  z.strictObject({ ...siteBase, kind: z.literal('DEALER') }),
+  z.strictObject({ ...siteBase, ...siteSale, kind: z.literal('HANGAR_FOR_SALE') }),
+  z.strictObject({ ...siteBase, ...siteSale, kind: z.literal('WAREHOUSE_FOR_SALE') }),
+]);
+export const siteCatalog = z.array(siteSchema).superRefine((sites, context) => {
+  if (new Set(sites.map((site) => site.id)).size !== sites.length) {
+    context.addIssue({ code: 'custom', message: 'Site ids must be unique' });
+  }
+}).parse(siteData);
+export type SiteDefinition = z.infer<typeof siteSchema>;
+
 const marketEntrySchema = z.strictObject({
   id: z.enum(MARKET_IDS),
   kind: z.enum(['crop', 'fuel', 'feed', 'eggs', 'oil', 'meal']),
@@ -107,9 +128,10 @@ const inputSchema = z.strictObject({
   assumption: z.boolean(),
 });
 const operationSchema = z.strictObject({
-  id: z.enum(['TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
+  id: z.enum(['TILL', 'DISC', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
   name: z.string().min(1),
   implementModelId: z.string().regex(/^M-\d{2}$/),
+  implementModelIds: z.array(z.string().regex(/^M-\d{2}$/)).min(1).optional(),
   contractorFeeUahPerHa: z.number().positive(),
   source: z.string().min(1),
   assumption: z.boolean(),
@@ -235,6 +257,7 @@ const machineSchema = z.object({
   payloadTons: z.number().positive().optional(),
   tractorPowerHpMin: z.number().positive().optional(),
   specialtyId: z.string().regex(/^S-\d{2}$/),
+  source: z.string().min(1).optional(),
 });
 
 const staffSchema = z.object({

@@ -160,12 +160,15 @@ function operationCommand(
   if (operation === 'TILL') {
     return { commandKey, commandType: 'TILL_FIELD', payload: { fieldId, executor }, issuedAtGameMinute };
   }
+  if (operation === 'DISC') {
+    return { commandKey, commandType: 'DISC_FIELD', payload: { fieldId, executor }, issuedAtGameMinute };
+  }
   return { commandKey, commandType: 'SPRAY_FIELD', payload: { fieldId, executor }, issuedAtGameMinute };
 }
 
 function completedOperation(state: WorldStateV40, fieldId: string, operation: OperationId): boolean {
   const field = getField(state, fieldId);
-  if (operation === 'TILL') return field.tilled;
+  if (operation === 'TILL' || operation === 'DISC') return field.tilled;
   if (operation === 'FERTILIZE') return field.appliedNpk.n > 0 || field.appliedNpk.p > 0 || field.appliedNpk.k > 0;
   if (operation === 'SOW') return field.cropId !== null;
   if (operation === 'SPRAY') return field.growth?.weedsControlled === true;
@@ -208,6 +211,7 @@ export function selectFieldWorksV40(
   }];
   const operations: Array<{ id: OperationId; label: string }> = [
     { id: 'TILL', label: 'Культивація' },
+    { id: 'DISC', label: 'Дискування' },
     { id: 'FERTILIZE', label: 'Внесення добрив' },
     { id: 'SOW', label: 'Сівба' },
     { id: 'SPRAY', label: 'Обприскування' },

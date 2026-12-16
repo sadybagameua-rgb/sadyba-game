@@ -157,7 +157,7 @@ let selectedCropId: FieldCropId = 'C-03';
 let cropSelectionFieldId: string | null = null;
 let farmSheetState: 'half' | 'full' = 'half';
 let polyaSheetState: 'peek' | 'half' | 'full' = 'half';
-const sectionSheetStates: Partial<Record<'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
+const sectionSheetStates: Partial<Record<'zemlia' | 'tekhnika' | 'pratsivnyky' | 'bazar', 'peek' | 'half' | 'full'>> = {};
 let selectedFieldId: string | null = sessionStorage.getItem(SELECTED_FIELD_KEY);
 let fieldMachinesOpenId: string | null = null;
 let fieldMachinesModule: typeof import('./ui/panels/polya/renderFieldMachinesDialog') | null = null;
@@ -172,11 +172,12 @@ let journalOpen = false;
 let settingsOpen = false;
 let hudDetailsOpen = false;
 let moreOpen = false;
+let attentionOpen = false;
+let layersOpen = false;
+let decisionsEmpty = false;
 let closeOpenMapPanel: (() => void) | null = null;
 let changingPanel = false;
 let farmReturnHash = '#/mapa';
-let lastMapHash = window.location.hash === '#/mapa' || window.location.hash.startsWith('#/mapa/oblast/')
-  ? window.location.hash : '#/mapa';
 let mapReturnFocus: { level: 'REGION' | 'COUNTRY'; id: string } | null = null;
 function closeFarm(): void {
   if (window.location.hash !== farmReturnHash) window.location.hash = farmReturnHash;
@@ -212,6 +213,7 @@ let lastRenderedLoopStepId: string | null = null;
 let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
+let focusDeliveryAfterNavigation = false;
 let todoExpanded = false;
 let mapStepExpanded = false;
 let mapStepBeforeFarm = false;
@@ -219,6 +221,8 @@ let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | nul
 let regionMapModule: Promise<typeof import('./ui/panels/mapa/region/RegionMapScreen')> | null = null;
 let plotMapModule: Promise<typeof import('./ui/panels/mapa/plot/PlotScreen')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
+let fieldCatalogError: string | null = null;
+let yardPinModule: typeof import('./ui/selectors/yardPin') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
 let journalSeenMinute = Number.isFinite(storedSeenMinute) && sessionStorage.getItem(JOURNAL_SEEN_KEY) !== null
@@ -444,6 +448,8 @@ function updateMap(): void {
         if (!panel.isConnected || getSectionFromHash(window.location.hash) !== 'mapa' || currentRoute().level !== 'COUNTRY') return;
         closeOpenMapPanel = closeMap;
         mountMapPanel(panel, options);
+        const layers = panel.querySelector<HTMLElement>('[data-layers-panel]');
+        if (layers) layers.hidden = !layersOpen;
         finishPreloadRecovery();
         if (mapReturnFocus?.level === 'COUNTRY') {
           panel.querySelectorAll<SVGElement>('[data-region]').forEach((item) => {
@@ -635,7 +641,7 @@ function executeAppCommand(command: Command | CommandV41) {
   if (command.commandType === 'RENT_PARCEL' || command.commandType === 'BUY_PARCEL'
     || command.commandType === 'RENT_FIELD' || command.commandType === 'ANALYZE_SOIL'
     || command.commandType === 'SELL_BATCH'
-    || command.commandType === 'TILL_FIELD' || command.commandType === 'FERTILIZE_FIELD'
+    || command.commandType === 'TILL_FIELD' || command.commandType === 'DISC_FIELD' || command.commandType === 'FERTILIZE_FIELD'
     || command.commandType === 'SPRAY_FIELD'
     || command.commandType === 'BUY_INPUT' || command.commandType === 'SKIP_SOIL_ANALYSIS'
     || command.commandType === 'SELECT_CROP'
@@ -651,6 +657,10 @@ function executeAppCommand(command: Command | CommandV41) {
         fieldId: command.payload.fieldId,
         cropId: command.payload.cropId,
         executor: 'executor' in command.payload ? command.payload.executor : 'CONTRACTOR',
+        ...('executor' in command.payload ? {
+          tractorUnitId: command.payload.tractorUnitId,
+          implementUnitId: command.payload.implementUnitId,
+        } : {}),
       },
       issuedAtGameMinute: command.issuedAtGameMinute,
     });
@@ -877,7 +887,11 @@ function render(): void {
     selectedCropId,
     hasAdviserTip: Boolean(adviserTip),
     mapStepExpanded,
-    todos: selectTodo(stateV41),
+    yardAttention: yardPinModule?.selectYardPin(stateV40),
+    attentionOpen,
+    layersOpen,
+    decisionsEmpty,
+    todos: selectTodo(stateV41, selectedFieldId),
     todoExpanded,
     stateV40,
     loopStateV40,
@@ -937,7 +951,12 @@ function render(): void {
     }
   }
   updateMap();
-  mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41, issue, notice, rerender: render });
+  mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41,
+    getFieldCatalog: () => fieldCatalogModule?.selectFieldCatalog(stateV40),
+    getFieldCatalogError: () => fieldCatalogError,
+    openField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); navigateToSection('polya'); },
+    selectField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); },
+    issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
   mountSaveTransfer({ root: appRoot, getState: () => stateV41,
     getBackup: () => readStoredSave(localStorage, BACKUP_KEY, LEGACY_BACKUP_KEYS),
@@ -1021,6 +1040,14 @@ function render(): void {
   if (!focusKeyToRestore?.startsWith('route-') && focusTarget && document.activeElement === focusTarget) {
     focusAfterRenderKey = null;
   }
+  if (focusDeliveryAfterNavigation && window.location.hash === '#/mapa/hospodarstvo/rozvytok') {
+    const delivery = appRoot.querySelector<HTMLElement>('[data-deliver]:not(:disabled)')
+      ?? appRoot.querySelector<HTMLElement>('[data-delivery-card]');
+    if (delivery) {
+      delivery.focus();
+      focusDeliveryAfterNavigation = false;
+    }
+  }
   const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
   if (journalContent) journalContent.scrollTop = journalScrollTop;
   const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
@@ -1068,10 +1095,40 @@ function render(): void {
     button.addEventListener('click', () => {
       panelController.open(null);
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
-      if (section?.id === 'mapa' && getSectionFromHash(window.location.hash) !== 'mapa') {
-        window.location.hash = lastMapHash;
-      } else if (section) navigateToSection(section.id);
+      if (!section) return;
+      if (window.location.hash === `#/${section.id}`) render();
+      else if (section.id === 'mapa') window.location.hash = '#/mapa';
+      else navigateToSection(section.id);
     });
+  });
+  appRoot.querySelectorAll<HTMLButtonElement>('[data-nav-href]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const href = button.dataset.navHref;
+      if (!href) throw new Error('NAV_HREF_MISSING');
+      focusDeliveryAfterNavigation = button.dataset.navItem === 'lohistyka';
+      panelController.open(null);
+      if (window.location.hash === href) {
+        panelController.open('farm');
+        render();
+      } else window.location.hash = href;
+    });
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-hud-attention]')?.addEventListener('click', () => {
+    attentionOpen = !attentionOpen;
+    layersOpen = false;
+    render();
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-hud-layers]')?.addEventListener('click', () => {
+    layersOpen = !layersOpen;
+    attentionOpen = false;
+    render();
+  });
+  appRoot.querySelector<HTMLButtonElement>('[data-decisions]')?.addEventListener('click', () => {
+    const pending = stateV41.riskEvents.find((risk) => risk.resolvedOptionId === null);
+    if (!pending) { decisionsEmpty = !decisionsEmpty; render(); return; }
+    decisionsEmpty = false;
+    window.location.hash = `#/mapa?risk=${encodeURIComponent(pending.eventId)}`;
+    render();
   });
   appRoot.querySelector<HTMLButtonElement>('[data-nav-more]')?.addEventListener('click', () => {
     panelController.open('more');
@@ -1140,7 +1197,11 @@ function render(): void {
     },
   });
   appRoot.querySelector<HTMLButtonElement>('[data-map-step-toggle]')?.addEventListener('click', () => {
-    mapStepExpanded = !mapStepExpanded;
+    if (getSectionFromHash(window.location.hash) !== 'mapa' || window.location.hash.startsWith('#/mapa/hospodarstvo')) {
+      mapStepExpanded = true;
+      mapStepBeforeFarm = true;
+      window.location.hash = '#/mapa';
+    } else mapStepExpanded = !mapStepExpanded;
     render();
     appRoot.querySelector<HTMLButtonElement>('[data-map-step-toggle]')?.focus({ preventScroll: true });
   });
@@ -1176,7 +1237,7 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.todoAction ?? button.dataset.todoTarget;
-      const item = selectTodo(stateV41).find((todo) => todo.id === id)
+      const item = selectTodo(stateV41, selectedFieldId).find((todo) => todo.id === id)
         ?? selectGoalTodo(stateV41).find((todo) => todo.id === id);
       if (!item) {
         enqueueToast({ kind: 'warning', text: 'Ця справа вже не актуальна. Чергу оновлено.', autoDismissMs: 4000 });
@@ -1379,11 +1440,11 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-sheet-toggle]').forEach((button) => {
     const sheetId = button.closest<HTMLElement>('[data-sheet]')?.dataset.sheet;
     if (sheetId !== 'hospodarstvo' && sheetId !== 'polya'
-      && sheetId !== 'tekhnika' && sheetId !== 'pratsivnyky' && sheetId !== 'bazar') return;
+      && sheetId !== 'zemlia' && sheetId !== 'tekhnika' && sheetId !== 'pratsivnyky' && sheetId !== 'bazar') return;
     button.addEventListener('click', () => {
       if (sheetId === 'polya') {
         polyaSheetState = polyaSheetState === 'peek' ? 'half' : polyaSheetState === 'half' ? 'full' : 'half';
-      } else if (sheetId === 'tekhnika' || sheetId === 'pratsivnyky' || sheetId === 'bazar') {
+      } else if (sheetId === 'zemlia' || sheetId === 'tekhnika' || sheetId === 'pratsivnyky' || sheetId === 'bazar') {
         const current = sectionSheetStates[sheetId] ?? 'full';
         sectionSheetStates[sheetId] = current === 'full' ? 'half' : current === 'half' ? 'peek' : 'half';
       } else {
@@ -1398,6 +1459,7 @@ function render(): void {
 
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
       hudDetailsOpen = !hudDetailsOpen;
+      focusAfterRenderKey = 'hud-weather';
       render();
     });
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="toggle-fullscreen"]').forEach((fullscreenButton) => {
@@ -1478,7 +1540,7 @@ function render(): void {
   });
   navTrack?.addEventListener('keydown', (event) => {
     if (!(event.target instanceof HTMLButtonElement)) return;
-    const buttons = [...navTrack.querySelectorAll<HTMLButtonElement>('[data-nav-item], [data-nav-more]')]
+    const buttons = [...navTrack.querySelectorAll<HTMLButtonElement>('[data-map-step-toggle], [data-decisions], [data-nav-item], [data-nav-more]')]
       .filter((button) => button.getClientRects().length > 0 && !button.disabled);
     const currentIndex = buttons.indexOf(event.target);
     const destinationIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
@@ -1525,6 +1587,13 @@ function render(): void {
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented) return;
   if (event.key === 'Escape') {
+    if (attentionOpen || layersOpen || decisionsEmpty) {
+      const focus = attentionOpen ? '[data-hud-attention]' : layersOpen ? '[data-hud-layers]' : '[data-decisions]';
+      attentionOpen = false; layersOpen = false; decisionsEmpty = false;
+      render();
+      getRoot().querySelector<HTMLElement>(focus)?.focus();
+      return;
+    }
     if (moreOpen) {
       panelController.close('more');
       focusAfterRenderKey = 'nav-more';
@@ -1533,6 +1602,7 @@ document.addEventListener('keydown', (event) => {
     }
     if (hudDetailsOpen) {
       hudDetailsOpen = false;
+      focusAfterRenderKey = 'hud-weather';
       render();
       return;
     }
@@ -1685,8 +1755,9 @@ if (isStandalone) void lockLandscape();
 window.addEventListener('hashchange', (event) => {
   const previousHash = event.oldURL ? new URL(event.oldURL).hash : '';
   const nextHash = window.location.hash;
-  if (previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/')) lastMapHash = previousHash;
-  if (nextHash === '#/mapa' || nextHash.startsWith('#/mapa/oblast/')) lastMapHash = nextHash;
+  attentionOpen = false;
+  layersOpen = false;
+  decisionsEmpty = false;
   const previousMap = parseMapRoute(previousHash);
   const nextMap = parseMapRoute(nextHash);
   if (previousMap.level === 'PLOT' && nextMap.level === 'REGION' && previousMap.oblastId === nextMap.oblastId) {
@@ -1728,6 +1799,8 @@ void (async () => {
       fieldCatalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog?retry');
     } catch (error) {
       console.warn('Не вдалося завантажити каталог полів після повторної спроби:', error);
+      fieldCatalogError = 'Не вдалося завантажити каталог ділянок. Оновіть сторінку.';
+      if (getSectionFromHash(window.location.hash) === 'zemlia') render();
       return;
     }
   }
@@ -1735,14 +1808,22 @@ void (async () => {
     const loadedCatalogModule = fieldCatalogModule;
     if (!loadedCatalogModule) throw new Error('FIELD_CATALOG_MODULE_MISSING');
     loadedCatalogModule.selectFieldCatalog(state);
+    if (getSectionFromHash(window.location.hash) === 'zemlia') render();
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);
     fieldCatalogModule = null;
+    fieldCatalogError = 'Не вдалося відтворити каталог ділянок.';
     saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
     saveDisabled = true;
     render();
   }
 })();
+void import('./ui/selectors/yardPin').then((module) => {
+  yardPinModule = module;
+  render();
+}).catch((error: unknown) => {
+  console.error('Не вдалося завантажити увагу господарства:', error);
+});
 function startGameTimer(): void {
   window.setInterval(() => {
     if (saveDisabled || startChoicePending) return;

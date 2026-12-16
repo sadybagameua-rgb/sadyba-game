@@ -171,7 +171,8 @@ export function selectLoopStep(
   const agronomy = getAgronomy(selectedCropId);
   let id: LoopStepId;
   if (field.tenure === 'NONE') id = 'RENT';
-  else if (!field.soilAnalyzed && !field.soilAnalysisSkipped) id = 'SOIL';
+  else if (!field.soilAnalyzed && !field.soilAnalysisSkipped
+    && !(field.tilled && !field.cropId && !field.plannedCropId && !cropChoiceConfirmed)) id = 'SOIL';
   else if (field.stage === 'READY' || field.stage === 'HARVESTING') id = 'HARVEST';
   else if (unsoldBatch) id = 'SELL';
   else if (field.stage === 'GROWING' || field.stage === 'SOWN') {
@@ -243,7 +244,8 @@ export function selectLoopStep(
       SPRAY: 'Захистіть посіви',
       HARVEST: 'Зберіть урожай',
     }[id];
-    detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день' : '';
+    detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день'
+      : id === 'TILL' ? 'Обробіток ґрунту — культивація або дискування.' : '';
     const operationCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, executor);
     primary = action(
       `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? formatLiters(selected.fuelLiters) : formatMoney(selected.feeUah)}`,

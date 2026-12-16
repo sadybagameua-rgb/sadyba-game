@@ -12,7 +12,7 @@ export type MapBadge = 'ACTION' | 'WORKING' | 'PROBLEM' | 'READY' | null;
 export interface FieldVisualState {
   fieldId: string; oblastId: string; areaHa: number; phase: FieldPhaseClass;
   cropId: string | null; cropName: string | null; phaseIndex: number;
-  workKind: 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST' | 'SOIL_ANALYSIS' | 'PEST_SCOUT' | null;
+  workKind: 'TILL' | 'DISC' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST' | 'SOIL_ANALYSIS' | 'PEST_SCOUT' | null;
   workedRatio: number;
   alerts: { drought: boolean; weeds: boolean; frost: boolean; harvestReady: boolean; leaseExpiring: boolean; machineFault: boolean; hail: boolean; pests: boolean; pestsAboveThreshold?: boolean };
   badge: MapBadge;
@@ -60,7 +60,7 @@ export function selectFieldVisualState(state: WorldStateV40, fieldId: string, in
   };
   const taskKind = task?.kind === 'SOWING' ? 'SOW' : task?.kind ?? null;
   const names: Record<NonNullable<FieldVisualState['workKind']>, string> = {
-    TILL: 'Культивація', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
+    TILL: 'Культивація', DISC: 'Дискування', FERTILIZE: 'Внесення добрив', SOW: 'Сівба',
     SPRAY: 'Обприскування', HARVEST: 'Збирання', SOIL_ANALYSIS: 'Аналіз ґрунту',
     PEST_SCOUT: 'Огляд шкідників',
   };

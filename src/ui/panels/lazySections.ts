@@ -1,9 +1,14 @@
 import type { Command, CommandV41, WorldState, WorldStateV41 } from '../../core/types';
+import type { FieldInstance } from '../../data/fields/schema';
 
 export interface SectionPanelContext {
   root: HTMLElement;
   getState: () => WorldState;
   getStateV41?: () => WorldStateV41;
+  getFieldCatalog?: () => readonly FieldInstance[] | undefined;
+  getFieldCatalogError?: () => string | null;
+  openField?: (fieldId: string) => void;
+  selectField?: (fieldId: string) => void;
   issue: (command: Command | CommandV41) => boolean;
   notice: string;
   rerender: () => void;

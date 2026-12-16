@@ -60,7 +60,7 @@
 .region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-legend p { margin: var(--space-xxs) 0; }
-.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--map-target-size) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); }
+.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--dock-height) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); }
 .region-minimap { display: grid; width: var(--region-minimap-width); gap: var(--space-xxs); }
 .region-minimap button { width: 100%; }
 .region-minimap svg { width: var(--region-minimap-width); height: var(--region-minimap-height); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); touch-action: none; cursor: crosshair; }

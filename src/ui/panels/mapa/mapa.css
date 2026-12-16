@@ -85,7 +85,6 @@
   .mapa-tint { transition: none; }
   .mapa-weather-strokes { display: none; }
 }
-@media (max-width: 1023px) { .mapa-weather-strokes { display: none; } }
 @media (min-width: 1024px) and (min-height: 501px) {
   .mapa-controls { top: calc(var(--hud-height-desktop) + var(--safe-top) + var(--space-s)); right: calc(var(--safe-right) + var(--space-l)); }
   .app-shell:has(#hospodarstvo-sheet) .mapa-controls { right: calc(var(--drawer-width) + var(--space-l)); }
