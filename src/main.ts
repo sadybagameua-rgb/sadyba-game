@@ -214,6 +214,7 @@ let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
 let todoExpanded = false;
 let mapStepExpanded = false;
+let mapStepBeforeFarm = false;
 let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | null = null;
 let regionMapModule: Promise<typeof import('./ui/panels/mapa/region/RegionMapScreen')> | null = null;
 let plotMapModule: Promise<typeof import('./ui/panels/mapa/plot/PlotScreen')> | null = null;
@@ -1701,13 +1702,17 @@ window.addEventListener('hashchange', (event) => {
     if ((previousHash === '#/mapa' || previousHash.startsWith('#/mapa/oblast/'))
       && !previousHash.startsWith('#/mapa/hospodarstvo')) {
       farmReturnHash = previousHash;
+      mapStepBeforeFarm = mapStepExpanded;
       mapStepExpanded = false;
     }
     farmSheetState = 'half';
     panelController.open('farm');
-  } else if (panelController.current === 'farm' || panelController.current === 'more'
-    || getSectionFromHash(window.location.hash) !== 'mapa') {
-    panelController.open(null);
+  } else {
+    if (previousHash.startsWith('#/mapa/hospodarstvo') && getSectionFromHash(window.location.hash) === 'mapa') {
+      mapStepExpanded = mapStepBeforeFarm;
+    }
+    if (panelController.current === 'farm' || panelController.current === 'more'
+      || getSectionFromHash(window.location.hash) !== 'mapa') panelController.open(null);
   }
   render();
 });
