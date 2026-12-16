@@ -11,6 +11,7 @@ import { escapeHtml } from '../../html';
 import { explainRefusal } from '../../selectors/action';
 import { dateForGameMinute } from '../../../core/calendar';
 import { workerIdentity } from '../../selectors/workerIdentity';
+import { selectReturnOptions, selectWorkPlacement } from '../../selectors/logisticsView';
 
 export interface MachineWorkSelection {
   tractorUnitId: string;
@@ -36,10 +37,13 @@ export function selectedWorkQuote(state: WorldStateV41, selection: MachineWorkSe
   if (!operation || !selection.fieldId) return null;
   const cropId = selectedWorkCrop(state, selection.fieldId);
   if ((operation === 'SOW' || operation === 'FERTILIZE') && !cropId) return null;
-  return quoteOperation(projectV41ForExecution(state), selection.fieldId, operation, 'OWN', cropId ?? undefined, undefined, undefined, selection);
+  const execution = projectV41ForExecution(state);
+  // Із логістикою пальне береться з бака трактора, а не зі спільного запасу: перевірку бака робить selectWorkPlacement.
+  const probe = state.logistics ? { ...execution, fuelStockLiters: 1_000_000 } : execution;
+  return quoteOperation(probe, selection.fieldId, operation, 'OWN', cropId ?? undefined, undefined, undefined, selection);
 }
 
-export function renderMachineWorkDialog(state: WorldStateV41, selection: MachineWorkSelection): string {
+export function renderMachineWorkDialog(state: WorldStateV41, selection: MachineWorkSelection, workReturn?: string | null): string {
   const tractor = state.machines.find((machine) => machine.unitId === selection.tractorUnitId);
   if (!tractor) throw new Error('OPERATION_TRACTOR_MISSING');
   const tractorModel = getMachine(tractor.modelId);
@@ -56,7 +60,10 @@ export function renderMachineWorkDialog(state: WorldStateV41, selection: Machine
   const end = formatHudDate(dateForGameMinute(endMinute), endMinute % 1440);
   const needsCrop = (operation === 'SOW' || operation === 'FERTILIZE')
     && selection.fieldId !== '' && !selectedWorkCrop(state, selection.fieldId);
-  const action = quote ? (quote.ok ? { enabled: true, reason: null, nextStep: null } : explainRefusal(quote.code ?? 'OPERATION_BLOCKED'))
+  const placement = quote?.ok ? selectWorkPlacement(state, selection.fieldId, selection.tractorUnitId, selection.implementUnitId, quote.fuelLiters) : null;
+  const returns = state.logistics && quote?.ok ? selectReturnOptions(state, selection.fieldId, selection.tractorUnitId, workReturn) : null;
+  const tank = state.logistics?.machines[selection.tractorUnitId]?.fuelLiters;
+  const action = placement ? { enabled: false, reason: placement.reason, nextStep: null } : quote ? (quote.ok ? { enabled: true, reason: null, nextStep: null } : explainRefusal(quote.code ?? 'OPERATION_BLOCKED'))
     : { enabled: false, reason: needsCrop ? 'Спершу оберіть культуру на полі.' : 'Оберіть знаряддя та поле.', nextStep: null };
   const options = implementsOwned.map((unit) => {
     const model = getMachine(unit.modelId);
@@ -78,9 +85,16 @@ export function renderMachineWorkDialog(state: WorldStateV41, selection: Machine
     return `<option value="${escapeHtml(field.fieldId)}"${field.fieldId === selection.fieldId ? ' selected' : ''}>${escapeHtml(fieldLabel(state, field))} · ${field.areaHa} га${reason ? ` — ${escapeHtml(reason)}` : ''}</option>`;
   }).join('')}</select></label>
     <p>Операція: ${operation ? escapeHtml(getOperation(operation).name) : 'Оберіть знаряддя'}</p>
-    ${quote ? `<p>Тривалість: ${formatDuration(quote.durationMinutes)} · пальне: ${formatLiters(quote.fuelLiters)} (${formatMoney(quote.fuelLiters * marketPrice(state, 'SKU-55'))})</p><p>Оператор: ${worker ? escapeHtml(workerIdentity(state.seed, worker).fullName) : 'не найнятий'} · почне зараз, закінчить ~${escapeHtml(end)}</p>` : ''}
+    ${quote && tank !== undefined ? `<p data-work-fuel>Тривалість: ${formatDuration(quote.durationMinutes)} · пальне з бака: ${formatLiters(quote.fuelLiters)} · у баку зараз ${formatLiters(Math.round(tank * 10) / 10)}</p>` : ''}
+    ${placement ? `<p class="work-placement" data-work-placement="${placement.code}">${escapeHtml(placement.reason)}</p>` : ''}
+    ${placement?.code === 'IMPLEMENT_NOT_HITCHED' ? renderButton({ className: 'staff-action secondary', attributes: ' data-work-hitch', content: 'Причепити…' }) : ''}
+    ${placement?.code === 'MACHINE_NOT_AT_FIELD' ? renderButton({ className: 'staff-action secondary', attributes: ` data-work-route="${escapeHtml(selection.fieldId)}"`, content: 'Поїхати на це поле…' }) : ''}
+    ${placement?.code === 'NOT_ENOUGH_FUEL_IN_TANK' ? renderButton({ className: 'staff-action secondary', attributes: ` data-work-route="${escapeHtml(selection.fieldId)}" data-work-route-station`, content: 'Маршрут через АЗС' }) : ''}
+    ${returns ? `<label>Після роботи<select data-work-return>${returns.options.map((item) => `<option value="${escapeHtml(item.value)}"${item.selected ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label>${returns.summary ? `<p data-work-return-summary>${escapeHtml(returns.summary)}</p>` : ''}` : ''}
+    ${quote && tank === undefined ? `<p>Тривалість: ${formatDuration(quote.durationMinutes)} · пальне: ${formatLiters(quote.fuelLiters)} (${formatMoney(quote.fuelLiters * marketPrice(state, 'SKU-55'))})</p>` : ''}
+    ${quote ? `<p>Оператор: ${worker ? escapeHtml(workerIdentity(state.seed, worker).fullName) : 'не найнятий'} · почне зараз, закінчить ~${escapeHtml(end)}</p>` : ''}
     ${quote?.code === 'NO_OPERATOR' ? renderLinkButton({ className: 'staff-action', href: '#/pratsivnyky/naimannia', content: 'Найняти тракториста' }) : ''}
-    ${quote?.code === 'INSUFFICIENT_FUEL_STOCK' ? renderLinkButton({ className: 'staff-action', href: '#/mapa/hospodarstvo/sklad', content: 'Купити пальне' }) : ''}
+    ${quote?.code === 'INSUFFICIENT_FUEL_STOCK' && !state.logistics ? renderLinkButton({ className: 'staff-action', href: '#/mapa/hospodarstvo/sklad', content: 'Купити пальне' }) : ''}
     ${quote?.code === 'WEATHER_BLOCKED' ? '<p>Сьогодні дощ — спробуй завтра</p>' : ''}
     ${renderButton({ className: 'staff-action', attributes: ' data-work-start', availability: action, reasonId: 'work-start-reason', content: operation === 'DISC' ? 'Почати дискування' : operation === 'TILL' ? 'Почати культивацію' : 'Почати роботу' })}
     ${renderButton({ className: 'staff-action secondary', attributes: ' data-work-close', content: 'Скасувати' })}

@@ -1,4 +1,4 @@
-import type { Command, CommandV41, WorldState, WorldStateV41 } from '../../core/types';
+import type { Command, CommandV41, LogisticsRef, WorldState, WorldStateV41 } from '../../core/types';
 import type { FieldInstance } from '../../data/fields/schema';
 
 export interface SectionPanelContext {
@@ -10,6 +10,8 @@ export interface SectionPanelContext {
   openField?: (fieldId: string) => void;
   selectField?: (fieldId: string) => void;
   issue: (command: Command | CommandV41) => boolean;
+  /** Куди трактор поїде після наступної власної роботи (DEC-118): null — лишитися на краю поля. */
+  setWorkReturn?: (value: LogisticsRef | null) => void;
   notice: string;
   rerender: () => void;
 }

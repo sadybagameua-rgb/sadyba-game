@@ -1,7 +1,7 @@
 import type { SectionPanelContext } from '../lazySections';
 import { selectFleet, selectMachineOffers } from '../../selectors/fleet';
 import { selectStaff, selectHireOffers } from '../../selectors/staff';
-import { renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
+import { renderDealerHeading, renderTekhnikaPanel, type TekhnikaUiState } from './TekhnikaPanel';
 import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPanel';
 import { renderBazarPanel, renderSalePreview, type BazarUiState } from './BazarPanel';
 import { renderMachineOffers } from './MachineOffers';
@@ -18,6 +18,9 @@ import { escapeHtml } from '../../html';
 import { machineModelSpec } from '../../selectors/machineModel';
 import { renderMachineSilhouette } from '../../components/MachineSilhouette';
 import type { MachineViewerHandle } from './viewer/MachineViewer';
+import { dealerHeading, parseRefKey, routePayload, selectReturnOptions, selectRouteDialog } from '../../selectors/logisticsView';
+import { DEALER_FEE_UAH_PER_DAY, DEALER_FREE_DAYS, DEALER_START_FUEL_LITERS, selfPropelled } from '../../../core/logistics';
+import type { LogisticsRef, WorldStateV41 } from '../../../core/types';
 import './sections.css';
 
 const tekhnikaUi: TekhnikaUiState = { selectedUnitId: null, confirm: null, viewerOpen: false };
@@ -118,7 +121,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         ],
       })}</div>`;
       return tabs + (machinery
-        ? `<section class="staff-panel">${renderMachineOffers(selectMachineOffers(state), state, tekhnikaUi, true)}</section>`
+        ? `<section class="staff-panel">${renderDealerHeading(context.getStateV41?.())}${renderMachineOffers(selectMachineOffers(state), state, tekhnikaUi, true)}</section>`
         : renderBazarPanel(selectMarket(state), selectPriceChart(state, bazarUi.selectedId, bazarUi.range), bazarUi, context.getStateV41?.()));
     },
   };
@@ -194,6 +197,21 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     });
     host.addEventListener('change', (event) => {
       const target = event.target as HTMLSelectElement;
+      if (tekhnikaUi.route && (target.hasAttribute('data-route-station') || target.hasAttribute('data-route-destination') || target.hasAttribute('data-route-refuel'))) {
+        if (target.hasAttribute('data-route-station')) tekhnikaUi.route.stationId = target.value || null;
+        else if (target.hasAttribute('data-route-destination')) tekhnikaUi.route.destination = target.value || null;
+        else tekhnikaUi.route.refuel = (target as unknown as HTMLInputElement).checked;
+        const selector = target.hasAttribute('data-route-station') ? '[data-route-station]' : target.hasAttribute('data-route-destination') ? '[data-route-destination]' : '[data-route-refuel]';
+        context.rerender();
+        context.root.querySelector<HTMLElement>(selector)?.focus();
+        return;
+      }
+      if (tekhnikaUi.work && target.hasAttribute('data-work-return')) {
+        tekhnikaUi.workReturn = target.value === 'STAY' ? null : target.value;
+        context.rerender();
+        context.root.querySelector<HTMLElement>('[data-work-return]')?.focus();
+        return;
+      }
       if (tekhnikaUi.work && (target.hasAttribute('data-work-implement') || target.hasAttribute('data-work-field'))) {
         if (target.hasAttribute('data-work-implement')) tekhnikaUi.work.implementUnitId = target.value;
         else tekhnikaUi.work.fieldId = target.value;
@@ -238,8 +256,9 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         if (!current || !catalog) throw new Error('LAND_CONTEXT_MISSING');
         const { parcelId, kind } = zemliaUi.confirm;
         zemliaUi.confirm = null;
-        context.issue({ commandKey: `land-${kind}-${parcelId}-${current.gameMinute}-${current.processedCommandKeys.length}`,
+        const acquired = context.issue({ commandKey: `land-${kind}-${parcelId}-${current.gameMinute}-${current.processedCommandKeys.length}`,
           commandType: kind === 'buy' ? 'BUY_PARCEL' : 'RENT_PARCEL', payload: { parcelId }, issuedAtGameMinute: current.gameMinute });
+        if (acquired && window.location.hash.startsWith('#/zemlia/na-prodazh')) window.location.hash = '#/zemlia';
         return;
       }
       const sell = target.closest<HTMLButtonElement>('[data-market-sell]');
@@ -309,6 +328,8 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         context.rerender();
         return;
       }
+      const logisticsHandled = handleLogisticsClick(target, context);
+      if (logisticsHandled) return;
       if (target.closest('[data-work-open]')) {
         const unit = selectFleet(context.getState()).units.find((item) => item.unitId === tekhnikaUi.selectedUnitId)
           ?? selectFleet(context.getState()).units[0];
@@ -338,6 +359,12 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         const equipment = { fieldId: selection.fieldId, executor: 'OWN' as const,
           tractorUnitId: selection.tractorUnitId, implementUnitId: selection.implementUnitId };
         tekhnikaUi.work = null;
+        if (current.logistics) {
+          const choice = tekhnikaUi.workReturn;
+          context.setWorkReturn?.(choice === undefined ? defaultReturnRef(current, selection.fieldId, selection.tractorUnitId)
+            : choice === null ? null : parseRefKey(choice));
+          tekhnikaUi.workReturn = undefined;
+        }
         let started: boolean;
         if (operation === 'SOW' || operation === 'FERTILIZE') {
           if (!cropId) throw new Error('OPERATION_CROP_MISSING');
@@ -386,7 +413,9 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       if (buyButton) {
         const offer = selectMachineOffers(context.getState()).flatMap((group) => group.offers).find((item) => item.machineId === buyButton.dataset.fleetBuy);
         if (!offer?.buy.enabled) return;
-        tekhnikaUi.confirm = { kind: 'buy', machineId: offer.machineId, name: offer.name, costUah: offer.priceUah, balanceAfter: offer.balanceAfter };
+        const heading = dealerHeading(context.getStateV41?.());
+        const pickupNote = heading ? 'Техніка чекатиме на майданчику дилера · ' + heading.title.split(' · ').at(-1) + (selfPropelled(offer.machineId) ? ', у баку ' + DEALER_START_FUEL_LITERS + ' л.' : ', забрати трактором із зчіпкою.') + ' Перші ' + DEALER_FREE_DAYS + ' діб — безкоштовно, далі ' + DEALER_FEE_UAH_PER_DAY + ' ₴/добу.' : undefined;
+        tekhnikaUi.confirm = { kind: 'buy', machineId: offer.machineId, name: offer.name, costUah: offer.priceUah, balanceAfter: offer.balanceAfter, pickupNote };
         context.rerender();
         host.querySelector<HTMLElement>(`[data-fleet-confirm="buy"]`)?.focus();
         return;
@@ -436,4 +465,89 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       }
     });
   }
+}
+
+
+function defaultReturnRef(state: WorldStateV41, fieldId: string, tractorUnitId: string): LogisticsRef | null {
+  const option = selectReturnOptions(state, fieldId, tractorUnitId, undefined).options.find((item) => item.selected);
+  return option && option.value !== 'STAY' ? parseRefKey(option.value) : null;
+}
+
+/** Зчіпка, маршрут і переходи з діалогу роботи (DEC-118). Повертає true, якщо клік оброблено. */
+function handleLogisticsClick(target: HTMLElement, context: SectionPanelContext): boolean {
+  const current = context.getStateV41?.();
+  if (!current?.logistics) return false;
+  const selectedUnit = () => tekhnikaUi.selectedUnitId ?? current.machines[0]?.unitId ?? null;
+  const key = (kind: string) => kind + '-' + current.gameMinute + '-' + current.processedCommandKeys.length;
+  if (target.closest('[data-hitch-open]')) {
+    tekhnikaUi.hitchOpen = !tekhnikaUi.hitchOpen;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-hitch-list] button:not([disabled])')?.focus();
+    return true;
+  }
+  if (target.closest('[data-hitch-close]')) {
+    tekhnikaUi.hitchOpen = false;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-hitch-open]')?.focus();
+    return true;
+  }
+  const pick = target.closest<HTMLButtonElement>('[data-hitch-pick]');
+  if (pick && !pick.disabled) {
+    const tractorUnitId = selectedUnit();
+    if (tractorUnitId) context.issue({ commandKey: key('hitch'), commandType: 'HITCH', payload: { tractorUnitId, implementUnitId: pick.dataset.hitchPick! }, issuedAtGameMinute: current.gameMinute });
+    tekhnikaUi.hitchOpen = false;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-hitch-open]')?.focus();
+    return true;
+  }
+  const unhitch = target.closest<HTMLButtonElement>('[data-unhitch]');
+  if (unhitch) {
+    context.issue({ commandKey: key('unhitch'), commandType: 'UNHITCH', payload: { implementUnitId: unhitch.dataset.unhitch! }, issuedAtGameMinute: current.gameMinute });
+    context.rerender();
+    return true;
+  }
+  if (target.closest('[data-route-open]')) {
+    const unitId = selectedUnit();
+    if (unitId) tekhnikaUi.route = { unitId, stationId: null, refuel: true, destination: null };
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-route-destination]')?.focus();
+    return true;
+  }
+  if (target.closest('[data-route-close]')) {
+    tekhnikaUi.route = null;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-route-open]')?.focus();
+    return true;
+  }
+  const go = target.closest<HTMLButtonElement>('[data-route-go]');
+  if (go && tekhnikaUi.route) {
+    if (go.disabled) return true;
+    const payload = routePayload(tekhnikaUi.route);
+    tekhnikaUi.route = null;
+    context.issue({ commandKey: key('move-' + payload.unitId), commandType: 'MOVE_MACHINE', payload, issuedAtGameMinute: current.gameMinute });
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-machine-location]')?.focus();
+    return true;
+  }
+  if (target.closest('[data-work-hitch]') && tekhnikaUi.work) {
+    tekhnikaUi.selectedUnitId = tekhnikaUi.work.tractorUnitId;
+    tekhnikaUi.work = null;
+    tekhnikaUi.hitchOpen = true;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-hitch-list] button:not([disabled])')?.focus();
+    return true;
+  }
+  const workRoute = target.closest<HTMLElement>('[data-work-route]');
+  if (workRoute && tekhnikaUi.work) {
+    const unitId = tekhnikaUi.work.tractorUnitId;
+    const route = { unitId, stationId: null as string | null, refuel: true, destination: 'FIELD:' + workRoute.dataset.workRoute };
+    if (workRoute.hasAttribute('data-work-route-station')) route.stationId = selectRouteDialog(current, route)?.stations[0]?.value ?? null;
+    tekhnikaUi.selectedUnitId = unitId;
+    tekhnikaUi.work = null;
+    tekhnikaUi.route = route;
+    context.rerender();
+    context.root.querySelector<HTMLElement>('[data-route-go]')?.focus();
+    return true;
+  }
+  return false;
 }

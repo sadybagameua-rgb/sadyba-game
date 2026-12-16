@@ -49,6 +49,8 @@ export function renderAppShell(
     attentionOpen?: boolean;
     layersOpen?: boolean;
     decisionsEmpty?: boolean;
+    /** Склади й ангари (DEC-118), уже відрендерені; замінюють блок «Пальне» у вкладці «Склад». */
+    sitesHtml?: string;
   } = {},
 ): string {
   const activeSection = getSectionFromHash(window.location.hash);
@@ -77,7 +79,7 @@ export function renderAppShell(
       ${renderTodoNextStep(notifications.todos ?? [], fallback, notifications.todoExpanded ?? false, !isDesktop)}
     </div>` : '';
     if (window.location.hash === '#/mapa/hospodarstvo' || window.location.hash.startsWith('#/mapa/hospodarstvo/')) {
-      sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId, notifications.todos);
+      sheets += renderHospodarstvoPanel(state, getHospodarstvoTab(window.location.hash), cropId, notifications.farmSheetState ?? 'half', stateV40, notifications.cropChoiceConfirmed, selectedFieldId, notifications.todos, notifications.sitesHtml);
     }
   } else if (activeSection === 'polya') {
     stageContent = renderPolyaStage(state, selectedFieldId, stateV40);

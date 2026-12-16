@@ -31,7 +31,7 @@ export function renderMachineOffers(groups: OfferGroup[], state: WorldState, ui:
       : definition.tractorPowerHpMin !== undefined
         ? `<p>Для тракторів від ${definition.tractorPowerHpMin} к.с. · ${state.machines.some((unit) => canHitch(getMachine(unit.modelId), definition)) ? 'є в парку' : 'немає в парку'}</p>` : '';
     const confirm = ui.confirm?.kind === 'buy' && ui.confirm.machineId === offer.machineId
-      ? `<div class="staff-confirm" role="alert"><p>Придбати ${escapeHtml(ui.confirm.name)}: ${formatMoney(ui.confirm.costUah)} · залишок після: ${formatMoney(ui.confirm.balanceAfter)}</p>${renderButton({ className: 'staff-action', attributes: ' data-fleet-confirm="buy"', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-fleet-cancel', content: 'Скасувати' })}</div>` : '';
+      ? `<div class="staff-confirm" role="alert"><p>Придбати ${escapeHtml(ui.confirm.name)}: ${formatMoney(ui.confirm.costUah)} · залишок після: ${formatMoney(ui.confirm.balanceAfter)}</p>${ui.confirm.pickupNote ? `<p data-buy-pickup>${escapeHtml(ui.confirm.pickupNote)}</p>` : ''}${renderButton({ className: 'staff-action', attributes: ' data-fleet-confirm="buy"', content: 'Підтвердити' })}${renderButton({ className: 'staff-action secondary', attributes: ' data-fleet-cancel', content: 'Скасувати' })}</div>` : '';
     return renderCard(`
       ${art ? `<img class="machine-offer-art" src="${escapeHtml(art)}" alt="${escapeHtml(offer.name)}" loading="lazy" decoding="async">` : renderIconSlot({ id: 'tekhnika', size: 'more' })}
       <h3>${escapeHtml(offer.name)}</h3>

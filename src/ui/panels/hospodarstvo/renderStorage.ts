@@ -9,18 +9,19 @@ function formatExpiry(expiresAtMinute: number): string {
   return formatGameDate(dateForGameMinute(expiresAtMinute));
 }
 
-export function renderStorage(view: StorageView, inputStorage?: InputStorageView): string {
+export function renderStorage(view: StorageView, inputStorage?: InputStorageView, sitesHtml?: string): string {
   const { fuel } = view;
   const fuelPct = Math.min(100, Math.max(0, fuel.liters / fuel.capacityLiters * 100));
   return `<div class="sadyba-storage">
+    ${sitesHtml ?? ''}
     ${inputStorage ? renderInputStorage(inputStorage) : ''}
-    <section><h3>Пальне</h3>
+    ${sitesHtml ? '' : `<section><h3>Пальне</h3>
       <p>Спільний бак ${formatLiters(fuel.liters)} / ${formatLiters(fuel.capacityLiters)}</p>
       <div class="sadyba-stock-meter" role="progressbar" aria-label="Запас пального" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${fuelPct}"><span style="transform:scaleX(${fuelPct / 100})"></span></div>
       <p>Поточна ціна: ${fuel.buy.priceText}</p>
       <p>Попит гравця підіймає ціну (<a href="#/bazar">Базар</a>).</p>
       ${renderButton({ className: 'sell-button', attributes: ` data-buy-fuel="${fuel.buy.liters.toFixed(3)}"`, availability: fuel.buy, reasonId: 'fuel-buy-reason', content: fuel.buy.liters > 0 ? `Купити ${formatLiters(fuel.buy.liters)} · ${fuel.buy.costText}` : 'Бак заповнений' })}
-    </section>
+    </section>`}
     <section><h3>Зерно</h3>
       ${view.grainBatches.map((batch, index) => `<article class="batch-row"><div><strong>${batch.cropName}</strong><small>${formatPercent(batch.qualityPct)} якості · ${formatTons(batch.availableTons)} вільно${batch.reservedTons > 0 ? ` · ${formatTons(batch.reservedTons)} у рейсі` : ''}</small>
         <small>Ціна сьогодні ${formatPricePerTon(batch.priceTodayUahPerTon)} · середня за 30 діб ${formatPricePerTon(batch.average30DayUahPerTon)}</small></div>

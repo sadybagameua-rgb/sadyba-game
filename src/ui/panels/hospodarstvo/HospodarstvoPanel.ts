@@ -22,6 +22,7 @@ export function renderHospodarstvoPanel(
   cropChoiceConfirmed = false,
   selectedFieldId?: string | null,
   todos: readonly TodoItem[] = [],
+  sitesHtml?: string,
 ): string {
   const activeStateV40 = stateV40 ?? migrateToV40(state);
   const activeFieldId = selectedFieldId && activeStateV40.fields.some((field) => field.fieldId === selectedFieldId)
@@ -46,6 +47,7 @@ export function renderHospodarstvoPanel(
         ? renderStorage(
           selectStorage(state),
           selectInputStorage(activeStateV40, activeFieldId, selectedCropId),
+          sitesHtml,
         )
         : tab === 'tvaryny'
           ? renderAnimals(selectAnimals(state))

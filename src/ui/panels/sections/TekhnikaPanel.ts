@@ -13,13 +13,20 @@ import { selectStaffPortrait } from '../../selectors/staffPortrait';
 import { selectMachineCard } from '../../selectors/machineCard';
 import { formatDuration, formatHudDate } from '../../format';
 import { formatGameDate, formatMoney, formatNumber, formatPercent } from '../../format';
+import { dealerHeading, selectHitchOptions, selectMachinePlace, selectRouteDialog, type RouteUiState } from '../../selectors/logisticsView';
+import { renderHitchList, renderMachinePlace, renderRouteDialog } from './LogisticsViews';
+import { totalTankFuel } from '../../../core/logistics';
 import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 
 export interface TekhnikaUiState {
   selectedUnitId: string | null;
   viewerOpen: boolean;
   work?: MachineWorkSelection | null;
-  confirm: { kind: 'buy'; machineId: MachineId; name: string; costUah: number; balanceAfter: number } |
+  route?: RouteUiState | null;
+  hitchOpen?: boolean;
+  /** undefined — найближчий ангар; null — лишитися на полі; 'SITE:HG-01' — конкретний ангар. */
+  workReturn?: string | null;
+  confirm: { kind: 'buy'; machineId: MachineId; name: string; costUah: number; balanceAfter: number; pickupNote?: string } |
     { kind: 'service'; unitId: string; serviceType: 'TO250' | 'REPAIR'; name: string; costUah: number } | null;
 }
 
@@ -32,6 +39,9 @@ export function renderTekhnikaPanel(
   stageO?: WorldStateV41,
 ): string {
   const buying = hash === '#/tekhnika/kupivlia';
+  const logistics = stageO?.logistics ? stageO : undefined;
+  const tankTile = logistics ? renderStatTile({ label: 'Пальне в баках', value: formatNumber(Math.round(totalTankFuel(logistics) * 10) / 10, 1) + ' л' })
+    : renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` });
   const tabs = `<div class="staff-tabs">${renderSegmented({
     label: 'Розділи техніки',
     dataAttr: 'data-section-hash',
@@ -66,7 +76,7 @@ export function renderTekhnikaPanel(
         ${renderBadge(selected.statusText, `staff-badge status-${selected.status}`)}
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
         <p>Стан: ${formatPercent(selected.conditionPct)} · мотогодини: ${formatNumber(selected.engineHours)}</p>
-        <p>На складі: ${formatNumber(fleet.tank.liters)} л із ${formatNumber(fleet.tank.capacityLiters)} л${machineCard?.fuelHours !== null && machineCard?.fuelHours !== undefined ? ` · вистачить на ≈ ${formatNumber(machineCard.fuelHours, 1)} год роботи` : ''} · <a href="#/mapa/hospodarstvo/sklad">Купити пальне</a></p>
+        ${logistics ? renderMachineLogistics(logistics, selected.unitId, selected.kind, ui) : `<p>На складі: ${formatNumber(fleet.tank.liters)} л із ${formatNumber(fleet.tank.capacityLiters)} л${machineCard?.fuelHours !== null && machineCard?.fuelHours !== undefined ? ` · вистачить на ≈ ${formatNumber(machineCard.fuelHours, 1)} год роботи` : ''} · <a href="#/mapa/hospodarstvo/sklad">Купити пальне</a></p>`}
         ${work ? `<p>Поточна робота: ${escapeHtml(work.operationName)}${work.fieldName ? ` · ${escapeHtml(work.fieldName)}` : ''}${work.rate !== null ? ` · ${formatNumber(work.rate)} га/год` : ''} · ще ${formatDuration(work.remainingMinutes)} · закінчить ~${formatHudDate(dateForGameMinute(work.endMinute), work.endMinute % 1440)}</p>${renderProgress({ className: 'staff-progress', label: 'Поточна робота', value: work.progressPct, text: '', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}` : ''}
         <p>${selected.hoursSinceTo250 > assumptions.to250IntervalEngineHours
     ? `ТО прострочено на ${formatNumber(selected.hoursSinceTo250 - assumptions.to250IntervalEngineHours)} год`
@@ -85,10 +95,29 @@ export function renderTekhnikaPanel(
         ${renderButton({ className: 'staff-action', availability: selected.actions.repair, reasonId: 'fleet-reason-repair', attributes: ` data-fleet-service="true" data-unit-id="${selected.unitId}" data-service-type="REPAIR"`, content: `Ремонт · ${formatMoney(selected.actions.repair.costUah)}` })}
       </section>` : `
       <section class="staff-detail-card staff-empty"><h2>Техніки ще немає.</h2>${renderLinkButton({ className: 'staff-action', href: '#/tekhnika/kupivlia', content: 'Купити техніку' })}</section>`;
-    return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту` })}${renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` })}</div></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div>${stageO && ui.work ? renderMachineWorkDialog(stageO, ui.work) : ''}</section>`;
+    return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} усього · ${fleet.summary.working} працюють · ${fleet.summary.idle} вільні · ${fleet.summary.broken} потребують ремонту` })}${tankTile}</div></header>${tabs}<div class="staff-layout"><div class="staff-list" aria-label="Парк техніки">${list || ''}</div>${card}</div>${stageO && ui.work ? renderMachineWorkDialog(stageO, ui.work, ui.workReturn) : ''}${logistics && ui.route ? renderRoute(logistics, ui.route) : ''}</section>`;
   }
   const groups = renderMachineOffers(offers, state, ui);
-  return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} одиниць` })}${renderStatTile({ label: 'Спільний бак', value: `${fleet.tank.liters} / ${fleet.tank.capacityLiters} л` })}</div></header>${tabs}${groups}</section>`;
+  return `<section class="staff-panel"><header><h2 class="sr-only">Техніка</h2><div class="section-summary-grid">${renderStatTile({ label: 'Парк', value: `${fleet.summary.total} одиниць` })}${tankTile}</div></header>${tabs}${renderDealerHeading(stageO)}${groups}</section>`;
+}
+
+export function renderDealerHeading(state: WorldStateV41 | undefined): string {
+  const heading = dealerHeading(state);
+  return heading ? `<div class="dealer-heading" data-dealer-heading><h3>${escapeHtml(heading.title)}</h3><p>${escapeHtml(heading.note)}</p></div>` : '';
+}
+
+function renderMachineLogistics(state: WorldStateV41, unitId: string, kind: string, ui: TekhnikaUiState): string {
+  const place = selectMachinePlace(state, unitId);
+  if (!place) return '';
+  const tractor = kind === 'tractor';
+  const drives = tractor || kind === 'harvester' || kind === 'truck';
+  const html = renderMachinePlace(place, unitId, tractor && !place.onRoad, drives && !place.onRoad);
+  return html + (tractor && ui.hitchOpen ? renderHitchList(selectHitchOptions(state, unitId)) : '');
+}
+
+function renderRoute(state: WorldStateV41, route: RouteUiState): string {
+  const view = selectRouteDialog(state, route);
+  return view ? renderRouteDialog(view, route) : '';
 }
 
 function renderConfirmService(confirm: Extract<TekhnikaUiState['confirm'], { kind: 'service' }>): string {

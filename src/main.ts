@@ -13,6 +13,11 @@ import { advanceElapsedTimeV41, advanceOfflineTimeV41Batched, gameMinutesForReal
 import { executeV40SetupCommand } from './core/engineV40';
 import { dispatchV40 } from './core/dispatchV40';
 import { executeV41Command, executeV41TimeCommand } from './core/engineV41';
+import { isLogisticsCommand, migrateLogistics } from './core/logistics';
+import { selectSites } from './ui/selectors/logisticsView';
+import { renderSites, type SitesTab } from './ui/panels/sections/LogisticsViews';
+import { executeOwnFieldOperationV41, isOwnFieldOperation } from './core/ownOperation';
+import type { LogisticsRef } from './core/types';
 import { addMachineFaultRisks, executeMachineServiceV41 } from './core/machineRisks';
 import { renderSheet } from './ui/components/Sheet';
 import { messageForCode } from './ui/messageForCode';
@@ -175,6 +180,7 @@ let moreOpen = false;
 let attentionOpen = false;
 let layersOpen = false;
 let decisionsEmpty = false;
+let sitesTab: SitesTab = 'mine';
 let closeOpenMapPanel: (() => void) | null = null;
 let changingPanel = false;
 let farmReturnHash = '#/mapa';
@@ -514,6 +520,8 @@ async function loadGame(): Promise<{ hasSave: boolean; hasBackup: boolean }> {
     }
     stateV41 = loaded.state;
     stateV40 = projectV41ForExecution(stateV41);
+    syncLogistics();
+    stateV40 = projectV41ForExecution(stateV41);
     state = projectV41ToV39(stateV41);
     if (loaded.source === 'backup') {
       const written = writeSaveAtomically(localStorage, SAVE_KEY, BACKUP_KEY, await serializeSaveV41(stateV41), null);
@@ -629,7 +637,44 @@ function syncClock(now: number): boolean {
   return true;
 }
 
+/** Координати моїх полів (anchor ділянки каталогу) для логістики DEC-118. */
+function logisticsFieldPoints(): Record<string, [number, number]> {
+  const points: Record<string, [number, number]> = {};
+  // stateV41 — авторитетний стан: проєкція stateV40 після команди оновлюється пізніше.
+  for (const item of fieldCatalogModule?.selectFieldCatalog(stateV41) ?? []) {
+    // Куплена ділянка стає полем з тим самим id; стартове поле прив'язане через fieldId.
+    if (item.fieldId) points[item.fieldId] = [item.anchor[0], item.anchor[1]];
+    if (item.mode !== 'free' && !points[item.id]) points[item.id] = [item.anchor[0], item.anchor[1]];
+  }
+  return points;
+}
+
+function syncLogistics(): void {
+  migrateLogistics(stateV41, logisticsFieldPoints());
+}
+
+/** Куди повернути трактор після роботи: вибір у діалозі (null — лишитися на краю поля), інакше найближчий мій ангар. */
+let workReturnChoice: { value: LogisticsRef | null } | null = null;
+function setWorkReturnChoice(value: LogisticsRef | null): void { workReturnChoice = { value }; }
+
+/** Робота власною технікою (DEC-118): трактор і знаряддя на краю поля, пальне — з бака трактора. */
+function executeOwnFieldOperation(command: Command | CommandV41) {
+  if (!stateV41.logistics || !isOwnFieldOperation(command)) return null;
+  syncLogistics();
+  const choice = workReturnChoice;
+  workReturnChoice = null;
+  return executeOwnFieldOperationV41(stateV41, command as Parameters<typeof executeOwnFieldOperationV41>[1],
+    fieldCatalogModule?.selectFieldCatalog(stateV40), choice ? choice.value : undefined);
+}
+
 function executeAppCommand(command: Command | CommandV41) {
+  if (isLogisticsCommand(command)) {
+    syncLogistics();
+    return executeV41Command(stateV41, command);
+  }
+  if (command.commandType === 'BUY_FUEL' && stateV41.logistics) return { ok: false, code: 'FUEL_ONLY_AT_STATION', state: stateV41, events: [] as string[] };
+  const own = executeOwnFieldOperation(command);
+  if (own) return own;
   if (command.commandType === 'HIRE_WORKER') return executeWorkerHireV41(stateV41, command);
   if (command.commandType === 'ADVANCE_TIME') return executeV41TimeCommand(stateV41, command);
   if (command.commandType === 'SERVICE_MACHINE') return executeMachineServiceV41(stateV41, command);
@@ -707,6 +752,7 @@ function issue(command: Command | CommandV41, refresh = true, save = true): bool
       stateV40 = projectV41ForExecution(stateV41);
       state = projectV41ToV39(stateV41);
     }
+    if (stateV41.logistics) syncLogistics();
     for (const goal of goalFacts(stateV41)) {
       if (goal.complete && !previousGoals.find((previous) => previous.id === goal.id)?.complete) {
         stateV41.eventLog.push(`${stateV41.calendarDate} — Ціль виконана: ${goal.title}.`);
@@ -778,6 +824,7 @@ function render(): void {
       if (!adviserResult.ok) throw new Error(`START_ADVISER_SETUP_FAILED:${adviserResult.code}`);
       stateV40 = adviserResult.state;
       stateV41 = migrateToV41(stateV40);
+      syncLogistics();
       state = projectV41ToV39(stateV41);
       startChoicePending = false;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/mapa`);
@@ -891,6 +938,7 @@ function render(): void {
     attentionOpen,
     layersOpen,
     decisionsEmpty,
+    sitesHtml: stateV41.logistics && window.location.hash.startsWith('#/mapa/hospodarstvo/sklad') ? renderSites(selectSites(stateV41)!, sitesTab) : undefined,
     todos: selectTodo(stateV41, selectedFieldId),
     todoExpanded,
     stateV40,
@@ -956,6 +1004,7 @@ function render(): void {
     getFieldCatalogError: () => fieldCatalogError,
     openField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); navigateToSection('polya'); },
     selectField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); },
+    setWorkReturn: setWorkReturnChoice,
     issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
   mountSaveTransfer({ root: appRoot, getState: () => stateV41,
@@ -1195,6 +1244,28 @@ function render(): void {
       sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId);
       navigateToSection('polya');
     },
+  });
+  appRoot.querySelector<HTMLElement>('[data-sites]')?.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const tab = target?.closest<HTMLElement>('[data-sites-tab]')?.dataset.sitesTab;
+    if (tab === 'mine' || tab === 'buy' || tab === 'build') {
+      sitesTab = tab;
+      focusAfterRenderKey = null;
+      render();
+      appRoot.querySelector<HTMLElement>(`[data-sites-tab="${tab}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    const buy = target?.closest<HTMLButtonElement>('[data-site-buy]');
+    if (buy && !buy.disabled) {
+      if (issue({ commandKey: `buy-site-${buy.dataset.siteBuy}-${stateV41.gameMinute}`, commandType: 'BUY_SITE', payload: { siteId: buy.dataset.siteBuy! }, issuedAtGameMinute: stateV41.gameMinute })) sitesTab = 'mine';
+      render();
+      return;
+    }
+    const build = target?.closest<HTMLButtonElement>('[data-site-build]');
+    if (build && !build.disabled) {
+      if (issue({ commandKey: `build-site-${build.dataset.siteField}-${build.dataset.siteBuild}-${stateV41.gameMinute}`, commandType: 'BUILD_SITE', payload: { fieldId: build.dataset.siteField!, buildingTypeId: build.dataset.siteBuild! }, issuedAtGameMinute: stateV41.gameMinute })) sitesTab = 'mine';
+      render();
+    }
   });
   appRoot.querySelector<HTMLButtonElement>('[data-map-step-toggle]')?.addEventListener('click', () => {
     if (getSectionFromHash(window.location.hash) !== 'mapa' || window.location.hash.startsWith('#/mapa/hospodarstvo')) {
@@ -1808,6 +1879,7 @@ void (async () => {
     const loadedCatalogModule = fieldCatalogModule;
     if (!loadedCatalogModule) throw new Error('FIELD_CATALOG_MODULE_MISSING');
     loadedCatalogModule.selectFieldCatalog(state);
+    if (!startChoicePending) syncLogistics();
     if (getSectionFromHash(window.location.hash) === 'zemlia') render();
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);
