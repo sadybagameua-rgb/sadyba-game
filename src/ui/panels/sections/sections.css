@@ -16,7 +16,7 @@
 .machine-work-dialog { max-height: 90%; width: min(90%, var(--drawer-width-desktop)); overflow: auto; padding: var(--space-l); border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--bg-0); }
 .machine-work-form, .machine-work-form label { display: grid; gap: var(--space-s); }
 .machine-work-form select { min-height: var(--staff-target-size); }
-.staff-list, .staff-hire-list { max-height: var(--staff-list-max-height); overflow-y: auto; display: grid; gap: var(--space-s); align-content: start; }
+.staff-list, .staff-hire-list { max-height: var(--staff-list-max-height); overflow-y: auto; display: grid; gap: var(--space-s); align-content: start; grid-auto-rows: max-content; }
 .staff-list-item { min-height: var(--staff-target-size); display: grid; gap: var(--space-xxs); text-align: left; padding: var(--space-m); border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass); color: var(--text); cursor: pointer; }
 .staff-detail-card, .staff-offer-card, .staff-offer-row { padding: var(--space-l); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: var(--glass-strong); }
 .staff-detail-card { display: grid; gap: var(--space-m); align-content: start; }

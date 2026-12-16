@@ -2,6 +2,7 @@ import { selectFieldCatalog } from '../../../core/data/fieldCatalog/catalogSelec
 import type { WorldState, WorldStateV40 } from '../../../core/types';
 import { ukraineOblasts } from '../../../data/geo/schema';
 import dnipro from '../../../data/geo/dnipro.json';
+import { formatHa } from '../../format';
 import { escapeHtml } from '../../html';
 import { navigateMapRoute } from '../../mapHistory';
 import { clampView, fullView, isTap, panByPixels, pinchView, screenToWorld, viewBoxOf, zoomAt, type MapWorld, type Point, type PointPair } from '../../selectors/mapView';
@@ -98,7 +99,13 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       label.style.display = position ? '' : 'none';
       if (position) { label.setAttribute('x', String(position.x)); label.setAttribute('y', String(position.y)); }
     });
-    badgeLayer.innerHTML = '';
+    badgeLayer.innerHTML = values.filter((item) => item.mineCount > 0).flatMap((item) => {
+      const point = positions.get(item.oblastId);
+      if (!point) return [];
+      const text = window.innerWidth <= 667 ? String(item.mineCount) : `${item.mineCount} · ${formatHa(item.mineHa)}`;
+      return [`<g class="country-badge" transform="translate(${point.x} ${point.y + 16 / pxPerUnit}) scale(${1 / pxPerUnit})">
+        <text text-anchor="middle" dominant-baseline="middle">${escapeHtml(text)}</text></g>`];
+    }).join('');
     const occupied = [...badgeLayer.querySelectorAll<SVGTextElement>('text')].map((badge) => badge.getBoundingClientRect());
     const labels = [...svg.querySelectorAll<SVGTextElement>('[data-label]')]
       .filter((label) => label.style.display !== 'none')

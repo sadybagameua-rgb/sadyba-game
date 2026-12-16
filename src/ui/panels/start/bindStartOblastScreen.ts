@@ -1,6 +1,8 @@
 import { formatMoney } from '../../format';
 
 let chosenOblastId: string | null = null;
+// Екран перемальовується, коли догружаються ліниві модулі; фокус лишається там, де був.
+let focusedOblastId: string | null = null;
 
 export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, adviserEnabled: boolean) => void): void {
   const options = [...root.querySelectorAll<HTMLButtonElement>('[data-start-oblast]')];
@@ -27,6 +29,7 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
     setDetails(selected);
   }
   for (const option of options) {
+    option.addEventListener('focus', () => { focusedOblastId = option.dataset.startOblast ?? null; });
     option.addEventListener('click', () => {
       chosenOblastId = option.dataset.startOblast ?? null;
       for (const button of options) button.setAttribute('aria-pressed', String(button === option));
@@ -39,9 +42,12 @@ export function bindStartOblastScreen(root: HTMLElement, onStart: (id: string, a
     if (chosenOblastId) {
       const selected = chosenOblastId;
       chosenOblastId = null;
+      focusedOblastId = null;
       const adviserEnabled = root.querySelector<HTMLInputElement>('[data-adviser-toggle]')?.checked ?? true;
       onStart(selected, adviserEnabled);
     }
   });
-  (hadSelection ? selected : options[0])?.focus({ preventScroll: true });
+  const focused = options.find((option) => option.dataset.startOblast === focusedOblastId);
+  if (focused) focused.focus({ preventScroll: true });
+  else if (!root.contains(document.activeElement) || document.activeElement === document.body) (hadSelection ? selected : options[0])?.focus({ preventScroll: true });
 }

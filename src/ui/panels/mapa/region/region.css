@@ -11,8 +11,17 @@
   min-width: 0;
   height: var(--region-toolbar-height);
   padding: 0 var(--space-s);
-  background: var(--glass-strong);
+  /* Плаваючі елементи замість суцільної смуги: мапа лишається видимою між ними (#46). */
+  pointer-events: none;
 }
+.region-toolbar > * { pointer-events: auto; }
+.app-shell .region-toolbar[data-ui-chrome], .app-shell .region-controls[data-ui-chrome], .app-shell .region-minimap-bar[data-ui-chrome] { pointer-events: none; }
+/* Телефон у landscape: назва області лишається для читачів екрана, а мапа отримує рядок назад. */
+@media (max-height: 500px) {
+  .region-toolbar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; padding: 0; }
+  .region-toolbar .region-search-wrap { flex: 0 1 var(--region-search-max-width); }
+}
+.region-toolbar h1 { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-toolbar h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; font-size: var(--type-body); text-overflow: ellipsis; white-space: nowrap; }
 .region-toolbar .mapa-control { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
 .app-shell:has(#hospodarstvo-sheet) .region-toolbar { right: calc(var(--drawer-width-phone) + var(--safe-right)); }
@@ -34,7 +43,8 @@
 .region-boundary { fill: var(--color-map-region); stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-neighbor { fill: none; stroke: var(--color-map-border); stroke-width: var(--map-border-width); vector-effect: non-scaling-stroke; }
 .region-plot-worked { fill: var(--map-selected); fill-opacity: .45; pointer-events: none; }
-.region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); }
+.region-controls { position: absolute; z-index: var(--z-drawer); top: calc(var(--hud-height-phone) + var(--safe-top) + var(--region-toolbar-height) + var(--space-s)); right: calc(var(--safe-right) + var(--space-s)); display: grid; justify-items: end; gap: var(--space-s); pointer-events: none; }
+.region-controls > * { pointer-events: auto; }
 .app-shell:has(#hospodarstvo-sheet) .region-controls { right: calc(var(--drawer-width-phone) + var(--safe-right) + var(--space-s)); }
 .region-empty { position: absolute; top: 50%; left: 50%; display: grid; gap: var(--space-s); padding: var(--space-m); transform: translate(-50%, -50%); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-empty[hidden], .region-legend[hidden] { display: none; }
@@ -60,7 +70,8 @@
 .region-plot-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
 .region-legend { max-width: var(--map-details-min-height); padding: var(--space-s); border-radius: var(--radius-m); background: var(--glass-strong); }
 .region-legend p { margin: var(--space-xxs) 0; }
-.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--dock-height) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); }
+.region-minimap-bar { position: absolute; z-index: var(--z-drawer); bottom: calc(var(--dock-height) + var(--safe-bottom) + var(--space-l)); left: calc(var(--nav-rail-width) + var(--safe-left) + var(--space-s)); display: flex; align-items: end; gap: var(--space-s); pointer-events: none; }
+.region-minimap-bar > * { pointer-events: auto; }
 .region-minimap { display: grid; width: var(--region-minimap-width); gap: var(--space-xxs); }
 .region-minimap button { width: 100%; }
 .region-minimap svg { width: var(--region-minimap-width); height: var(--region-minimap-height); border: var(--map-border-width) solid var(--glass-border); border-radius: var(--radius-m); background: var(--glass-strong); touch-action: none; cursor: crosshair; }

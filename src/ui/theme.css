@@ -66,6 +66,7 @@
   --map-controls-reserve: 192px;
   --region-toolbar-height: 48px;
   --region-search-min-width: 160px;
+  --region-search-max-width: 220px;
   --region-label-width: 168px;
   --region-label-height: 38px;
   --region-label-gap: 4px;

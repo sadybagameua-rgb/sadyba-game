@@ -192,7 +192,7 @@ const panelController = createPanelController((next) => {
     journalOpen = next === 'journal';
     settingsOpen = next === 'settings';
     moreOpen = next === 'more';
-    if (next !== 'farm' && window.location.hash.startsWith('#/mapa/hospodarstvo')) {
+    if (next !== 'farm' && next !== 'more' && window.location.hash.startsWith('#/mapa/hospodarstvo')) {
       closeFarm();
     }
   } finally {
