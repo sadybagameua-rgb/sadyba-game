@@ -8,6 +8,5 @@
 | Степан | public/art/people/stepan-* | 16.12.2026 |
 | Тракторист-радист | public/art/people/traktoryst-radist-* | 16.12.2026 |
 
-| Значок грошей ₴ | public/icons/ui/money-* | 16.12.2026 |
 
 Деталі моделей техніки див. у LINEUP.md.
