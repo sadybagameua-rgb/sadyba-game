@@ -1,10 +1,5 @@
 import type { FleetUnitView, MachineOfferView } from '../../selectors/fleet';
 import type { MachineId, WorldState, WorldStateV41 } from '../../../core/types';
-import { machineRepairReadyMinute } from '../../../core/machineWork';
-import { machineFieldTask, taskOperation } from '../../../core/machineRisks';
-import { fieldLabel } from '../../../core/fields';
-import { projectV41ForExecution } from '../../../core/saveV41Migration';
-import { quoteOperation } from '../../../core/operations';
 import { assumptions } from '../../../core/config';
 import { dateForGameMinute } from '../../../core/calendar';
 import { explainRefusal } from '../../selectors/action';
@@ -13,8 +8,9 @@ import { selectMachineArt } from '../../selectors/machineArt';
 import { renderIconSlot } from '../../components/IconSlot';
 import { escapeHtml } from '../../html';
 import { renderMachineWorkDialog, type MachineWorkSelection } from './MachineWorkDialog';
-import { getMachine, getOperation } from '../../../data/catalog';
+import { getMachine } from '../../../data/catalog';
 import { selectStaffPortrait } from '../../selectors/staffPortrait';
+import { selectMachineCard } from '../../selectors/machineCard';
 import { formatDuration, formatHudDate } from '../../format';
 import { formatGameDate, formatMoney, formatNumber, formatPercent } from '../../format';
 import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
@@ -47,18 +43,12 @@ export function renderTekhnikaPanel(
   if (!buying) {
     if (ui.selectedUnitId && !fleet.units.some((unit) => unit.unitId === ui.selectedUnitId)) ui.selectedUnitId = fleet.units[0]?.unitId ?? null;
     const selected = fleet.units.find((unit) => unit.unitId === ui.selectedUnitId) ?? fleet.units[0];
-    const machine = state.machines.find((unit) => unit.unitId === selected?.unitId);
-    const ready = machine ? machineRepairReadyMinute(machine) : null;
-    const task = stageO && machine ? machineFieldTask(stageO, machine.unitId) : undefined;
-    const operation = task && taskOperation(task);
-    const quote = stageO && task && operation ? quoteOperation(projectV41ForExecution(stageO), task.targetFieldId,
-      operation, 'CONTRACTOR', task.cropId, task.taskId) : null;
-    const risk = stageO?.riskEvents.find((event) => event.kind === 'MACHINE_FAULT' && event.targetId === machine?.unitId && event.resolvedOptionId === null);
-    const fuelRate = machine ? getMachine(machine.modelId).fuelLitersPerHour : undefined;
-    const endMinute = stageO && task ? stageO.gameMinute + task.remainingMinutes : null;
-    const workField = stageO && task ? stageO.fields.find((field) => field.fieldId === task.targetFieldId) : undefined;
-    const implement = stageO && task ? stageO.machines.find((unit) => unit.unitId !== machine?.unitId
-      && task.machineUnitIds?.includes(unit.unitId) && getMachine(unit.modelId).workRateHaPerHour !== undefined) : undefined;
+    const machineCard = selected ? selectMachineCard(state, selected, stageO) : null;
+    const machine = machineCard?.machine;
+    const ready = machineCard?.repairReadyMinute ?? null;
+    const work = machineCard?.work;
+    const quote = machineCard?.quote;
+    const risk = machineCard?.risk;
     const list = fleet.units.map((unit) => renderCard(`
       ${selectMachineArt(unit.modelId, '512') ? `<img class="machine-list-art" src="${escapeHtml(selectMachineArt(unit.modelId, '512')!)}" alt="${escapeHtml(unit.name)}" loading="lazy" decoding="async">` : renderIconSlot({ id: 'tekhnika', size: 'more' })}
       <strong>${unit.name}</strong>
@@ -76,8 +66,8 @@ export function renderTekhnikaPanel(
         ${renderBadge(selected.statusText, `staff-badge status-${selected.status}`)}
         <dl class="staff-facts">${selected.facts.map((fact) => `<div><dt>${fact.label}</dt><dd>${fact.value}</dd></div>`).join('')}</dl>
         <p>Стан: ${formatPercent(selected.conditionPct)} · мотогодини: ${formatNumber(selected.engineHours)}</p>
-        <p>На складі: ${formatNumber(fleet.tank.liters)} л із ${formatNumber(fleet.tank.capacityLiters)} л${fuelRate ? ` · вистачить на ≈ ${formatNumber(fleet.tank.liters / fuelRate, 1)} год роботи` : ''} · <a href="#/mapa/hospodarstvo/sklad">Купити пальне</a></p>
-        ${task && endMinute !== null ? `<p>Поточна робота: ${operation ? escapeHtml(getOperation(operation).name) : 'Робота'}${stageO && workField ? ` · ${escapeHtml(fieldLabel(stageO, workField))}` : ''}${implement ? ` · ${formatNumber(getMachine(implement.modelId).workRateHaPerHour!)} га/год` : ''} · ще ${formatDuration(task.remainingMinutes)} · закінчить ~${formatHudDate(dateForGameMinute(endMinute), endMinute % 1440)}</p>${renderProgress({ className: 'staff-progress', label: 'Поточна робота', value: Math.round((1 - task.remainingMinutes / task.durationMinutes) * 100), text: '', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}` : ''}
+        <p>На складі: ${formatNumber(fleet.tank.liters)} л із ${formatNumber(fleet.tank.capacityLiters)} л${machineCard?.fuelHours !== null && machineCard?.fuelHours !== undefined ? ` · вистачить на ≈ ${formatNumber(machineCard.fuelHours, 1)} год роботи` : ''} · <a href="#/mapa/hospodarstvo/sklad">Купити пальне</a></p>
+        ${work ? `<p>Поточна робота: ${escapeHtml(work.operationName)}${work.fieldName ? ` · ${escapeHtml(work.fieldName)}` : ''}${work.rate !== null ? ` · ${formatNumber(work.rate)} га/год` : ''} · ще ${formatDuration(work.remainingMinutes)} · закінчить ~${formatHudDate(dateForGameMinute(work.endMinute), work.endMinute % 1440)}</p>${renderProgress({ className: 'staff-progress', label: 'Поточна робота', value: work.progressPct, text: '', fillClass: 'staff-progress-fill', labelClass: 'staff-progress-label' })}` : ''}
         <p>${selected.hoursSinceTo250 > assumptions.to250IntervalEngineHours
     ? `ТО прострочено на ${formatNumber(selected.hoursSinceTo250 - assumptions.to250IntervalEngineHours)} год`
     : `ТО через ${formatNumber(assumptions.to250IntervalEngineHours - selected.hoursSinceTo250)} год`}</p>

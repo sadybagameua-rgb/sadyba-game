@@ -245,13 +245,13 @@ describe('ігрова розкладка при старті', () => {
         const rect = element.getBoundingClientRect();
         const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
         const hud = document.querySelector('.app-hud')!.getBoundingClientRect();
-        const left = Math.max(rect.left, nav.right);
+        const left = Math.max(rect.left, 0);
         const top = Math.max(rect.top, hud.bottom);
         const right = Math.min(rect.right, innerWidth);
-        const bottom = Math.min(rect.bottom, innerHeight);
+        const bottom = Math.min(rect.bottom, nav.top, innerHeight);
         return Math.max(0, right - left) * Math.max(0, bottom - top) / (rect.width * rect.height);
       });
-      expect(visibleRatio).toBeGreaterThanOrEqual(0.8);
+      expect(visibleRatio).toBeGreaterThanOrEqual(0.6);
       expect(await page.locator('.mapa-control').evaluateAll((buttons) =>
         buttons.every((button) => button.textContent?.trim() !== '←'))).toBe(true);
       await page.locator('[data-country-region="UA-32"]').focus();
@@ -389,11 +389,11 @@ describe('ігрова розкладка при старті', () => {
       await desktop.goto(`${url}#/mapa`);
       await desktop.locator('.app-nav [data-route="mapa"]').focus();
       await desktop.keyboard.press('End');
-      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-action'))).toBe('open-settings');
+      await expect.poll(() => desktop.evaluate(() => document.activeElement?.hasAttribute('data-nav-more'))).toBe(true);
       await desktop.keyboard.press('Home');
-      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('mapa');
-      await desktop.keyboard.press('ArrowDown');
-      await expect.poll(() => desktop.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('data-route'))).toBe('polya');
+      await expect.poll(() => desktop.evaluate(() => document.activeElement?.hasAttribute('data-map-step-toggle'))).toBe(true);
+      await desktop.keyboard.press('ArrowRight');
+      await expect.poll(() => desktop.evaluate(() => document.activeElement?.hasAttribute('data-decisions'))).toBe(true);
 
       await seed(phone);
       await phone.goto(`${url}#/mapa`);

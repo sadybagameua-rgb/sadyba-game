@@ -8,6 +8,7 @@ export interface SectionPanelContext {
   getFieldCatalog?: () => readonly FieldInstance[] | undefined;
   getFieldCatalogError?: () => string | null;
   openField?: (fieldId: string) => void;
+  selectField?: (fieldId: string) => void;
   issue: (command: Command | CommandV41) => boolean;
   notice: string;
   rerender: () => void;

@@ -338,11 +338,16 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         const equipment = { fieldId: selection.fieldId, executor: 'OWN' as const,
           tractorUnitId: selection.tractorUnitId, implementUnitId: selection.implementUnitId };
         tekhnikaUi.work = null;
+        let started: boolean;
         if (operation === 'SOW' || operation === 'FERTILIZE') {
           if (!cropId) throw new Error('OPERATION_CROP_MISSING');
-          context.issue({ ...common, commandType: operation === 'SOW' ? 'SOW_CROP' : 'FERTILIZE_FIELD', payload: { ...equipment, cropId } });
+          started = context.issue({ ...common, commandType: operation === 'SOW' ? 'SOW_CROP' : 'FERTILIZE_FIELD', payload: { ...equipment, cropId } });
         } else {
-          context.issue({ ...common, commandType: operation === 'DISC' ? 'DISC_FIELD' : operation === 'TILL' ? 'TILL_FIELD' : 'SPRAY_FIELD', payload: equipment });
+          started = context.issue({ ...common, commandType: operation === 'DISC' ? 'DISC_FIELD' : operation === 'TILL' ? 'TILL_FIELD' : 'SPRAY_FIELD', payload: equipment });
+        }
+        if (started && context.selectField) {
+          context.selectField(selection.fieldId);
+          context.rerender();
         }
         return;
       }

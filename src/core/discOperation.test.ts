@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMachine, machineryCatalog } from '../data/catalog';
+import { getMachine, getOperation, machineryCatalog } from '../data/catalog';
 import { makeWorker } from '../testUtils/workerFixture';
 import { advanceV40Time, executeV40FieldOperation } from './engineV40';
 import { createInitialStateV40 } from './initialStateV40';
@@ -32,8 +32,14 @@ describe('дискування', () => {
   it('зберігає кількість моделей та характеристики обох борін', () => {
     expect(machineryCatalog).toHaveLength(30);
     expect(getMachine('M-01')).toMatchObject({ name: 'Жнивар Садиба 50', powerHp: 50, priceUah: 470000, fuelLitersPerHour: 10 });
+    expect(getMachine('M-02')).toMatchObject({ name: 'Жнивар Нива 105', powerHp: 105, priceUah: 1300000, fuelLitersPerHour: 22 });
+    expect(getMachine('M-03')).toMatchObject({ name: 'Жнивар Поле 190', powerHp: 190, priceUah: 2550000, fuelLitersPerHour: 40 });
+    expect(getMachine('M-04')).toMatchObject({ name: 'Жнивар Обрій 340', powerHp: 340, priceUah: 11500000, fuelLitersPerHour: 71 });
+    expect(getMachine('M-05')).toMatchObject({ name: 'Жнивар Титан 520 (гусеничний)', powerHp: 520, priceUah: 18500000, fuelLitersPerHour: 105 });
     expect(getMachine('M-13')).toMatchObject({ priceUah: 980000, tractorPowerHpMin: 180, workRateHaPerHour: 5.5 });
     expect(getMachine('M-19')).toMatchObject({ priceUah: 121000, tractorPowerHpMin: 45, workingWidthM: 1.8, workRateHaPerHour: 1.4 });
+    expect(getOperation('DISC')).toMatchObject({ implementModelIds: ['M-19', 'M-13'], contractorFeeUahPerHa: 700 });
+    expect(getOperation('DISC').source).toBeTruthy();
   });
 
   it('обирає малу борону першою та перевіряє вибрані агрегати й ресурси', () => {
@@ -64,6 +70,13 @@ describe('дискування', () => {
       commandKey: 'disc', commandType: 'DISC_FIELD', payload: { fieldId: 'FIELD-01', executor: 'OWN', ...selected },
       issuedAtGameMinute: 0,
     });
+
+    it('читає стан v41 без нової операції', async () => {
+      const state = migrateToV41(createInitialStateV40());
+      const restored = await deserializeSaveV41(await serializeSaveV41(state));
+      expect(restored).toEqual(state);
+      expect(restored.schemaVersion).toBe(41);
+    });
     expect(result.ok).toBe(true);
     expect(result.state.fuelStockLiters).toBeCloseTo(state.fuelStockLiters - quote.fuelLiters, 3);
     const restored = await deserializeSaveV41(await serializeSaveV41(migrateToV41(result.state)));
@@ -71,5 +84,22 @@ describe('дискування', () => {
     const completed = advanceV40Time(result.state, quote.durationMinutes);
     expect(completed.state.fields[0]?.tilled).toBe(true);
     expect(completed.state.activeTasks).toHaveLength(0);
+  });
+
+  it('не призначає хворого оператора, коли інший зайнятий', () => {
+    const state = fixture();
+    state.workers = [
+      { ...makeWorker({ workerId: 'sick', specialtyId: 'S-01' }), sickUntilMinute: 1440 },
+      makeWorker({ workerId: 'busy', specialtyId: 'S-01' }),
+    ];
+    state.activeTasks.push({
+      taskId: 'other-task', kind: 'TILL', targetFieldId: 'OTHER', durationMinutes: 60,
+      remainingMinutes: 60, executor: 'OWN', operatorWorkerId: 'busy',
+    });
+    const selected = { tractorUnitId: 'small-tractor', implementUnitId: 'small-disc' };
+    expect(quoteOperation(state, 'FIELD-01', 'DISC', 'OWN', undefined, undefined, undefined, selected).code).toBe('WORKER_SICK');
+    state.workers.push(makeWorker({ workerId: 'available', specialtyId: 'S-01' }));
+    expect(quoteOperation(state, 'FIELD-01', 'DISC', 'OWN', undefined, undefined, undefined, selected))
+      .toMatchObject({ ok: true, operatorWorkerId: 'available' });
   });
 });

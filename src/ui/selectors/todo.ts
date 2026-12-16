@@ -41,12 +41,14 @@ function priority(item: TodoItem, state: WorldStateV41): number {
   return 7;
 }
 
-export function selectTodo(state: WorldStateV41): TodoItem[] {
+export function selectTodo(state: WorldStateV41, selectedFieldId?: string | null): TodoItem[] {
   const items = [
     ...selectFieldTodo(state), ...selectRiskTodo(state), ...selectMachineTodo(state),
     ...selectWorkerTodo(state), ...selectMarketTodo(state), ...selectGoalTodo(state),
     ...selectMoneyTodo(state), ...selectWeeklyTodo(state),
   ];
   return items.sort((a, b) => priority(a, state) - priority(b, state)
+    || Number(b.mapTarget?.fieldId === selectedFieldId && Boolean(selectedFieldId))
+      - Number(a.mapTarget?.fieldId === selectedFieldId && Boolean(selectedFieldId))
     || a.id.localeCompare(b.id)).slice(0, 6);
 }

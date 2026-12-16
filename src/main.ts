@@ -891,7 +891,7 @@ function render(): void {
     attentionOpen,
     layersOpen,
     decisionsEmpty,
-    todos: selectTodo(stateV41),
+    todos: selectTodo(stateV41, selectedFieldId),
     todoExpanded,
     stateV40,
     loopStateV40,
@@ -955,6 +955,7 @@ function render(): void {
     getFieldCatalog: () => fieldCatalogModule?.selectFieldCatalog(stateV40),
     getFieldCatalogError: () => fieldCatalogError,
     openField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); navigateToSection('polya'); },
+    selectField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); },
     issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
   mountSaveTransfer({ root: appRoot, getState: () => stateV41,
@@ -1236,7 +1237,7 @@ function render(): void {
   appRoot.querySelectorAll<HTMLButtonElement>('[data-todo-action], [data-todo-target]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.todoAction ?? button.dataset.todoTarget;
-      const item = selectTodo(stateV41).find((todo) => todo.id === id)
+      const item = selectTodo(stateV41, selectedFieldId).find((todo) => todo.id === id)
         ?? selectGoalTodo(stateV41).find((todo) => todo.id === id);
       if (!item) {
         enqueueToast({ kind: 'warning', text: 'Ця справа вже не актуальна. Чергу оновлено.', autoDismissMs: 4000 });
@@ -1458,6 +1459,7 @@ function render(): void {
 
     appRoot.querySelector<HTMLButtonElement>('[data-action="toggle-hud"]')?.addEventListener('click', () => {
       hudDetailsOpen = !hudDetailsOpen;
+      focusAfterRenderKey = 'hud-weather';
       render();
     });
     appRoot.querySelectorAll<HTMLButtonElement>('[data-action="toggle-fullscreen"]').forEach((fullscreenButton) => {
@@ -1600,6 +1602,7 @@ document.addEventListener('keydown', (event) => {
     }
     if (hudDetailsOpen) {
       hudDetailsOpen = false;
+      focusAfterRenderKey = 'hud-weather';
       render();
       return;
     }

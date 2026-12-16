@@ -411,7 +411,7 @@
 }
 
 :root {
-  --hud-height-phone: 40px;
+  --hud-height-phone: 48px;
   --hud-height-desktop: 56px;
   --hud-chip-gap: var(--space-s);
   --hud-chip-pad: var(--space-s);

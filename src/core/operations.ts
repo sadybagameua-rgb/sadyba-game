@@ -1,7 +1,6 @@
 import { contractorLeadMinutes, getCrop, getMachine, getOperation, getAgronomy, getInput } from '../data/catalog';
 import { fertilizerPlan, herbicideNeedL, seedNeedKg } from './agronomy';
 import { canHitch, machineKind } from './fleet';
-import { operatorBlockCode } from './staffing';
 import { workerBlockCode } from './staffing';
 import { workerWorkRate } from './workerWork';
 import { isRainBlocked, weatherForDate } from './weather';
@@ -179,15 +178,16 @@ export function quoteOperation(
       if (equipment.tractor) {
         machineUnitIds = [equipment.tractor.unitId];
         const operatorSpecialty = operation === 'HARVEST' ? 'S-02' : 'S-01';
+        const isBusy = (workerId: string) => state.activeTasks.some((task) =>
+          task.kind !== 'DELIVERY' && task.operatorWorkerId === workerId);
         const worker = state.workers.find((item) => item.specialtyId === operatorSpecialty
-          && !workerBlockCode(item) && !state.activeTasks.some((task) => task.kind !== 'DELIVERY'
-            && task.operatorWorkerId === item.workerId))
+          && !workerBlockCode(item) && !isBusy(item.workerId))
+          ?? state.workers.find((item) => item.specialtyId === operatorSpecialty && !isBusy(item.workerId))
           ?? state.workers.find((item) => item.specialtyId === operatorSpecialty);
         operatorWorkerId = worker?.workerId ?? null;
         if (!code && !worker) code = 'NO_OPERATOR';
-        if (!code && worker && state.activeTasks.some((task) =>
-          task.kind !== 'DELIVERY' && task.operatorWorkerId === worker.workerId)) code = 'OPERATOR_BUSY';
-        const operatorCode = operatorBlockCode(state, operatorSpecialty);
+        if (!code && worker && isBusy(worker.workerId)) code = 'OPERATOR_BUSY';
+        const operatorCode = workerBlockCode(worker);
         if (!code && operatorCode) code = operatorCode;
         const tractorModel = getMachine(equipment.tractor.modelId);
         if (tractorModel.fuelLitersPerHour === undefined) throw new Error(`OPERATION_FUEL_RATE_MISSING:${tractorModel.id}`);

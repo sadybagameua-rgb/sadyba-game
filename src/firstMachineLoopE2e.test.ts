@@ -45,7 +45,7 @@ describe('перша петля власної техніки', () => {
 
       await page.locator('.app-nav [data-route="bazar"]').click();
       await page.locator('[data-section-hash="#/bazar/tekhnika"]').click();
-      for (const [model, price] of [['M-01', 470000], ['M-19', 121000]] as const) {
+      for (const [model, price] of [['M-01', 470000], ['M-19', 121000], ['M-13', 980000]] as const) {
         const before = await readStageSave(page);
         await page.locator(`[data-fleet-buy="${model}"]`).click();
         await page.locator('[data-fleet-confirm="buy"]').click();
@@ -69,7 +69,8 @@ describe('перша петля власної техніки', () => {
       const ready = await readStageSave(page);
       const tractor = ready.machines.find((machine) => machine.modelId === 'M-01');
       const implement = ready.machines.find((machine) => machine.modelId === 'M-19');
-      if (!tractor || !implement) throw new Error('PURCHASED_EQUIPMENT_MISSING');
+      const largeDisc = ready.machines.find((machine) => machine.modelId === 'M-13');
+      if (!tractor || !implement || !largeDisc) throw new Error('PURCHASED_EQUIPMENT_MISSING');
       const selection = { tractorUnitId: tractor.unitId, implementUnitId: implement.unitId };
       const quote = quoteOperation(projectV41ForExecution(ready), land.field.id, 'DISC', 'OWN',
         undefined, undefined, undefined, selection);
@@ -78,6 +79,9 @@ describe('перша петля власної техніки', () => {
       await page.locator('.app-nav [data-route="tekhnika"]').click();
       await page.locator(`[data-fleet-unit="${tractor.unitId}"]`).click();
       await page.locator('[data-work-open]').click();
+      const incompatible = page.locator(`[data-work-implement] option[value="${largeDisc.unitId}"]`);
+      expect(await incompatible.isDisabled()).toBe(true);
+      expect(await incompatible.textContent()).toContain('Потрібен трактор від 180 к.с.');
       await page.locator('[data-work-implement]').selectOption(implement.unitId);
       await page.locator('[data-work-field]').selectOption(land.field.id);
       await page.locator('[data-work-start]').click();
@@ -94,6 +98,11 @@ describe('перша петля власної техніки', () => {
       const completed = await readStageSave(page);
       expect(completed.activeTasks.some((task) => task.kind === 'DISC')).toBe(false);
       expect(await page.locator(`[data-fleet-unit="${tractor.unitId}"]`).textContent()).toContain('Вільний');
+      await page.locator('.app-nav [data-route="mapa"]').click();
+      await page.locator('[data-map-step-toggle]').click();
+      const next = page.locator(`.sadyba-next-step[data-loop-step="field:${land.field.id}"]`);
+      await next.waitFor({ state: 'visible' });
+      expect(await next.textContent()).toContain('Оберіть культуру');
       expect(errors).toEqual([]);
     } finally {
       await page.close();

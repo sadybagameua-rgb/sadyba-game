@@ -77,4 +77,15 @@ describe('робота з вибраним знаряддям', () => {
     expect(selectedWorkQuote(state, selection)).toBeNull();
     expect(renderMachineWorkDialog(state, selection)).toContain('Спершу оберіть культуру на полі.');
   });
+
+  it('пояснює несумісність великої борони з малим трактором', () => {
+    const state = fixture();
+    state.machines.push(
+      { unitId: 'small-tractor', modelId: 'M-01', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0, fault: null },
+      { unitId: 'large-disc', modelId: 'M-13', conditionPct: 100, engineHours: 0, hoursSinceTo250: 0, fault: null },
+    );
+    const html = renderMachineWorkDialog(state, { tractorUnitId: 'small-tractor', implementUnitId: '', fieldId: '' });
+    expect(html).toContain('<option value="large-disc" disabled>');
+    expect(html).toContain('Потрібен трактор від 180 к.с.');
+  });
 });
