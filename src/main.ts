@@ -422,6 +422,7 @@ function updateMap(): void {
         startOblastId: state.catalog.startOblastId,
         getState: () => state,
         getStateV40: () => stateV40,
+        getStateV41: () => stateV41,
         farmOpen: window.location.hash.startsWith('#/mapa/hospodarstvo'),
         onMapSelect: () => {
           if (window.location.hash.startsWith('#/mapa/hospodarstvo')) closeFarm();

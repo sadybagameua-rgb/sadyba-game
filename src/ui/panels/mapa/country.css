@@ -26,3 +26,8 @@
 .country-layers p { margin: 0; }
 .country-layers label { display: flex; align-items: center; min-height: var(--map-target-size); }
 @media (min-width: 1024px) and (min-height: 501px) { .country-layers { top: calc(var(--hud-height-desktop) + var(--safe-top)); } }
+
+/* Мої об'єкти й техніка на карті країни (DEC-118). */
+.country-site { pointer-events: none; }
+.country-site circle { stroke: var(--color-map-label-halo); stroke-width: 1.5; fill: var(--color-map-field-owned); }
+.country-site[data-site-kind="machine"] circle { fill: var(--color-map-selected); }

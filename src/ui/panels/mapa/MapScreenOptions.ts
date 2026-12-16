@@ -1,10 +1,12 @@
-import type { Command, CommandV40, WorldState, WorldStateV40 } from '../../../core/types';
+import type { Command, CommandV40, WorldState, WorldStateV40, WorldStateV41 } from '../../../core/types';
 import type { LoopAction } from '../../selectors/loopStep';
 
 export interface MapScreenOptions {
   startOblastId: string;
   getState: () => WorldState;
   getStateV40?: () => WorldStateV40;
+  /** Авторитетний стан для логістики (маркери АЗС, дилера, ангарів і техніки, DEC-118). */
+  getStateV41?: () => WorldStateV41;
   openField?: (fieldId: string) => void;
   focusParcelId?: string | null;
   issue: (command: Command | CommandV40) => boolean;

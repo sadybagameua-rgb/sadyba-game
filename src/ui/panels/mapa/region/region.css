@@ -103,3 +103,13 @@
   }
   .app-shell:has(.region-screen) .map-next-step:has(.map-step-toggle[aria-expanded="false"]) { width: auto; }
 }
+
+/* Маркери логістики (DEC-118): лише токени. */
+.region-site { pointer-events: none; }
+.region-site-dot { stroke: var(--color-map-label-halo); stroke-width: 2; }
+.region-site-label { fill: var(--color-map-label); font: var(--type-map-label) var(--font-ui); paint-order: stroke; stroke: var(--color-map-label-halo); stroke-width: 3; }
+[data-site-kind="station"] .region-site-dot { fill: var(--color-map-field-rented); }
+[data-site-kind="dealer"] .region-site-dot { fill: var(--color-map-field-busy); }
+[data-site-kind="sale"] .region-site-dot { fill: var(--color-map-field-free); }
+[data-site-kind="mine"] .region-site-dot { fill: var(--color-map-field-owned); }
+[data-site-kind="machine"] .region-site-dot { fill: var(--color-map-selected); }

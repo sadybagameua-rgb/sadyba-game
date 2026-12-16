@@ -2,7 +2,7 @@ import { buildingTypes, fuelTanks, getMachine, getSite, siteCatalog } from '../.
 import { fieldLabel } from '../../core/fields';
 import { canHitch } from '../../core/fleet';
 import {
-  checkOwnOperationPlacement, currentJourney, DEALER_START_FUEL_LITERS, hangarFreeSlots, hitchedImplements, locationRef, nearestStation,
+  checkOwnOperationPlacement, currentJourney, machineLonLat, DEALER_START_FUEL_LITERS, hangarFreeSlots, hitchedImplements, locationRef, nearestStation,
   quoteRoute, refLonLat, refName, roadKm, sameRef, selfPropelled, stationFuelPrice, tankCapacity, type RouteQuote,
 } from '../../core/logistics';
 import type { LogisticsRef, WorldStateV41 } from '../../core/types';
@@ -244,4 +244,46 @@ export function dealerHeading(state: WorldStateV41 | undefined): { title: string
   const dealer = siteCatalog.find((site) => site.kind === 'DEALER' && site.oblastId === oblastId);
   if (!dealer) return { title: 'Дилер техніки', note: 'У цій області ще немає АЗС і дилера.' };
   return { title: dealer.name, note: 'Куплена техніка чекатиме на майданчику дилера в ' + (cityOf(dealer.name) === 'Біла Церква' ? 'Білій Церкві' : cityOf(dealer.name)) + ' (у тракторі ' + DEALER_START_FUEL_LITERS + ' л). Забрати можна своїм трактористом.' };
+}
+
+
+export interface MapMarkerView { id: string; kind: 'station' | 'dealer' | 'sale' | 'mine' | 'machine'; lonLat: [number, number]; label: string; title: string }
+
+/** Маркери карти області (DEC-118): АЗС, дилер, об'єкти на продаж, мої ангари й склади, моя техніка. */
+export function selectRegionMarkers(state: WorldStateV41 | undefined, oblastId: string): MapMarkerView[] {
+  const logistics = state?.logistics;
+  if (!state || !logistics) return [];
+  const owned = new Set(logistics.sites.map((site) => site.siteId));
+  const markers: MapMarkerView[] = siteCatalog.filter((site) => site.oblastId === oblastId && !owned.has(site.id)).map((site) => ({
+    id: site.id,
+    kind: site.kind === 'FUEL_STATION' ? 'station' as const : site.kind === 'DEALER' ? 'dealer' as const : 'sale' as const,
+    lonLat: [site.lonLat[0], site.lonLat[1]] as [number, number],
+    label: site.kind === 'FUEL_STATION' ? 'АЗС' : site.kind === 'DEALER' ? 'Дилер' : 'На продаж',
+    title: site.kind === 'FUEL_STATION' ? site.name + ' · ' + formatNumber(stationFuelPrice(state, site.id), 2) + ' ₴/л'
+      : site.kind === 'DEALER' ? site.name : site.name + ' · на продаж · ' + formatMoney(site.priceUah),
+  }));
+  for (const site of logistics.sites) {
+    const siteOblast = siteCatalog.find((item) => item.id === site.siteId)?.oblastId ?? state.fields.find((field) => field.fieldId === site.fieldId)?.oblastId;
+    if (siteOblast !== oblastId) continue;
+    markers.push({ id: site.siteId, kind: 'mine', lonLat: [site.lonLat[0], site.lonLat[1]], label: site.kind === 'HANGAR' ? 'Мій ангар' : 'Мій склад',
+      title: site.name + (site.readyAtMinute > state.gameMinute ? ' · будується' : '') });
+  }
+  for (const machine of state.machines) {
+    if (!selfPropelled(machine.modelId)) continue;
+    const lonLat = machineLonLat(state, machine.unitId);
+    const place = selectMachinePlace(state, machine.unitId);
+    if (!lonLat || !place) continue;
+    markers.push({ id: machine.unitId, kind: 'machine', lonLat, label: getMachine(machine.modelId).name, title: getMachine(machine.modelId).name + ' · ' + place.placeText });
+  }
+  return markers;
+}
+
+
+/** Карта країни показує лише мої об'єкти й техніку (DEC-118). */
+export function selectCountryMarkers(state: WorldStateV41 | undefined): MapMarkerView[] {
+  if (!state?.logistics) return [];
+  const oblasts = new Set(state.fields.map((field) => field.oblastId));
+  const seen = new Set<string>();
+  return [...oblasts].flatMap((oblastId) => selectRegionMarkers(state, oblastId))
+    .filter((marker) => (marker.kind === 'mine' || marker.kind === 'machine') && !seen.has(marker.id) && seen.add(marker.id));
 }

@@ -10,6 +10,7 @@ import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
 import { selectMapState, selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
+import { selectCountryMarkers } from '../../selectors/logisticsView';
 import { updateFarmAttention } from './farmAttention';
 import { renderWeatherOverlay } from './weatherOverlay';
 import type { MapScreenOptions } from './MapScreenOptions';
@@ -50,7 +51,7 @@ export function renderCountryMap(): string {
   return `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/><rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
-      <g data-country-weather aria-hidden="true"></g><g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
+      <g data-country-weather aria-hidden="true"></g><g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g><g data-country-sites aria-hidden="true"></g>
     </svg>
     <div class="sr-only country-list" aria-label="Області України"><ul>${list}</ul></div>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">
@@ -105,6 +106,11 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       const text = window.innerWidth <= 667 ? String(item.mineCount) : `${item.mineCount} · ${formatHa(item.mineHa)}`;
       return [`<g class="country-badge" transform="translate(${point.x} ${point.y + 16 / pxPerUnit}) scale(${1 / pxPerUnit})">
         <text text-anchor="middle" dominant-baseline="middle">${escapeHtml(text)}</text></g>`];
+    }).join('');
+    const sitesLayer = svg.querySelector<SVGGElement>('[data-country-sites]');
+    if (sitesLayer) sitesLayer.innerHTML = selectCountryMarkers(options.getStateV41?.()).map((marker) => {
+      const [x, y] = map.project(marker.lonLat);
+      return `<g class="country-site" data-site-marker="${escapeHtml(marker.id)}" data-site-kind="${marker.kind}" transform="translate(${x} ${y}) scale(${1 / pxPerUnit})"><title>${escapeHtml(marker.title)}</title><circle r="5"/></g>`;
     }).join('');
     const occupied = [...badgeLayer.querySelectorAll<SVGTextElement>('text')].map((badge) => badge.getBoundingClientRect());
     const labels = [...svg.querySelectorAll<SVGTextElement>('[data-label]')]
