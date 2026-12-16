@@ -406,6 +406,6 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
 /* #46: підписи кнопок верхньої панелі (без картинок — тому підпис видимий, де є місце). */
 .hud-action-label { display: none; font-size: 10px; line-height: 1; white-space: nowrap; color: var(--text-dim); }
 @media (min-width: 840px) {
-  .hud-actions button { flex-direction: column; gap: 2px; width: auto; min-width: 44px; padding-inline: var(--space-xxs); }
+  .hud-actions button { flex-direction: column; gap: var(--space-xxs); width: auto; min-width: 44px; padding-inline: var(--space-xxs); }
   .hud-action-label { display: block; }
 }
