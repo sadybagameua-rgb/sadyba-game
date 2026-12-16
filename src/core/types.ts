@@ -214,9 +214,9 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'DISC_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR' }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01' }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR'; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01'; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ADVISER_SET'; payload: { enabled: boolean; resetSeen?: boolean }; issuedAtGameMinute: number }

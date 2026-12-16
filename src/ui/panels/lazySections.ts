@@ -6,6 +6,7 @@ export interface SectionPanelContext {
   getState: () => WorldState;
   getStateV41?: () => WorldStateV41;
   getFieldCatalog?: () => readonly FieldInstance[] | undefined;
+  getFieldCatalogError?: () => string | null;
   openField?: (fieldId: string) => void;
   issue: (command: Command | CommandV41) => boolean;
   notice: string;

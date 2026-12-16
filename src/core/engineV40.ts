@@ -241,7 +241,7 @@ export function executeV40FieldOperation(
     ? command.payload.cropId : undefined;
   const treatment = command.commandType === 'SPRAY_FIELD' ? command.payload.inputId
     : command.commandType === 'FERTILIZE_FIELD' ? command.payload.riskTreatment : undefined;
-  const selected = command.commandType === 'TILL_FIELD' || command.commandType === 'DISC_FIELD'
+  const selected = command.commandType !== 'HARVEST_FIELD'
     ? { tractorUnitId: command.payload.tractorUnitId, implementUnitId: command.payload.implementUnitId } : undefined;
   const quote = quoteOperation(current, fieldId, operation, executor, cropId, undefined, treatment, selected);
   if (!quote.ok) return rejectV40(current, quote.code ?? 'OPERATION_BLOCKED');

@@ -213,6 +213,7 @@ let lastRenderedLoopStepId: string | null = null;
 let lastDayCueAt = Number.NEGATIVE_INFINITY;
 let saveQueue = Promise.resolve();
 let focusAfterRenderKey: string | null = null;
+let focusDeliveryAfterNavigation = false;
 let todoExpanded = false;
 let mapStepExpanded = false;
 let mapStepBeforeFarm = false;
@@ -220,6 +221,7 @@ let mapModule: Promise<typeof import('./ui/panels/mapa/CountryMapScreen')> | nul
 let regionMapModule: Promise<typeof import('./ui/panels/mapa/region/RegionMapScreen')> | null = null;
 let plotMapModule: Promise<typeof import('./ui/panels/mapa/plot/PlotScreen')> | null = null;
 let fieldCatalogModule: typeof import('./core/data/fieldCatalog/selectFieldCatalog') | null = null;
+let fieldCatalogError: string | null = null;
 let yardPinModule: typeof import('./ui/selectors/yardPin') | null = null;
 const JOURNAL_SEEN_KEY = 'sadyba.ui.journalSeenMinute';
 const storedSeenMinute = Number(sessionStorage.getItem(JOURNAL_SEEN_KEY));
@@ -655,6 +657,10 @@ function executeAppCommand(command: Command | CommandV41) {
         fieldId: command.payload.fieldId,
         cropId: command.payload.cropId,
         executor: 'executor' in command.payload ? command.payload.executor : 'CONTRACTOR',
+        ...('executor' in command.payload ? {
+          tractorUnitId: command.payload.tractorUnitId,
+          implementUnitId: command.payload.implementUnitId,
+        } : {}),
       },
       issuedAtGameMinute: command.issuedAtGameMinute,
     });
@@ -947,6 +953,7 @@ function render(): void {
   updateMap();
   mountSectionPanels({ root: appRoot, getState: () => state, getStateV41: () => stateV41,
     getFieldCatalog: () => fieldCatalogModule?.selectFieldCatalog(stateV40),
+    getFieldCatalogError: () => fieldCatalogError,
     openField: (fieldId) => { selectedFieldId = fieldId; sessionStorage.setItem(SELECTED_FIELD_KEY, fieldId); navigateToSection('polya'); },
     issue, notice, rerender: render });
   mountFinancePanel(appRoot, stateV41);
@@ -1032,6 +1039,14 @@ function render(): void {
   if (!focusKeyToRestore?.startsWith('route-') && focusTarget && document.activeElement === focusTarget) {
     focusAfterRenderKey = null;
   }
+  if (focusDeliveryAfterNavigation && window.location.hash === '#/mapa/hospodarstvo/rozvytok') {
+    const delivery = appRoot.querySelector<HTMLElement>('[data-deliver]:not(:disabled)')
+      ?? appRoot.querySelector<HTMLElement>('[data-delivery-card]');
+    if (delivery) {
+      delivery.focus();
+      focusDeliveryAfterNavigation = false;
+    }
+  }
   const journalContent = appRoot.querySelector<HTMLElement>('.journal-list');
   if (journalContent) journalContent.scrollTop = journalScrollTop;
   const cashValue = appRoot.querySelector<HTMLElement>('[data-hud-money]');
@@ -1079,16 +1094,22 @@ function render(): void {
     button.addEventListener('click', () => {
       panelController.open(null);
       const section = APP_SECTIONS.find((item) => item.id === button.dataset.route);
-      if (section?.id === 'mapa') window.location.hash = '#/mapa';
-      else if (section) navigateToSection(section.id);
+      if (!section) return;
+      if (window.location.hash === `#/${section.id}`) render();
+      else if (section.id === 'mapa') window.location.hash = '#/mapa';
+      else navigateToSection(section.id);
     });
   });
   appRoot.querySelectorAll<HTMLButtonElement>('[data-nav-href]').forEach((button) => {
     button.addEventListener('click', () => {
       const href = button.dataset.navHref;
       if (!href) throw new Error('NAV_HREF_MISSING');
+      focusDeliveryAfterNavigation = button.dataset.navItem === 'lohistyka';
       panelController.open(null);
-      window.location.hash = href;
+      if (window.location.hash === href) {
+        panelController.open('farm');
+        render();
+      } else window.location.hash = href;
     });
   });
   appRoot.querySelector<HTMLButtonElement>('[data-hud-attention]')?.addEventListener('click', () => {
@@ -1775,6 +1796,8 @@ void (async () => {
       fieldCatalogModule = await import('./core/data/fieldCatalog/selectFieldCatalog?retry');
     } catch (error) {
       console.warn('Не вдалося завантажити каталог полів після повторної спроби:', error);
+      fieldCatalogError = 'Не вдалося завантажити каталог ділянок. Оновіть сторінку.';
+      if (getSectionFromHash(window.location.hash) === 'zemlia') render();
       return;
     }
   }
@@ -1786,6 +1809,7 @@ void (async () => {
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);
     fieldCatalogModule = null;
+    fieldCatalogError = 'Не вдалося відтворити каталог ділянок.';
     saveError = 'Не вдалося відтворити каталог полів; збереження вимкнено.';
     saveDisabled = true;
     render();

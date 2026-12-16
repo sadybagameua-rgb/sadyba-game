@@ -6,10 +6,10 @@ import { renderPratsivnykyPanel, type PratsivnykyUiState } from './PratsivnykyPa
 import { renderBazarPanel, renderSalePreview, type BazarUiState } from './BazarPanel';
 import { renderMachineOffers } from './MachineOffers';
 import { renderSegmented } from '../../components';
-import { selectedWorkOperation, selectedWorkQuote } from './MachineWorkDialog';
+import { selectedWorkCrop, selectedWorkOperation, selectedWorkQuote } from './MachineWorkDialog';
 import { renderZemliaPanel, type ZemliaUiState } from './ZemliaPanel';
 import { projectV41ForExecution } from '../../../core/saveV41Migration';
-import { checkParcelAction } from '../../../core/parcels';
+import { specialtyIds } from '../../../data/catalog';
 import { selectMarket } from '../../selectors/market';
 import { selectPriceChart } from '../../selectors/marketChart';
 import { MARKET_IDS } from '../../../core/market';
@@ -101,8 +101,10 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
     zemlia: () => {
       const current = context.getStateV41?.();
       const catalog = context.getFieldCatalog?.();
+      const error = context.getFieldCatalogError?.();
       if (!current) throw new Error('LAND_CONTEXT_MISSING');
       return catalog ? renderZemliaPanel(projectV41ForExecution(current), catalog, zemliaUi)
+        : error ? `<p role="alert">${escapeHtml(error)}</p>`
         : '<p role="status">Завантаження каталогу ділянок…</p>';
     },
     tekhnika: () => renderTekhnikaPanel(selectFleet(state, context.getStateV41?.()), selectMachineOffers(state), state, tekhnikaUi, window.location.hash, context.getStateV41?.()),
@@ -145,6 +147,18 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       summary.innerHTML = renderSalePreview(selectSaleOverview(current, bazarUi.selectedId, bazarUi.quantityTons));
     });
     host.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab' && tekhnikaUi.work) {
+        const dialog = host.querySelector<HTMLElement>('.machine-work-dialog');
+        const controls = dialog ? [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], select:not(:disabled)')] : [];
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (first && last && ((event.shiftKey && document.activeElement === first)
+          || (!event.shiftKey && document.activeElement === last))) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+        return;
+      }
       if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement
         && event.target.matches('[data-staff-member], [data-fleet-unit]')) {
         event.preventDefault();
@@ -153,11 +167,16 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       }
       if (event.key !== 'Escape') return;
       if (zemliaUi.confirm) {
+        const { parcelId, kind } = zemliaUi.confirm;
+        event.preventDefault();
         zemliaUi.confirm = null;
         context.rerender();
+        [...context.root.querySelectorAll<HTMLElement>('[data-land-acquire]')]
+          .find((button) => button.dataset.landParcel === parcelId && button.dataset.landAcquire === kind)?.focus();
         return;
       }
       if (tekhnikaUi.work) {
+        event.preventDefault();
         tekhnikaUi.work = null;
         context.rerender();
         context.root.querySelector<HTMLElement>('[data-work-open]')?.focus();
@@ -206,8 +225,11 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         return;
       }
       if (section === 'zemlia' && target.closest('[data-parcel-cancel]')) {
+        const previous = zemliaUi.confirm;
         zemliaUi.confirm = null;
         context.rerender();
+        if (previous) [...context.root.querySelectorAll<HTMLElement>('[data-land-acquire]')]
+          .find((button) => button.dataset.landParcel === previous.parcelId && button.dataset.landAcquire === previous.kind)?.focus();
         return;
       }
       if (section === 'zemlia' && target.closest('[data-parcel-confirm]') && zemliaUi.confirm) {
@@ -215,8 +237,6 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         const catalog = context.getFieldCatalog?.();
         if (!current || !catalog) throw new Error('LAND_CONTEXT_MISSING');
         const { parcelId, kind } = zemliaUi.confirm;
-        const checked = checkParcelAction(projectV41ForExecution(current), catalog, parcelId, kind);
-        if (!checked.ok) { zemliaUi.confirm = null; context.rerender(); return; }
         zemliaUi.confirm = null;
         context.issue({ commandKey: `land-${kind}-${parcelId}-${current.gameMinute}-${current.processedCommandKeys.length}`,
           commandType: kind === 'buy' ? 'BUY_PARCEL' : 'RENT_PARCEL', payload: { parcelId }, issuedAtGameMinute: current.gameMinute });
@@ -309,15 +329,21 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         const selection = tekhnikaUi.work;
         const operation = selectedWorkOperation(current, selection);
         const quote = selectedWorkQuote(current, selection);
-        if (!operation || !quote?.ok) { context.rerender(); return; }
-        tekhnikaUi.work = null;
-        context.issue({
+        if (!operation || !quote) { context.rerender(); return; }
+        const cropId = selectedWorkCrop(current, selection.fieldId);
+        const common = {
           commandKey: `work-${operation}-${current.gameMinute}-${current.processedCommandKeys.length}`,
-          commandType: operation === 'DISC' ? 'DISC_FIELD' : 'TILL_FIELD',
-          payload: { fieldId: selection.fieldId, executor: 'OWN', tractorUnitId: selection.tractorUnitId,
-            implementUnitId: selection.implementUnitId },
           issuedAtGameMinute: current.gameMinute,
-        });
+        };
+        const equipment = { fieldId: selection.fieldId, executor: 'OWN' as const,
+          tractorUnitId: selection.tractorUnitId, implementUnitId: selection.implementUnitId };
+        tekhnikaUi.work = null;
+        if (operation === 'SOW' || operation === 'FERTILIZE') {
+          if (!cropId) throw new Error('OPERATION_CROP_MISSING');
+          context.issue({ ...common, commandType: operation === 'SOW' ? 'SOW_CROP' : 'FERTILIZE_FIELD', payload: { ...equipment, cropId } });
+        } else {
+          context.issue({ ...common, commandType: operation === 'DISC' ? 'DISC_FIELD' : operation === 'TILL' ? 'TILL_FIELD' : 'SPRAY_FIELD', payload: equipment });
+        }
         return;
       }
       const unitButton = target.closest<HTMLElement>('[data-fleet-unit]');
@@ -361,7 +387,7 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       if (serviceButton) {
         const unitId = serviceButton.dataset.unitId;
         const serviceType = serviceButton.dataset.serviceType as 'TO250'|'REPAIR';
-        const unit = selectFleet(context.getState()).units.find((item) => item.unitId === unitId);
+        const unit = selectFleet(context.getState(), context.getStateV41?.()).units.find((item) => item.unitId === unitId);
         if (!unitId || !unit || !(serviceType === 'TO250' ? unit.actions.to250.enabled : unit.actions.repair.enabled)) return;
         tekhnikaUi.confirm = { kind: 'service', unitId, serviceType, name: unit.name, costUah: serviceType === 'TO250' ? unit.actions.to250.costUah : unit.actions.repair.costUah };
         context.rerender();
@@ -371,9 +397,9 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
       const fleetConfirm = target.closest<HTMLElement>('[data-fleet-confirm]');
       if (fleetConfirm && tekhnikaUi.confirm) {
         const confirm = tekhnikaUi.confirm;
+        tekhnikaUi.confirm = null;
         if (confirm.kind === 'buy') context.issue({ commandKey: `buy-${confirm.machineId}-${selectFleet(context.getState()).units.filter((unit) => unit.modelId === confirm.machineId).length + 1}`, commandType: 'BUY_MACHINE', payload: { machineId: confirm.machineId }, issuedAtGameMinute: context.getState().gameMinute });
         else context.issue({ commandKey: `service-${confirm.unitId}-${confirm.serviceType}-${context.getState().gameMinute}`, commandType: 'SERVICE_MACHINE', payload: { unitId: confirm.unitId, serviceType: confirm.serviceType }, issuedAtGameMinute: context.getState().gameMinute });
-        tekhnikaUi.confirm = null;
         return;
       }
       const fireButton = target.closest<HTMLElement>('[data-staff-fire]');
@@ -396,9 +422,9 @@ export function mountSectionPanel(host: HTMLElement, context: SectionPanelContex
         return;
       }
       if (hireButton) {
-        const specialtyId = hireButton.dataset.staffHire;
+        const specialtyId = specialtyIds.find((id) => id === hireButton.dataset.staffHire);
         const grade = pratsivnykyUi.grades[specialtyId ?? ''] ?? 3;
-        if (specialtyId) context.issue({ commandKey: `hire-${specialtyId}-${context.getState().gameMinute}`, commandType: 'HIRE_WORKER', payload: { specialtyId: specialtyId as never, grade }, issuedAtGameMinute: context.getState().gameMinute });
+        if (specialtyId) context.issue({ commandKey: `hire-${specialtyId}-${context.getState().gameMinute}`, commandType: 'HIRE_WORKER', payload: { specialtyId, grade }, issuedAtGameMinute: context.getState().gameMinute });
       }
     });
   }

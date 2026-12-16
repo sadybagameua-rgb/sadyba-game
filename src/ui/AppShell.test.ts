@@ -18,24 +18,27 @@ describe('renderAppShell', () => {
     const html = renderAppShell(createInitialState());
 
     expect(html).toContain('class="app-hud"');
-    for (const label of ['Каса', 'Пальне', 'Зерно', 'Погода']) {
+    for (const label of ['Дата і час', 'Гроші', 'Погода']) {
       expect(html).toContain(`class="sr-only">${label}</span>`);
       expect(html).not.toContain(`>${label.toLocaleUpperCase('uk-UA')}<`);
     }
+    const details = html.match(/<div id="hud-details"[\s\S]*?<\/div>\s*<div class="hud-actions">/)?.[0] ?? '';
+    expect(details).toContain('Пальне');
+    expect(details).toContain('Зерно на складі');
     expectNoInlineColors(html);
   });
 
-  it('renders four primary routes, More with three items, and no retired shell elements', () => {
+  it('renders the phone dock, twelve More items, and no retired shell elements', () => {
     const html = renderAppShell(createInitialState());
     const navigation = html.match(/<div class="app-nav-track"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
-    const primary = navigation.replace(/<div class="desktop-more">[\s\S]*?<\/div>/, '');
     const expanded = renderAppShell(createInitialState(), '', null, {}, false, { moreOpen: true });
     const moreGrid = expanded.match(/<div class="more-grid">([\s\S]*?)<\/div>/)?.[1] ?? '';
 
-    expect(primary.match(/data-nav-item="[^"]+" data-route="/g)).toHaveLength(4);
-    expect(primary.match(/data-nav-more(?:\s|>)/g)).toHaveLength(1);
+    expect([...navigation.matchAll(/data-nav-item="([^"]+)"/g)].map((match) => match[1]))
+      .toEqual(['mapa', 'polya', 'tekhnika', 'pratsivnyky', 'sklady', 'bazar']);
+    expect(navigation.match(/data-nav-more(?:\s|>)/g)).toHaveLength(1);
     expect(html).not.toContain('class="more-grid"');
-    expect(moreGrid.match(/data-nav-item=/g)).toHaveLength(3);
+    expect(moreGrid.match(/data-nav-item=/g)).toHaveLength(12);
     for (const retired of ['news-ticker', 'estate-drawer', 'premium-message', 'section-placeholder']) {
       expect(html).not.toContain(retired);
     }

@@ -243,7 +243,8 @@ export function selectLoopStep(
       SPRAY: 'Захистіть посіви',
       HARVEST: 'Зберіть урожай',
     }[id];
-    detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день' : '';
+    detail = selected.code === 'WEATHER_BLOCKED' ? 'Дощ: робота можлива в сухий день'
+      : id === 'TILL' ? 'Обробіток ґрунту — культивація або дискування.' : '';
     const operationCommand = fieldOperationCommand(state, operation, fieldId, selectedCropId, executor);
     primary = action(
       `${executor === 'OWN' ? 'Власна техніка' : 'Підрядник'} · ${executor === 'OWN' ? formatLiters(selected.fuelLiters) : formatMoney(selected.feeUah)}`,

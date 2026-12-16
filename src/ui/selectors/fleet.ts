@@ -65,7 +65,11 @@ export function selectFleet(state: WorldState, current?: WorldStateV41): { units
   const units = state.machines.map((unit): FleetUnitView => {
     const def = getMachine(unit.modelId);
     const kind = machineKind(def);
-    const worker = workers.get(def.specialtyId as SpecialtyId);
+    const task = current?.activeTasks.find((entry) => entry.kind !== 'DELIVERY'
+      && (entry.machineUnitId === unit.unitId || entry.machineUnitIds?.includes(unit.unitId)));
+    const assignedWorkerId = task && task.kind !== 'DELIVERY' ? task.operatorWorkerId : undefined;
+    const worker = assignedWorkerId ? state.workers.find((item) => item.workerId === assignedWorkerId)
+      : workers.get(def.specialtyId as SpecialtyId);
     const identity = worker ? identities.get(worker.workerId) : null;
     const blockCode = workerBlockCode(worker);
     const blockText = blockCode === 'WORKER_TRAINING' ? 'Оператор на навчанні' : blockCode === 'WORKER_EXHAUSTED' ? 'Оператор виснажений' : null;
@@ -78,7 +82,7 @@ export function selectFleet(state: WorldState, current?: WorldStateV41): { units
     }
     else if (current?.activeTasks.some((task) => task.kind === 'DELIVERY' && task.truckUnitId === unit.unitId)
       || (state.activeTask?.kind === 'DELIVERY' && state.activeTask.truckUnitId === unit.unitId)) { status = 'delivery'; statusText = 'У рейсі'; }
-    else if (busy.has(unit.unitId)) statusText = state.activeTask?.kind === 'HARVEST' ? 'Працює: збирання стартового поля' : 'Працює';
+    else if (busy.has(unit.unitId)) statusText = !current && state.activeTask?.kind === 'HARVEST' ? 'Працює: збирання стартового поля' : 'Працює';
 
     let hitch: FleetUnitView['hitch'] = { compatible: [], note: '—' };
     if (kind === 'tractor') {

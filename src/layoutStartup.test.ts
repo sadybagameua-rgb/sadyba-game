@@ -61,6 +61,12 @@ async function expectMapAndNavigation(
     const nav = document.querySelector<HTMLElement>('.app-nav');
     const track = document.querySelector<HTMLElement>('.app-nav-track');
     const navRect = nav?.getBoundingClientRect();
+    const safeProbe = document.createElement('div');
+    safeProbe.style.cssText = 'position:fixed;bottom:env(safe-area-inset-bottom, 0px);left:env(safe-area-inset-left, 0px);right:env(safe-area-inset-right, 0px)';
+    document.body.append(safeProbe);
+    const safeStyle = getComputedStyle(safeProbe);
+    const safe = { bottom: Number.parseFloat(safeStyle.bottom), left: Number.parseFloat(safeStyle.left), right: Number.parseFloat(safeStyle.right) };
+    safeProbe.remove();
     const controls = [...document.querySelectorAll<HTMLElement>('[data-nav-item], [data-nav-more]')]
       .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
       .map((element) => {
@@ -79,6 +85,7 @@ async function expectMapAndNavigation(
         && getComputedStyle(overlay).visibility !== 'hidden' && !!overlayRect && overlayRect.width > 0 && overlayRect.height > 0,
       visual: visualRect && { x: visualRect.x, y: visualRect.y, width: visualRect.width, height: visualRect.height },
       nav: navRect && { x: navRect.x, y: navRect.y, width: navRect.width, height: navRect.height },
+      safe,
       track: track && { scrollWidth: track.scrollWidth, clientWidth: track.clientWidth, scrollHeight: track.scrollHeight, clientHeight: track.clientHeight },
       controls,
       hudHeight: hudRect?.height,
@@ -95,9 +102,12 @@ async function expectMapAndNavigation(
   expect(Math.abs(geometry.visual!.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(geometry.visual!.width - (await page.evaluate(() => innerWidth)))).toBeLessThanOrEqual(1);
   expect(Math.abs(geometry.visual!.height - (await page.evaluate(() => innerHeight)))).toBeLessThanOrEqual(1);
-  expect(geometry.nav?.x).toBe(0);
-  expect(geometry.nav?.width).toBeLessThanOrEqual(layout === 'phone' ? 96 : 120);
-  expect(geometry.nav?.height).toBeGreaterThanOrEqual((await page.evaluate(() => innerHeight)) * 0.9);
+  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  expect(Math.abs(geometry.nav!.y + geometry.nav!.height - (viewport.height - geometry.safe.bottom))).toBeLessThanOrEqual(1);
+  expect(geometry.nav!.x).toBeGreaterThanOrEqual(-1);
+  expect(geometry.nav!.x + geometry.nav!.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(geometry.nav!.width).toBeGreaterThanOrEqual(viewport.width * 0.9 - geometry.safe.left - geometry.safe.right);
+  expect(geometry.nav!.height).toBeLessThanOrEqual(layout === 'phone' ? 72 : 80);
   expect(geometry.track?.scrollWidth).toBeLessThanOrEqual((geometry.track?.clientWidth ?? 0) + 1);
   expect(geometry.track?.scrollHeight).toBeLessThanOrEqual((geometry.track?.clientHeight ?? 0) + 1);
   expect(geometry.controls.length).toBeGreaterThan(0);
@@ -119,18 +129,13 @@ async function expectSheetBounds(page: Page, sheetId: string): Promise<void> {
     const hud = document.querySelector('.app-hud')?.getBoundingClientRect();
     if (!sheet || !nav || !hud) return false;
     const rect = sheet.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && rect.left >= nav.right - 1
-      && rect.right <= innerWidth + 1 && rect.top >= hud.bottom - 1 && rect.bottom <= innerHeight + 1;
+    return rect.width > 0 && rect.height > 0 && rect.left >= -1
+      && rect.right <= innerWidth + 1 && rect.top >= hud.bottom - 1 && rect.bottom <= nav.top + 1;
   }, sheetId)).toBe(true);
 }
 
-async function openNavAction(page: Page, phone: boolean, action: 'open-journal' | 'open-settings'): Promise<void> {
-  if (phone) {
-    await page.locator('[data-nav-more]').click();
-    await page.locator(`#more-sheet [data-action="${action}"]`).click();
-  } else {
-    await page.locator(`.desktop-more [data-action="${action}"]`).click();
-  }
+async function openNavAction(page: Page, action: 'open-journal' | 'open-settings'): Promise<void> {
+  await page.locator(`.app-hud [data-action="${action}"]`).click();
 }
 
 describe('ігрова розкладка при старті', () => {
@@ -185,10 +190,7 @@ describe('ігрова розкладка при старті', () => {
         range.selectNodeContents(tab);
         return range.getClientRects().length;
       })).toBe(1);
-      const uncoveredWidthRatio = await farm.evaluate((element) => {
-        const nav = document.querySelector('.app-nav')!.getBoundingClientRect();
-        return (element.getBoundingClientRect().left - nav.right) / innerWidth;
-      });
+      const uncoveredWidthRatio = await farm.evaluate((element) => element.getBoundingClientRect().left / innerWidth);
       expect(uncoveredWidthRatio).toBeGreaterThanOrEqual(viewport.phone ? 0.45 : 0.55);
 
       const routes = [
@@ -199,14 +201,7 @@ describe('ігрова розкладка при старті', () => {
         { id: 'bazar', sheet: 'bazar' },
       ] as const;
       for (const { id, sheet } of routes) {
-        if (id === 'bazar' && viewport.phone) {
-          await page.locator('[data-nav-more]').click();
-          await page.locator(`#more-sheet [data-route="${id}"]`).click();
-        } else if (id === 'bazar') {
-          await page.locator(`.desktop-more [data-route="${id}"]`).click();
-        } else {
-          await page.locator(`.app-nav [data-route="${id}"]`).click();
-        }
+        await page.locator(`.app-nav [data-route="${id}"]`).click();
         await expect.poll(() => page.evaluate(() => location.hash)).toMatch(new RegExp(`^#/${id}(?:/|$)`));
         if (sheet) {
           await page.locator(`[data-sheet="${sheet}"]`).waitFor({ state: 'visible' });
@@ -216,20 +211,23 @@ describe('ігрова розкладка при старті', () => {
         }
       }
 
-      await openNavAction(page, viewport.phone, 'open-journal');
+      await page.locator('[data-nav-more]').click();
+      await page.locator('#more-sheet [data-route="bazar"]').click();
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/bazar');
+      await openNavAction(page, 'open-journal');
       const journal = page.locator('#journal-sheet');
       await journal.waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await expect.poll(() => journal.count()).toBe(0);
-      expect(await page.locator(viewport.phone ? '[data-nav-more]' : '.desktop-more [data-action="open-journal"]')
+      expect(await page.locator('.app-hud [data-action="open-journal"]')
         .evaluate((element) => document.activeElement === element)).toBe(true);
 
-      await openNavAction(page, viewport.phone, 'open-settings');
+      await openNavAction(page, 'open-settings');
       const settings = page.locator('#settings-sheet');
       await settings.waitFor({ state: 'visible' });
       await page.keyboard.press('Escape');
       await expect.poll(() => settings.count()).toBe(0);
-      expect(await page.locator(viewport.phone ? '[data-nav-more]' : '.desktop-more [data-action="open-settings"]')
+      expect(await page.locator('.app-hud [data-action="open-settings"]')
         .evaluate((element) => document.activeElement === element)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
