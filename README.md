@@ -56,6 +56,8 @@ npm run audit:ui
 - `src/ui/panels/mapa/` — інтерактивна мапа; `src/ui/panels/sections/viewer/` — окремий лінивий переглядач техніки.
 - `src/` — браузерний UI та стилі.
 - `DECISIONS.md` — оборотні рішення щодо прогалин у специфікації.
+- `docs/CONSTITUTION.md` — проєкт Конституції спільного ігрового світу (редакція 0.1, не ратифікована).
+- `docs/WORLD_INVARIANTS.md` — технічні інваріанти ресурсів, грошей, будівель, транзакцій, управління та майбутнього масштабування.
 - `AUDIT.md` — аудит наявних систем, меж MVP та план безпечної еволюції Simulation Engine.
 - `ROADMAP.md`, `PROGRESS.md` — етапи та фактичний стан реалізації.
 - `docs/UI_VISION.md`, `docs/ROADMAP-v2.md`, `docs/REVIEW_CHECKLIST.md`, `docs/mockups/` (v2 — `docs/mockups/v2/`) — бачення інтерфейсу («чистий менеджмент», карта екранів, стиль, епіки) та чек-лист рев'ю PR.
