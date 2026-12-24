@@ -1880,7 +1880,12 @@ void (async () => {
     const loadedCatalogModule = fieldCatalogModule;
     if (!loadedCatalogModule) throw new Error('FIELD_CATALOG_MODULE_MISSING');
     loadedCatalogModule.selectFieldCatalog(state);
-    if (!startChoicePending) syncLogistics();
+    if (!startChoicePending) {
+      // Точки моїх полів відомі лише після каталогу: зберігаємо їх одразу, щоб експорт і повторне завантаження давали той самий сейв.
+      const fieldPointsBefore = JSON.stringify(stateV41.logistics?.fieldPoints ?? {});
+      syncLogistics();
+      if (JSON.stringify(stateV41.logistics?.fieldPoints ?? {}) !== fieldPointsBefore) void persist();
+    }
     if (getSectionFromHash(window.location.hash) === 'zemlia') render();
   } catch (error) {
     console.error('Не вдалося відтворити каталог полів:', error);

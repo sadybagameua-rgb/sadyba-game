@@ -79,10 +79,19 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   const svg = panel.querySelector<SVGSVGElement>('svg');
   const badgeLayer = panel.querySelector<SVGGElement>('[data-country-badges]');
   if (!screen || !svg || !badgeLayer) throw new Error('COUNTRY_MAP_MISSING');
+  /** Область малювання SVG без нижнього відступу під док. */
+  const contentRect = (): { left: number; top: number; width: number; height: number } => {
+    const rect = svg.getBoundingClientRect();
+    const style = getComputedStyle(svg);
+    const pad = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+    return { left: rect.left + pad('padding-left'), top: rect.top + pad('padding-top'),
+      width: Math.max(0, rect.width - pad('padding-left') - pad('padding-right')),
+      height: Math.max(0, rect.height - pad('padding-top') - pad('padding-bottom')) };
+  };
   let signature = '';
   let values: ReturnType<typeof selectCountryOblasts> = [];
   const scale = (): number => {
-    const rect = svg.getBoundingClientRect();
+    const rect = contentRect();
     const box = viewBoxOf(view, world);
     return Math.min(rect.width / box.width, rect.height / box.height);
   };
@@ -192,7 +201,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const point = { x: event.clientX, y: event.clientY };
     points.set(event.pointerId, point);
     const [a, b] = [...points.values()];
-    if (pinch && a && b) view = pinchView(pinch, [a, b], svg.getBoundingClientRect(), scale(), world);
+    if (pinch && a && b) view = pinchView(pinch, [a, b], contentRect(), scale(), world);
     else if (down && points.size === 1) {
       if (!isTap(down, point)) dragged = true;
       if (dragged) view = panByPixels(startView, point.x - down.x, point.y - down.y, scale() / view.zoom * startView.zoom, world);
@@ -203,7 +212,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     if (!points.has(event.pointerId)) return;
     const point = { x: event.clientX, y: event.clientY };
     if (event.type === 'pointerup' && points.size === 1 && down && !dragged && isTap(down, point)) {
-      const location = screenToWorld(view, svg.getBoundingClientRect(), down.x, down.y, world);
+      const location = screenToWorld(view, contentRect(), down.x, down.y, world);
       const picked = pickRegion(map.regions, location.x, location.y, 2, scale());
       const id = downRegion ?? picked;
       if (id) open(id);
@@ -220,7 +229,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   svg.addEventListener('wheel', (event) => {
     event.preventDefault();
     view = zoomAt(view, Math.exp(-event.deltaY * 0.002),
-      screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY, world), world);
+      screenToWorld(view, contentRect(), event.clientX, event.clientY, world), world);
     updateView();
   }, { passive: false });
   screen.addEventListener('click', (event) => {

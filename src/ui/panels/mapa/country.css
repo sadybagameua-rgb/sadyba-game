@@ -20,7 +20,9 @@
   background: var(--glass-strong);
 }
 .country-list button { min-width: var(--map-target-size); min-height: var(--map-target-size); }
-.country-screen { position: absolute; inset: 0 0 calc(var(--dock-height) + var(--safe-bottom)) 0; }
+.country-screen { position: absolute; inset: 0; }
+/* Мапа займає весь екран, але малюється над доком: нижній відступ SVG = висота доку (Крим не ховається під док). */
+.country-screen .mapa-svg { box-sizing: border-box; padding-bottom: calc(var(--dock-height) + var(--safe-bottom)); }
 .country-layers { position: fixed; z-index: var(--z-modal); top: calc(var(--hud-height-phone) + var(--safe-top)); right: calc(var(--safe-right) + 88px); display: grid; gap: var(--space-s); padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); color: var(--text); }
 .country-layers[hidden] { display: none; }
 .country-layers p { margin: 0; }

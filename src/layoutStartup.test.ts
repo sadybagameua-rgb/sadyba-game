@@ -275,7 +275,11 @@ describe('ігрова розкладка при старті', () => {
         await sheet.waitFor({ state: 'visible' });
         await expect.poll(() => sheet.getAttribute('data-sheet-state')).toMatch(/^(half|full)$/);
         expect(await page.locator(`[data-sadyba-tab="${tab}"]`).getAttribute('aria-current')).toBe('page');
-        if (tab === 'sklad') await page.locator('[data-buy-fuel]').waitFor({ state: 'visible' });
+        // DEC-118 (#48, розділ 8): спільного бака й «Купити пальне» на складі більше немає; склад показує «Склади й ангари», пальне купують лише на АЗС.
+        if (tab === 'sklad') {
+          await page.locator('[data-sites]').waitFor({ state: 'visible' });
+          expect(await page.locator('[data-buy-fuel]').count()).toBe(0);
+        }
       }
     } finally { await page.close(); }
   }, 60_000);
