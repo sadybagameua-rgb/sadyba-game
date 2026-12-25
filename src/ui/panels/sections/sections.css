@@ -10,7 +10,13 @@
 .section-sheet-tabs .segmented-item[aria-current="page"] { color: var(--text); border-color: var(--gold); background: var(--color-accent-subtle-bg); }
 .section-sheet-tabs .segmented-item:focus-visible { outline: 3px solid var(--gold-strong); outline-offset: 2px; }
 .staff-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--staff-card-gap); }
-.staff-list, .staff-hire-list { max-height: var(--staff-list-max-height); overflow-y: auto; display: grid; gap: var(--space-s); align-content: start; }
+.machine-list-art { width: var(--portrait-size-md); height: var(--portrait-size-md); object-fit: contain; }
+.machine-offer-art, .machine-detail-art { display: block; width: 100%; max-height: var(--viewer-height); object-fit: contain; }
+.machine-work-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: var(--glass-strong); }
+.machine-work-dialog { max-height: 90%; width: min(90%, var(--drawer-width-desktop)); overflow: auto; padding: var(--space-l); border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--bg-0); }
+.machine-work-form, .machine-work-form label { display: grid; gap: var(--space-s); }
+.machine-work-form select { min-height: var(--staff-target-size); }
+.staff-list, .staff-hire-list { max-height: var(--staff-list-max-height); overflow-y: auto; display: grid; gap: var(--space-s); align-content: start; grid-auto-rows: max-content; }
 .staff-list-item { min-height: var(--staff-target-size); display: grid; gap: var(--space-xxs); text-align: left; padding: var(--space-m); border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass); color: var(--text); cursor: pointer; }
 .staff-detail-card, .staff-offer-card, .staff-offer-row { padding: var(--space-l); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: var(--glass-strong); }
 .staff-detail-card { display: grid; gap: var(--space-m); align-content: start; }
@@ -25,7 +31,7 @@
 .staff-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-s); margin: 0; }
 .staff-facts div { padding: var(--space-s); border-radius: var(--radius); background: var(--bg-0); }
 .staff-facts dt { color: var(--text-dim); } .staff-facts dd { margin: 0; font-weight: 700; }
-.staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--gold); border-radius: var(--radius); background: var(--gold-grad); color: var(--bg-0); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
+.staff-action, a.staff-action { min-height: var(--staff-target-size); min-width: var(--staff-target-size); border: 1px solid var(--button-primary-border); border-radius: var(--radius); background: var(--button-primary-bg); color: var(--button-primary-text); padding: var(--space-s) var(--space-m); cursor: pointer; font-weight: 700; }
 .market-panel { width: 100%; max-width: none; margin: 0; padding: 0; color: var(--text); }
 .market-corridor { display: grid; gap: var(--space-s); min-width: 0; font-size: var(--fs-small); }
 .market-corridor .staff-progress { height: 6px; }

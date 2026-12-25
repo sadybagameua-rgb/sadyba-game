@@ -21,7 +21,17 @@ import { workedPolygon } from './workedPolygon';
 import { renderWeatherOverlay } from '../weatherOverlay';
 import { updateFarmAttention } from '../farmAttention';
 import '../mapa.css';
+import { selectRegionMarkers, type MapMarkerView } from '../../../selectors/logisticsView';
 import './region.css';
+
+export function renderRegionMarkers(markers: readonly MapMarkerView[], project: (lonLat: readonly [number, number]) => [number, number]): string {
+  return markers.map((marker) => {
+    const [x, y] = project(marker.lonLat);
+    return `<g class="region-site" data-site-marker="${escapeHtml(marker.id)}" data-site-kind="${marker.kind}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">
+      <title>${escapeHtml(marker.title)}</title><circle class="region-site-dot" r="9"/>
+      <text class="region-site-label" y="-15" text-anchor="middle">${escapeHtml(marker.label)}</text></g>`;
+  }).join('');
+}
 
 type Options = Parameters<typeof mountMapPanel>[1] & { oblastId: string };
 let active: { panel: HTMLElement; oblastId: string; options: Options; closeDetails: () => void; refresh: () => void; focusSearch: () => void } | null = null;
@@ -120,6 +130,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
       <rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
       <g data-region-weather></g>
       <g data-region-plots></g>
+      <g data-region-sites aria-hidden="true"></g>
     </svg>
     <div class="sr-only region-plot-list" aria-label="Ділянки області"><ul data-region-plot-list></ul></div>
     ${renderRegionEmpty(regionPlots.plots.length)}
@@ -152,6 +163,14 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   const screen = panel.querySelector<HTMLElement>('.region-screen');
   const details = panel.querySelector<HTMLElement>('[data-region-details]');
   const plotsHost = panel.querySelector<SVGGElement>('[data-region-plots]');
+  const sitesHost = panel.querySelector<SVGGElement>('[data-region-sites]');
+  let sitesSignature = '';
+  const placeSites = (scale: number): void => {
+    if (!sitesHost || scale <= 0) return;
+    for (const marker of sitesHost.querySelectorAll<SVGGElement>('[data-site-marker]')) {
+      marker.setAttribute('transform', `translate(${marker.dataset.x} ${marker.dataset.y}) scale(${1 / scale})`);
+    }
+  };
   const plotsList = panel.querySelector<HTMLElement>('[data-region-plot-list]');
   const minimap = panel.querySelector<SVGSVGElement>('[data-region-minimap]');
   const minimapPlots = panel.querySelector<SVGGElement>('[data-minimap-plots]');
@@ -248,6 +267,7 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
   updatePlotOverlays = (): void => {
     const scale = pixelsPerUnit();
     if (scale <= 0) return;
+    placeSites(scale);
     const box = viewBoxOf(view, world);
     const rect = svg.getBoundingClientRect();
     const padX = (rect.width - box.width * scale) / 2;
@@ -342,6 +362,13 @@ export function mountRegionMapScreen(panel: HTMLElement, options: Options): void
     const currentState = active!.options.getState();
     const currentV40 = active!.options.getStateV40?.();
     if (!currentV40) return;
+    const markers = selectRegionMarkers(active!.options.getStateV41?.(), region.id);
+    const nextSites = JSON.stringify(markers);
+    if (sitesHost && nextSites !== sitesSignature) {
+      sitesSignature = nextSites;
+      sitesHost.innerHTML = renderRegionMarkers(markers, projection.project);
+      placeSites(pixelsPerUnit());
+    }
     updateFarmAttention(panel, currentV40);
     screen.querySelector<SVGRectElement>('[data-map-tint]')?.setAttribute('opacity',
       String(selectMapTint(currentV40.calendarDate, currentV40.gameMinute % 1440).opacity));

@@ -186,27 +186,21 @@ describe('сталий каркас інтерфейсу', () => {
         if (section === 'bazar' && touch) {
           await page.locator('[data-nav-more]').click();
           await inspectSkeleton(page, null);
-          await page.locator('#more-sheet [data-route="bazar"]').click();
-        } else await page.locator(`.app-nav [data-route="${section}"]`).click();
+          await page.locator('#more-sheet [data-sheet-close="more"]').click();
+        }
+        await page.locator(`.app-nav [data-route="${section}"]`).click();
         await page.locator(`#${section}-sheet`).waitFor();
         await page.locator('#section-panel[aria-busy="true"]').waitFor({ state: 'detached' });
         await inspectSkeleton(page, null);
       }
-      if (touch) {
-        await page.locator('[data-nav-more]').click();
-        await inspectSkeleton(page, null);
-        await page.locator('#more-sheet [data-action="open-settings"]').click();
-      } else await page.locator('.app-nav [data-action="open-settings"]').click();
+      await page.locator('.app-hud [data-action="open-settings"]').click();
       await page.locator('#settings-sheet').waitFor();
       await inspectSkeleton(page, null);
       expect(await page.locator('#settings-sheet input[type="checkbox"]').count()).toBe(0);
       await page.getByRole('switch', { name: 'Поради агронома' }).click();
       await inspectSkeleton(page, null);
       await page.locator('[data-sheet-close="settings"]').click();
-      if (touch) {
-        await page.locator('[data-nav-more]').click();
-        await page.locator('#more-sheet [data-action="open-journal"]').click();
-      } else await page.locator('.app-nav [data-action="open-journal"]').click();
+      await page.locator('.app-hud [data-action="open-journal"]').click();
       await page.locator('#journal-sheet').waitFor();
       await inspectSkeleton(page, null);
       expect(errors).toEqual([]);

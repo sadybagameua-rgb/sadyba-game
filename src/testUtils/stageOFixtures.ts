@@ -5,6 +5,7 @@ import { rollDailyRisks } from '../core/risks';
 import { executeV41TimeCommand } from '../core/engineV41';
 import { isRainBlocked, weatherForDate } from '../core/weather';
 import { makeWorker } from './workerFixture';
+import { migrateLogistics } from '../core/logistics';
 import type { WorldStateV41 } from '../core/types';
 
 export function growingFixture(): WorldStateV41 {
@@ -29,6 +30,13 @@ export function growingFixture(): WorldStateV41 {
   state.processedCommandKeys.push('fixture-fuel');
   state.fuelMovements = [{ movementId: 'fixture-fuel', minute: state.gameMinute, direction: 'IN',
     liters: 1000, reason: 'Закупівля пального' }];
+  // DEC-118: фікстура вже в новому світі — пальне в баку, без компенсації за старий спільний запас.
+  migrateLogistics(state);
+  const compensation = state.ledger.find((entry) => entry.key === 'logistics-migration-fuel');
+  if (compensation) {
+    state.balance.UAH = Math.round((state.balance.UAH - compensation.amount) * 100) / 100;
+    state.ledger = state.ledger.filter((entry) => entry.key !== 'logistics-migration-fuel');
+  }
   return state;
 }
 

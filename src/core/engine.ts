@@ -631,7 +631,7 @@ export function executeCommand(
       hoursSinceTo250: 0,
     });
     addLedger(state, command.commandKey, 'EXPENSE', machine.priceUah, `Придбання ${machine.name}`);
-    events = [`Придбано ${machine.name}.`];
+    events = [`Куплено ${machine.name} за ${machine.priceUah.toLocaleString('uk-UA')} ₴.`];
   } else if (command.commandType === 'HIRE_WORKER') {
     const code = checkHireWorker(state, command.payload.specialtyId, command.payload.grade);
     if (code) return reject(current, code);

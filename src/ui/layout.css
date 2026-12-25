@@ -79,7 +79,7 @@
 .hud-chip { display: inline-flex; align-items: center; gap: var(--space-xxs); min-width: 0; padding: 0 var(--hud-chip-pad); color: var(--gold); white-space: nowrap; }
 .hud-chip > span { display: inline-flex; align-items: center; gap: var(--space-xxs); min-width: 0; }
 .hud-chip strong { overflow: hidden; color: var(--text); font-size: var(--type-hud-compact); font-weight: 650; text-overflow: ellipsis; }
-.hud-chip .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.sr-only, .hud-chip .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .hud-fuel-meter { display: block; width: 100%; height: 2px; overflow: hidden; background: var(--color-progress-track); }
 .hud-fuel-meter b { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--green); }
 .hud-fuel-meter.is-low b { background: var(--color-warning); }
@@ -350,4 +350,62 @@ html[data-rotate="needed"] .rotate-overlay { display: grid; }
   .panel-sheet { transition: none; }
   .cash-delta:not(:empty), .hud-chip [data-hud-datetime].is-new-day,
   .sadyba-next-step, .sadyba-step-dots span, .cycle-summary [data-profit-counter] { animation: none; transition: none; }
+}
+
+.app-hud { left: var(--safe-left); right: var(--safe-right); gap: var(--space-1); }
+.hud-date, .hud-money, .hud-weather { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--text); text-decoration: none; }
+.hud-date > span:last-child, .hud-money > span:last-child, .hud-weather > span:last-child { display: grid; min-width: 0; }
+.hud-date strong, .hud-money strong, .hud-weather { white-space: nowrap; font-size: var(--fs-caption); }
+.hud-seasons, .hud-money small, .hud-weather small { font-size: 9px; white-space: nowrap; }
+.hud-seasons { color: var(--text-dim); }
+.hud-seasons .is-current { color: var(--text); font-weight: 700; }
+.hud-money small.cash-increase { color: var(--color-cash-positive); }
+.hud-money small.cash-decrease { color: var(--color-cash-negative); }
+.hud-weather.ui-button { padding: 0; border: 0; background: var(--transparent); }
+.hud-extra { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text); font-size: var(--fs-caption); text-decoration: none; white-space: nowrap; }
+.hud-actions { flex: 0 0 auto; margin-left: auto; }
+.hud-actions button { position: relative; width: 44px; height: 44px; padding: 0; }
+.hud-badge, .dock-tip { position: absolute; top: 0; right: 0; min-width: var(--space-4); border-radius: var(--radius-round); background: var(--red); color: var(--color-white); font-size: 10px; text-align: center; }
+.hud-details { left: var(--safe-left); width: min(760px, calc(100vw - var(--safe-left) - var(--safe-right))); }
+.hud-popover, .decisions-popover { position: absolute; z-index: var(--z-modal); display: grid; gap: var(--space-s); padding: var(--space-m); border: 1px solid var(--glass-sheet-border); border-radius: var(--radius); background: var(--glass-sheet); color: var(--text); }
+.hud-popover { top: 100%; right: var(--safe-right); max-height: 60vh; overflow-y: auto; }
+.hud-popover h2, .hud-popover p { margin: 0; }
+.hud-popover a { min-height: 44px; display: flex; align-items: center; color: var(--text); }
+.decisions-popover { bottom: 100%; left: var(--space-s); }
+.app-nav { inset: auto var(--safe-right) var(--safe-bottom) var(--safe-left); width: auto; height: var(--dock-height); padding: 0; }
+.app-nav-track { flex-direction: row; align-items: stretch; gap: 0; padding: 0; }
+.app-nav .nav-item-rail { flex: 1 1 0; width: auto; height: 100%; padding: 0; }
+.app-nav .nav-more { display: flex; }
+.app-nav .nav-label { overflow: visible; font-size: 10px; text-overflow: clip; white-space: nowrap; }
+.app-nav .nav-item[aria-current="page"], .nav-item-tile[aria-current="page"] { color: var(--text); border: 1px solid var(--dock-active-edge); background: var(--dock-active-bg); }
+.app-nav .nav-item[aria-current="page"]::before, .nav-item-tile[aria-current="page"]::before { display: none; }
+.dock-step.ui-button { position: relative; flex: 2 1 0; min-width: 44px; height: 100%; padding: var(--space-1); border: 0; background: var(--transparent); color: var(--text); font-size: var(--fs-caption); }
+.nav-divider { display: block; flex: 0 0 1px; width: 1px; height: 70%; margin: auto var(--space-1); }
+.map-next-step { left: calc(var(--safe-left) + var(--space-s)); bottom: calc(var(--safe-bottom) + var(--dock-height) + var(--space-s)); }
+.panel-sheet, .app-shell:not([data-route-section="mapa"]) .panel-sheet:not([aria-modal="true"]) { bottom: calc(var(--safe-bottom) + var(--dock-height)); }
+.panel-sheet[data-sheet-state="full"], .app-shell:not([data-route-section="mapa"]) .panel-sheet:not([aria-modal="true"]) { right: var(--safe-right); left: var(--safe-left); width: auto; max-width: none; }
+.panel-sheet[data-sheet-state="peek"] { bottom: calc(var(--safe-bottom) + var(--dock-height) + var(--space-m)); }
+#more-sheet { top: auto; right: var(--safe-right); bottom: calc(var(--safe-bottom) + var(--dock-height)); left: auto; width: min(760px, calc(100vw - var(--safe-left) - var(--safe-right))); max-width: none; max-height: calc(100% - var(--hud-height-phone) - var(--safe-top) - var(--dock-height) - var(--safe-bottom)); }
+#more-sheet .sheet-body { padding: var(--space-s); }
+#more-sheet .sheet-body > p { margin: 0 0 var(--space-s); }
+.more-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); }
+.nav-item-tile { min-height: 64px; padding: var(--space-1); }
+.nav-item-tile .nav-label { font-size: 10px; white-space: nowrap; }
+@media (min-width: 1024px) and (min-height: 501px) {
+  .app-hud { left: var(--safe-left); right: var(--safe-right); }
+  .app-nav { inset: auto var(--safe-right) var(--safe-bottom) var(--safe-left); width: auto; }
+  .app-nav-track { flex-direction: row; }
+  .app-nav .nav-more { display: flex; }
+  .panel-sheet[data-sheet-state="full"], .app-shell:not([data-route-section="mapa"]) .panel-sheet:not([aria-modal="true"]) { right: var(--safe-right); left: var(--safe-left); width: auto; }
+  #more-sheet { top: auto; right: var(--safe-right); left: auto; max-height: calc(100% - var(--hud-height-desktop) - var(--safe-top) - var(--dock-height) - var(--safe-bottom)); }
+}
+
+/* #46: «Наступний крок» не обрізається на 667×375 — кнопка бере щонайменше ширину свого підпису. */
+.dock-step.ui-button { flex: 0 0 auto; padding-inline: var(--space-2); }
+.dock-step.ui-button > span:not(.dock-tip) { white-space: nowrap; }
+/* #46: підписи кнопок верхньої панелі (без картинок — тому підпис видимий, де є місце). */
+.hud-action-label { display: none; font-size: 10px; line-height: 1; white-space: nowrap; color: var(--text-dim); }
+@media (min-width: 840px) {
+  .hud-actions button { flex-direction: column; gap: var(--space-xxs); width: auto; min-width: 44px; padding-inline: var(--space-xxs); }
+  .hud-action-label { display: block; }
 }

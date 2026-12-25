@@ -3,6 +3,8 @@ import type { WorldState } from '../../../core/types';
 import { formatGameDate, formatMoney, formatNumber, formatPercent } from '../../format';
 import { renderBadge, renderButton, renderCard, renderLinkButton, renderPortrait, renderProgress, renderStatTile, renderSegmented } from '../../components';
 import { assumptions } from '../../../core/config';
+import { selectStaffPortrait } from '../../selectors/staffPortrait';
+import { workerIdentity } from '../../selectors/workerIdentity';
 
 export interface PratsivnykyUiState {
   selectedWorkerId: string | null;
@@ -31,7 +33,7 @@ export function renderPratsivnykyPanel(
     if (ui.selectedWorkerId && !staff.members.some((member) => member.workerId === ui.selectedWorkerId)) ui.selectedWorkerId = staff.members[0]?.workerId ?? null;
     const selected = staff.members.find((member) => member.workerId === ui.selectedWorkerId) ?? staff.members[0];
     const list = staff.members.map((member) => renderCard(`
-      ${renderPortrait(member.portrait, { label: member.fullName, size: 'sm' })}
+      ${renderPortrait(member.portrait, { label: member.fullName, size: 'sm', src: selectStaffPortrait(member.specialtyId) })}
       <strong>${member.fullName}</strong><small>${member.name} · розряд ${member.grade}</small><span>${formatMoney(member.monthlySalaryUah)}/міс.</span>
       ${renderBadge(member.sickUntilDate ? member.assignment : member.busy ? member.assignment : 'Вільний', member.sickUntilDate ? 'staff-badge status-broken' : member.busy ? 'staff-badge status-working' : 'staff-badge status-idle')}
       ${renderBadge(`Настрій: ${member.moodText}`, 'staff-badge')}
@@ -39,7 +41,7 @@ export function renderPratsivnykyPanel(
     `, 'staff-list-item', 'section', ` role="button" tabindex="0" data-staff-member="${member.workerId}" data-focus-key="staff-${member.workerId}"`)).join('');
     const card = selected ? `
       <section class="staff-detail-card">
-        ${renderPortrait(selected.portrait, { label: selected.fullName, size: 'lg' })}
+        ${renderPortrait(selected.portrait, { label: selected.fullName, size: 'lg', src: selectStaffPortrait(selected.specialtyId) })}
         <h2>${selected.fullName}</h2><p>${selected.name} · розряд ${selected.grade} · ${formatMoney(selected.monthlySalaryUah)}/міс.</p>
         <p>У штаті з ${formatGameDate(selected.hiredOn)}</p><p>Відпрацьовано: ${formatNumber(selected.workedHours)} год</p>
         <p>Втома: ${formatPercent(selected.fatiguePct)}</p>
@@ -64,6 +66,7 @@ export function renderPratsivnykyPanel(
   }
   const rows = offers.map((offer) => `
     ${renderCard(`
+      ${offer.specialtyId === 'S-01' ? renderPortrait(workerIdentity(state.seed, { workerId: 'hire-S-01', specialtyId: 'S-01', hiredAtMinute: state.gameMinute }).portrait, { label: offer.name, size: 'md', src: selectStaffPortrait(offer.specialtyId) }) : ''}
       <strong>${offer.name}</strong>
       <label>Розряд <select data-staff-grade="${offer.specialtyId}" aria-label="Розряд: ${offer.name}">${[1,2,3,4,5].map((grade) => `<option value="${grade}" ${(ui.grades[offer.specialtyId] ?? 3) === grade ? 'selected' : ''}>${grade}</option>`).join('')}</select></label>
       <span data-staff-salary="${offer.specialtyId}">${formatMoney(offer.salaryByGrade[(ui.grades[offer.specialtyId] ?? 3) - 1]!)}/міс.</span>

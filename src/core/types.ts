@@ -18,7 +18,7 @@ export type ProcessedSku = 'SKU-74' | 'SKU-75';
 export type MarketId = 'C-03' | 'C-08' | 'SKU-55' | 'SKU-60' | 'SKU-64' | 'SKU-74' | 'SKU-75';
 export type CropId = 'C-03' | 'C-08';
 export type InputId = 'SKU-02' | 'SKU-05' | 'FERT-AN' | 'FERT-TSP' | 'FERT-MOP' | 'HERB-01' | 'INSECT-01';
-export type OperationId = 'TILL' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
+export type OperationId = 'TILL' | 'DISC' | 'FERTILIZE' | 'SOW' | 'SPRAY' | 'HARVEST';
 export type Executor = 'CONTRACTOR' | 'OWN';
 export type CostCategory = 'RENT' | 'SOIL' | 'SEED' | 'FERTILIZER' | 'HERBICIDE' | 'SERVICES' | 'FUEL';
 
@@ -183,7 +183,7 @@ export interface FieldV40 extends Omit<Field, 'fieldId' | 'leased'> {
 export interface FieldTaskV40 extends Omit<FieldTask, 'kind' | 'targetFieldId'> {
   inputId?: 'INSECT-01';
   riskTreatment?: 'FOLIAR';
-  kind: FieldTask['kind'] | 'TILL' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
+  kind: FieldTask['kind'] | 'TILL' | 'DISC' | 'FERTILIZE' | 'SPRAY' | 'PEST_SCOUT';
   targetFieldId: string;
   executor: Executor;
   cropId?: CropId;
@@ -212,10 +212,11 @@ export type CommandV40 =
   | { commandKey: string; commandType: 'SKIP_SOIL_ANALYSIS'; payload: { fieldId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELECT_CROP'; payload: { fieldId: string; cropId: CropId }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'BUY_INPUT'; payload: { inputId: InputId; quantity: number }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR' }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01' }; issuedAtGameMinute: number }
-  | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'TILL_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'DISC_FIELD'; payload: { fieldId: string; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'FERTILIZE_FIELD'; payload: { fieldId: string; executor: Executor; cropId: CropId; riskTreatment?: 'FOLIAR'; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SPRAY_FIELD'; payload: { fieldId: string; executor: Executor; inputId?: 'INSECT-01'; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
+  | { commandKey: string; commandType: 'SOW_CROP'; payload: { fieldId: string; cropId: CropId; executor: Executor; tractorUnitId?: string; implementUnitId?: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'HARVEST_FIELD'; payload: { fieldId: string; executor: Executor }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SELL_BATCH'; payload: { batchId: string; quantityTons: number }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'ADVISER_SET'; payload: { enabled: boolean; resetSeen?: boolean }; issuedAtGameMinute: number }
@@ -263,8 +264,74 @@ export interface WorldStateV41 extends Omit<WorldStateV40, 'schemaVersion' | 'fi
   marketShocks: { marketId: string; pct: number; untilMinute: number }[];
   weeklySummary: { lastWeekIndex: number };
   pendingReturnReport: { fromMinute: number; toMinute: number } | null;
+  /** DEC-118: де стоїть техніка, бак, зчіпка, власні об'єкти й поїздки. Додається міграцією `migrateLogistics`. */
+  logistics?: LogisticsState;
+}
+
+export type LogisticsRef = { kind: 'SITE'; siteId: string } | { kind: 'FIELD'; fieldId: string };
+export type MachineLocation =
+  | { kind: 'DEALER'; siteId: string; sinceMinute: number }
+  | { kind: 'HANGAR'; siteId: string; sinceMinute: number }
+  | { kind: 'FIELD_EDGE'; fieldId: string; sinceMinute: number }
+  | { kind: 'STATION'; siteId: string; sinceMinute: number }
+  | { kind: 'ROAD'; journeyId: string };
+export interface MachinePlacement {
+  location: MachineLocation;
+  fuelLiters: number;
+  hitchedToUnitId: string | null;
+}
+export interface JourneyLeg {
+  from: LogisticsRef;
+  to: LogisticsRef;
+  departMinute: number;
+  arriveMinute: number;
+  distanceKm: number;
+  fuelLiters: number;
+  refuel: number | 'FULL' | null;
+  started: boolean;
+  done: boolean;
+}
+export interface Journey {
+  journeyId: string;
+  unitId: string;
+  driverWorkerId: string;
+  legs: JourneyLeg[];
+}
+export interface OwnedSite {
+  siteId: string;
+  kind: 'HANGAR' | 'WAREHOUSE';
+  name: string;
+  lonLat: [number, number];
+  capacity: number;
+  areaM2: number;
+  origin: 'BOUGHT' | 'BUILT';
+  sinceMinute: number;
+  readyAtMinute: number;
+  fieldId: string | null;
+  buildingTypeId: string | null;
+  completionAnnounced: boolean;
+}
+export interface PendingReturn {
+  taskId: string;
+  unitId: string;
+  driverWorkerId: string;
+  to: LogisticsRef;
+}
+export interface TankLogEntry { minute: number; unitId: string; liters: number; reason: 'MIGRATION' | 'DEALER' | 'STATION' | 'ROAD' | 'WORK' }
+export interface LogisticsState {
+  version: 1;
+  sites: OwnedSite[];
+  machines: Record<string, MachinePlacement>;
+  journeys: Journey[];
+  pendingReturns: PendingReturn[];
+  /** Координати полів (anchor ділянки каталогу) на момент, коли поле стало моїм. */
+  fieldPoints: Record<string, [number, number]>;
+  lastDailyStepDay: number;
+  sequence: number;
+  tankLog: TankLogEntry[];
 }
 export type CommandV41 = CommandV40
+  | import('./logistics').LogisticsCommand
   | { commandKey: string; commandType: 'RESOLVE_RISK'; payload: { eventId: string; optionId: string }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'SET_PRICE_ALERT'; payload: { marketId: MarketId; targetUahPerTon: number; direction: 'ABOVE' | 'BELOW' }; issuedAtGameMinute: number }
   | { commandKey: string; commandType: 'CLEAR_PRICE_ALERT'; payload: { marketId: MarketId }; issuedAtGameMinute: number }

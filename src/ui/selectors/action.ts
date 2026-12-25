@@ -53,6 +53,15 @@ export const refusalNextSteps = {
   FIELD_CATALOG_NOT_READY: null, PARCEL_NOT_FOUND: { label: 'До мапи', route: '#/mapa' },
   PARCEL_BUSY: null, PARCEL_ALREADY_RENTED: fields, PARCEL_ALREADY_OWNED: fields,
   TIER_LOCKED: null, TIER_BUY_LATER: null, PARCEL_PRICE_MISSING: null,
+  FUEL_ONLY_AT_STATION: fleet, NEEDS_OWN_TRANSPORT: null, UNKNOWN_FUEL_TANK: null,
+  NOT_ENOUGH_FUEL_FOR_TRIP: fleet, NOT_ENOUGH_FUEL_IN_TANK: fleet, MACHINE_NOT_AT_FIELD: fleet, IMPLEMENT_NOT_HITCHED: fleet,
+  IMPLEMENT_NEEDS_TRACTOR: fleet, IMPLEMENT_MOVES_WITH_TRACTOR: null, NOT_SAME_PLACE: fleet, ALREADY_HITCHED: null,
+  IMPLEMENT_HITCHED_ELSEWHERE: fleet, TRACTOR_ALREADY_HITCHED: fleet, NOT_HITCHED: null, MACHINE_ON_ROAD: null,
+  NO_DRIVER: hiring, DRIVER_BUSY: null, ROUTE_STOPS_INVALID: null, ROUTE_SAME_PLACE: null, ROUTE_ENDS_AT_STATION: null,
+  STOP_NOT_MY_FIELD: null, STOP_NOT_ALLOWED: null, STOP_POINT_MISSING: null, SITE_UNDER_CONSTRUCTION: null,
+  HANGAR_FULL: { label: 'До складів', route: '#/sklady' }, REFUEL_ONLY_AT_STATION: null, REFUEL_OVER_CAPACITY: null, NOT_AT_STATION: null,
+  SITE_NOT_FOR_SALE: null, BUILD_NEEDS_OWNED_PARCEL: { label: 'До землі', route: '#/zemlia' }, PARCEL_SITE_LIMIT: null,
+  UNKNOWN_BUILDING_TYPE: null, LOGISTICS_UNAVAILABLE: null,
 } satisfies Record<RefusalCode, ActionAvailability['nextStep']>;
 
 export function explainRefusal(code: string, state?: WorldState | WorldStateV40, fieldId?: string): ActionAvailability {

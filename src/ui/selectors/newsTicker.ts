@@ -16,6 +16,7 @@ const TASK_LABELS: Record<string, string> = {
   SOWING: 'Посів',
   HARVEST: 'Збирання',
   TILL: 'Культивація',
+  DISC: 'Дискування',
   FERTILIZE: 'Внесення добрив',
   SPRAY: 'Обприскування',
   DELIVERY: 'Доставка',

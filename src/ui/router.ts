@@ -1,6 +1,7 @@
 import { parseMapRoute } from './mapRoute';
 
 export const APP_SECTIONS = [
+  { id: 'zemlia', label: 'Земля' },
   { id: 'polya', label: 'Поля' },
   { id: 'tvaryny', label: 'Тварини' },
   { id: 'roslyny', label: 'Рослини' },

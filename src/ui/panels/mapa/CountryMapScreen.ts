@@ -10,7 +10,9 @@ import { layoutLabels, pickRegion } from '../../selectors/mapRegions';
 import { parcelIdForField, selectCountryOblasts } from '../../selectors/regionPlots';
 import { selectMapState, selectMapTint } from '../../selectors/mapState';
 import { projectMap } from './projection';
+import { selectCountryMarkers } from '../../selectors/logisticsView';
 import { updateFarmAttention } from './farmAttention';
+import { renderWeatherOverlay } from './weatherOverlay';
 import type { MapScreenOptions } from './MapScreenOptions';
 import './mapa.css';
 import './country.css';
@@ -49,13 +51,18 @@ export function renderCountryMap(): string {
   return `<div class="country-screen"><h1 class="sr-only">Мапа України</h1>
     <svg class="mapa-svg" tabindex="0" role="group" aria-label="Області України" viewBox="0 0 1000 640">
       ${regions}<path class="mapa-river" d="${map.riverPath}"/><rect class="mapa-tint" data-map-tint x="0" y="0" width="${world.width}" height="${world.height}"/>
-      <g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g>
+      <g data-country-weather aria-hidden="true"></g><g class="mapa-labels" aria-hidden="true">${labels}</g><g data-country-badges aria-hidden="true"></g><g data-country-sites aria-hidden="true"></g>
     </svg>
     <div class="sr-only country-list" aria-label="Області України"><ul>${list}</ul></div>
     <div class="mapa-controls" data-ui-chrome role="group" aria-label="Керування мапою">
-      <button type="button" class="mapa-control mapa-map-control" data-country-control="in" aria-label="Збільшити">+</button>
-      <button type="button" class="mapa-control mapa-map-control" data-country-control="out" aria-label="Зменшити">−</button>
-      <button type="button" class="mapa-control" data-country-control="reset">Уся Україна</button>
+      <div class="country-layers" data-layers-panel hidden>
+        <strong>Шари</strong><p>Області · увімкнено</p>
+        <label><input type="checkbox" data-map-weather> Погода на мапі</label>
+        <strong>Вигляд мапи</strong>
+        <button type="button" class="mapa-control" data-country-control="in">Наблизити</button>
+        <button type="button" class="mapa-control" data-country-control="out">Віддалити</button>
+        <button type="button" class="mapa-control" data-country-control="reset">Уся Україна</button>
+      </div>
       <button type="button" class="mapa-control" data-map-control="yard">Господарство</button>
     </div></div>`;
 }
@@ -72,10 +79,19 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   const svg = panel.querySelector<SVGSVGElement>('svg');
   const badgeLayer = panel.querySelector<SVGGElement>('[data-country-badges]');
   if (!screen || !svg || !badgeLayer) throw new Error('COUNTRY_MAP_MISSING');
+  /** Область малювання SVG без нижнього відступу під док. */
+  const contentRect = (): { left: number; top: number; width: number; height: number } => {
+    const rect = svg.getBoundingClientRect();
+    const style = getComputedStyle(svg);
+    const pad = (name: string) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+    return { left: rect.left + pad('padding-left'), top: rect.top + pad('padding-top'),
+      width: Math.max(0, rect.width - pad('padding-left') - pad('padding-right')),
+      height: Math.max(0, rect.height - pad('padding-top') - pad('padding-bottom')) };
+  };
   let signature = '';
   let values: ReturnType<typeof selectCountryOblasts> = [];
   const scale = (): number => {
-    const rect = svg.getBoundingClientRect();
+    const rect = contentRect();
     const box = viewBoxOf(view, world);
     return Math.min(rect.width / box.width, rect.height / box.height);
   };
@@ -99,6 +115,11 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
       const text = window.innerWidth <= 667 ? String(item.mineCount) : `${item.mineCount} · ${formatHa(item.mineHa)}`;
       return [`<g class="country-badge" transform="translate(${point.x} ${point.y + 16 / pxPerUnit}) scale(${1 / pxPerUnit})">
         <text text-anchor="middle" dominant-baseline="middle">${escapeHtml(text)}</text></g>`];
+    }).join('');
+    const sitesLayer = svg.querySelector<SVGGElement>('[data-country-sites]');
+    if (sitesLayer) sitesLayer.innerHTML = selectCountryMarkers(options.getStateV41?.()).map((marker) => {
+      const [x, y] = map.project(marker.lonLat);
+      return `<g class="country-site" data-site-marker="${escapeHtml(marker.id)}" data-site-kind="${marker.kind}" transform="translate(${x} ${y}) scale(${1 / pxPerUnit})"><title>${escapeHtml(marker.title)}</title><circle r="5"/></g>`;
     }).join('');
     const occupied = [...badgeLayer.querySelectorAll<SVGTextElement>('text')].map((badge) => badge.getBoundingClientRect());
     const labels = [...svg.querySelectorAll<SVGTextElement>('[data-label]')]
@@ -133,7 +154,18 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
             : `${status.name}: ${status.availableCount} доступних ділянок`);
         }
       });
+      const weatherHost = panel.querySelector<SVGGElement>('[data-country-weather]');
+      if (weatherHost) weatherHost.innerHTML = sessionStorage.getItem('sadyba.ui.mapWeather') === 'on'
+        ? map.regions.map((region) => {
+          const weather = stateByRegion.find((item) => item.oblastId === region.id)?.weather;
+          if (!weather) return '';
+          return renderWeatherOverlay({ kind: weather.kind, path: region.path, bounds: region.bounds },
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches, true)
+            .replaceAll('map-weather-clip', `map-weather-clip-${region.id}`);
+        }).join('') : '';
     }
+    const weatherToggle = panel.querySelector<HTMLInputElement>('[data-map-weather]');
+    if (weatherToggle) weatherToggle.checked = sessionStorage.getItem('sadyba.ui.mapWeather') === 'on';
     updateView();
   };
   current = { panel, options, refresh };
@@ -169,7 +201,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     const point = { x: event.clientX, y: event.clientY };
     points.set(event.pointerId, point);
     const [a, b] = [...points.values()];
-    if (pinch && a && b) view = pinchView(pinch, [a, b], svg.getBoundingClientRect(), scale(), world);
+    if (pinch && a && b) view = pinchView(pinch, [a, b], contentRect(), scale(), world);
     else if (down && points.size === 1) {
       if (!isTap(down, point)) dragged = true;
       if (dragged) view = panByPixels(startView, point.x - down.x, point.y - down.y, scale() / view.zoom * startView.zoom, world);
@@ -180,7 +212,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     if (!points.has(event.pointerId)) return;
     const point = { x: event.clientX, y: event.clientY };
     if (event.type === 'pointerup' && points.size === 1 && down && !dragged && isTap(down, point)) {
-      const location = screenToWorld(view, svg.getBoundingClientRect(), down.x, down.y, world);
+      const location = screenToWorld(view, contentRect(), down.x, down.y, world);
       const picked = pickRegion(map.regions, location.x, location.y, 2, scale());
       const id = downRegion ?? picked;
       if (id) open(id);
@@ -197,7 +229,7 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
   svg.addEventListener('wheel', (event) => {
     event.preventDefault();
     view = zoomAt(view, Math.exp(-event.deltaY * 0.002),
-      screenToWorld(view, svg.getBoundingClientRect(), event.clientX, event.clientY, world), world);
+      screenToWorld(view, contentRect(), event.clientX, event.clientY, world), world);
     updateView();
   }, { passive: false });
   screen.addEventListener('click', (event) => {
@@ -209,6 +241,12 @@ export function mountMapPanel(panel: HTMLElement, options: Options): void {
     else if (control === 'in' || control === 'out') view = zoomAt(view, control === 'in' ? 1.5 : 1 / 1.5, { x: view.cx, y: view.cy }, world);
     else if (event.target.closest('[data-map-control="yard"]')) current?.options.onOpenFarm?.();
     updateView();
+  });
+  screen.addEventListener('change', (event) => {
+    if (!(event.target instanceof HTMLInputElement) || !event.target.matches('[data-map-weather]')) return;
+    sessionStorage.setItem('sadyba.ui.mapWeather', event.target.checked ? 'on' : 'off');
+    signature = '';
+    refresh();
   });
   svg.addEventListener('keydown', (event) => {
     const target = event.target instanceof Element ? event.target.closest<SVGElement>('[data-region]') : null;

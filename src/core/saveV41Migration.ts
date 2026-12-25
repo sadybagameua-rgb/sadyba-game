@@ -18,8 +18,8 @@ export function migrateToV41(state: WorldStateV40): WorldStateV41 {
 }
 
 export function projectV41ToV40(state: WorldStateV41): WorldStateV40 {
-  const { riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport, ...common } = state;
-  void [riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport];
+  const { riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport, logistics, ...common } = state;
+  void [riskEvents, priceAlerts, marketShocks, weeklySummary, pendingReturnReport, logistics];
   return {
     ...common,
     schemaVersion: 40,
@@ -62,6 +62,7 @@ export function mergeV40IntoV41(previous: WorldStateV41, updated: WorldStateV40)
     marketShocks: previous.marketShocks,
     weeklySummary: previous.weeklySummary,
     pendingReturnReport: previous.pendingReturnReport,
+    ...(previous.logistics ? { logistics: previous.logistics } : {}),
   };
 }
 

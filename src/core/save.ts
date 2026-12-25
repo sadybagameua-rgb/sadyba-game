@@ -629,10 +629,12 @@ const riskCommandSchema = z.discriminatedUnion('commandType', [
     z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ parcelId: z.string().min(1) }) })),
   z.strictObject({ ...commandHeader, commandType: z.literal('SELECT_CROP'), payload: z.strictObject({ ...fieldPayload, cropId: cropIdSchema }) }),
   z.strictObject({ ...commandHeader, commandType: z.literal('BUY_INPUT'), payload: z.strictObject({ inputId: z.enum(['SKU-02', 'SKU-05', 'FERT-AN', 'FERT-TSP', 'FERT-MOP', 'HERB-01', 'INSECT-01']), quantity: z.number().positive() }) }),
-  ...(['TILL_FIELD', 'SPRAY_FIELD', 'HARVEST_FIELD'] as const).map((commandType) =>
-    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional() }) })),
+  ...(['TILL_FIELD', 'DISC_FIELD'] as const).map((commandType) =>
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, tractorUnitId: z.string().min(1).optional(), implementUnitId: z.string().min(1).optional() }) })),
+  z.strictObject({ ...commandHeader, commandType: z.literal('SPRAY_FIELD'), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional(), tractorUnitId: z.string().min(1).optional(), implementUnitId: z.string().min(1).optional() }) }),
+  z.strictObject({ ...commandHeader, commandType: z.literal('HARVEST_FIELD'), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, inputId: z.literal('INSECT-01').optional() }) }),
   ...(['FERTILIZE_FIELD', 'SOW_CROP'] as const).map((commandType) =>
-    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema, riskTreatment: z.literal('FOLIAR').optional() }) })),
+    z.strictObject({ ...commandHeader, commandType: z.literal(commandType), payload: z.strictObject({ ...fieldPayload, executor: executorSchema, cropId: cropIdSchema, riskTreatment: z.literal('FOLIAR').optional(), tractorUnitId: z.string().min(1).optional(), implementUnitId: z.string().min(1).optional() }) })),
   z.strictObject({ ...commandHeader, commandType: z.literal('SELL_BATCH'), payload: z.strictObject({ batchId: z.string().min(1), quantityTons: z.number().positive() }) }),
   z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_SET'), payload: z.strictObject({ enabled: z.boolean(), resetSeen: z.boolean().optional() }) }),
   z.strictObject({ ...commandHeader, commandType: z.literal('ADVISER_TIP_SEEN'), payload: z.strictObject({ tipId: z.string().min(1) }) }),
@@ -661,6 +663,47 @@ const riskEventSchema = z.strictObject({
     || (event.resolvedAtMinute !== null && event.resolvedAtMinute < event.createdAtMinute)) {
     ctx.addIssue({ code: 'custom', message: 'Invalid risk decision' });
   }
+});
+const lonLatSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const logisticsRefSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('SITE'), siteId: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('FIELD'), fieldId: z.string().min(1) }),
+]);
+const machineLocationSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('DEALER'), siteId: z.string().min(1), sinceMinute: z.number().nonnegative() }),
+  z.strictObject({ kind: z.literal('HANGAR'), siteId: z.string().min(1), sinceMinute: z.number().nonnegative() }),
+  z.strictObject({ kind: z.literal('FIELD_EDGE'), fieldId: z.string().min(1), sinceMinute: z.number().nonnegative() }),
+  z.strictObject({ kind: z.literal('STATION'), siteId: z.string().min(1), sinceMinute: z.number().nonnegative() }),
+  z.strictObject({ kind: z.literal('ROAD'), journeyId: z.string().min(1) }),
+]);
+/** DEC-118: техніка в просторі, власні об'єкти, поїздки. Необов'язкове поле v41 (додається міграцією). */
+const logisticsSchema = z.strictObject({
+  version: z.literal(1),
+  sites: z.array(z.strictObject({
+    siteId: z.string().min(1), kind: z.enum(['HANGAR', 'WAREHOUSE']), name: z.string().min(1), lonLat: lonLatSchema,
+    capacity: z.number().positive(), areaM2: z.number().positive(), origin: z.enum(['BOUGHT', 'BUILT']),
+    sinceMinute: z.number().nonnegative(), readyAtMinute: z.number().nonnegative(), fieldId: z.string().min(1).nullable(),
+    buildingTypeId: z.string().min(1).nullable(), completionAnnounced: z.boolean(),
+  })),
+  machines: z.record(z.string(), z.strictObject({
+    location: machineLocationSchema, fuelLiters: z.number().nonnegative(), hitchedToUnitId: z.string().min(1).nullable(),
+  })),
+  journeys: z.array(z.strictObject({
+    journeyId: z.string().min(1), unitId: z.string().min(1), driverWorkerId: z.string().min(1),
+    legs: z.array(z.strictObject({
+      from: logisticsRefSchema, to: logisticsRefSchema, departMinute: z.number().nonnegative(), arriveMinute: z.number().nonnegative(),
+      distanceKm: z.number().nonnegative(), fuelLiters: z.number().nonnegative(),
+      refuel: z.union([z.number().positive(), z.literal('FULL')]).nullable(), started: z.boolean(), done: z.boolean(),
+    })).min(1),
+  })),
+  pendingReturns: z.array(z.strictObject({ taskId: z.string().min(1), unitId: z.string().min(1), driverWorkerId: z.string().min(1), to: logisticsRefSchema })),
+  fieldPoints: z.record(z.string(), lonLatSchema),
+  lastDailyStepDay: z.number().int().nonnegative(),
+  sequence: z.number().int().nonnegative(),
+  tankLog: z.array(z.strictObject({
+    minute: z.number().nonnegative(), unitId: z.string().min(1), liters: z.number(),
+    reason: z.enum(['MIGRATION', 'DEALER', 'STATION', 'ROAD', 'WORK']),
+  })).max(200),
 });
 const stateV41Schema = z.strictObject({
   ...stateSchema.omit({ schemaVersion: true, field: true, activeTask: true, batches: true, machines: true, workers: true }).shape,
@@ -707,6 +750,7 @@ const stateV41Schema = z.strictObject({
   weeklySummary: z.strictObject({ lastWeekIndex: z.number().int().nonnegative() }),
   pendingReturnReport: z.strictObject({ fromMinute: z.number().nonnegative(), toMinute: z.number().nonnegative() })
     .refine((report) => report.fromMinute <= report.toMinute).nullable(),
+  logistics: logisticsSchema.optional(),
 });
 
 function validationErrorV41(value: unknown): string | null {

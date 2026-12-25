@@ -16,9 +16,52 @@ import inputData from './inputs.json';
 import operationData from './operations.json';
 import agronomyData from './agronomy.json';
 import riskData from './risks.json';
+import siteData from './sites.json';
+import buildingData from './buildings.json';
 import type { AnimalId, MachineId, MarketId, ProcessedSku, RegionId, ResourceId, SpecialtyId } from '../core/types';
 
 export const MARKET_IDS = ['C-03', 'C-08', 'SKU-55', 'SKU-60', 'SKU-64', 'SKU-74', 'SKU-75'] as const satisfies readonly MarketId[];
+const siteBase = {
+  id: z.string().min(1),
+  name: z.string().min(1),
+  oblastId: z.string().regex(/^UA-\d{2}$/),
+  lonLat: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+};
+const siteSale = { areaM2: z.number().positive(), capacity: z.number().positive(), priceUah: z.number().positive() };
+export const siteSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ ...siteBase, kind: z.literal('FUEL_STATION'), priceFactor: z.number().positive() }),
+  z.strictObject({ ...siteBase, kind: z.literal('DEALER') }),
+  z.strictObject({ ...siteBase, ...siteSale, kind: z.literal('HANGAR_FOR_SALE') }),
+  z.strictObject({ ...siteBase, ...siteSale, kind: z.literal('WAREHOUSE_FOR_SALE') }),
+]);
+export const siteCatalog = z.array(siteSchema).superRefine((sites, context) => {
+  if (new Set(sites.map((site) => site.id)).size !== sites.length) {
+    context.addIssue({ code: 'custom', message: 'Site ids must be unique' });
+  }
+}).parse(siteData);
+export type SiteDefinition = z.infer<typeof siteSchema>;
+export function getSite(id: string): SiteDefinition {
+  const site = siteCatalog.find((item) => item.id === id);
+  if (!site) throw new Error(`UNKNOWN_SITE:${id}`);
+  return site;
+}
+
+const buildingTypeSchema = z.strictObject({
+  id: z.string().regex(/^BLD-[A-Z]{2}-[SML]$/), kind: z.enum(['HANGAR', 'WAREHOUSE']), name: z.string().min(1),
+  areaM2: z.number().positive(), capacity: z.number().int().positive(), priceUah: z.number().positive(),
+  buildHours: z.number().int().positive(), source: z.string().min(1),
+});
+const fuelTankSchema = z.strictObject({
+  id: z.string().regex(/^TK-\d+$/), name: z.string().min(1), capacityLiters: z.number().positive(),
+  priceUah: z.number().positive(), sellerSiteId: z.string().min(1), source: z.string().min(1),
+});
+const buildingCatalogSchema = z.strictObject({ buildingTypes: z.array(buildingTypeSchema).min(1), fuelTanks: z.array(fuelTankSchema).min(1) });
+const buildingCatalog = buildingCatalogSchema.parse(buildingData);
+export const buildingTypes = buildingCatalog.buildingTypes;
+export const fuelTanks = buildingCatalog.fuelTanks;
+export type BuildingTypeDefinition = z.infer<typeof buildingTypeSchema>;
+export type FuelTankDefinition = z.infer<typeof fuelTankSchema>;
+
 const marketEntrySchema = z.strictObject({
   id: z.enum(MARKET_IDS),
   kind: z.enum(['crop', 'fuel', 'feed', 'eggs', 'oil', 'meal']),
@@ -107,9 +150,10 @@ const inputSchema = z.strictObject({
   assumption: z.boolean(),
 });
 const operationSchema = z.strictObject({
-  id: z.enum(['TILL', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
+  id: z.enum(['TILL', 'DISC', 'FERTILIZE', 'SOW', 'SPRAY', 'HARVEST']),
   name: z.string().min(1),
   implementModelId: z.string().regex(/^M-\d{2}$/),
+  implementModelIds: z.array(z.string().regex(/^M-\d{2}$/)).min(1).optional(),
   contractorFeeUahPerHa: z.number().positive(),
   source: z.string().min(1),
   assumption: z.boolean(),
@@ -234,7 +278,11 @@ const machineSchema = z.object({
   fuelLitersPer100Km: z.number().positive().optional(),
   payloadTons: z.number().positive().optional(),
   tractorPowerHpMin: z.number().positive().optional(),
+  fuelTankLiters: z.number().positive().optional(),
+  roadSpeedKph: z.number().positive().optional(),
+  roadFuelLitersPerKm: z.number().positive().optional(),
   specialtyId: z.string().regex(/^S-\d{2}$/),
+  source: z.string().min(1).optional(),
 });
 
 const staffSchema = z.object({
