@@ -79,7 +79,9 @@ export function renderMachineWorkDialog(state: WorldStateV41, selection: Machine
     <label>Поле<select data-work-field><option value="">Оберіть поле</option>${fields.map((field) => {
     const cropId = selectedWorkCrop(state, field.fieldId);
     const needsFieldCrop = (operation === 'SOW' || operation === 'FERTILIZE') && !cropId;
-    const fieldQuote = operation && !needsFieldCrop ? quoteOperation(execution, field.fieldId, operation, 'OWN', cropId ?? undefined, undefined, undefined, selection) : null;
+    // DEC-118: із логістикою пальне береться з бака трактора, тож спільний запас тут не перевіряємо (як у selectedWorkQuote).
+    const fieldProbe = state.logistics ? { ...execution, fuelStockLiters: 1_000_000 } : execution;
+    const fieldQuote = operation && !needsFieldCrop ? quoteOperation(fieldProbe, field.fieldId, operation, 'OWN', cropId ?? undefined, undefined, undefined, selection) : null;
     const reason = needsFieldCrop ? 'Спершу оберіть культуру на полі.'
       : fieldQuote && !fieldQuote.ok ? explainRefusal(fieldQuote.code ?? 'OPERATION_BLOCKED').reason : null;
     return `<option value="${escapeHtml(field.fieldId)}"${field.fieldId === selection.fieldId ? ' selected' : ''}>${escapeHtml(fieldLabel(state, field))} · ${field.areaHa} га${reason ? ` — ${escapeHtml(reason)}` : ''}</option>`;
