@@ -1141,6 +1141,18 @@ function render(): void {
     }
   }
 
+  appRoot.querySelectorAll<HTMLElement>('#hospodarstvo-sheet .segmented').forEach((track) => {
+    const active = track.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"]');
+    if (!active || track.scrollWidth <= track.clientWidth) return;
+    const trackBounds = track.getBoundingClientRect();
+    const activeBounds = active.getBoundingClientRect();
+    if (activeBounds.left < trackBounds.left) {
+      track.scrollLeft += activeBounds.left - trackBounds.left;
+    } else if (activeBounds.right > trackBounds.right) {
+      track.scrollLeft += activeBounds.right - trackBounds.right + 2;
+    }
+  });
+
   appRoot.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
     button.addEventListener('click', () => {
       panelController.open(null);
@@ -1848,7 +1860,7 @@ window.addEventListener('hashchange', (event) => {
       mapStepBeforeFarm = mapStepExpanded;
       mapStepExpanded = false;
     }
-    farmSheetState = 'half';
+    if (!previousHash.startsWith('#/mapa/hospodarstvo')) farmSheetState = 'half';
     panelController.open('farm');
   } else {
     if (previousHash.startsWith('#/mapa/hospodarstvo') && getSectionFromHash(window.location.hash) === 'mapa') {
