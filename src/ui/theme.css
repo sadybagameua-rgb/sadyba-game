@@ -269,6 +269,7 @@
   --space-placeholder-block: var(--space-6);
   --space-control-inset: var(--space-2);
   --space-sheet-header-actions: calc(88px + 2 * var(--space-s));
+  --space-farm-header-actions-phone: calc(88px + var(--space-1));
   --tracking-label-positive: 0.08em;
   --tracking-hud-positive: 0.12em;
   --tracking-title-negative: -.02em;
@@ -437,6 +438,7 @@
   --sheet-handle-height: 44px;
   --drawer-width: 256px;
   --drawer-width-phone: min(240px, 23vw);
+  --farm-drawer-width-phone: min(248px, 30vw);
   --map-step-width: min(280px, 42vw);
   --drawer-width-wide: min(1040px, calc(100vw - var(--nav-rail-width-desktop) - 48px));
   --toast-width: min(420px, calc(100vw - 24px));
@@ -467,4 +469,8 @@
 
 @supports (height: 100dvh) {
   :root { --app-height: 100dvh; }
+}
+
+@media (max-width: 700px) and (orientation: landscape) {
+  :root { --farm-drawer-width-phone: 34vw; }
 }

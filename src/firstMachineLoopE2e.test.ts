@@ -56,6 +56,33 @@ describe('перша петля: поле → ангар → техніка в �
       await page.locator('[data-site-buy="HG-01"]').click();
       await expect.poll(async () => (await save()).balance.UAH).toBe(997_449_456);
       await page.locator('[data-site-owned="HG-01"]').waitFor();
+      if (viewport.isMobile) {
+        const farm = page.locator('#hospodarstvo-sheet');
+        const checkTitle = async () => expect(await farm.locator('h2').first().evaluate((title) => title.scrollWidth <= title.clientWidth + 1)).toBe(true);
+        await checkTitle();
+        const activeVisible = async (selector: string) => farm.locator(selector).evaluate((tab) => {
+          const rect = tab.getBoundingClientRect();
+          const track = tab.closest('.segmented')!.getBoundingClientRect();
+          return rect.left >= track.left - 1 && rect.right <= track.right + 1;
+        });
+        expect(await activeVisible('[data-sadyba-tab="sklad"]')).toBe(true);
+        await farm.locator('[data-sheet-toggle]').click();
+        await expect.poll(() => farm.getAttribute('data-sheet-state')).toBe('full');
+        expect(await farm.evaluate((sheet) => Math.round(sheet.getBoundingClientRect().width))).toBe(viewport.width);
+        await farm.locator('[data-sadyba-tab="oglyad"]').click();
+        await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/mapa/hospodarstvo');
+        expect(await farm.getAttribute('data-sheet-state')).toBe('full');
+        await farm.locator('[data-sadyba-tab="sklad"]').click();
+        await farm.locator('[data-site-owned="HG-01"]').waitFor();
+        expect(await farm.getAttribute('data-sheet-state')).toBe('full');
+        const clipped = await farm.locator('[data-sadyba-tab], [data-sites-tab]').evaluateAll((tabs) => tabs.filter((tab) => {
+          const rect = tab.getBoundingClientRect();
+          return rect.left < 0 || rect.right > innerWidth + 1;
+        }).map((tab) => tab.textContent));
+        expect(clipped).toEqual([]);
+        await farm.locator('[data-sheet-toggle]').click();
+        await expect.poll(() => farm.getAttribute('data-sheet-state')).toBe('half');
+      }
 
       // 3. Торгівля → Техніка: дилер «Жнивар» · Біла Церква; техніка чекає на майданчику.
       await page.locator('.app-nav [data-route="bazar"]').click();
@@ -120,6 +147,18 @@ describe('перша петля: поле → ангар → техніка в �
       await page.locator('[data-work-field]').selectOption(PARCEL);
       expect(await page.locator('[data-work-fuel]').textContent()).toContain('44,3 л');
       expect(await page.locator('[data-work-return-summary]').textContent()).toContain('6,8 км');
+      if (viewport.isMobile) {
+        await page.locator('.machine-work-dialog').evaluate((dialog) => { dialog.scrollTop = 0; });
+        const startVisible = await page.locator('[data-work-start]').evaluate((button) => {
+          const dialog = button.closest('.machine-work-dialog')!.getBoundingClientRect();
+          const rect = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return rect.top >= dialog.top - 1 && rect.bottom <= dialog.bottom + 1
+            && rect.left >= dialog.left - 1 && rect.right <= dialog.right + 1
+            && (hit === button || button.contains(hit));
+        });
+        expect(startVisible).toBe(true);
+      }
       await page.locator('[data-work-start]').click();
       await expect.poll(async () => (await save()).activeTasks.some((task) => task.kind === 'DISC')).toBe(true);
       const started = await save();

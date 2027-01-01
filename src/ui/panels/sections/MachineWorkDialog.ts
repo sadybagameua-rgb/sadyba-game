@@ -98,8 +98,10 @@ export function renderMachineWorkDialog(state: WorldStateV41, selection: Machine
     ${quote?.code === 'NO_OPERATOR' ? renderLinkButton({ className: 'staff-action', href: '#/pratsivnyky/naimannia', content: 'Найняти тракториста' }) : ''}
     ${quote?.code === 'INSUFFICIENT_FUEL_STOCK' && !state.logistics ? renderLinkButton({ className: 'staff-action', href: '#/mapa/hospodarstvo/sklad', content: 'Купити пальне' }) : ''}
     ${quote?.code === 'WEATHER_BLOCKED' ? '<p>Сьогодні дощ — спробуй завтра</p>' : ''}
-    ${renderButton({ className: 'staff-action', attributes: ' data-work-start', availability: action, reasonId: 'work-start-reason', content: operation === 'DISC' ? 'Почати дискування' : operation === 'TILL' ? 'Почати культивацію' : 'Почати роботу' })}
-    ${renderButton({ className: 'staff-action secondary', attributes: ' data-work-close', content: 'Скасувати' })}
+    <div class="machine-work-actions">
+      ${renderButton({ className: 'staff-action', attributes: ' data-work-start', availability: action, reasonId: 'work-start-reason', content: operation === 'DISC' ? 'Почати дискування' : operation === 'TILL' ? 'Почати культивацію' : 'Почати роботу' })}
+      ${renderButton({ className: 'staff-action secondary', attributes: ' data-work-close', content: 'Скасувати' })}
+    </div>
   </div>`;
   return renderModal({ overlayClass: 'machine-work-overlay', dialogClass: 'machine-work-dialog', labelledBy: 'machine-work-title',
     header: '<h2 id="machine-work-title">Відправити на роботу</h2>', content });
